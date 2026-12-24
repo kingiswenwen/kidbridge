@@ -42,7 +42,9 @@
     "test:racing:e2e": "node tests/racing/browser.mjs && node tests/racing/requirements.mjs && node tests/racing/lifecycle.mjs",
     "test:navigation": "node tests/navigation/browser.mjs",
     "courseware": "node scripts/courseware/build.mjs",
-    "test:courseware": "node scripts/courseware/build.mjs --check && node --test tests/functional/courseware.mjs"
+    "test:courseware": "node scripts/courseware/build.mjs --check && node --test tests/functional/courseware.mjs",
+    "storybook": "node --env-file-if-exists=server/.env.local server/index.mjs",
+    "test:storybook": "node --test tests/storybook/*.test.mjs"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-5020420260813001",

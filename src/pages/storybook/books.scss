@@ -1,0 +1,79 @@
+.racing-page.book-shell {
+  max-width: 720px;
+  .book-mark {
+    width: 44px;
+    height: 44px;
+  }
+  .paper {
+    background: #fffefa;
+    border: 1px solid #eddcc8;
+    border-radius: 24px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 4px #f2e4cb;
+  }
+  .notice {
+    display: block;
+    padding: 12px 0;
+    font-size: 15px;
+    color: #943821;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .row > uni-button {
+    flex: 1;
+    padding: 10px 8px;
+    min-width: 68px;
+  }
+  .wide {
+    width: 100%;
+  }
+  .book-title {
+    font-size: 21px;
+    line-height: 1.4;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .option {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f5efe4;
+    color: #554535;
+    border: 2px solid transparent;
+    border-radius: 16px;
+    min-height: 48px;
+  }
+  .option.chosen {
+    background: #fff1e6;
+    color: #92361f;
+    border-color: #bd462b;
+    font-weight: 750;
+  }
+  .book-field {
+    display: block;
+    font-weight: 700;
+    margin: 16px 0 8px;
+  }
+  .entry {
+    box-sizing: border-box;
+    width: 100%;
+    background: #fff;
+    border: 1px solid #d2bc9e;
+    border-radius: 14px;
+    padding: 11px;
+    min-height: 50px;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  uni-textarea.entry {
+    height: 112px;
+  }
+  .space {
+    margin-top: 14px;
+  }
+}
