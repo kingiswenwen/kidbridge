@@ -394,7 +394,7 @@ function Studio({ ctx, saved, quota }) {
 }
 export function Stories({ ctx, id }) {
   const { t, en, go } = ctx
-  const [quota, setQuota] = useState(null),
+  const [quota, setQuota] = useState(ctx.owner.session?.quota ?? null),
     [books, update] = useState(readShelf)
   const [error, set] = useState('')
   const live = !!ctx.owner.session?.ai && aiEnabled
@@ -404,7 +404,10 @@ export function Stories({ ctx, id }) {
     if (live && !featured.some((b) => b.id === id))
       request('quota')
         .then(setQuota)
-        .catch(() => setQuota(null))
+        .catch(() => {
+          setQuota(null)
+          set(t('名额查询失败，刷新后重试。', 'Could not check availability. Please reload.'))
+        })
   }, [id, live])
   if (current?.pages.every((p) => p.imageUrl)) return <Reader book={current} ctx={ctx} />
   if (live && (id === 'new' || current)) return <Studio ctx={ctx} quota={quota} saved={current} />
@@ -468,13 +471,17 @@ export function Stories({ ctx, id }) {
       </div>
       {ctx.owner.session && (
         <p className="note">
-          {!quota
+          {!live
             ? t('当前仅开放阅读，AI 创作暂未开放。', 'Reading is available. AI creation is currently off.')
-            : quota.reason
-              ? en
-                ? 'Generation is currently unavailable.'
-                : quota.reason
-              : t('今天还可创作 ' + quota.daily + ' 本。', quota.daily + ' books left today.')}
+            : !quota
+              ? error
+                ? ''
+                : t('正在查询创作名额…', 'Checking availability…')
+              : quota.reason
+                ? en
+                  ? 'Generation is currently unavailable.'
+                  : quota.reason
+                : t('今天还可创作 ' + quota.daily + ' 本。', quota.daily + ' books left today.')}
         </p>
       )}
       <p role="alert">{error}</p>

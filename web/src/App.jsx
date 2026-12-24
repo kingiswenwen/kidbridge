@@ -975,6 +975,14 @@ export function App() {
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [form, setForm] = useState(seed)
+  const wasOwner = useRef(false)
+  useEffect(() => {
+    if (wasOwner.current && !owner.session) {
+      setForm({ ...seed, en })
+      window.speechSynthesis?.cancel()
+    }
+    wasOwner.current = !!owner.session
+  }, [owner.session, en])
   const [books, setBooks] = useState(() => readData(lessonKey))
   const [route, setRoute] = useState(() => location.hash.slice(1).split('/'))
   const [error, setError] = useState(false)
