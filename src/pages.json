@@ -9,6 +9,12 @@
         "navigationStyle": "custom"
       }
     },
+    // #ifdef H5
+    {
+      "path": "pages/courseware/index",
+      "style": { "navigationBarTitleText": "互动课件", "navigationStyle": "custom" }
+    },
+    // #endif
     {
       "path": "pages/math/practice/index",
       "style": {

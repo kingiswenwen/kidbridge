@@ -1,8 +1,9 @@
 // Read-only verification against the deployed site; uses an isolated browser context.
 import {chromium} from 'playwright';
 import {existsSync} from 'node:fs';
-import {mkdir,writeFile,readFile} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import routes from '../helpers/h5-routes.cjs';
 import {assertImagesLoaded} from '../helpers/images.mjs';
 const base=new URL(process.env.DEPLOY_URL||'https://kidbridge.wynsunny.cn/');
 const expected=process.env.GITHUB_SHA;if(!/^[a-f0-9]{40}$/.test(expected||''))throw new Error('Expected GITHUB_SHA is required');
@@ -39,7 +40,6 @@ try{
   }
   await page.screenshot({path:`${artifacts}/entry-${i+1}.png`,fullPage:true});
  }
- const routes=JSON.parse(await readFile(new URL('../../src/pages.json',import.meta.url),'utf8')).pages;
  for(const route of routes){
   const url=new URL('learning.html',base);url.searchParams.set('smokeRoute',route.path);url.hash='/'+route.path;
   await page.goto(url.href,{waitUntil:'domcontentloaded'});await page.locator('uni-page-body').waitFor();

@@ -1,9 +1,9 @@
 const {chromium}=require('playwright');
-const assert=require('assert/strict'),fs=require('fs');
+const assert=require('assert/strict');
 (async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined,headless:true,args:['--no-sandbox']});
  const context=await browser.newContext();const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
- const base=process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/';const routes=JSON.parse(fs.readFileSync('src/pages.json')).pages;
+ const base=process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/';const routes=require('../helpers/h5-routes.cjs');
  const go=async route=>{await page.goto(base+'learning.html#/'+route);await page.waitForTimeout(200);};
  for(const width of [390,1280]) {await page.setViewportSize({width,height:900});
  for(const route of routes) {await go(route.path);assert((await page.locator('body').innerText()).trim());}

@@ -92,6 +92,17 @@
       </view>
 
       <view class="mod-list">
+        <!-- #ifdef H5 -->
+        <view class="mod-row mod-course" @click="go('/pages/courseware/index')" role="button" tabindex="0" @keydown.enter.prevent.stop="activateOnKey" @keydown.space.prevent.stop="activateOnKey">
+          <view class="mod-icon-box"><image class="mod-icon-img" src="/static/icons/puzzle.svg" mode="aspectFit" /></view>
+          <view class="mod-text-area">
+            <text class="mod-name">互动课件</text>
+            <text class="mod-desc">分苹果 · 拼一拼 · 转齿轮</text>
+            <text class="mod-tag">已完成 {{ courseCount }} / {{ lessons.length }}</text>
+          </view>
+          <view class="mod-arrow"><text class="mod-arrow-icon">›</text></view>
+        </view>
+        <!-- #endif -->
         <view class="mod-row mod-math" @click="go('/pages/math/practice/index')" role="button" tabindex="0" @keydown.enter.prevent.stop="activateOnKey" @keydown.space.prevent.stop="activateOnKey">
           <view class="mod-icon-box">
             <image class="mod-icon-img" src="/static/modules/math.png" mode="aspectFit" />
@@ -175,6 +186,10 @@ import { getRandomEncouragement } from "@/data/encouragements";
 
 const store = useAppStore();
 const racing = useRacingStore();
+// #ifdef H5
+import { lessons } from "@/data/courseware";
+const courseCount = computed(() => lessons.filter(item => store.progress.courseware?.[item.slug]?.completed).length);
+// #endif
 onShow(() => { racing.lockParent(); racing.ensureToday(); });
 
 const streak = computed(() => store.progress.streak || 0);
@@ -571,6 +586,10 @@ function goProfile() {
   box-shadow: 0 2px 10px rgba(0,0,0,0.08);
 }
 
+.mod-course { border-color: #f8d4c8; }
+.mod-course::before { background: #c24832; }
+.mod-course .mod-icon-box, .mod-course .mod-tag { background: #ffebe3; color: #993723; }
+.mod-course .mod-arrow-icon { color: #c24832; }
 .mod-math      { border-color: rgba(255,140,66,0.15); }
 .mod-pinyin    { border-color: rgba(59,191,182,0.15); }
 .mod-english   { border-color: rgba(91,168,245,0.15); }
