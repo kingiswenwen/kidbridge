@@ -1,3 +1,6 @@
+import { shuffled } from './gameRules'
+import { Art, Play as PlayTask, TaskSummary } from './Play'
+import { OwnerMenu, useOwner } from './Owner'
 import { request, aiEnabled } from './catalog'
 import { Subjects } from './Subjects'
 import { Stories } from './Stories'
@@ -102,12 +105,22 @@ function Plan({ ctx, form, setForm }) {
     } else change({ custom: draft.trim() })
     setModal('')
   }
+  const live = aiEnabled && ctx.owner.session?.ai
   const [waiting, wait] = useState(false)
   const [problem, warn] = useState('')
+  const pending = useRef(false)
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
   async function generate(useModel = false) {
-    if (waiting) return
+    if (waiting || pending.current) return
     const b = createLesson(form)
     if (useModel) {
+      pending.current = true
       wait(true)
       warn('')
       try {
@@ -121,6 +134,8 @@ function Plan({ ctx, form, setForm }) {
         })
         b.lines = data.lines
         b.tasks = data.tasks
+        b.title = data.title
+        b.illustration = data.illustration
       } catch (e) {
         warn(
           en
@@ -131,9 +146,11 @@ function Plan({ ctx, form, setForm }) {
         )
         return
       } finally {
-        wait(false)
+        pending.current = false
+        if (mounted.current) wait(false)
       }
     }
+    if (!mounted.current) return
     storeLesson(b)
     go('outline', b.id)
   }
@@ -236,26 +253,41 @@ function Plan({ ctx, form, setForm }) {
         <button
           className="primary generate"
           disabled={waiting || (!!form.topic && !form.custom)}
-          onClick={() => generate()}
+          onClick={() => generate(!!live)}
         >
           <Sparkle weight="fill" />
-          {t('生成课程大纲', 'Create lesson outline')}
+          {waiting
+            ? t('正在生成专属课…', 'Creating…')
+            : live
+              ? t('用 GPT 生成专属课', 'Create lesson with GPT')
+              : t('用模板备课', 'Use lesson template')}
         </button>
-        {aiEnabled && (
+        {ctx.owner.session && (
           <div className="aiPlan">
-            <button
-              className="secondary"
-              disabled={waiting || (!!form.topic && !form.custom)}
-              onClick={() => generate(true)}
-            >
-              {waiting ? t('备课中…', 'Working…') : t('使用 GPT 定制', 'Customize with GPT')}
-            </button>
-            <p className="note">
-              {t(
-                '仅限家长，主题和目标会发送给 OpenAI，请勿输入个人信息。',
-                'Parents only. Topics and goals are sent to OpenAI. Omit personal details.',
-              )}
-            </p>
+            {live ? (
+              <>
+                <button
+                  className="link"
+                  disabled={waiting || (!!form.topic && !form.custom)}
+                  onClick={() => generate(false)}
+                >
+                  {t('改用本地模板', 'Use a local template')}
+                </button>
+                <p className="note">
+                  {t(
+                    '仅限站长 · 主题与目标会发送给 OpenAI，不要输入个人信息。',
+                    'Private test · Topics and goals are sent to OpenAI. Omit personal information.',
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="note">
+                {t(
+                  '站长已登录。本站实时生成未开放，当前使用本地模板。',
+                  'Signed in. This site uses local templates. Live AI is off.',
+                )}
+              </p>
+            )}
             <p role="alert">{problem}</p>
           </div>
         )}
@@ -294,8 +326,8 @@ function Plan({ ctx, form, setForm }) {
             </label>
             <p className="note">
               {t(
-                '自定义内容会生成亲子对话提纲，沿用团团的示例插画。请勿输入孩子的个人信息。',
-                'Custom prompts use a family discussion template and sample art. Please leave out personal details.',
+                '本地模板使用示例插图；GPT 定制须站长登录并开通。请勿输入个人信息。',
+                'Local templates reuse sample art. Private AI requires access. Omit personal details.',
               )}
             </p>
             <button className="primary" disabled={!draft.trim()}>
@@ -366,6 +398,7 @@ function Outline({ ctx, b }) {
       <p className="subtitle">
         {topicOf(b)} · {b.older ? '5–6' : '3–4'} {t('岁', 'yrs')} · {b.en ? 'English' : '中文'}
       </p>
+      {b.tasks && <h2>{titleOf(b)}</h2>}
       <p className="objective">
         <Plant weight="duotone" />
         {goalOf(b)}
@@ -389,14 +422,18 @@ function Outline({ ctx, b }) {
       <div className="lines">
         {lines.map((line, i) => (
           <div className="scene" key={i}>
-            <img
-              alt=""
-              src={
-                i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
-                  ? '/static/kb2-art/beans.webp'
-                  : image(b.art[i])
-              }
-            />
+            {b.tasks ? (
+              <Art name={b.illustration} />
+            ) : (
+              <img
+                alt=""
+                src={
+                  i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
+                    ? '/static/kb2-art/beans.webp'
+                    : image(b.art[i])
+                }
+              />
+            )}
             <div>
               <strong>
                 {i + 1} · {say(ctx.en, sceneNames[i])}
@@ -420,12 +457,7 @@ function Outline({ ctx, b }) {
               ) : (
                 <>
                   <p>{line}</p>
-                  {b.tasks?.[i - 1] && (
-                    <small>
-                      {b.tasks[i - 1].options.join(' / ')} · {t('答案', 'Answer')}{' '}
-                      {b.tasks[i - 1].options[b.tasks[i - 1].answer]}
-                    </small>
-                  )}
+                  {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
                 </>
               )}
             </div>
@@ -478,16 +510,21 @@ function Preview({ ctx, b }) {
         ))}
       </div>
       <section className="preview media">
-        <img
-          src={
-            i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
-              ? '/static/kb2-art/beans.webp'
-              : image(b.art[i])
-          }
-          alt={titleOf(b)}
-        />
+        {b.tasks ? (
+          <Art name={b.illustration} />
+        ) : (
+          <img
+            src={
+              i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
+                ? '/static/kb2-art/beans.webp'
+                : image(b.art[i])
+            }
+            alt={titleOf(b)}
+          />
+        )}
         <div>
           <h2>{b.lines[i]}</h2>
+          {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
           <Voice line={b.lines[i]} en={b.en} t={t} />
         </div>
       </section>
@@ -521,6 +558,9 @@ function Challenge({ b, step, onResult }) {
   const seed = !b.index && !b.mode
   const n = b.older ? 5 : 3
   const count = n - (step === 2 ? 1 : 0)
+  const [order] = useState(() => shuffled([0, 1]))
+  const [nums] = useState(() => shuffled([count + 1, count - 1, count]))
+  const [missed, miss] = useState(false)
   const Unit = b.index === 2 ? Acorn : Leaf
   const left = seed && step === 1
   const options = sequence
@@ -557,7 +597,8 @@ function Challenge({ b, step, onResult }) {
   function pick(ok) {
     if (won) return
     if (!ok) {
-      help()
+      miss(true)
+      speak(clue, b.en)
       return
     }
     setWon(true)
@@ -603,7 +644,7 @@ function Challenge({ b, step, onResult }) {
             </strong>
           ) : (
             <div className="answers">
-              {[count + 1, count - 1, count].map((m) => (
+              {nums.map((m) => (
                 <button
                   key={m}
                   disabled={won}
@@ -619,11 +660,17 @@ function Challenge({ b, step, onResult }) {
       ) : seed && step === 2 ? (
         <div className="experiment">
           <img
+            style={{ transform: order[0] ? 'scaleX(-1)' : 'none' }}
             src="/static/kb2-art/beans.webp"
             alt={t('两颗豆子分别放在干、湿纸巾上', 'Two beans on dry and damp paper towels')}
           />
           {[t('左边', 'Left'), t('右边', 'Right')].map((label, i) => (
-            <button key={label} disabled={won} className={mark(i)} onClick={() => pick(i === 1, label)}>
+            <button
+              key={label}
+              disabled={won}
+              className={mark(order[i])}
+              onClick={() => pick(order[i] === 1)}
+            >
               <span>{label}</span>
             </button>
           ))}
@@ -632,12 +679,19 @@ function Challenge({ b, step, onResult }) {
         <div className="water">
           <img src={image(1)} alt={t('团团的围巾', 'Tuantuan’s scarf')} />
           <div className="answers">
-            {[t('绿色', 'Green'), t('黄色', 'Yellow')].map((color, i) => (
-              <button className={mark(i)} key={color} disabled={won} onClick={() => pick(i === 1, color)}>
-                <Leaf color={i ? '#efb61c' : '#558b31'} weight="fill" />
-                {color}
-              </button>
-            ))}
+            {order
+              .map((i) => [t('绿色', 'Green'), t('黄色', 'Yellow')][i])
+              .map((color, i) => (
+                <button
+                  className={mark(order[i])}
+                  key={color}
+                  disabled={won}
+                  onClick={() => pick(order[i] === 1)}
+                >
+                  <Leaf color={order[i] ? '#efb61c' : '#558b31'} weight="fill" />
+                  {color}
+                </button>
+              ))}
           </div>
         </div>
       ) : seed ? (
@@ -648,7 +702,8 @@ function Challenge({ b, step, onResult }) {
             <>
               <img src={image(2)} alt={t('种下种子', 'A planted seed')} />
               <div className="answers">
-                {[Drop, Shovel].map((I, i) => {
+                {order.map((i) => {
+                  const I = [Drop, Shovel][i]
                   const label = i ? t('铲子', 'Shovel') : t('水滴', 'Water')
                   return (
                     <button className={mark(i)} key={i} onClick={() => pick(i === correct, label)}>
@@ -663,21 +718,23 @@ function Challenge({ b, step, onResult }) {
         </div>
       ) : (
         <div className="photos">
-          {options.map((id, i) => (
-            <button
-              key={i}
-              aria-label={caption(id, b.en)}
-              disabled={won}
-              className={mark(i)}
-              onClick={() => pick(i === correct, caption(id, b.en))}
-            >
-              <img src={image(id)} alt={caption(id, b.en)} />
-            </button>
-          ))}
+          {order
+            .map((i) => options[i])
+            .map((id, i) => (
+              <button
+                key={i}
+                aria-label={caption(id, b.en)}
+                disabled={won}
+                className={mark(order[i])}
+                onClick={() => pick(order[i] === correct)}
+              >
+                <img src={image(id)} alt={caption(id, b.en)} />
+              </button>
+            ))}
         </div>
       )}
       <p aria-live="polite" className="feedback">
-        {won ? feedback : hint ? clue : ''}
+        {won ? feedback : hint || missed ? clue : ''}
       </p>
       {won ? (
         <button className="primary" onClick={() => finish()}>
@@ -695,43 +752,6 @@ function Challenge({ b, step, onResult }) {
           </button>
         </div>
       )}
-    </section>
-  )
-}
-function GeneratedTask({ b, step, next }) {
-  const [selected, select] = useState(-1)
-  const task = b.tasks[step - 1]
-  const t = (zh, en) => choose(b, zh, en)
-  const ok = task.answer === selected
-  return (
-    <section className="challenge">
-      <div className="question">
-        <h2>{b.lines[step]}</h2>
-        <Voice line={b.lines[step]} t={t} en={b.en} auto />
-      </div>
-      <div className="actions">
-        {task.options.map((option, i) => (
-          <div key={option}>
-            <Voice line={option} t={t} en={b.en} />
-            <button
-              className="secondary"
-              disabled={ok}
-              onClick={() => {
-                select(i)
-                speak(i === task.answer ? task.feedback : task.hint, b.en)
-              }}
-            >
-              {option}
-            </button>
-          </div>
-        ))}
-      </div>
-      <p className="feedback" aria-live="polite">
-        {selected < 0 ? '' : ok ? task.feedback : task.hint}
-      </p>
-      <button className="primary" onClick={next}>
-        {ok ? t('继续', 'Next') : t('先跳过', 'Skip')}
-      </button>
     </section>
   )
 }
@@ -775,7 +795,7 @@ function Lesson({ ctx, b, trial }) {
         </section>
       ) : step === 1 || step === 2 ? (
         b.tasks ? (
-          <GeneratedTask key={step} b={b} step={step} next={advance} />
+          <PlayTask key={step} task={b.tasks[step - 1]} line={line} en={b.en} next={advance} />
         ) : !guided ? (
           <Challenge key={step} b={b} step={step} onResult={advance} />
         ) : null
@@ -788,6 +808,8 @@ function Lesson({ ctx, b, trial }) {
                 <img src={image(id)} key={id} alt={caption(id, b.en)} />
               ))}
             </div>
+          ) : b.tasks ? (
+            <Art name={b.illustration} />
           ) : (
             <img src={image(b.art[step])} alt={caption(b.art[step], b.en)} />
           )}
@@ -847,11 +869,12 @@ function Library({ ctx }) {
       )}
       {books.map((b) => (
         <article className="lessonItem" key={b.id}>
-          <img src={image(topics[b.index].image)} alt="" />
+          {b.tasks ? <Art name={b.illustration} /> : <img src={image(topics[b.index].image)} alt="" />}
           <div>
             <h2>{titleOf(b)}</h2>
             <p>{goalOf(b)}</p>
             <small>
+              {b.tasks ? 'GPT · ' : t('模板 · ', 'Template · ')}
               {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} · {b.en ? 'English' : '中文'} ·{' '}
               {b.older ? '5–6' : '3–4'}
             </small>
@@ -949,13 +972,15 @@ function Reader({ ctx, b }) {
   )
 }
 export function App() {
+  const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [form, setForm] = useState(seed)
   const [books, setBooks] = useState(() => readData(lessonKey))
   const [route, setRoute] = useState(() => location.hash.slice(1).split('/'))
   const [error, setError] = useState(false)
   const [view, id] = route
-  const active = books.find((b) => b.id === id)
+  const visibleBooks = books.filter((b) => !b.tasks || owner.session)
+  const active = visibleBooks.find((b) => b.id === id)
   const t = (zh, eng) => (en ? eng : zh)
   function go(page, ref) {
     const hash = page + (ref ? '/' + ref : '')
@@ -987,7 +1012,8 @@ export function App() {
     t,
     en,
     go,
-    books,
+    books: visibleBooks,
+    owner,
     storeLesson(book) {
       write(lessonKey, [book, ...books.filter((b) => b.id !== book.id)], setBooks)
     },
@@ -1042,6 +1068,7 @@ export function App() {
             <Globe />
             {t('EN', '中文')}
           </button>
+          <OwnerMenu ctx={ctx} />
         </header>
       )}
       {error && (
@@ -1049,7 +1076,7 @@ export function App() {
           {t('无法保存到本机，刷新将丢失这次更改。', 'Storage unavailable. Changes will be lost on reload.')}
         </p>
       )}
-      <div key={route.join('/')}>
+      <div key={route.join('/') + Boolean(owner.session)}>
         {view === 'library' ? (
           <Library ctx={ctx} />
         ) : ['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view) ? (

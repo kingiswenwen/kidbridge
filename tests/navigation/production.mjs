@@ -9,7 +9,7 @@ assert.match(expected, /^[a-f0-9]{40}$/)
 const output = process.env.PRODUCTION_SMOKE_ARTIFACTS || 'artifacts/production-smoke'
 const international = process.env.KIDBRIDGE_REGION === 'international'
 const routes = [
-  ['plan', '生成课程大纲', 'Create lesson outline'],
+  ['plan', '用模板备课', 'Use lesson template'],
   ['subjects','学科乐园','Subjects'],
   ['math/count','数一数','How many'],
   ['pinyin/spell','看图拼读','Blend sounds'],

@@ -1,3 +1,4 @@
+import { ownerHash } from '../../server/owner.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -172,9 +173,12 @@ test('OpenAI adapter sends the card unchanged and uses only the first page as ed
   assert(calls[1][1].body.get('prompt').includes(args.character))
   assert.equal(calls[1][1].body.get('image[]').size, png.length)
 })
-test('HTTP endpoints enforce signed cookies and do not echo private token or story card', async (t) => {
+test('HTTP endpoints enforce owner login and do not echo private token or story card', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'book-http-'))
+  const salt = 'aa'.repeat(24)
+  const owner = { username: 'fixture', salt, hash: (await ownerHash('testing', salt)).toString('hex') }
   const { server, api } = createApp({
+    owner,
     root,
     env: { ...config(), OPENAI_API_KEY: 'fake-private-token' },
     provider: fixture,
@@ -186,8 +190,20 @@ test('HTTP endpoints enforce signed cookies and do not echo private token or sto
     rmSync(root, { recursive: true, force: true })
   })
   const base = 'http://127.0.0.1:' + server.address().port + '/api/storybook/'
-  const quota = await fetch(base + 'quota')
-  const cookie = quota.headers.get('set-cookie').split(';')[0]
+  const login = (password, username = 'fixture') =>
+    fetch(base + 'login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+  assert.equal((await login('invalid')).status, 401)
+  assert.equal((await login('testing', 'other')).status, 401)
+  assert.equal((await fetch(base + 'quota')).status, 401)
+  const session = await login('testing')
+  assert.equal(session.status, 200)
+  const cookie = session.headers.get('set-cookie').split(';')[0]
+  assert.match(session.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/)
+  assert.equal((await fetch(base + 'quota', { headers: { cookie } })).status, 200)
   const post = (cookie, origin) =>
     fetch(base + 'story', {
       method: 'POST',
@@ -205,6 +221,25 @@ test('HTTP endpoints enforce signed cookies and do not echo private token or sto
   assert.doesNotMatch(await response.text(), /fake-private-token|character/)
   assert.equal((await post(cookie)).status, 200)
   assert.equal((await post(cookie)).status, 429)
+  const logout = await fetch(base + 'logout', {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: '{}',
+  })
+  assert.equal(logout.status, 200)
+  assert.equal((await post(cookie)).status, 401)
+  for (const path of ['story', 'images', 'plan', 'register']) {
+    const r = await fetch(base + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    })
+    assert.equal(r.status, 401)
+  }
+  assert.equal((await fetch(base + 'images?storyId=abc')).status, 401)
+  assert.equal((await fetch(new URL('/storybook-images/' + 'a'.repeat(36) + '/0.png', base))).status, 401)
+  for (let i = 0; i < 6; i++) assert.equal((await login('wrong')).status, 401)
+  assert.equal((await login('testing')).status, 429)
 })
 test('unsupported reference uses exactly one metered prompt-only retry', async (t) => {
   const seen = []
@@ -274,4 +309,55 @@ test('the platform credit_balance_exhausted response stops generation', async ()
     Response.json({ error: { code: 'credit_balance_exhausted' } }, { status: 429 }),
   )
   await assert.rejects(provider.generateStory(input, false), { status: 402 })
+})
+test('production host requires same-origin login and secure, expiring owner sessions', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'kb-owner-'))
+  const salt = '00'.repeat(24)
+  const owner = { username: 'test', salt, hash: (await ownerHash('test-only', salt)).toString('hex') }
+  let clock = Date.now()
+  const { server, api } = createApp({
+    root,
+    env: { ...config(), SITE_ORIGIN: 'https://books.example' },
+    owner,
+    provider: fixture,
+    now: () => clock,
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => {
+    server.close()
+    await api.close()
+    rmSync(root, { recursive: true, force: true })
+  })
+  const { request } = await import('node:http')
+  const send = (endpoint, origin, cookie = '') =>
+    new Promise((resolve, reject) => {
+      const req = request(
+        {
+          port: server.address().port,
+          host: '127.0.0.1',
+          path: '/api/storybook/' + endpoint,
+          method: endpoint === 'login' ? 'POST' : 'GET',
+          headers: {
+            host: 'books.example',
+            cookie,
+            'content-type': 'application/json',
+            ...(origin && { origin }),
+          },
+        },
+        (r) => {
+          r.resume()
+          resolve({ status: r.statusCode, cookie: r.headers['set-cookie']?.[0] })
+        },
+      )
+      req.on('error', reject)
+      req.end(endpoint === 'login' ? JSON.stringify({ username: 'test', password: 'test-only' }) : undefined)
+    })
+  assert.equal((await send('login')).status, 403)
+  assert.equal((await send('login', 'http://books.example')).status, 403)
+  const login = await send('login', 'https://books.example')
+  assert.match(login.cookie, /^__Host-kb_owner=.*Secure$/)
+  const cookie = login.cookie.split(';')[0]
+  assert.equal((await send('quota', null, cookie)).status, 200)
+  clock += 9 * 3600000
+  assert.equal((await send('quota', null, cookie)).status, 401)
 })

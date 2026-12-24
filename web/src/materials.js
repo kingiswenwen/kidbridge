@@ -51,6 +51,7 @@ export const tones = [
 ]
 export const catalogs = {
   math: [
+    ['balance','天平小商店','Balance shop',2],
     ['count', '点点数数', 'Touch and count', 0],
     ['compare', '哪边更多', 'Which has more?', 1],
     ['split', '分水果', 'Share the fruit', 3],
@@ -60,6 +61,7 @@ export const catalogs = {
     ['neighbor', '数字邻居', 'Number neighbors', 13],
   ],
   pinyin: [
+    ['spellPairs', '拼音找朋友', 'Pinyin pairs', 6],
     ['vowels', '六个单韵母', 'Six vowels', 10],
     ['initials', '声母发音', 'Initial sounds', 12],
     ['tone', '四声小山坡', 'Four tones', 4],
@@ -72,10 +74,12 @@ export const catalogs = {
     ['garden', '花园散步', 'In the garden', 11],
     ['pond', '池塘边的朋友', 'By the pond', 14],
     ['listen', '听词找图', 'Listen and find', 4],
+    ['pairs', '图词配对', 'Picture pairs', 4],
     ['sentence', '生活小句子', 'Little sentences', 7],
   ],
 }
 export const slides = [
+  ['sequence', '故事排序', 'Story order', 4],
   ['sun', '太阳系运行', 'Planet orbits', 'orbit'],
   ['gear', '齿轮转动', 'Turning gears', 'gears'],
   ['split', '数的分解', 'Number bonds', 'math/split'],

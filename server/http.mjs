@@ -1,6 +1,6 @@
 import { createServer } from 'node:http'
-import { createHmac, randomBytes, randomUUID } from 'node:crypto'
-import { createReadStream, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { ownerSessions } from './owner.mjs'
+import { createReadStream, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { service } from './service.mjs'
 import { ServiceError } from './provider.mjs'
@@ -26,48 +26,47 @@ async function json(req) {
 
 export function createApp(options) {
   const api = service(options)
-  const secretPath = join(options.root, 'cookie-secret')
-  if (!existsSync(secretPath)) writeFileSync(secretPath, randomBytes(32), { mode: 0o600, flag: 'wx' })
-  const secret = readFileSync(secretPath)
-  const sign = (value) => createHmac('sha256', secret).update(value).digest('hex')
+  const sessions = ownerSessions(options)
+  const device = 'owner'
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Content-Type', 'application/json; charset=utf-8')
     try {
       const url = new URL(req.url, 'http://localhost')
+      const route = req.method + ' ' + url.pathname
+      let token = sessions.guard(req)
+      if (route === 'POST /api/storybook/login') {
+        const body = await json(req)
+        token = await sessions.login(req, res, body)
+      }
+      if (route === 'POST /api/storybook/logout') {
+        await json(req)
+        sessions.logout(token, res)
+        return res.end(JSON.stringify({ authenticated: false }))
+      }
+      if (route === 'GET /api/storybook/session' || route === 'POST /api/storybook/login') {
+        if (!token) return res.end(JSON.stringify({ authenticated: false }))
+        return res.end(
+          JSON.stringify({
+            authenticated: true,
+            username: options.owner.username,
+            ai: options.env.STORYBOOK_ENABLED === 'yes' && !!options.env.OPENAI_API_KEY,
+            quota: api.quota(device),
+          }),
+        )
+      }
+      if (!token) throw new ServiceError(401, '请先登录站长账号')
       const image = url.pathname.match(/^\/storybook-images\/([a-f0-9-]{36})\/([0-9])\.png$/)
       if (req.method === 'GET' && image) {
         const file = join(options.root, 'images', image[1], image[2] + '.png')
         if (!existsSync(file)) throw new ServiceError(404, '图片不存在')
         res.setHeader('Content-Type', 'image/png')
-        res.setHeader('Cache-Control', 'private, max-age=86400')
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
         const stream = createReadStream(file)
         stream.on('error', () => res.destroy())
         stream.pipe(res)
         return
-      }
-      if (
-        req.headers['sec-fetch-site'] === 'cross-site' ||
-        (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
-      )
-        throw new ServiceError(403, '请从本站进入')
-      const route = req.method + ' ' + url.pathname
-      const cookie = req.headers.cookie?.match(/(?:^|;\s*)kb_book=([0-9a-f-]{36})\.([0-9a-f]{64})(?:;|$)/)
-      let device = cookie?.[1]
-      if (!device || sign(device) !== cookie[2]) {
-        if (route !== 'GET /api/storybook/quota') throw new ServiceError(401, '请返回绘本架刷新名额')
-        device = randomUUID()
-        const secure = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host) ? '' : '; Secure'
-        res.setHeader(
-          'Set-Cookie',
-          'kb_book=' +
-            device +
-            '.' +
-            sign(device) +
-            '; HttpOnly; Path=/api/storybook; SameSite=Strict; Max-Age=31536000' +
-            secure,
-        )
       }
       let result
       switch (route) {

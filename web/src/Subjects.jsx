@@ -1,3 +1,5 @@
+import { shuffled } from './gameRules'
+import { Play as PlayTask } from './Play'
 import React, { useEffect, useState } from 'react'
 import {
   ArrowLeft,
@@ -104,7 +106,13 @@ function MathRound({ ctx, mode, older, turn, next }) {
   const { t, en } = ctx
   const [moved, setMoved] = useState([])
   const [state, set] = useState('')
-  const { a, b, answer, row } = roundFor(mode, turn, older)
+  const [{ a, b, answer, row, buttons }] = useState(() => {
+    const round = roundFor(mode, turn + Math.floor(Math.random() * 180), older)
+    return {
+      ...round,
+      buttons: shuffled(mode === 'pattern' ? [0, 1] : choices(round.answer, turn, older ? 10 : 5)),
+    }
+  })
   const icon = (mode === 'split' ? [0, 1, 2, 3] : [0, 3, 7, 15, 9, 10])[turn % (mode === 'split' ? 4 : 6)]
   const names = {
     count: t('数一数，一共有几个？', 'How many are there?'),
@@ -204,14 +212,21 @@ function MathRound({ ctx, mode, older, turn, next }) {
       ) : (
         <div className="tray">{pile(answer, true)}</div>
       )}
+      {mode === 'count' && moved.length !== answer && (
+        <p>{t('先点完每一个，再选数字。', 'Tap every item, then pick a number.')}</p>
+      )}
       {mode !== 'compare' && (
         <div className="options">
-          {(mode === 'pattern' ? [0, 1] : choices(answer, turn, older ? 10 : 5)).map((v) => (
+          {buttons.map((v) => (
             <button
               key={v}
               aria-label={mode === 'pattern' ? t(words[v].zh, words[v].en) : undefined}
               className={state === true && v === answer ? 'selected' : ''}
-              disabled={state === true || (action && moved.length !== b)}
+              disabled={
+                state === true ||
+                (action && moved.length !== b) ||
+                (mode === 'count' && moved.length !== answer)
+              }
               onClick={() => pick(v)}
             >
               {mode === 'pattern' ? <Picture id={v} /> : v}
@@ -346,10 +361,9 @@ function SoundBoard({ ctx, mode }) {
 function Match({ ctx, cn, turn, next }) {
   const { t } = ctx,
     [state, set] = useState('')
-  const w = words[(turn * 7 + 4) % words.length]
-  const group = groups[Math.floor(w.id / 4)][2]
-  const shift = Math.floor(turn / 2) % 4
-  const options = group.slice(shift).concat(group.slice(0, shift))
+  const [options] = useState(() => shuffled(groups[turn % groups.length][2]))
+  const [w] = useState(() => words[groups[turn % groups.length][2][Math.floor(turn / groups.length) % 4]])
+  const [show, reveal] = useState(false)
   const line = cn ? w.zh : w.en
   useEffect(() => {
     speak(line, !cn)
@@ -357,10 +371,19 @@ function Match({ ctx, cn, turn, next }) {
   return (
     <div className="workbench">
       <h2>{t('听一听，找出对应的图。', 'Listen and find the picture.')}</h2>
-      <button className="primary" onClick={() => speak(line, !cn)}>
+      <button
+        className="primary"
+        onClick={() => {
+          if (!speak(line, !cn)) reveal(true)
+        }}
+      >
         <SpeakerHigh />
-        {cn ? w.pinyin : w.en}
+        {t('再听一次', 'Listen again')}
       </button>
+      <button className="link" style={{ marginLeft: 16 }} onClick={() => reveal(!show)}>
+        {show ? t('收起提示', 'Hide clue') : t('文字提示', 'Show clue')}
+      </button>
+      {(show || state === true) && <h2>{cn ? w.pinyin : w.en}</h2>}
       <div className="matches">
         {options.map((id) => (
           <button
@@ -437,6 +460,10 @@ export function Subjects({ ctx, view, id }) {
             else go(view, slug)
           }}
         />
+      ) : id === 'balance' ? (
+        <Balance key={turn + String(older)} ctx={ctx} next={next} older={older} />
+      ) : id === 'pairs' || id === 'sequence' || id === 'spellPairs' ? (
+        <Extra key={turn} ctx={ctx} mode={id} turn={turn} next={next} />
       ) : view === 'activities' ? (
         <Activity ctx={ctx} slug={id} path={current[3]} turn={turn} next={next} />
       ) : view === 'math' ? (
@@ -456,6 +483,56 @@ export function Subjects({ ctx, view, id }) {
   )
 }
 
+function Extra({ ctx, mode, turn, next }) {
+  const { en, t } = ctx
+  const order = mode === 'sequence'
+  const cn = mode === 'spellPairs'
+  const [group] = useState(() =>
+    shuffled(groups[turn % 4][2])
+      .slice(0, 3)
+      .map((i) => words[i]),
+  )
+  const labels =
+    turn % 2
+      ? [t('小车出发', 'Drive'), t('朋友来了', 'Meet a friend'), t('睡觉', 'Sleep')]
+      : [t('埋种子', 'Plant'), t('浇水', 'Water'), t('发芽', 'Sprout')]
+  const task = order
+    ? {
+        kind: 'order',
+        options: labels,
+        pictures:
+          turn % 2
+            ? [1, 5, 8].map((i) => '/static/kb2-art/moon/' + i + '.webp')
+            : [2, 3, 4].map((i) => '/static/kb2-art/' + i + '.webp'),
+        hint: t('想一想，接下来会怎样？', 'Think about what happens next.'),
+        feedback: t('故事排好啦！', 'You put the story in order!'),
+      }
+    : {
+        kind: 'pair',
+        options: group.map((w) => w.zh),
+        pictures: group.map((w) => w.pic),
+        matches: group.map((w) => (cn ? w.pinyin : w.en)),
+        leftEnglish: false,
+        matchEnglish: !cn,
+        hint: t('再看看图片，换个词试试。', 'Look again and try another word.'),
+        feedback: t('都找到朋友啦！', 'Every picture has a partner!'),
+      }
+  return (
+    <PlayTask
+      en={en}
+      task={task}
+      next={next}
+      standalone
+      line={
+        order
+          ? t('把故事按先后顺序排好吧。', 'What happened first, next and last?')
+          : cn
+            ? t('点左边的图，找右边的拼音。', 'Match pictures and Pinyin.')
+            : t('帮图片找到英文伙伴。', 'Match each picture to its word.')
+      }
+    />
+  )
+}
 function MotionLab({ ctx, orbit }) {
   const { t } = ctx
   const [speed, change] = useState(1)
@@ -617,4 +694,68 @@ function Activity({ ctx, path, turn, next }) {
       />
     )
   return <MotionLab ctx={ctx} orbit={path === 'orbit'} />
+}
+
+function Balance({ ctx, older, next }) {
+  const { t, en } = ctx
+  const max = older ? 10 : 5
+  const [target] = useState(() => 2 + Math.floor(Math.random() * (max - 1)))
+  const [id] = useState(() => Math.floor(Math.random() * 4))
+  const [count, change] = useState(0)
+  const [result, set] = useState('')
+  const won = result === true
+  const line = t('让两边的水果一样多。', 'Make both baskets hold the same number of fruits.')
+  function adjust(n) {
+    if (won || count + n < 0 || count + n > max) return
+    set('')
+    change(count + n)
+    speak(String(count + n), en)
+  }
+  function verify() {
+    if (won) return
+    const ok = count === target
+    const msg = ok
+      ? t('两边一样多，天平平衡了！', 'Both sides match!')
+      : count < target
+        ? t('右边还少一些。', 'Add some fruit on the right.')
+        : t('右边多了，拿走一些。', 'Take some away on the right.')
+    set(ok || msg)
+    speak(msg, en)
+  }
+  return (
+    <div className="workbench">
+      <div className="spread">
+        <h2>{line}</h2>
+        <Listen line={line} ctx={ctx} />
+      </div>
+      <div className="trays balance">
+        {[target, count].map((n, i) => (
+          <div
+            key={i}
+            className="tray"
+            style={{ transform: 'translateY(' + (i ? 1 : -1) * Math.sign(count - target) * 14 + 'px)' }}
+          >
+            {Array.from({ length: n }, (_, j) => (
+              <Picture id={id} key={j} />
+            ))}
+            {!n && <span>{t('右边的篮子', 'Your basket')}</span>}
+          </div>
+        ))}
+      </div>
+      <div className="actions">
+        <button className="secondary" disabled={won || !count} onClick={() => adjust(-1)}>
+          {t('拿走一个', 'Take one')}
+        </button>
+        <button className="secondary" disabled={won || count >= max} onClick={() => adjust(1)}>
+          {t('放入一个', 'Add one')}
+        </button>
+        {!won && (
+          <button className="primary" onClick={verify}>
+            {t('检查一下', 'Check')}
+          </button>
+        )}
+      </div>
+      <Answer ctx={ctx} state={result} next={next} />
+    </div>
+  )
 }

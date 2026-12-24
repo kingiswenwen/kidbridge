@@ -1,3 +1,4 @@
+import { validateTask, lessonMeta } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -52,6 +53,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (
       env.STORYBOOK_ENABLED !== 'yes' ||
       env.FREE_ONLY_MONTH !== used.month ||
+      (env.FREE_UNTIL && !(Date.parse(env.FREE_UNTIL) > now())) ||
       !env.OPENAI_API_KEY ||
       !env.TEXT_MODEL ||
       !env.IMAGE_MODEL ||
@@ -135,19 +137,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
               throw invalid()
             const lines = data.lines.map((v) => clean(v, input.en ? 140 : 45))
             if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
-            const tasks = data.tasks.map((item) => {
-              if (!Array.isArray(item?.options) || item.options.length !== 2 || ![0, 1].includes(item.answer))
-                throw invalid()
-              const options = item.options.map((x) => clean(x, 50))
-              if (options[0] === options[1]) throw invalid()
-              return {
-                options,
-                answer: item.answer,
-                hint: clean(item.hint, 130),
-                feedback: clean(item.feedback, 130),
-              }
-            })
-            return { lines, tasks }
+            const tasks = data.tasks.map(validateTask)
+            if (data.tasks[0].kind && tasks[0].kind === tasks[1].kind) throw invalid()
+            return { lines, tasks, ...lessonMeta(data) }
           })
         } catch (error) {
           if (rewrite || error.status !== 400) throw error

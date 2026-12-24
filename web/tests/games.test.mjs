@@ -1,0 +1,42 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { scramble, shuffled, orderedPick, matchPick, solution } from '../src/gameRules.js'
+import { validateTask } from '../../server/activity.mjs'
+test('reordering keeps each object unique and never starts solved', () => {
+  for (const spin of [0, 0.1, 0.32, 0.65, 0.9, 0.999]) {
+    const ids = [0, 1, 2]
+    const row = scramble(ids, () => spin)
+    assert.notDeepEqual(row, ids)
+    assert.deepEqual(row.slice().sort(), ids)
+    assert.deepEqual(shuffled(ids, () => spin).sort(), ids)
+  }
+})
+test('pairing refuses mismatches and repeated taps, order cannot skip steps', () => {
+  let row = []
+  assert.equal(matchPick(row, null, 0), row)
+  assert.equal(matchPick(row, 1, 0), row)
+  row = matchPick(row, 1, 1)
+  assert.equal(matchPick(row, 1, 1), row)
+  assert.equal(orderedPick([], 1).length, 0)
+  assert.deepEqual(orderedPick(orderedPick([], 0), 0), [0])
+  assert.deepEqual(orderedPick([0, 1], 2), [0, 1, 2])
+})
+test('model output is constrained and solutions are not screen positions', () => {
+  const base = { feedback: '答对了', hint: '再试一次', options: ['苹果', '香蕉', '西瓜'] }
+  assert.equal(solution(validateTask({ ...base, kind: 'choice', answer: 2 })), '西瓜')
+  assert.equal(solution(validateTask({ ...base, kind: 'count', amount: 4, object: 'egg' })), '4')
+  assert.equal(solution(validateTask({ ...base, kind: 'order' })), '苹果 → 香蕉 → 西瓜')
+  assert.match(
+    solution(validateTask({ ...base, kind: 'pair', matches: ['apple', 'banana', 'melon'] })),
+    /香蕉 · banana/,
+  )
+  for (const patch of [
+    { kind: 'script' },
+    { kind: 'count', amount: 99, object: 'egg' },
+    { kind: 'count', amount: 3, object: 'https://example.com' },
+    { kind: 'order', options: ['a', 'a', 'b'] },
+    { kind: 'choice', answer: 3 },
+    { kind: 'pair', matches: ['a', 'b'] },
+  ])
+    assert.throws(() => validateTask({ ...base, ...patch }))
+})

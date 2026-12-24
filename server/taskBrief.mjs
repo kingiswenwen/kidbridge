@@ -1,0 +1,35 @@
+export const pictures = [
+  'apple',
+  'banana',
+  'orange',
+  'strawberry',
+  'cat',
+  'panda',
+  'rabbit',
+  'bird',
+  'tree',
+  'leaf',
+  'flower',
+  'sun',
+  'horse',
+  'car',
+  'fish',
+  'duck',
+  'egg',
+  'star',
+  'planet',
+  'rocket',
+  'heart',
+  'paw',
+]
+export const taskBrief = [
+  'Use the same topic throughout. Give a short title and choose one illustration from ' +
+    pictures.join(', ') +
+    '. Return title, illustration, lines and tasks.',
+  'tasks is an array of two games, one for each middle line. Choose DIFFERENT kinds that serve the learning goal. Every game has kind, hint and feedback (short explanation). Do not reveal solutions or positions in prompts or hints. Use these formats:',
+  'choice: options contains 2 or 3 short possible answers, answer is a zero-based index. Exactly one correct.',
+  'order: options contains 3 steps in their true chronological order. Ask the learner to arrange them. The player shuffles them.',
+  'pair: options lists 3 labels, matches lists 3 short unique partners in the corresponding order. Ask the learner to match pairs. Choose only unambiguous associations.',
+  'count: object is an illustration ID from the list. amount is the integer number of identical objects to display from 2 to 5. Ask to count that object, without saying the number. Use only for numerical goals.',
+  'Keep labels under 24 characters, hint and feedback under 80. Do not include markup or URLs.',
+].join('\n')

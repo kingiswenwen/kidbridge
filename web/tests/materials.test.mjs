@@ -8,8 +8,9 @@ test('illustrations, two bilingual books and activity links resolve', () => {
   assert.equal(words.length, 16)
   assert.equal(initials.length, 23)
   assert.equal(vowels.length, 6)
-  assert.equal(slides.length, 10)
+  assert.equal(slides.length, 11)
   for (const board of slides) {
+    if (typeof board[3] !== 'string') continue
     const [topic, activity] = board[3].split('/')
     if (activity) assert(catalogs[topic].find((row) => row[0] === activity))
   }

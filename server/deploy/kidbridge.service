@@ -1,0 +1,33 @@
+[Unit]
+Description=KidBridge private family service
+After=network.target
+
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/kidbridge/app
+ExecStart=/opt/kidbridge/node /opt/kidbridge/app/index.mjs
+LoadCredential=owner:/etc/kidbridge/owner.json
+Environment=OWNER_FILE=%d/owner
+Environment=STORYBOOK_DATA=/var/lib/kidbridge
+Environment=PORT=18787
+EnvironmentFile=/etc/kidbridge/service.env
+StateDirectory=kidbridge
+StateDirectoryMode=0700
+RuntimeDirectory=kidbridge
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+Restart=on-failure
+RestartSec=5
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

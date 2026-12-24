@@ -29,7 +29,7 @@ export const featured = [
 export const title = (item, en) => (en && item.english ? item.english : item.title)
 export const aiEnabled = import.meta.env?.VITE_KB_AI === 'on'
 export async function request(path, body) {
-  if (!aiEnabled) throw new Error('offline')
+  if (!aiEnabled && !['session', 'login', 'logout'].includes(path)) throw new Error('offline')
   const res = await fetch('/api/storybook/' + path, {
     cache: 'no-store',
     signal: AbortSignal.timeout(110000),
@@ -41,6 +41,9 @@ export async function request(path, body) {
   })
   if (!res.headers.get('content-type')?.includes('application/json')) throw new Error('offline')
   const data = await res.json()
-  if (!res.ok) throw new Error(data.message || 'offline')
+  if (!res.ok) {
+    if (res.status === 401) window.dispatchEvent(new Event('kb-expired'))
+    throw Object.assign(new Error(data.message || 'offline'), { status: res.status })
+  }
   return data
 }

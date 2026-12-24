@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { ownerHash } from '../../server/owner.mjs'
 import { createApp } from '../../server/http.mjs'
 
 export const input = {
@@ -14,6 +15,23 @@ export const input = {
 }
 export const png = readFileSync(new URL('../../src/static/icons/book.png', import.meta.url))
 export const fixture = {
+  async generatePlan() {
+    return {
+      title: '小兔的花园',
+      illustration: 'rabbit',
+      lines: ['小兔走进花园。', '种子怎么变成小苗？', '帮团团配对。', '给家人讲一讲吧。'],
+      tasks: [
+        { kind: 'order', options: ['放种子', '浇水', '发芽'], hint: '从种子开始', feedback: '小芽长出来了' },
+        {
+          kind: 'pair',
+          options: ['树', '猫', '兔子'],
+          matches: ['tree', 'cat', 'rabbit'],
+          hint: '听听看',
+          feedback: '都找到了',
+        },
+      ],
+    }
+  },
   async generateStory({ name, pages }) {
     const lines = [
       ['捡到一颗种子。', 'found a seed.'],
@@ -55,6 +73,11 @@ if (process.argv.includes('--serve')) {
   const { server } = createApp({
     root,
     env: config(),
+    owner: {
+      username: 'preview',
+      salt: '11'.repeat(24),
+      hash: (await ownerHash('preview-only', '11'.repeat(24))).toString('hex'),
+    },
     provider: {
       ...fixture,
       async generateImage() {
@@ -63,7 +86,9 @@ if (process.argv.includes('--serve')) {
       },
     },
   })
-  server.listen(8787, '127.0.0.1', () => console.log('本地模拟绘本服务，无真实生成'))
+  server.listen(+process.env.FIXTURE_PORT || 8787, '127.0.0.1', () =>
+    console.log('本地模拟绘本服务，无真实生成'),
+  )
   process.on('exit', () => rmSync(root, { recursive: true, force: true }))
   process.on('SIGTERM', () => process.exit())
 }

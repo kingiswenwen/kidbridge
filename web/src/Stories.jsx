@@ -1,4 +1,3 @@
-import { ParentCheck } from './ParentCheck'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -398,47 +397,42 @@ export function Stories({ ctx, id }) {
   const [quota, setQuota] = useState(null),
     [books, update] = useState(readShelf)
   const [error, set] = useState('')
-  const current = [...featured, ...books].find((b) => b.id === id)
+  const live = !!ctx.owner.session?.ai && aiEnabled
+  const visibleBooks = ctx.owner.session ? books : []
+  const current = [...featured, ...visibleBooks].find((b) => b.id === id)
   useEffect(() => {
-    if (aiEnabled && !featured.some((b) => b.id === id))
+    if (live && !featured.some((b) => b.id === id))
       request('quota')
         .then(setQuota)
         .catch(() => setQuota(null))
-  }, [id])
+  }, [id, live])
   if (current?.pages.every((p) => p.imageUrl)) return <Reader book={current} ctx={ctx} />
-  if (aiEnabled && (id === 'new' || current))
-    return (
-      <ParentCheck ctx={ctx}>
-        <Studio ctx={ctx} quota={quota} saved={current} />
-      </ParentCheck>
-    )
+  if (live && (id === 'new' || current)) return <Studio ctx={ctx} quota={quota} saved={current} />
   return (
     <main className="sheet stories">
       <div className="spread">
         <h1>{t('绘本馆', 'Story library')}</h1>
-        <button
-          className="secondary"
-          disabled={!quota || !!quota.reason}
-          onClick={() => go('stories', 'new')}
-        >
-          <PaintBrush />
-          {t('AI 创作绘本', 'Create with AI')}
-        </button>
+        {live && (
+          <button
+            className="secondary"
+            disabled={!quota || !!quota.reason}
+            onClick={() => go('stories', 'new')}
+          >
+            <PaintBrush />
+            {t('AI 创作绘本', 'Create with AI')}
+          </button>
+        )}
       </div>
       <p className="subtitle">
         {t('选一本，听听团团和米米的故事。', 'Choose a book to read or listen to in two languages.')}
       </p>
       <div className="storyShelf">
-        {[...featured, ...books].map((b) => {
+        {[...featured, ...visibleBooks].map((b) => {
           const published = featured.includes(b),
             ready = b.pages.every((p) => p.imageUrl)
           return (
             <article key={b.id}>
-              <button
-                className="bookEntry"
-                disabled={!ready && !aiEnabled}
-                onClick={() => go('stories', b.id)}
-              >
+              <button className="bookEntry" disabled={!ready && !live} onClick={() => go('stories', b.id)}>
                 {b.cover || b.pages[0]?.imageUrl ? (
                   <img src={b.cover || b.pages[0].imageUrl} alt="" />
                 ) : (
@@ -472,15 +466,17 @@ export function Stories({ ctx, id }) {
           )
         })}
       </div>
-      <p className="note">
-        {!quota
-          ? t('当前仅开放阅读，AI 创作暂未开放。', 'Reading is available. AI creation is currently off.')
-          : quota.reason
-            ? en
-              ? 'Generation is currently unavailable.'
-              : quota.reason
-            : t('今天还可创作 ' + quota.daily + ' 本。', quota.daily + ' books left today.')}
-      </p>
+      {ctx.owner.session && (
+        <p className="note">
+          {!quota
+            ? t('当前仅开放阅读，AI 创作暂未开放。', 'Reading is available. AI creation is currently off.')
+            : quota.reason
+              ? en
+                ? 'Generation is currently unavailable.'
+                : quota.reason
+              : t('今天还可创作 ' + quota.daily + ' 本。', quota.daily + ' books left today.')}
+        </p>
+      )}
       <p role="alert">{error}</p>
     </main>
   )

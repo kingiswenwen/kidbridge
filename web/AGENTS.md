@@ -17,3 +17,8 @@ Current product scope, superseding previous prototype choices
 - Keep the selected parent-first layout. Math, Pinyin and English are independent activities with new content. Keep interactive lessons and picture books.
 - Remove mistake review, learning statistics, archive navigation and answer history. Do not erase old site storage.
 - Chinese and international sites have separate Tencent hosts. Build independent deliverables. Do not route the international site through the domestic site.
+
+Owner pilot, 2026-12-24
+- Keep one site-native owner login, no registration and no subscriptions or payments.
+- Only authenticated owner sessions may use the live model, including direct HTTP requests and generated images. Never fall back from failed AI requests to local lessons.
+- Keep public lessons, games and picture books accessible without signing in. Do not bring back score history.

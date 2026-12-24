@@ -1,0 +1,203 @@
+.game {
+  padding: 10px 0 30px;
+}
+.game button {
+  min-height: 64px;
+}
+.game .speakSmall {
+  min-width: 64px;
+  font-size: 26px;
+  color: var(--green);
+}
+.stepsRow,
+.cardRow,
+.pieces,
+.pairGame {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+.stepsRow span {
+  padding: 16px 6px;
+  flex: 1;
+  min-width: 0;
+  background: #efe7d6;
+  border-radius: 15px;
+  color: var(--green);
+  font-weight: 700;
+}
+.cardRow > div,
+.pairGame > div {
+  flex: 1;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.game .tile,
+.pieces button {
+  border-radius: 22px;
+  border: 2px solid #e1d9c8;
+  background: #fffdf8;
+  font-size: clamp(18px, 2vw, 25px);
+  font-weight: 600;
+  padding: 14px;
+  line-height: 1.4;
+  min-height: 94px;
+}
+.game .tile:hover,
+.game .tile[aria-pressed='true'] {
+  background: #edf4d8;
+  border-color: #679050;
+}
+.game .tile[disabled] {
+  background: #e9f2e4;
+  color: #33532e;
+  opacity: 0.78;
+}
+.cardRow .tile {
+  flex-direction: column;
+}
+.tile img {
+  width: min(100%, 156px);
+  border-radius: 14px;
+}
+.pairGame > div {
+  grid-template-rows: repeat(3, 1fr);
+}
+.pairGame .tile img {
+  max-width: 88px;
+  max-height: 80px;
+  mix-blend-mode: multiply;
+}
+.pairGame .tile {
+  min-height: 112px;
+}
+.pieces {
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+}
+.pieces button {
+  position: relative;
+  width: 110px;
+}
+.pieces button > svg:last-child:not(.lessonSymbol) {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.lessonSymbol {
+  width: 100%;
+  height: 100%;
+  color: #b26826;
+}
+.media > .lessonSymbol,
+.media > .lessonPic {
+  width: 100%;
+  max-height: 42vh;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.scene .lessonSymbol,
+.lessonItem .lessonSymbol {
+  height: 90px;
+}
+.taskSummary {
+  display: block;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .stepsRow,
+  .cardRow,
+  .pieces,
+  .pairGame {
+    gap: 8px;
+  }
+  .game .tile {
+    font-size: 17px;
+    padding: 8px;
+    min-height: 82px;
+  }
+  .pairGame .tile {
+    min-height: 104px;
+  }
+  .pieces button {
+    width: 78px;
+    min-height: 75px;
+    padding: 6px;
+  }
+  .cardRow {
+    flex-direction: column;
+  }
+  .cardRow > div {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: 4px;
+  }
+  .cardRow .tile {
+    flex: 1;
+    flex-direction: row;
+  }
+  .cardRow .tile img {
+    width: 75px;
+  }
+  .stepsRow span {
+    font-size: 15px;
+    min-height: 60px;
+    padding: 10px 3px;
+  }
+  .game .answers button {
+    min-width: 64px;
+    width: 78px;
+  }
+}
+.media .lessonSymbol,
+.media .lessonPic {
+  display: block;
+  margin: auto;
+  max-width: 300px;
+}
+.scene img.lessonPic,
+.lessonItem img.lessonPic {
+  mix-blend-mode: multiply;
+}
+.storySteps {
+  margin: 24px auto;
+  max-width: 670px;
+}
+.storyStep {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px;
+  text-align: left;
+  font-weight: 600;
+  font-size: clamp(18px, 2vw, 24px);
+}
+.storyStep b {
+  color: var(--green);
+}
+.storyStep img {
+  width: clamp(60px, 15vw, 100px);
+  border-radius: 14px;
+}
+.storyStep .speakSmall {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.study .trays.balance {
+  margin: 46px auto;
+}
+.balance .tray {
+  transition: transform 0.2s;
+}
+.balance .pic {
+  width: clamp(34px, 5vw, 66px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .balance .tray {
+    transition: none;
+  }
+}
