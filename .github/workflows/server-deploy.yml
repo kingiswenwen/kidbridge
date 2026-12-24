@@ -89,16 +89,21 @@ jobs:
             artifacts/navigation-browser/
           retention-days: 14
           overwrite: true
-      - name: Package release
-        env:
-          COMMIT: ${{ github.sha }}
+      - name: Build and test both KidBridge web regions
         run: |
-          python3 - <<'PY'
-          import json, os, pathlib
-          path = pathlib.Path('dist/build/h5/kidbridge-release.json')
-          path.write_text(json.dumps({'commit': os.environ['COMMIT']}))
-          PY
-          tar -czf site.tar.gz -C dist/build/h5 .
+          npm --prefix web ci --registry=https://registry.npmjs.org --no-audit --fund=false
+          npm --prefix web run build
+          npm run test:web
+          npm run test:storybook
+          npm run build:regions
+          cp web/dist/kidbridge-domestic.tar.gz site.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kidbridge-international-${{ github.sha }}
+          path: web/dist/kidbridge-international.tar.gz
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: kidbridge-h5-${{ github.sha }}

@@ -4,9 +4,9 @@ final result: passed
 
 ## 对照目标
 
-- [所选家长首页第 3 版](../../docs/kidbridge-next/evidence/selected.webp) 与 [最终页面](../../docs/kidbridge-next/evidence/final.webp)。中文首页，主题小兔子种树，第一目标，3–4 岁，中文。原图与 ego lite 实现均为 1487 × 1058，浏览器 CSS 视口同尺寸，设备像素比 1。比较时两张等大图横向拼接后等比缩小，存档为 WebP。
-- [初版对照](../../docs/kidbridge-next/evidence/first.webp) · [修订后全图对照](../../docs/kidbridge-next/evidence/compare.webp) · [主题和目标局部对照](../../docs/kidbridge-next/evidence/focus.webp)。均为左侧设计，右侧实现。
-- [中文手机](../../docs/kidbridge-next/evidence/zh390.webp) · [英文手机](../../docs/kidbridge-next/evidence/en390.webp) · [英文试播](../../docs/kidbridge-next/evidence/preview.webp)。粉色浮动工具为浏览器扩展，不属于产品。
+- [所选家长首页第 3 版](../docs/kidbridge-next/evidence/selected.webp) 与 [最终页面](../docs/kidbridge-next/evidence/final.webp)。中文首页，主题小兔子种树，第一目标，3–4 岁，中文。原图与 ego lite 实现均为 1487 × 1058，浏览器 CSS 视口同尺寸，设备像素比 1。比较时两张等大图横向拼接后等比缩小，存档为 WebP。
+- [初版对照](../docs/kidbridge-next/evidence/first.webp) · [修订后全图对照](../docs/kidbridge-next/evidence/compare.webp) · [主题和目标局部对照](../docs/kidbridge-next/evidence/focus.webp)。均为左侧设计，右侧实现。
+- [中文手机](../docs/kidbridge-next/evidence/zh390.webp) · [英文手机](../docs/kidbridge-next/evidence/en390.webp) · [英文试播](../docs/kidbridge-next/evidence/preview.webp)。粉色浮动工具为浏览器扩展，不属于产品。
 
 ## 发现与修订
 

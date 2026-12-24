@@ -24,6 +24,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       month TEXT PRIMARY KEY, text INTEGER DEFAULT 0, image INTEGER DEFAULT 0,
       completedImages INTEGER DEFAULT 0, blocked INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS plans (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
     CREATE TABLE IF NOT EXISTS calls (time INTEGER, type TEXT, pages INTEGER, success INTEGER DEFAULT 0);
     DELETE FROM books WHERE character IS NULL;
   `)
@@ -34,6 +35,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   const active = new Map()
   let writing = 0
   function cleanup() {
+    run('DELETE FROM plans WHERE day < ?', day())
     run('DELETE FROM calls WHERE time <= ?', now() - 29 * dayMs)
     run('DELETE FROM books WHERE day < ?', new Date(now() - 90 * dayMs).toISOString().slice(0, 10))
   }
@@ -77,7 +79,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const reason =
       gate('text') ||
       (!monthly || imageRemaining < 6 ? exhausted : !daily ? '今天的绘本名额已用完，明天再来吧' : '')
-    return { daily, monthly, reason, imageReason: gate(), imageRemaining }
+    const plansToday = get('SELECT count FROM plans WHERE device=? AND day=?', device, day())?.count || 0
+    const planReason =
+      gate('text') || (plansToday >= limit(env.DAILY_PLAN_LIMIT ?? 2) ? '今天的备课名额已用完' : '')
+    return { daily, monthly, reason, planReason, imageReason: gate(), imageRemaining }
   }
   function check(reason) {
     if (reason) throw new ServiceError(reason === unavailable ? 503 : 429, reason)
@@ -86,18 +91,12 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     check(gate(type))
     const period = month()
     run('UPDATE totals SET ' + type + '=' + type + '+1 WHERE month=?', period)
-    const id = run(
-      'INSERT INTO calls(time,type,pages) VALUES(?,?,?)',
-      now(),
-      type,
-      pages,
-    ).lastInsertRowid
+    const id = run('INSERT INTO calls(time,type,pages) VALUES(?,?,?)', now(), type, pages).lastInsertRowid
     if (gate(type)) alert('绘本月度调用触顶', period, type)
     try {
       const result = await send()
       run('UPDATE calls SET success=1 WHERE rowid=?', id)
-      if (type === 'image')
-        run('UPDATE totals SET completedImages=completedImages+1 WHERE month=?', period)
+      if (type === 'image') run('UPDATE totals SET completedImages=completedImages+1 WHERE month=?', period)
       return result
     } catch (error) {
       if (error.status === 402) {
@@ -106,6 +105,59 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       }
       if (error instanceof ServiceError) throw error
       throw new ServiceError(503, '生成超时或网络异常，请稍后继续')
+    }
+  }
+  async function plan(device, body) {
+    check(quota(device).planReason)
+    const invalid = () => new ServiceError(400, '请检查课程主题、年龄和语言')
+    if (typeof body.en !== 'boolean' || !['3-4', '5-6'].includes(body.ageGroup)) throw invalid()
+    const input = {
+      topic: clean(body.topic, 110),
+      goal: clean(body.goal, 110),
+      ageGroup: body.ageGroup,
+      en: body.en,
+    }
+    if (writing >= 4) throw new ServiceError(429, '请稍后再试')
+    const today = day()
+    run('INSERT INTO plans VALUES(?,?,1) ON CONFLICT(device,day) DO UPDATE SET count=count+1', device, today)
+    writing++
+    try {
+      for (const rewrite of [false, true]) {
+        try {
+          return await call('text', 4, async () => {
+            const data = await provider.generatePlan(input, rewrite)
+            if (
+              !Array.isArray(data?.lines) ||
+              data.lines.length !== 4 ||
+              !Array.isArray(data.tasks) ||
+              data.tasks.length !== 2
+            )
+              throw invalid()
+            const lines = data.lines.map((v) => clean(v, input.en ? 140 : 45))
+            if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
+            const tasks = data.tasks.map((item) => {
+              if (!Array.isArray(item?.options) || item.options.length !== 2 || ![0, 1].includes(item.answer))
+                throw invalid()
+              const options = item.options.map((x) => clean(x, 50))
+              if (options[0] === options[1]) throw invalid()
+              return {
+                options,
+                answer: item.answer,
+                hint: clean(item.hint, 130),
+                feedback: clean(item.feedback, 130),
+              }
+            })
+            return { lines, tasks }
+          })
+        } catch (error) {
+          if (rewrite || error.status !== 400) throw error
+        }
+      }
+    } catch (error) {
+      run('UPDATE plans SET count=count-1 WHERE device=? AND day=?', device, today)
+      throw error
+    } finally {
+      writing--
     }
   }
   async function story(device, body) {
@@ -133,12 +185,13 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             const raw = await provider.generateStory(input, rewrite)
             return {
               title: clean(raw?.title, 24),
+              english: raw?.english ? clean(raw.english, 80) : undefined,
               character: clean(raw?.character, 160),
               scenes: validateScenes(raw?.scenes, input),
             }
           })
           run('UPDATE books SET character=? WHERE id=?', result.character, id)
-          return { storyId: id, title: result.title, scenes: result.scenes }
+          return { storyId: id, title: result.title, english: result.english, scenes: result.scenes }
         } catch (error) {
           if (error.status !== 400) throw error
           if (rewrite) throw new ServiceError(422, '故事未通过适龄检查，请换个想法再试')
@@ -210,8 +263,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       throw new ServiceError(400, '画风或页码无效')
     const safe = validateScenes(scenes, book)
     const hash = digest(JSON.stringify(safe))
-    if (book.sceneHash && book.sceneHash !== hash)
-      throw new ServiceError(409, '开始绘制后不能更换故事内容')
+    if (book.sceneHash && book.sceneHash !== hash) throw new ServiceError(409, '开始绘制后不能更换故事内容')
     const status = progress(device, storyId)
     if (status.running) return status
     const missing = status.urls
@@ -232,6 +284,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   }
   return {
     story,
+    plan,
     start,
     progress,
     quota,

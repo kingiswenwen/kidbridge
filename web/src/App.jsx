@@ -1,3 +1,6 @@
+import { request, aiEnabled } from './catalog'
+import { Subjects } from './Subjects'
+import { Stories } from './Stories'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   Globe,
@@ -40,12 +43,11 @@ import {
   speak,
 } from './lessons'
 
-const isEnglish =
-  new URLSearchParams(location.search).get('lang') === 'en' || location.hostname === 'kidbridge.wynsunny.top'
+const defaultLang =
+  import.meta.env.MODE === 'international' || location.hostname === 'kidbridge.wynsunny.top' ? 'en' : 'zh'
+const isEnglish = (new URLSearchParams(location.search).get('lang') || defaultLang) === 'en'
 const seed = { index: 0, topic: '', custom: '', mode: 0, older: false, en: isEnglish }
-const lessonKey = 'kb-design-courses-1'
-const logKey = 'kb-design-journal-1'
-
+const lessonKey = 'kidbridge-family-courses-v1'
 function Selector({ value, onChange, labels, label }) {
   return (
     <label className="select">
@@ -100,8 +102,38 @@ function Plan({ ctx, form, setForm }) {
     } else change({ custom: draft.trim() })
     setModal('')
   }
-  function generate() {
+  const [waiting, wait] = useState(false)
+  const [problem, warn] = useState('')
+  async function generate(useModel = false) {
+    if (waiting) return
     const b = createLesson(form)
+    if (useModel) {
+      wait(true)
+      warn('')
+      try {
+        const quota = await request('quota')
+        if (quota.planReason) throw new Error(quota.planReason)
+        const data = await request('plan', {
+          topic: topicOf(b),
+          goal: goalOf(b),
+          ageGroup: b.older ? '5-6' : '3-4',
+          en: b.en,
+        })
+        b.lines = data.lines
+        b.tasks = data.tasks
+      } catch (e) {
+        warn(
+          en
+            ? 'AI planning is unavailable. You can use the offline plan.'
+            : e.message === 'offline'
+              ? '服务暂不可用，可使用本地课程。'
+              : e.message,
+        )
+        return
+      } finally {
+        wait(false)
+      }
+    }
     storeLesson(b)
     go('outline', b.id)
   }
@@ -112,7 +144,7 @@ function Plan({ ctx, form, setForm }) {
           <img
             className="hero"
             alt={say(en, topic.title)}
-            src={'/art/cover-' + (en ? 'en' : 'zh') + '.webp'}
+            src={'/static/kb2-art/cover-' + (en ? 'en' : 'zh') + '.webp'}
           />
         ) : (
           <figure>
@@ -201,10 +233,32 @@ function Plan({ ctx, form, setForm }) {
             onChange={(en) => change({ en })}
           />
         </div>
-        <button className="primary generate" disabled={!!form.topic && !form.custom} onClick={generate}>
+        <button
+          className="primary generate"
+          disabled={waiting || (!!form.topic && !form.custom)}
+          onClick={() => generate()}
+        >
           <Sparkle weight="fill" />
           {t('生成课程大纲', 'Create lesson outline')}
         </button>
+        {aiEnabled && (
+          <div className="aiPlan">
+            <button
+              className="secondary"
+              disabled={waiting || (!!form.topic && !form.custom)}
+              onClick={() => generate(true)}
+            >
+              {waiting ? t('备课中…', 'Working…') : t('使用 GPT 定制', 'Customize with GPT')}
+            </button>
+            <p className="note">
+              {t(
+                '仅限家长，主题和目标会发送给 OpenAI，请勿输入个人信息。',
+                'Parents only. Topics and goals are sent to OpenAI. Omit personal details.',
+              )}
+            </p>
+            <p role="alert">{problem}</p>
+          </div>
+        )}
       </section>
       {modal && (
         <Pop
@@ -317,15 +371,20 @@ function Outline({ ctx, b }) {
         {goalOf(b)}
       </p>
       <p className="note">
-        {b.topic || b.custom
+        {b.tasks
           ? t(
-              '自定义讨论课 · 本地模板与示例插画，可直接修改引导语。',
-              'Discussion lesson · Local template with sample art. Edit the prompts below.',
+              'AI 生成 · 请核对问题、选项和答案，再交给孩子。',
+              'AI-generated. Check the prompts, choices and answers before use.',
             )
-          : t(
-              '本地样课 · 由已有绘本和互动模板组合，可逐幕改写。',
-              'Local demo · This plan uses an existing book and activities. Edit each scene below.',
-            )}
+          : b.topic || b.custom
+            ? t(
+                '亲子讨论课 · 使用本地模板和示例图，可修改引导语。',
+                'Discussion lesson · Local template with sample art. Edit the prompts below.',
+              )
+            : t(
+                '使用本地绘本和互动活动，点击铅笔可改写每一幕。',
+                'This lesson uses a story and activities on this device. Edit each scene below.',
+              )}
       </p>
       <div className="lines">
         {lines.map((line, i) => (
@@ -333,8 +392,8 @@ function Outline({ ctx, b }) {
             <img
               alt=""
               src={
-                i === 2 && b.mode === 0 && !b.index && !b.custom && !b.topic
-                  ? '/art/beans.webp'
+                i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
+                  ? '/static/kb2-art/beans.webp'
                   : image(b.art[i])
               }
             />
@@ -359,7 +418,15 @@ function Outline({ ctx, b }) {
                   </div>
                 </div>
               ) : (
-                <p>{line}</p>
+                <>
+                  <p>{line}</p>
+                  {b.tasks?.[i - 1] && (
+                    <small>
+                      {b.tasks[i - 1].options.join(' / ')} · {t('答案', 'Answer')}{' '}
+                      {b.tasks[i - 1].options[b.tasks[i - 1].answer]}
+                    </small>
+                  )}
+                </>
               )}
             </div>
             {edit < 0 && (
@@ -399,8 +466,8 @@ function Preview({ ctx, b }) {
       />
       <p className="subtitle">
         {t(
-          '确认内容适合孩子后再交给孩子。试播不计入学习档案。',
-          'Check the lesson before handing it over. Trial runs stay out of the journal.',
+          '确认内容适合孩子后再交给孩子。可以先试一试。',
+          'Check the lesson before handing it over. Try the activities first.',
         )}
       </p>
       <div className="segments">
@@ -413,7 +480,9 @@ function Preview({ ctx, b }) {
       <section className="preview media">
         <img
           src={
-            i === 2 && b.mode === 0 && !b.index && !b.custom && !b.topic ? '/art/beans.webp' : image(b.art[i])
+            i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
+              ? '/static/kb2-art/beans.webp'
+              : image(b.art[i])
           }
           alt={titleOf(b)}
         />
@@ -444,11 +513,9 @@ function Preview({ ctx, b }) {
 
 function Challenge({ b, step, onResult }) {
   const t = (zh, en) => choose(b, zh, en)
-  const [miss, setMiss] = useState(0)
   const [hint, setHint] = useState(false)
   const [won, setWon] = useState(false)
   const [found, setFound] = useState([])
-  const [first, setFirst] = useState('')
   const counting = b.mode === 1
   const sequence = b.mode === 2
   const seed = !b.index && !b.mode
@@ -487,11 +554,9 @@ function Challenge({ b, step, onResult }) {
     setHint(true)
     speak(clue, b.en)
   }
-  function pick(ok, label) {
+  function pick(ok) {
     if (won) return
-    if (!first) setFirst(label)
     if (!ok) {
-      setMiss((m) => m + 1)
       help()
       return
     }
@@ -504,12 +569,8 @@ function Challenge({ b, step, onResult }) {
     if (found.length + 1 === count) pick(true, '')
     else speak(String(found.length + 1), b.en)
   }
-  function finish(skip) {
-    onResult({
-      status: skip ? 'skip' : step === 1 && counting ? 'guided' : hint ? 'help' : 'solo',
-      miss,
-      first,
-    })
+  function finish() {
+    onResult()
   }
   const mark = (idx) => (hint && idx === correct ? 'target' : '')
   return (
@@ -558,7 +619,7 @@ function Challenge({ b, step, onResult }) {
       ) : seed && step === 2 ? (
         <div className="experiment">
           <img
-            src="/art/beans.webp"
+            src="/static/kb2-art/beans.webp"
             alt={t('两颗豆子分别放在干、湿纸巾上', 'Two beans on dry and damp paper towels')}
           />
           {[t('左边', 'Left'), t('右边', 'Right')].map((label, i) => (
@@ -619,7 +680,7 @@ function Challenge({ b, step, onResult }) {
         {won ? feedback : hint ? clue : ''}
       </p>
       {won ? (
-        <button className="primary" onClick={() => finish(false)}>
+        <button className="primary" onClick={() => finish()}>
           {t('继续', 'Continue')}
           <ArrowRight />
         </button>
@@ -629,7 +690,7 @@ function Challenge({ b, step, onResult }) {
             <Lightbulb />
             {t('提示', 'Hint')}
           </button>
-          <button className="link" onClick={() => finish(true)}>
+          <button className="link" onClick={() => finish()}>
             {t('先跳过', 'Skip for now')}
           </button>
         </div>
@@ -637,18 +698,53 @@ function Challenge({ b, step, onResult }) {
     </section>
   )
 }
+function GeneratedTask({ b, step, next }) {
+  const [selected, select] = useState(-1)
+  const task = b.tasks[step - 1]
+  const t = (zh, en) => choose(b, zh, en)
+  const ok = task.answer === selected
+  return (
+    <section className="challenge">
+      <div className="question">
+        <h2>{b.lines[step]}</h2>
+        <Voice line={b.lines[step]} t={t} en={b.en} auto />
+      </div>
+      <div className="actions">
+        {task.options.map((option, i) => (
+          <div key={option}>
+            <Voice line={option} t={t} en={b.en} />
+            <button
+              className="secondary"
+              disabled={ok}
+              onClick={() => {
+                select(i)
+                speak(i === task.answer ? task.feedback : task.hint, b.en)
+              }}
+            >
+              {option}
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="feedback" aria-live="polite">
+        {selected < 0 ? '' : ok ? task.feedback : task.hint}
+      </p>
+      <button className="primary" onClick={next}>
+        {ok ? t('继续', 'Next') : t('先跳过', 'Skip')}
+      </button>
+    </section>
+  )
+}
 function Lesson({ ctx, b, trial }) {
   const { go } = ctx
   const t = (zh, en) => choose(b, zh, en)
   const [step, setStep] = useState(0)
-  const [records, setRecords] = useState([])
   const [exit, setExit] = useState(false)
-  const guided = !!(b.topic || b.custom)
+  const guided = !b.tasks && !!(b.topic || b.custom)
   const line = b.lines[step]
-  const part = b.mode === 2 && !guided
-  function advance(answer) {
+  const part = !b.tasks && b.mode === 2 && !guided
+  function advance() {
     window.speechSynthesis?.cancel()
-    if (answer) setRecords([...records, answer])
     setStep(step + 1)
     window.scrollTo(0, 0)
   }
@@ -657,9 +753,7 @@ function Lesson({ ctx, b, trial }) {
       go('preview', b.id)
       return
     }
-    const entry = { id: crypto.randomUUID(), idBook: b.id, time: Date.now(), records }
-    ctx.log(entry)
-    go('recap', entry.id)
+    go('library')
   }
   return (
     <main className="child">
@@ -680,7 +774,9 @@ function Lesson({ ctx, b, trial }) {
           </button>
         </section>
       ) : step === 1 || step === 2 ? (
-        !guided ? (
+        b.tasks ? (
+          <GeneratedTask key={step} b={b} step={step} next={advance} />
+        ) : !guided ? (
           <Challenge key={step} b={b} step={step} onResult={advance} />
         ) : null
       ) : null}
@@ -698,18 +794,13 @@ function Lesson({ ctx, b, trial }) {
           <div>
             <span className="tag">{say(b.en, sceneNames[step])}</span>
             <h2>{line}</h2>
-            {step === 3 && b.older && !guided && b.mode === 0 && b.index === 0 && (
+            {step === 3 && !b.tasks && b.older && !guided && b.mode === 0 && b.index === 0 && (
               <p>{t('你可以说“因为……所以……”', 'Try saying “because …”')}</p>
             )}
             {guided && step === 1 && <p>{goalOf(b)}</p>}
             <div className="actions">
               <Voice line={line} en={b.en} t={t} auto />
-              <button
-                className="primary"
-                onClick={() =>
-                  advance(guided && [1, 2].includes(step) ? { status: 'family', miss: 0 } : null)
-                }
-              >
+              <button className="primary" onClick={() => advance()}>
                 {step === 3 ? t('讲完啦', 'All done') : t('下一步', 'Next')}
                 <ArrowRight />
               </button>
@@ -719,7 +810,6 @@ function Lesson({ ctx, b, trial }) {
       )}
       {exit && (
         <Pop title={t('现在离开课堂？', 'Leave this lesson?')} close={() => setExit(false)}>
-          <p>{t('这次尝试不会记入档案。', 'This attempt will not be recorded.')}</p>
           <div className="actions">
             <button className="secondary" onClick={() => go(trial ? 'preview' : 'library', b.id)}>
               {t('离开', 'Leave')}
@@ -770,7 +860,7 @@ function Library({ ctx }) {
                 {b.ready ? t('开始上课', 'Start lesson') : t('继续备课', 'Edit plan')}
                 <ArrowRight />
               </button>
-              {b.ready && !b.topic && !b.custom && (
+              {b.ready && !b.topic && !b.custom && !b.tasks && (
                 <button className="secondary" onClick={() => go('read', b.id)}>
                   <BookOpen />
                   {t('只听故事', 'Story only')}
@@ -787,10 +877,7 @@ function Library({ ctx }) {
         </article>
       ))}
       {remove && (
-        <Pop
-          title={t('删除这节课和本课记录？', 'Delete lesson and its records?')}
-          close={() => setRemove(null)}
-        >
+        <Pop title={t('删除这节课？', 'Delete this lesson?')} close={() => setRemove(null)}>
           <p>{titleOf(remove)}</p>
           <div className="actions">
             <button className="secondary" onClick={() => setRemove(null)}>
@@ -861,167 +948,14 @@ function Reader({ ctx, b }) {
     </main>
   )
 }
-const labels = {
-  help: ['提示后完成', 'With a hint'],
-  solo: ['独立完成', 'Independently'],
-  skip: ['跳过', 'Skipped'],
-  family: ['亲子共练，未评分', 'Family activity, not graded'],
-  guided: ['跟随示范', 'Guided practice'],
-  assisted: ['家长帮忙', 'With a parent'],
-  mistake: ['误触，不计入建议', 'Accidental tap, excluded'],
-}
-function Journal({ ctx, entry }) {
-  const { go, logs, books, en, t } = ctx
-  if (!entry)
-    return (
-      <main className="sheet">
-        <h1>{t('学习档案', 'Learning journal')}</h1>
-        {!logs.length && (
-          <Blank
-            ctx={ctx}
-            message={t(
-              '孩子体验完第一课，回顾会出现在这里。',
-              'Once you finish a lesson, your recap will appear here.',
-            )}
-          />
-        )}
-        {logs.map((item) => {
-          const b = books.find((x) => x.id === item.idBook)
-          return (
-            b && (
-              <button key={item.id} className="scene item" onClick={() => go('recap', item.id)}>
-                <img alt="" src={image(b.art[0])} />
-                <div>
-                  <strong>{titleOf(b)}</strong>
-                  <p>{goalOf(b)}</p>
-                  <small>{new Date(item.time).toLocaleString(en ? 'en-US' : 'zh-CN')}</small>
-                </div>
-                <CaretRight />
-              </button>
-            )
-          )
-        })}
-      </main>
-    )
-  const b = books.find((x) => x.id === entry.idBook)
-  const revisit = entry.records.findIndex((x) => ['help', 'skip', 'assisted'].includes(x.status))
-  const unverifiable = entry.records.some((x) => ['mistake', 'family'].includes(x.status))
-  const nextHint =
-    b.topic || b.custom
-      ? t('下次换一件生活里的物品，再试试同一个目标。', 'Bring a familiar object to the next discussion.')
-      : b.mode === 1
-        ? t(
-            '用餐桌上的勺子再数一次，每碰一把只数一个数。',
-            'Count spoons together, touching each one just once.',
-          )
-        : b.mode === 2
-          ? t(
-              '下次只看两幅画，先让孩子指出哪件事发生在前面。',
-              'Use two pictures and ask what happened first.',
-            )
-          : [
-              t(
-                '下次给盆栽浇水前，问孩子哪一盆的土更干。',
-                'Before watering a plant, ask which pot has drier soil.',
-              ),
-              t(
-                '散步时找一片绿叶和一片黄叶，看看有什么不同。',
-                'Look for one green and one yellow leaf on a walk.',
-              ),
-              t('一起找找家里和围巾颜色相同的物品。', 'Find an object at home that matches the scarf.'),
-            ][b.index]
-  function amend(i, status) {
-    const records = entry.records.map((r, j) =>
-      i === j ? { ...r, original: r.original || r.status, status: status || r.original } : r,
-    )
-    ctx.log({ ...entry, records })
-  }
-  return (
-    <main className="sheet">
-      <Heading
-        ctx={ctx}
-        label={t('学习档案', 'Learning journal')}
-        back={() => go('journal')}
-        title={t('这节课的发现', 'Today’s discoveries')}
-      />
-      <p className="objective">
-        {titleOf(b)} · {goalOf(b)}
-      </p>
-      {entry.records.map((r, i) => (
-        <div className="evidence" key={i}>
-          <div className="spread">
-            <strong>{say(en, sceneNames[i + 1])}</strong>
-            <strong>{say(en, labels[r.status])}</strong>
-          </div>
-          <p>{b.lines[i + 1]}</p>
-          {r.first && (
-            <p className="note">
-              {t('第一次选择', 'First choice')} · {r.first}
-            </p>
-          )}
-          <label>
-            {t('家长补充', 'Parent note')}{' '}
-            <select
-              aria-label={t('修正第 ' + (i + 1) + ' 次记录', 'Correct activity ' + (i + 1))}
-              value={['assisted', 'mistake'].includes(r.status) ? r.status : ''}
-              onChange={(e) => amend(i, e.target.value)}
-            >
-              <option value="">{t('按原记录', 'As recorded')}</option>
-              <option value="assisted">{t('我帮忙了', 'I helped')}</option>
-              <option value="mistake">{t('这次是误触', 'Accidental tap')}</option>
-            </select>
-          </label>
-        </div>
-      ))}
-      <section className="next">
-        <h2>{t('下次怎么陪孩子？', 'What could we try next?')}</h2>
-        <p>
-          {revisit >= 0
-            ? nextHint
-            : unverifiable
-              ? t(
-                  '独立尝试的记录还不够。可以换个场景，请孩子再讲一次。',
-                  'Try in another setting before drawing conclusions.',
-                )
-              : t(
-                  '孩子这次独立完成了新例子。下次可以换个目标，看看能否讲给家人听。',
-                  'Your child tried the new example independently. Invite them to tell the story next time.',
-                )}
-        </p>
-        <button
-          className="primary"
-          onClick={() =>
-            ctx.planAgain(revisit >= 0 || unverifiable ? b : { ...b, mode: b.mode === 2 ? 0 : 2 })
-          }
-        >
-          {t('按这次表现准备下一课', 'Plan the next lesson')}
-          <ArrowRight />
-        </button>
-      </section>
-      <button
-        className="link"
-        onClick={() => {
-          if (window.confirm(t('仅删除本次记录？', 'Delete this record?'))) {
-            ctx.erase(entry.id)
-            go('journal')
-          }
-        }}
-      >
-        {t('删除本次记录', 'Delete this record')}
-      </button>
-    </main>
-  )
-}
 export function App() {
   const [en, setEn] = useState(isEnglish)
   const [form, setForm] = useState(seed)
   const [books, setBooks] = useState(() => readData(lessonKey))
-  const [logs, setLogs] = useState(() => readData(logKey))
   const [route, setRoute] = useState(() => location.hash.slice(1).split('/'))
   const [error, setError] = useState(false)
   const [view, id] = route
   const active = books.find((b) => b.id === id)
-  const entry = logs.find((entry) => entry.id === id)
   const t = (zh, eng) => (en ? eng : zh)
   function go(page, ref) {
     const hash = page + (ref ? '/' + ref : '')
@@ -1039,7 +973,7 @@ export function App() {
   }, [])
   useEffect(() => {
     document.documentElement.lang = en ? 'en' : 'zh-CN'
-    document.title = t('彩虹桥 · 家长备课', 'KidBridge · Plan a lesson')
+    document.title = t('彩虹桥 · 亲子互动课堂', 'KidBridge · Interactive lessons for families')
   }, [en])
   function write(key, items, update) {
     try {
@@ -1054,34 +988,14 @@ export function App() {
     en,
     go,
     books,
-    logs,
     storeLesson(book) {
       write(lessonKey, [book, ...books.filter((b) => b.id !== book.id)], setBooks)
-    },
-    log(item) {
-      write(
-        logKey,
-        [item, ...logs.filter((r) => r.id !== item.id)].sort((a, b) => b.time - a.time),
-        setLogs,
-      )
-    },
-    erase(key) {
-      write(
-        logKey,
-        logs.filter((r) => r.id !== key),
-        setLogs,
-      )
     },
     drop(book) {
       write(
         lessonKey,
         books.filter((b) => b.id !== book.id),
         setBooks,
-      )
-      write(
-        logKey,
-        logs.filter((r) => r.idBook !== book.id),
-        setLogs,
       )
     },
     planAgain(b) {
@@ -1099,16 +1013,22 @@ export function App() {
   const nav = [
     ['plan', t('备课', 'Plan')],
     ['library', t('我的课', 'My lessons')],
-    ['journal', t('学习档案', 'Learning journal')],
+    ['subjects', t('学科乐园', 'Subjects')],
+    ['stories', t('绘本馆', 'Stories')],
+    ['activities', t('互动课件', 'Activities')],
   ]
-  const selected = view === 'library' ? 'library' : ['journal', 'recap'].includes(view) ? 'journal' : 'plan'
+  const selected = ['math', 'pinyin', 'english'].includes(view)
+    ? 'subjects'
+    : nav.some(([key]) => key === view)
+      ? view
+      : 'plan'
   const child = active && (['trial'].includes(view) || (active.ready && ['play', 'read'].includes(view)))
   return (
     <div className={en ? 'app en' : 'app'}>
-      {!child && (
+      {!child && !(view === 'stories' && id && id !== 'new') && (
         <header>
           <button className="brand" onClick={() => go('plan')}>
-            <img alt="" src="/art/logo.svg" />
+            <img alt="" src="/static/kb2-art/logo.svg" />
             {t('彩虹桥 KidBridge', 'KidBridge')}
           </button>
           <nav>
@@ -1132,8 +1052,10 @@ export function App() {
       <div key={route.join('/')}>
         {view === 'library' ? (
           <Library ctx={ctx} />
-        ) : view === 'journal' || view === 'recap' ? (
-          <Journal ctx={ctx} entry={entry} />
+        ) : ['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view) ? (
+          <Subjects ctx={ctx} view={view} id={id} />
+        ) : view === 'stories' ? (
+          <Stories ctx={ctx} id={id} />
         ) : active && view === 'outline' ? (
           <Outline b={active} ctx={ctx} />
         ) : active && view === 'preview' ? (
@@ -1148,6 +1070,12 @@ export function App() {
           <Plan ctx={ctx} form={form} setForm={setForm} />
         )}
       </div>
+      {!child && !id && (
+        <footer className="familyFooter">
+          <span>{t('课程清单保存在本机浏览器', 'Your lesson list is saved in this browser')}</span>
+          <a href="mailto:wenchengliang@wynsunny.cn">wenchengliang@wynsunny.cn</a>
+        </footer>
+      )}
     </div>
   )
 }

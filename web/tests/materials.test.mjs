@@ -1,0 +1,54 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { roundFor, choices, catalogs, initials, vowels, words, slides } from '../src/materials.js'
+import { featured } from '../src/catalog.js'
+
+test('illustrations, two bilingual books and activity links resolve', () => {
+  assert.equal(words.length, 16)
+  assert.equal(initials.length, 23)
+  assert.equal(vowels.length, 6)
+  assert.equal(slides.length, 10)
+  for (const board of slides) {
+    const [topic, activity] = board[3].split('/')
+    if (activity) assert(catalogs[topic].find((row) => row[0] === activity))
+  }
+  assert.equal(featured.length, 2)
+  for (const book of featured) {
+    assert.equal(book.pages.length, 8)
+    assert(book.pages.every((p) => p.zh && p.en))
+  }
+  for (const path of [
+    ...words.map((w) => w.pic),
+    ...featured.flatMap((b) => [b.cover, ...b.pages.map((p) => p.imageUrl)]),
+  ]) {
+    assert(existsSync('public' + path), path)
+  }
+})
+test('math answers, single correct choices and age limits', () => {
+  for (const older of [true, false])
+    for (let turn = 0; turn < 100; turn++)
+      for (const [mode] of catalogs.math) {
+        const { a, b, answer, row } = roundFor(mode, turn, older)
+        const cap = older ? 10 : 5
+        assert(a <= cap && b <= cap && answer <= cap)
+        if (mode === 'compare') assert.equal(answer, a > b ? 0 : 1)
+        if (mode === 'neighbor') assert.equal(answer, a + 1)
+        if (mode === 'pattern') assert.equal(answer, row[row.length - (older ? 3 : 2)])
+        if (mode === 'plus') assert.equal(answer, a + b)
+        if (mode === 'minus' || mode === 'split') assert.equal(answer, a - b)
+        const options = choices(answer, turn, cap)
+        assert(
+          options.includes(answer) && new Set(options).size === 3 && options.every((v) => v >= 0 && v <= cap),
+        )
+      }
+})
+test('family site does not collect answers or show old reporting routes', () => {
+  for (const file of ['App.jsx', 'Subjects.jsx', 'Stories.jsx']) {
+    const text = readFileSync('src/' + file, 'utf8')
+    assert.doesNotMatch(
+      text,
+      /学习统计|学习档案|错题本|kb-design-journal|wrongBook|setRecords|journal|analytics/i,
+    )
+  }
+})

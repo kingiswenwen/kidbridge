@@ -53,9 +53,7 @@ export function createApp(options) {
       )
         throw new ServiceError(403, '请从本站进入')
       const route = req.method + ' ' + url.pathname
-      const cookie = req.headers.cookie?.match(
-        /(?:^|;\s*)kb_book=([0-9a-f-]{36})\.([0-9a-f]{64})(?:;|$)/,
-      )
+      const cookie = req.headers.cookie?.match(/(?:^|;\s*)kb_book=([0-9a-f-]{36})\.([0-9a-f]{64})(?:;|$)/)
       let device = cookie?.[1]
       if (!device || sign(device) !== cookie[2]) {
         if (route !== 'GET /api/storybook/quota') throw new ServiceError(401, '请返回绘本架刷新名额')
@@ -75,6 +73,9 @@ export function createApp(options) {
       switch (route) {
         case 'GET /api/storybook/quota':
           result = api.quota(device)
+          break
+        case 'POST /api/storybook/plan':
+          result = await api.plan(device, await json(req))
           break
         case 'POST /api/storybook/story':
           result = await api.story(device, await json(req))

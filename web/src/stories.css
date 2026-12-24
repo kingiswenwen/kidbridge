@@ -1,0 +1,71 @@
+.stories .note {
+  margin-top: 24px;
+  text-align: center;
+}
+.storyShelf {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 32px;
+}
+.bookEntry {
+  display: grid;
+  justify-items: start;
+  justify-content: stretch;
+  gap: 10px;
+  width: 100%;
+}
+.bookEntry img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  box-shadow: 0 12px 24px #68401824;
+  border-radius: 8px 22px 22px 8px;
+  margin-bottom: 10px;
+}
+.bookEntry span {
+  color: var(--green);
+  font-weight: 600;
+}
+.studio label {
+  display: grid;
+  margin: 18px 0;
+  gap: 6px;
+}
+.studio .actions label {
+  flex: 1;
+}
+.studio select {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  min-width: 95px;
+}
+.studio progress {
+  width: 100%;
+  height: 24px;
+}
+.pageEdit {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pageEdit img {
+  width: min(180px, 40vw);
+  border-radius: 12px;
+}
+.pageEdit div {
+  flex: 1;
+  min-width: min(300px, 100%);
+}
+.studio .consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.studio .consent input {
+  width: 22px;
+  height: 22px;
+}

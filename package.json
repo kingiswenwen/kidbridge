@@ -44,7 +44,10 @@
     "courseware": "node scripts/courseware/build.mjs",
     "test:courseware": "node scripts/courseware/build.mjs --check && node --test tests/functional/courseware.mjs",
     "storybook": "node --env-file-if-exists=server/.env.local server/index.mjs",
-    "test:storybook": "node --test tests/storybook/*.test.mjs"
+    "test:storybook": "node --test tests/storybook/*.test.mjs",
+    "build:regions": "npm --prefix web run build:regions",
+    "test:web": "npm --prefix web test",
+    "dev:web": "npm --prefix web run dev -- --host 127.0.0.1"
   },
   "dependencies": {
     "@dcloudio/uni-app": "3.0.0-5020420260813001",

@@ -34,7 +34,7 @@ export const topics = [
 ]
 
 export const say = (en, words) => words[+en]
-export const image = (n) => '/art/' + n + '.webp'
+export const image = (n) => '/static/kb2-art/' + n + '.webp'
 export const caption = (n, en) => story[n - 1][en ? 'en' : 'zh']
 export const sceneNames = [
   ['听一听', 'Listen'],

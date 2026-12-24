@@ -1,3 +1,5 @@
+> **新版家庭网站** 位于 [web/](web/README.md)。国内和国际站分别构建，使用 npm run build:regions 生成两个独立包。以下是旧版 uni-app 与小程序的维护资料，旧版 H5 构建已不作为网站发布包。
+
 <p align="center">
   <img src="src/static/logo/kidbridge-logo.svg" width="112" alt="彩虹桥 Kidbridge 标志" />
 </p>

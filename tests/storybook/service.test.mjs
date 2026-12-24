@@ -244,3 +244,34 @@ test('a throttled job retains pictures and resumes without redrawing finished pa
   assert.equal((await finish(api, book.storyId)).urls.filter(Boolean).length, 8)
   assert.equal(attempts, 9)
 })
+test('lesson plans are gated and share the text budget, with no answer history', async (t) => {
+  const plan = { topic: '种子', goal: '知道发芽需要水', ageGroup: '3-4', en: false }
+  const off = setup(t, { env: { ...config(), STORYBOOK_ENABLED: 'no' } })
+  await assert.rejects(off.plan('a', plan), { status: 503 })
+  const provider = {
+    ...fixture,
+    generatePlan: async () => ({
+      lines: ['小兔种树', '猜一猜', '再试试', '讲一讲'],
+      tasks: Array(2).fill({
+        options: ['水', '石子'],
+        answer: 0,
+        hint: '它渴了',
+        feedback: '水能帮助种子发芽',
+      }),
+    }),
+  }
+  const api = setup(t, { provider })
+  await assert.rejects(api.plan('a', { ...plan, topic: '真人照片' }), { status: 400 })
+  assert.equal((await api.plan('a', plan)).tasks.length, 2)
+  await api.plan('a', plan)
+  await assert.rejects(api.plan('a', plan), { status: 429 })
+  assert.equal(api.totals().text, 2)
+  assert.equal(api.totals().image, 0)
+  assert.equal(api.quota('a').daily, 2)
+})
+test('the platform credit_balance_exhausted response stops generation', async () => {
+  const provider = openAI(config(), async () =>
+    Response.json({ error: { code: 'credit_balance_exhausted' } }, { status: 429 }),
+  )
+  await assert.rejects(provider.generateStory(input, false), { status: 402 })
+})

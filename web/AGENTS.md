@@ -12,3 +12,8 @@ KidBridge redesign decisions, 2026-12-24
 - The parent chooses a topic and learning goal first. The child plays only after the parent reviews a personalized lesson.
 - Use the selected third parent-home design with the green illustrated cloth-bound book on the left, and editable topic, three goal choices, age, language and outline action on the right.
 - Maintain equivalent Chinese and English workflows. No automatic publishing or paid requests from this prototype.
+
+Current product scope, superseding previous prototype choices
+- Keep the selected parent-first layout. Math, Pinyin and English are independent activities with new content. Keep interactive lessons and picture books.
+- Remove mistake review, learning statistics, archive navigation and answer history. Do not erase old site storage.
+- Chinese and international sites have separate Tencent hosts. Build independent deliverables. Do not route the international site through the domestic site.
