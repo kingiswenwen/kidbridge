@@ -217,7 +217,7 @@ test('pause when streaming usage fails, no loop or silent charge', async (t) => 
   assert.equal((await reg.status()).ready, true)
 })
 test('no application-managed retry of rejected auth or policy decisions', async (t) => {
-  for (const status of [401, 403, 429]) {
+  for (const status of [401, 403]) {
     let n = 0
     const { reg } = await create(t, async (url) => {
       if (url.endsWith('/models')) return catalog()
@@ -341,4 +341,55 @@ test('short-lived subscription directory is scoped per grant, forced refresh and
   assert.equal(reads, 3)
   await reg.settings({ ...cmd, operation: 'save' })
   assert.equal(reads, 3)
+})
+
+test('generic 429 never indicates quota exhaustion or pauses a grant', async (t) => {
+  const { reg } = await create(t, async (url) =>
+    url.endsWith('/models')
+      ? catalog()
+      : Response.json({ error: { code: 'rate_limit_exceeded' } }, { status: 429 }),
+  )
+  await assert.rejects(reg.run(task), { code: 'rate_limited' })
+  assert.equal((await reg.status()).ready, true)
+})
+test('plan-first persists only for family and does not auto-retry a spent plan', async (t) => {
+  let requests = 0
+  const { reg } = await create(t, async (url, o) => {
+    if (url.endsWith('/models')) return catalog()
+    if (++requests === 1)
+      return Response.json({ error: { code: 'subscription_sharing_usage_limit_exceeded' } }, { status: 429 })
+    const body = JSON.parse(o.body)
+    const [a, b] = body.input[0].content.match(/\d+/g).map(Number)
+    return new Response(
+      frame({
+        type: 'response.completed',
+        response: {
+          status: 'completed',
+          model: body.model,
+          output: [
+            {
+              type: 'message',
+              content: [{ type: 'output_text', text: JSON.stringify({ sum: a + b, blue: b }) }],
+            },
+          ],
+        },
+      }),
+    )
+  })
+  const start = await reg.settings({ operation: 'read' })
+  const saved = await reg.settings({
+    operation: 'save',
+    expected: start.revision,
+    selection: { ...start.settings, mode: 'plan_first', lesson: 'aa', story: 'bb', image: 'cc' },
+  })
+  assert.equal(saved.plan.mode, 'plan_first')
+  for (let i = 0; i < 2; i++) await assert.rejects(reg.run(task), { code: 'plan_limit' })
+  assert.equal(requests, 1)
+  const restored = await reg.settings({
+    operation: 'family-test',
+    expected: saved.revision,
+    model: saved.settings.subscription,
+  })
+  assert.equal(restored.test.success, true)
+  assert.equal((await reg.status()).ready, true)
 })

@@ -161,7 +161,8 @@ test('concurrent probe cannot double spend or race a selection update', async ()
 test('explicit test works independently from routing, account limit stops further calls', async () => {
   const { probe, read, calls } = await setup({
     mode: 'api',
-    respondWith: () => Response.json({}, { status: 429 }),
+    respondWith: () =>
+      Response.json({ error: { code: 'subscription_sharing_usage_limit_exceeded' } }, { status: 429 }),
   })
   assert.equal((await probe()).test.reason, 'plan_limit')
   assert.equal((await read()).settings.mode, 'api')

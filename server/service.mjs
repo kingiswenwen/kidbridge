@@ -69,7 +69,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   }
   const planState = () => provider.planStatus?.()
   const planEnabled = () => planState()?.mode !== 'api' && !!planState()?.ready
-  const usePlan = (reason) => planEnabled() && (planState()?.mode === 'plan' || !!reason)
+  const usePlan = (reason) =>
+    planEnabled() && (['plan', 'plan_first'].includes(planState()?.mode) || !!reason)
   let keyRejectedUntil = 0
   function apiGate(used = totals()) {
     if (used.blocked) return exhausted
@@ -93,6 +94,11 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     )
       return exhausted
     const reason = apiGate(used)
+    if (type === 'text' && planState()?.mode === 'plan_first') {
+      if (planEnabled()) return ''
+      if (planState()?.connected && planState()?.reason === 'plan_limit') return reason
+      return '个人订阅不可用，请在管理后台检查授权'
+    }
     if (type === 'text' && (reason || planState()?.mode === 'plan')) {
       if (planEnabled()) return ''
       if (planState()?.mode === 'api') return reason
@@ -189,20 +195,36 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     try {
       // One admitted operation, at most one provider switch. Keep the site budget,
       // owner login, character rules and content validation identical on both paths.
-      const backup = type === 'text' && usePlan(apiGate())
+      const firstPlan = type === 'text' && usePlan(apiGate())
+      const policy = planState()?.mode
+      const apiAttempt = async () => {
+        try {
+          return await send(false)
+        } catch (error) {
+          if (error instanceof ServiceError) {
+            if (error.invalidKey) keyRejectedUntil = now() + 15 * 60_000
+            if (error.status === 402) {
+              run('UPDATE totals SET blocked=1 WHERE month=?', period)
+              alert('绘本额度不足，已停止调用', period)
+            }
+          }
+          throw error
+        }
+      }
       let result
       try {
-        result = await send(backup)
+        result = await (firstPlan ? send(true) : apiAttempt())
       } catch (error) {
-        if (!(error instanceof ServiceError) || backup || (!error.invalidKey && error.status !== 402))
-          throw error
-        if (error.invalidKey) keyRejectedUntil = now() + 15 * 60_000
-        if (error.status === 402) {
-          run('UPDATE totals SET blocked=1 WHERE month=?', period)
-          alert('绘本额度不足，已停止调用', period)
+        if (type !== 'text' || !(error instanceof ServiceError)) throw error
+        if (firstPlan) {
+          // Only explicit plan exhaustion authorizes API use. Never retry ambiguous failures.
+          if (policy !== 'plan_first' || planState()?.mode !== 'plan_first' || !error.planLimit || apiGate())
+            throw error
+          result = await apiAttempt()
+        } else {
+          if (policy !== 'auto' || !planEnabled() || (!error.invalidKey && error.status !== 402)) throw error
+          result = await send(true)
         }
-        if (type !== 'text' || !planEnabled()) throw error
-        result = await send(true)
       }
       run('UPDATE calls SET success=1 WHERE rowid=?', id)
       if (type === 'image') run('UPDATE totals SET completedImages=completedImages+1 WHERE month=?', period)
