@@ -119,8 +119,33 @@ export function registration({ profile, host, storage, request = fetch, clock = 
     }
     return entry.grant
   }
+  // Reuse a newly verified directory for the check -> save sequence, never across grants.
+  // Explicit refresh always contacts the service and invalidates a previous lookup on failure.
+  let known = null
+  async function available(entry, force = false) {
+    const current = await grant(entry)
+    if (
+      !force &&
+      known &&
+      known.client === current.client_id &&
+      known.subject === current.subject &&
+      known.issued === current.savedAt &&
+      known.until > clock()
+    )
+      return known.list
+    known = null
+    const list = await catalog(current, request)
+    known = {
+      client: current.client_id,
+      subject: current.subject,
+      issued: current.savedAt,
+      until: clock() + 120000,
+      list,
+    }
+    return list
+  }
   async function refreshCatalog(entry, choice) {
-    const list = await catalog(await grant(entry), request)
+    const list = await available(entry, true)
     const pick = choice || entry.model
     if (pick && !list.some((x) => x.slug === pick)) throw new PlanFault('unavailable_model')
     entry.models = list
@@ -152,6 +177,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         await refreshCatalog(next)
         row = next
       } else if (op === 'disconnect') {
+        known = null
         const revoked = row.grant ? await revoke(row.grant, request).catch(() => false) : true
         row = { identity: row.identity, mode: row.mode, apiModels: row.apiModels, version: randomUUID() }
         await storage.save(row)
@@ -184,7 +210,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
       if (operation === 'read') return view()
       if (operation === 'refresh') {
         if (row.grant) {
-          const list = await catalog(await grant(row), request)
+          const list = await available(row, true)
           row.models = list
           await storage.save(row)
         }
@@ -210,7 +236,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
       } else if (changed || selection.mode !== 'api') {
         if (!selection.subscription) throw new PlanFault('unavailable_model', 422)
         if (selection.mode === 'plan' && row.pause) throw new PlanFault('paused', 409)
-        const list = await catalog(await grant(row), request)
+        const list = await available(row)
         const chosen = list.find((m) => m.slug === selection.subscription)
         if (!chosen) throw new PlanFault('unavailable_model', 422)
         if (profile === 'life' && chosen.vision === false && changed)

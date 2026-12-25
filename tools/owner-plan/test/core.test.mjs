@@ -307,3 +307,38 @@ test('new subscription selection applies to the correct profile, including subse
   assert.equal((await r.status()).model, 'fresh-model')
   assert.equal((await r.manage('status')).model, 'fresh-model')
 })
+
+test('short-lived subscription directory is scoped per grant, forced refresh and expiry refetch it', async (t) => {
+  let reads = 0,
+    now = timed
+  const { reg } = await create(
+    t,
+    async () => {
+      reads++
+      return catalog()
+    },
+    () => now,
+  )
+  const v = await reg.settings({ operation: 'read' })
+  const cmd = {
+    operation: 'validate',
+    expected: v.revision,
+    selection: {
+      mode: 'auto',
+      lesson: 'gpt-a',
+      story: 'gpt-b',
+      image: 'gpt-image-c',
+      subscription: 'sample-model',
+    },
+  }
+  await reg.settings(cmd)
+  await reg.settings(cmd)
+  assert.equal(reads, 1)
+  await reg.settings({ operation: 'refresh' })
+  assert.equal(reads, 2)
+  now += 121000
+  await reg.settings(cmd)
+  assert.equal(reads, 3)
+  await reg.settings({ ...cmd, operation: 'save' })
+  assert.equal(reads, 3)
+})

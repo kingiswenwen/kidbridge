@@ -33,7 +33,8 @@ async function setup(t) {
   let revision = 'a'.repeat(64),
     selected = initial,
     saves = 0
-  const calls = []
+  const calls = [],
+    lookups = []
   const state = () => ({
     connected: true,
     ready: true,
@@ -69,6 +70,7 @@ async function setup(t) {
   await once(channel, 'listening')
   const provider = openAI(env, async (url, opts) => {
     if (opts.method === 'GET') {
+      lookups.push(url)
       const ids = [
         'gpt-a',
         'gpt-b',
@@ -77,6 +79,9 @@ async function setup(t) {
         'gpt-image-two',
         'text-embedding-sample',
         'gpt-audio-preview',
+        'gpt-6-luna-healthcare',
+        'gpt-live-1',
+        'gpt-5-search-api',
       ]
       if (url.endsWith('/models')) return Response.json({ data: ids.map((id) => ({ id })) })
       return Response.json({}, { status: 404 })
@@ -116,7 +121,7 @@ async function setup(t) {
     })
     return { status: r.status, value: await r.json() }
   }
-  return { api, execute, provider, origin: env.SITE_ORIGIN, calls, saves: () => saves }
+  return { api, execute, provider, origin: env.SITE_ORIGIN, calls, lookups, saves: () => saves }
 }
 test('only a fresh server signature, issued for this site and command, can access model settings', async (t) => {
   const { execute, saves } = await setup(t)
@@ -172,4 +177,23 @@ test('subscription-only text leaves illustrations on their separate API route', 
   await api.plan('owner', { topic: '苹果', goal: '数一数', ageGroup: '3-4', en: false })
   assert.deepEqual(calls, ['personal'])
   assert.equal(api.quota('owner').textOnly, false)
+})
+
+test('checking and saving reuse a successful directory and explicit refresh bypasses it', async (t) => {
+  const { execute, lookups } = await setup(t)
+  const { value } = await execute({ operation: 'read' })
+  const cmd = { expected: value.revision, selection: next }
+  assert.equal((await execute({ ...cmd, operation: 'validate' })).status, 200)
+  assert.equal((await execute({ ...cmd, operation: 'save' })).status, 200)
+  assert.equal(lookups.length, 1)
+  assert.equal((await execute({ operation: 'refresh' })).status, 200)
+  assert.equal(lookups.length, 2)
+  for (const id of ['gpt-live-1', 'gpt-6-luna-healthcare', 'gpt-5-search-api']) {
+    const checked = await execute({
+      operation: 'save',
+      expected: 'b'.repeat(64),
+      selection: { ...next, lesson: id },
+    })
+    assert.equal(checked.status, 400)
+  }
 })
