@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, renameSync, rmSync, openSync, fsyncSync, c
 import { join } from 'node:path'
 import { PlanFault, renew, revoke } from './identity.mjs'
 import { catalog, payload, infer } from './plan.mjs'
+import { checkModel } from './probe.mjs'
 
 export function vault(dir, key, profile, host) {
   if (!['life', 'family'].includes(profile) || key.length !== 32) throw new Error('invalid vault')
@@ -174,6 +175,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         if (row.identity && (g.subject !== row.identity.subject || g.client_id !== row.identity.client_id))
           throw new PlanFault('account_mismatch')
         const next = { ...row, identity: identity(g), grant: g, version: randomUUID() }
+        delete next.tests
         await refreshCatalog(next)
         row = next
       } else if (op === 'disconnect') {
@@ -193,8 +195,75 @@ export function registration({ profile, host, storage, request = fetch, clock = 
       return status(row, true)
     })
   }
+  // A different candidate may be tested without ever replacing the model used by live jobs.
+  // Single-flight protects against duplicate clicks from different tabs or API workers.
+  let testing = false,
+    starts = []
+  const visibleTests = (row) => (row.tests || []).filter((t) => row.models?.some((m) => m.slug === t.model))
+  async function testModel(command, signal) {
+    const { expected, model } = command
+    if (
+      profile !== 'life' ||
+      Object.keys(command).sort().join(',') !== 'expected,model,operation' ||
+      typeof model !== 'string' ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(model)
+    )
+      throw new PlanFault('bad_input', 400)
+    if (testing || busy >= 2) throw new PlanFault('busy', 409)
+    starts = starts.filter((t) => t > clock() - 60000)
+    if (starts.length >= 12) throw new PlanFault('slow_down', 429)
+    testing = true
+    ++busy
+    try {
+      const credential = await exclusive(async () => {
+        const row = await storage.read()
+        if (expected !== revision(row)) throw new PlanFault('stale', 409)
+        if (!row.grant) throw new PlanFault('not_linked', 409)
+        if (row.pause) throw new PlanFault(row.pause, 409)
+        const list = await available(row)
+        const candidate = list.find((m) => m.slug === model)
+        if (!candidate) throw new PlanFault('unavailable_model', 422)
+        if (candidate.vision === false) throw new PlanFault('requires_vision', 422)
+        signal.throwIfAborted()
+        row.models = list
+        await storage.save(row)
+        return row.grant
+      })
+      const start = clock()
+      starts.push(start)
+      let outcome
+      try {
+        signal.throwIfAborted()
+        const proof = await checkModel(credential, model, signal, request)
+        outcome = { success: true, ...proof }
+      } catch (err) {
+        const reason = err instanceof PlanFault ? err.code : signal.aborted ? 'timeout' : 'plan_unavailable'
+        outcome = { success: false, reason }
+      }
+      return await exclusive(async () => {
+        const row = await storage.read()
+        if (expected !== revision(row) || !row.models?.some((m) => m.slug === model))
+          throw new PlanFault('stale', 409)
+        const testedAt = clock()
+        const test = { model, testedAt, latencyMs: Math.max(0, testedAt - start), ...outcome }
+        row.tests = [test, ...visibleTests(row).filter((t) => t.model !== model)].slice(0, 100)
+        if (test.success) row.lastUsed = testedAt
+        if (
+          ['plan_limit', 'reconnect', 'plan_paused'].includes(test.reason) &&
+          row.grant?.access_token === credential.access_token
+        )
+          row.pause = test.reason
+        await storage.save(row)
+        return { revision: expected, test }
+      })
+    } finally {
+      --busy
+      testing = false
+    }
+  }
   // Private UDS only. Each socket has exactly one profile. There is no grant import, export or revocation here.
-  async function settings(command) {
+  async function settings(command, signal = AbortSignal.timeout(50000)) {
+    if (command?.operation === 'test') return testModel(command, signal)
     return exclusive(async () => {
       const row = await storage.read()
       const { operation, expected, selection } = command || {}
@@ -206,12 +275,14 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         changedAt: row.changedAt || null,
         plan: status(row),
         subscriptionModels: (row.models || []).map((x) => x.slug),
+        ...(profile === 'life' ? { tests: visibleTests(row) } : {}),
       })
       if (operation === 'read') return view()
       if (operation === 'refresh') {
         if (row.grant) {
           const list = await available(row, true)
           row.models = list
+          if (profile === 'life') row.tests = visibleTests(row)
           await storage.save(row)
         }
         return view()
@@ -245,6 +316,13 @@ export function registration({ profile, host, storage, request = fetch, clock = 
       }
       if (operation === 'validate') return view()
       if (busy) throw new PlanFault('busy', 409)
+      if (
+        profile === 'life' &&
+        (changed || (selection.mode === 'plan' && current.mode !== 'plan')) &&
+        selection.subscription &&
+        !visibleTests(row).some((t) => t.model === selection.subscription && t.success)
+      )
+        throw new PlanFault('test_required', 422)
       if (Object.keys(current).every((k) => selection[k] === current[k])) return view()
       row.previous = current
       row.version = randomUUID()

@@ -9,8 +9,7 @@ function text(value, size) {
 }
 // Only owner initiated, structured tasks are accepted. Never forward tools, urls, credentials or arbitrary API options.
 export function payload(profile, task, model) {
-  if (!task || !Array.isArray(task.messages) || !task.messages.length || task.messages.length > 60)
-    invalid()
+  if (!task || !Array.isArray(task.messages) || !task.messages.length || task.messages.length > 60) invalid()
   if (
     !(
       profile === 'family'
@@ -82,9 +81,7 @@ export async function catalog(grant, request = fetch) {
   )
   const list = (await res.json()).models
   if (!Array.isArray(list)) throw new PlanFault('catalog_unavailable')
-  const visible = list.filter(
-    (x) => x?.visibility === 'list' && /^[a-z0-9][a-z0-9._-]{1,119}$/i.test(x.slug),
-  )
+  const visible = list.filter((x) => x?.visibility === 'list' && /^[a-z0-9][a-z0-9._-]{1,119}$/i.test(x.slug))
   if (!visible.length) throw new PlanFault('catalog_unavailable')
   return visible.map((x) => ({
     slug: x.slug,
@@ -92,7 +89,7 @@ export async function catalog(grant, request = fetch) {
     vision: Array.isArray(x.input_modalities) ? x.input_modalities.includes('image') : null,
   }))
 }
-export async function completed(res) {
+export async function completed(res, expectedModel) {
   const decoder = new TextDecoder()
   let buffer = '',
     text = '',
@@ -112,13 +109,23 @@ export async function completed(res) {
     }
     if (['response.failed', 'response.incomplete', 'error'].includes(event.type))
       throw failure(event.response?.error?.code || event.error?.code || event.code)
-    if (event.type === 'response.output_text.delta' && typeof event.delta === 'string')
-      text += event.delta
+    if (event.type === 'response.output_text.delta' && typeof event.delta === 'string') text += event.delta
     if (event.type === 'response.refusal.delta' || event.type === 'response.refusal.done')
       throw new PlanFault('refused')
     if (event.type !== 'response.completed') return
     const r = event.response
     if (!r || r.error || r.status !== 'completed') throw new PlanFault('incomplete')
+    if (
+      expectedModel &&
+      r.model &&
+      r.model !== expectedModel &&
+      !(
+        typeof r.model === 'string' &&
+        r.model.startsWith(expectedModel + '-') &&
+        /^\d{4}-\d{2}-\d{2}$/.test(r.model.slice(expectedModel.length + 1))
+      )
+    )
+      throw new PlanFault('model_mismatch', 422)
     const parts = (r.output || []).filter((x) => x.type === 'message').flatMap((x) => x.content || [])
     if (parts.some((x) => x.type === 'refusal')) throw new PlanFault('refused')
     const content =
@@ -158,7 +165,7 @@ export async function completed(res) {
   if (v) return v
   throw new PlanFault('incomplete')
 }
-export async function infer(grant, body, signal, request = fetch) {
+export async function infer(grant, body, signal, request = fetch, verifyModel = false) {
   const res = await check(
     await request(resource + '/responses', {
       method: 'POST',
@@ -172,5 +179,5 @@ export async function infer(grant, body, signal, request = fetch) {
       body: JSON.stringify(body),
     }),
   )
-  return completed(res)
+  return completed(res, verifyModel ? body.model : undefined)
 }
