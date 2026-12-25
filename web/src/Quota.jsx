@@ -38,7 +38,12 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
       )}
       {showPlanStatus && data.ownerPlan?.reason === 'plan_limit' && (
         <p>
-          {t('个人套餐已达上限。', 'Your plan has reached a limit.')}{' '}
+          {data.ownerPlan.mode === 'plan_first' && !data.reason && kind !== 'images'
+            ? t(
+                '订阅已达用量上限，文字暂用 API。用量恢复后，请在项目模型中重测订阅。',
+                'Plan limit reached. Text now uses the API. After your allowance resets, retest your plan in Project Models.',
+              )
+            : t('个人套餐已达上限。', 'Your plan has reached a limit.')}{' '}
           <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
             {t('管理用量', 'Manage usage')}
           </a>

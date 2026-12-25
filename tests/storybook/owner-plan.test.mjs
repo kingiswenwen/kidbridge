@@ -153,3 +153,71 @@ test('a subscription does not bypass preschool safety checks', async (t) => {
   assert.equal(plans.length, 2)
   assert.deepEqual(api.assets('owner'), [])
 })
+
+async function primary(t, options) {
+  const f = await setup(t, options)
+  f.state.mode = 'plan_first'
+  await f.provider.refreshPlan()
+  return f
+}
+test('owner lessons and stories prefer the plan even with healthy API keys', async (t) => {
+  const { api, calls, plans } = await primary(t)
+  assert.equal(api.health().usingPlan, true)
+  await api.plan('owner', lesson)
+  await api.story('owner', input)
+  assert.deepEqual(
+    plans.map((x) => x.kind),
+    ['lesson', 'story'],
+  )
+  assert.equal(calls.length, 0)
+  assert.equal(api.health().imageAvailable, true)
+})
+const atLimit = (state) => {
+  state.ready = false
+  state.reason = 'plan_limit'
+  return { error: 'plan_limit' }
+}
+test('explicit plan exhaustion completes the same task via API once, then skips the limited plan', async (t) => {
+  const { api, calls, plans, provider, state } = await primary(t, { handle: atLimit })
+  await api.plan('owner', lesson)
+  assert.equal(api.totals().text, 1)
+  assert.equal(api.health().usingPlan, false)
+  await api.story('owner', input)
+  assert.equal(calls.length, 2)
+  assert.equal(plans.length, 1)
+  state.ready = true
+  state.reason = null
+  await provider.refreshPlan()
+  assert.equal(api.health().usingPlan, true)
+})
+test('plan-first never falls back for ordinary faults or without explicit limit, and respects API gates', async (t) => {
+  for (const error of [
+    'rate_limited',
+    'reconnect',
+    'refused',
+    'plan_unavailable',
+    'invalid_result',
+    'access_denied',
+    'plan_paused',
+  ]) {
+    const { api, calls } = await primary(t, { handle: () => ({ error }) })
+    await assert.rejects(api.plan('owner', lesson))
+    assert.equal(calls.length, 0)
+  }
+  for (const options of [
+    { linked: false },
+    { env: { OPENAI_API_KEY: '' } },
+    { env: { FREE_ONLY_MONTH: '2000-01' } },
+  ]) {
+    const { api, calls } = await primary(t, { ...options, handle: atLimit })
+    await assert.rejects(api.plan('owner', lesson))
+    assert.equal(calls.length, 0)
+  }
+})
+test('quota failure in both routes cannot bounce back or spend another request', async (t) => {
+  const { api, calls, plans } = await primary(t, { handle: atLimit, apiError: [429, 'insufficient_quota'] })
+  await assert.rejects(api.plan('owner', lesson))
+  assert.equal(api.health().textAvailable, false)
+  assert.equal(calls.length, 1)
+  assert.equal(plans.length, 1)
+})

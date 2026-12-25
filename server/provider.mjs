@@ -159,7 +159,7 @@ export function openAI(env, request = fetch) {
     personal = {
       ready: status.ready === true && status.connected === true,
       connected: status.connected === true,
-      mode: ['api', 'plan'].includes(status.mode) ? status.mode : 'auto',
+      mode: ['api', 'plan', 'plan_first'].includes(status.mode) ? status.mode : 'auto',
       reason: ['not_linked', 'reconnect', 'plan_limit', 'access_denied', 'plan_paused'].includes(
         status.reason,
       )
@@ -178,7 +178,7 @@ export function openAI(env, request = fetch) {
       if (status.error) throw new Error()
       applyStatus(status)
     } catch {
-      personal = { ready: false, connected: false, mode: personal?.mode || 'auto', reason: 'unavailable' }
+      personal = { ready: false, connected: false, mode: personal?.mode || 'plan', reason: 'unavailable' }
     }
   }
   // Catalog queries never submit content or require a paid generation.
@@ -352,7 +352,11 @@ export function openAI(env, request = fetch) {
       const base = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, { operation: 'read' }, '/settings')
       if (base.revision !== expected) throw new ServiceError(409, '版本已变化')
       if (field === 'subscription') {
-        if (!base.plan?.ready || !base.subscriptionModels.includes(model))
+        if (
+          (!base.plan?.ready &&
+            !(base.plan?.reason === 'plan_limit' && model === base.settings.subscription)) ||
+          !base.subscriptionModels.includes(model)
+        )
           throw new ServiceError(422, '订阅不可用')
       } else {
         if (!(field === 'image' ? isImage : isText)(model)) throw new ServiceError(422, '用途不匹配')
@@ -415,7 +419,7 @@ export function openAI(env, request = fetch) {
     if (
       editing &&
       (!selection ||
-        !['api', 'plan', 'auto'].includes(selection.mode) ||
+        !['api', 'plan', 'auto', 'plan_first'].includes(selection.mode) ||
         !isText(selection.lesson) ||
         !isText(selection.story) ||
         !isImage(selection.image) ||
@@ -520,8 +524,12 @@ export function openAI(env, request = fetch) {
     const answer = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, { kind, messages })
     if (answer.error) {
       await refreshPlan()
-      if (answer.error === 'plan_limit')
-        throw new ServiceError(429, 'ChatGPT 订阅已达用量上限，请查看套餐用量')
+      if (answer.error === 'plan_limit') {
+        const error = new ServiceError(429, 'ChatGPT 订阅已达用量上限，请查看套餐用量')
+        error.planLimit = true
+        throw error
+      }
+      if (answer.error === 'rate_limited') throw new ServiceError(429, '请求繁忙，请稍后继续')
       if (answer.error === 'reconnect') throw new ServiceError(503, '请在站长工具重新授权 ChatGPT 订阅')
       throw new ServiceError(503, '个人订阅请求未完成，请查看站长工具')
     }

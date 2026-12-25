@@ -215,11 +215,14 @@ export function registration({ profile, host, storage, request = fetch, clock = 
     testing = true
     ++busy
     try {
-      const credential = await exclusive(async () => {
+      const { key: credential, recovering } = await exclusive(async () => {
         const row = await storage.read()
         if (expected !== revision(row)) throw new PlanFault('stale', 409)
         if (!row.grant) throw new PlanFault('not_linked', 409)
-        if (row.pause) throw new PlanFault(row.pause, 409)
+        // Only an explicit retest of this site's active model may resume a limited plan.
+        if (row.pause && !(profile === 'family' && row.pause === 'plan_limit' && model === row.model))
+          throw new PlanFault(row.pause, 409)
+        const recovering = !!row.pause
         const list = await available(row)
         const candidate = list.find((m) => m.slug === model)
         if (!candidate) throw new PlanFault('unavailable_model', 422)
@@ -227,7 +230,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         signal.throwIfAborted()
         row.models = list
         await storage.save(row)
-        return row.grant
+        return { key: row.grant, recovering }
       })
       const start = clock()
       starts.push(start)
@@ -248,7 +251,11 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         const testedAt = clock()
         const test = { model, testedAt, latencyMs: Math.max(0, testedAt - start), ...outcome }
         row.tests = [test, ...visibleTests(row).filter((t) => t.model !== model)].slice(0, 100)
-        if (test.success) row.lastUsed = testedAt
+        if (test.success) {
+          row.lastUsed = testedAt
+          if (recovering && row.pause === 'plan_limit' && row.grant?.access_token === credential.access_token)
+            row.pause = null
+        }
         if (
           ['plan_limit', 'reconnect', 'plan_paused'].includes(test.reason) &&
           row.grant?.access_token === credential.access_token
@@ -296,7 +303,8 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         typeof selection !== 'object' ||
         Array.isArray(selection) ||
         Object.keys(selection).sort().join(',') !== Object.keys(current).sort().join(',') ||
-        !['auto', 'api', 'plan'].includes(selection.mode) ||
+        (!['auto', 'api', 'plan'].includes(selection.mode) &&
+          !(profile === 'family' && selection.mode === 'plan_first')) ||
         (profile === 'family' && !['lesson', 'story', 'image'].every((key) => valid(selection[key])))
       )
         throw new PlanFault('bad_input', 400)
@@ -304,10 +312,15 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         throw new PlanFault('bad_input', 400)
       const changed = selection.subscription !== current.subscription
       if (!row.grant) {
-        if (changed || selection.mode === 'plan') throw new PlanFault('not_linked', 409)
+        if (changed || ['plan', 'plan_first'].includes(selection.mode)) throw new PlanFault('not_linked', 409)
       } else if (changed || selection.mode !== 'api') {
         if (!selection.subscription) throw new PlanFault('unavailable_model', 422)
-        if (selection.mode === 'plan' && row.pause) throw new PlanFault('paused', 409)
+        if (
+          ['plan', 'plan_first'].includes(selection.mode) &&
+          row.pause &&
+          !(selection.mode === 'plan_first' && row.pause === 'plan_limit')
+        )
+          throw new PlanFault('paused', 409)
         const list = await available(row)
         const chosen = list.find((m) => m.slug === selection.subscription)
         if (!chosen) throw new PlanFault('unavailable_model', 422)

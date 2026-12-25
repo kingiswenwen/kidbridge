@@ -54,9 +54,9 @@ export function payload(profile, task, model) {
   return { model, store: false, stream: true, instructions: instructions.join('\n\n'), input }
 }
 function failure(code, status = 503) {
-  if (code === 'subscription_sharing_usage_limit_exceeded' || status === 429)
-    return new PlanFault('plan_limit', 429)
+  if (code === 'subscription_sharing_usage_limit_exceeded') return new PlanFault('plan_limit', 429)
   if (code === 'subscription_sharing_usage_unavailable') return new PlanFault('plan_paused')
+  if (status === 429) return new PlanFault('rate_limited', 429)
   if (status === 401 || code === 'invalid_grant') return new PlanFault('reconnect')
   if (status === 403 || code === 'subscription_sharing_user_not_eligible')
     return new PlanFault('access_denied')

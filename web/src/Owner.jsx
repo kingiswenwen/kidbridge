@@ -273,17 +273,22 @@ function ModelStatus({ ctx }) {
     <section className="modelStatus">
       <h2>{t('AI 服务', 'AI service')}</h2>
       <p>
-        {personal?.mode === 'plan'
+        {personal?.mode === 'plan_first'
           ? t(
-              '备课和故事使用个人 ChatGPT 套餐，插画使用 OpenAI API。',
-              'Your ChatGPT plan handles text. Illustrations use the OpenAI API.',
+              '备课和绘本文字优先使用 ChatGPT 订阅，达到订阅用量上限后才用 API。插画使用图片 API。',
+              'Lessons and stories use your ChatGPT plan first, switching to the API only at the plan limit. Illustrations use the image API.',
             )
-          : personal?.ready && personal.mode !== 'api'
+          : personal?.mode === 'plan'
             ? t(
-                '优先使用 OpenAI API。密钥失效或额度用尽时，站长的文字创作会使用个人 ChatGPT 套餐。',
-                'OpenAI API first. Your ChatGPT plan backs up owner text requests if the key or credits are unavailable.',
+                '备课和故事使用个人 ChatGPT 套餐，插画使用 OpenAI API。',
+                'Your ChatGPT plan handles text. Illustrations use the OpenAI API.',
               )
-            : t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}
+            : personal?.ready && personal.mode !== 'api'
+              ? t(
+                  '优先使用 OpenAI API。密钥失效或额度用尽时，站长的文字创作会使用个人 ChatGPT 套餐。',
+                  'OpenAI API first. Your ChatGPT plan backs up owner text requests if the key or credits are unavailable.',
+                )
+              : t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}
       </p>
       {personal && (
         <p role="status">
