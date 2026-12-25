@@ -1,0 +1,217 @@
+import React, { useState } from 'react'
+import { BookOpen, ArrowRight, NotePencil, Trash } from '@phosphor-icons/react'
+import { Art } from './Play'
+import { Picture, Confirm, Dialog, ErrorNote } from './Commons'
+import { shelf, writeBook } from './library'
+import { gameList, GuideCard } from './GuideCards'
+import { featured, title } from './catalog'
+import { topics, titleOf, goalOf, image } from './lessons'
+import { spot } from './guide'
+import { StoryCard } from './StoryCard'
+
+export function Library({ ctx, id }) {
+  const { t, go, books, en, owner } = ctx
+  const [remove, request] = useState(null)
+  const [error, show] = useState('')
+  const [editing, rename] = useState(null)
+  const [name, set] = useState('')
+  const privateBooks = owner.session ? shelf() : []
+  const favorites = ctx.favorites
+  const sections = [
+    ['all', t('全部', 'All')],
+    ['lessons', t('课程', 'Lessons')],
+    ...(owner.session ? [['books', t('我的绘本', 'My books')]] : []),
+    ['saved', t('收藏', 'Saved')],
+  ]
+  const page = sections.some((x) => x[0] === id) ? id : 'all'
+  const has = (key) => page === key || page === 'all'
+  const hasLessons = has('lessons') && books.length > 0
+  const hasStories = has('books') && privateBooks.length > 0
+  const likedStories = featured.filter((b) => favorites.includes('stories/' + b.id))
+  const savedGames = gameList.filter((g) => favorites.includes(g.slug))
+  const hasFav = has('saved') && (likedStories.length || savedGames.length)
+  function save(e) {
+    e.preventDefault()
+    if (!name.trim()) return
+    const value = { ...editing.item, localTitle: name.trim() }
+    try {
+      if (editing.book) {
+        if (!writeBook(value)) throw Error('missing')
+      } else if (!ctx.storeLesson(value)) return
+      rename(null)
+    } catch {
+      show(t('未能保存名称，请检查本机存储。', 'Could not save the name. Check browser storage.'))
+    }
+  }
+  const edit = (item, book = false) => {
+    set(item.localTitle || (book ? title(item, en) : titleOf(item)))
+    rename({ item, book })
+  }
+  return (
+    <main className="sheet library">
+      <div className="sectionBar">
+        <h1>{t('我的内容', 'My content')}</h1>
+        <button className="secondary" onClick={() => go('plan')}>
+          <NotePencil />
+          {t('备一节课', 'Plan a lesson')}
+        </button>
+      </div>
+      <p className="note storageNote">
+        {t(
+          '只保存在当前站点的本机浏览器中，不会随账号同步。',
+          'This browser and this site only. Signing in does not sync your library.',
+        )}{' '}
+        <button className="link" onClick={() => go('data')}>
+          {t('管理数据', 'Manage data')}
+        </button>
+      </p>
+      <div className="chips" role="group" aria-label={t('筛选内容', 'Content filters')}>
+        {sections.map(([key, label]) => (
+          <button key={key} aria-pressed={page === key} onClick={() => go('library', key)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      {owner.pending ? (
+        <div role="status" className="skeleton loadingPanel">
+          {t('读取本机内容…', 'Loading saved content…')}
+        </div>
+      ) : !hasLessons && !hasStories && !hasFav ? (
+        <div className="center empty">
+          <Picture src={spot(8)} className="newArt" priority />
+          <h2>
+            {page === 'saved'
+              ? t('还没有收藏', 'No favorites yet')
+              : t('这里等着你的第一份作品', 'Ready for your first creation')}
+          </h2>
+          <p>
+            {t(
+              '喜欢的绘本、练习和实验，都可以点书签收藏。',
+              'Tap the bookmark on a story, game or experiment to save it here.',
+            )}
+          </p>
+          <div className="actions">
+            <button className="primary" onClick={() => go('subjects')}>
+              {t('直接玩一题', 'Play now')}
+              <ArrowRight />
+            </button>
+            <button className="secondary" onClick={() => go('stories')}>
+              {t('选绘本', 'Choose a story')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {hasLessons && (
+            <section>
+              <h2>{t('我的课', 'My lessons')}</h2>
+              {books.map((b) => (
+                <article className="lessonItem" key={b.id}>
+                  {b.tasks ? (
+                    <Art name={b.illustration} />
+                  ) : (
+                    <Picture src={b.topic ? spot(8) : image(topics[b.index].image)} alt="" />
+                  )}
+                  <div>
+                    <h3>{titleOf(b)}</h3>
+                    <p>{goalOf(b)}</p>
+                    <small>
+                      {b.tasks ? t('AI 生成', 'AI generated') : t('本机模板', 'Local template')} ·{' '}
+                      {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} ·{' '}
+                      {b.en ? t('英语', 'English') : t('中文', 'Chinese')} · {b.older ? '5–6' : '3–4'}{' '}
+                      {t('岁', 'yrs')}
+                    </small>
+                    <div className="actions">
+                      <button className="primary" onClick={() => go(b.ready ? 'play' : 'outline', b.id)}>
+                        {b.ready ? t('开始上课', 'Start lesson') : t('继续编辑', 'Edit draft')}
+                        <ArrowRight />
+                      </button>
+                      {b.ready && !b.index && !b.topic && !b.custom && !b.tasks && (
+                        <button className="secondary" onClick={() => go('stories', 'tree')}>
+                          <BookOpen />
+                          {t('只听故事', 'Story only')}
+                        </button>
+                      )}
+                      <button className="link" onClick={() => ctx.planAgain(b)}>
+                        {t('改编', 'Remix')}
+                      </button>
+                      <button className="link" onClick={() => edit(b)}>
+                        {t('改名', 'Rename')}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    className="ico"
+                    aria-label={t('删除课程', 'Delete lesson') + ' · ' + titleOf(b)}
+                    onClick={() => request(b)}
+                  >
+                    <Trash />
+                  </button>
+                </article>
+              ))}
+            </section>
+          )}
+          {hasStories && (
+            <section>
+              <h2>{t('我的绘本', 'My books')}</h2>
+              <div className="storyShelf">
+                {privateBooks.map((b) => (
+                  <StoryCard key={b.id} book={b} ctx={ctx} edit={() => edit(b, true)} />
+                ))}
+              </div>
+              <button className="link" onClick={() => go('stories', 'mine')}>
+                {t('管理自制绘本', 'Manage creations')}
+                <ArrowRight />
+              </button>
+            </section>
+          )}
+          {!!hasFav && (
+            <section>
+              <h2>{t('我的收藏', 'Saved favorites')}</h2>
+              {likedStories.length > 0 && (
+                <div className="storyShelf">
+                  {likedStories.map((b) => (
+                    <StoryCard key={b.id} ctx={ctx} book={b} published />
+                  ))}
+                </div>
+              )}
+              {savedGames.length > 0 && (
+                <div className="shelves">
+                  {savedGames.map((g) => (
+                    <GuideCard key={g.slug} {...g} ctx={ctx} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
+      {remove && (
+        <Confirm
+          title={t('从本机删除这节课？', 'Remove this lesson?')}
+          message={titleOf(remove)}
+          close={() => request(null)}
+          ctx={ctx}
+          confirm={() => {
+            ctx.drop(remove)
+            request(null)
+          }}
+        />
+      )}
+      {editing && (
+        <Dialog t={t} title={t('修改本机名称', 'Rename on this device')} close={() => rename(null)}>
+          <form onSubmit={save}>
+            <label>
+              {t('作品名称', 'Title')}
+              <input data-first required maxLength={60} value={name} onChange={(e) => set(e.target.value)} />
+            </label>
+            <button disabled={!name.trim()} className="primary wide">
+              {t('保存', 'Save')}
+            </button>
+          </form>
+        </Dialog>
+      )}
+    </main>
+  )
+}

@@ -1,0 +1,364 @@
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import { Home } from './Home'
+import { Account, OwnerMenu, useOwner } from './Owner'
+import { Footer, Info, CreateHub } from './Info'
+import { ErrorNote } from './Commons'
+import { SpeechStatus } from './Voice'
+import { stopSpeech } from './speech'
+import {
+  preferences,
+  localeFor,
+  parseRoute,
+  region,
+  olderBand,
+  fileBase,
+  favoriteKey,
+  preferenceKey,
+  courseKey,
+  safeList,
+  validLesson,
+  updateItem,
+} from './guide'
+import { featured, aiEnabled } from './catalog'
+import { shelf, isComplete } from './library'
+import { Globe } from '@phosphor-icons/react'
+import { outline } from './lessons'
+
+const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
+const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
+const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories })))
+const Plan = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Plan })))
+const Outline = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Outline })))
+const Preview = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Preview })))
+const Lesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.Lesson })))
+
+class RouteBoundary extends React.Component {
+  state = { error: false }
+  static getDerivedStateFromError() {
+    return { error: true }
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    const { t } = this.props
+    return (
+      <main className="sheet center">
+        <h1>{t('页面没能打开', 'Page failed to load')}</h1>
+        <p className="subtitle">
+          {t(
+            '请检查网络后重新加载。已保存的内容会保留。',
+            'Check the connection and try again. Saved content is kept.',
+          )}
+        </p>
+        <button className="primary" onClick={() => location.reload()}>
+          {t('重新加载', 'Reload')}
+        </button>
+        <a className="back" href="#home">
+          {t('回首页', 'Home')}
+        </a>
+      </main>
+    )
+  }
+}
+const initial = preferences()
+const isEnglish = localeFor(location.search, initial.language, region) === 'en'
+const seed = { index: 0, topic: '', custom: '', mode: 0, older: olderBand(initial.age), en: isEnglish }
+function loadLibrary() {
+  return {
+    lessons: safeList(courseKey).filter(validLesson),
+    favorites: safeList(favoriteKey).filter((v) => typeof v === 'string'),
+  }
+}
+export function App() {
+  const owner = useOwner()
+  const [en, setEn] = useState(isEnglish)
+  const [age, ageState] = useState(initial.age)
+  const [form, setForm] = useState(seed)
+  const [local, refresh] = useState(loadLibrary)
+  const [route, setRoute] = useState(() => parseRoute(location.hash))
+  const [error, show] = useState('')
+  const [view, id, readOnOpen] = route
+  const readNext = useRef(null)
+  const [storySeed, prepare] = useState(null)
+  const signed = useRef(false)
+  signed.current = !!owner.session
+  const wasOwner = useRef(false)
+  const stage = useRef(null)
+  const t = (zh, eng) => (en ? eng : zh)
+  const live = !!owner.session?.ai && aiEnabled
+  const books = local.lessons.filter((b) => !b.tasks || owner.session)
+  const active = books.find((b) => b.id === id)
+  const quick = view === 'today'
+  const child = quick || (active && (view === 'trial' || (active.ready && ['play', 'read'].includes(view))))
+  const publicStory = featured.find((b) => b.id === id)
+  const reader =
+    view === 'stories' &&
+    (publicStory || (owner.session && shelf().some((b) => b.id === id && isComplete(b))))
+  const immersed = !!(child || reader)
+  function go(page, ref) {
+    const dest = page + (ref ? '/' + ref : '')
+    if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
+    else location.hash = dest
+  }
+  useEffect(() => {
+    function sync() {
+      refresh(loadLibrary())
+    }
+    function nav() {
+      stopSpeech()
+      const [page, item] = parseRoute(location.hash)
+      const auto = page === 'stories' && !!item && readNext.current === item
+      readNext.current = null
+      setRoute([page, item, auto])
+      window.scrollTo(0, 0)
+      stage.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('storage', sync)
+    window.addEventListener('kb-library', sync)
+    window.addEventListener('hashchange', nav)
+    return () => {
+      window.removeEventListener('storage', sync)
+      window.removeEventListener('kb-library', sync)
+      window.removeEventListener('hashchange', nav)
+    }
+  }, [])
+  useEffect(() => {
+    if (wasOwner.current && !owner.session) {
+      prepare(null)
+      setForm({ ...seed, en, older: olderBand(age) })
+      stopSpeech()
+    }
+    wasOwner.current = !!owner.session
+  }, [owner.session, en, age])
+  function trouble() {
+    show(
+      t('未能保存，请检查本机存储权限和空间。', 'Could not save changes. Check browser storage and space.'),
+    )
+    return false
+  }
+  function savePref(patch) {
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify({ ...preferences(), ...patch }))
+    } catch {
+      trouble()
+    }
+  }
+  function setAge(value) {
+    ageState(value)
+    savePref({ age: value })
+    setForm((prev) => ({ ...prev, older: olderBand(value) }))
+  }
+  function lang() {
+    const url = new URL(location.href)
+    const code = en ? 'zh' : 'en'
+    url.searchParams.set('lang', code)
+    history.replaceState(null, '', url)
+    stopSpeech()
+    savePref({ language: code })
+    setEn(!en)
+    if (!form.remix) setForm({ ...form, en: !en })
+  }
+  const ctx = {
+    t,
+    en,
+    go,
+    age,
+    setAge,
+    owner,
+    books,
+    live,
+    readOnOpen,
+    listenBook(bookId) {
+      readNext.current = bookId
+      go('stories', bookId)
+    },
+    liveRegion: region === 'international' || aiEnabled,
+    startTopic(topic, goal, older = olderBand(age)) {
+      setForm({ ...seed, en, older, topic: topic.trim().slice(0, 110), custom: goal.trim().slice(0, 110) })
+      go('plan')
+    },
+    storySeed,
+    clearStorySeed: () => prepare(null),
+    stillSigned: () => signed.current,
+    remake(book) {
+      prepare(
+        book.settings || {
+          name: book.name || '',
+          age: book.ageGroup === '5-6' ? 5 : 4,
+          pages: book.pages.length,
+          style: book.style,
+        },
+      )
+      go('stories', 'new')
+    },
+    resetDevice() {
+      prepare(null)
+      ageState(0)
+      setForm({ ...seed, en, older: false })
+      show('')
+      refresh(loadLibrary())
+    },
+    favorites: local.favorites,
+    toggleFavorite(slug) {
+      try {
+        const old = JSON.parse(localStorage.getItem(favoriteKey) || '[]')
+        if (!Array.isArray(old)) throw Error('invalid')
+        const next = old.includes(slug) ? old.filter((v) => v !== slug) : [slug, ...old]
+        localStorage.setItem(favoriteKey, JSON.stringify(next))
+        refresh(loadLibrary())
+      } catch {
+        trouble()
+      }
+    },
+    storeLesson(item) {
+      try {
+        if (!validLesson(item)) throw Error('invalid')
+        updateItem(courseKey, item)
+        return true
+      } catch {
+        return trouble()
+      }
+    },
+    drop(item) {
+      try {
+        updateItem(courseKey, item, true)
+      } catch {
+        trouble()
+      }
+    },
+    planAgain(b) {
+      const { topic, custom, mode, older, index, en } = b
+      setForm({ topic, custom, mode, older, index, en, remix: true })
+      go('plan')
+    },
+  }
+  const nav = [
+    ['subjects', t('学科乐园', 'Subjects')],
+    ['activities', t('探索课堂', 'Explore')],
+    ['stories', t('绘本馆', 'Stories')],
+    live ? ['create', t('AI 创作', 'AI Studio')] : ['plan', t('家长备课', 'Plan')],
+    ['library', t('我的内容', 'My content')],
+  ]
+  const selected = ['math', 'pinyin', 'english'].includes(view)
+    ? 'subjects'
+    : view === 'studio' ||
+        (view === 'stories' && id === 'new') ||
+        ['plan', 'preview', 'outline'].includes(view)
+      ? live
+        ? 'create'
+        : 'plan'
+      : view
+  const current = nav.find(([key]) => key === selected)
+  useEffect(() => {
+    document.documentElement.lang = en ? 'en' : 'zh-CN'
+    document.title =
+      (current ? current[1] + ' · ' : '') +
+      t('彩虹桥 KidBridge · 亲子互动课堂', 'KidBridge · Interactive lessons for families')
+  }, [en, selected])
+  const demo = { ...seed, en, older: olderBand(age) }
+  const review = ['preview', 'trial', 'play', 'read', 'outline'].includes(view)
+  function content() {
+    if (owner.pending && ['create', 'account', 'data'].includes(view))
+      return (
+        <main className="sheet">
+          <div className="skeleton loadingPanel">{t('正在检查访问权限…', 'Checking access…')}</div>
+        </main>
+      )
+    if (view === 'home') return <Home ctx={ctx} />
+    if (quick)
+      return <Lesson ctx={ctx} b={{ ...demo, ...outline(demo), id: 'today', ready: true, quick: true }} />
+    if (view === 'library') return <Library ctx={ctx} id={id} />
+    if (['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view))
+      return <Subjects ctx={ctx} view={view} id={id} />
+    if (view === 'stories' || view === 'studio') return <Stories ctx={ctx} id={id} edit={view === 'studio'} />
+    if (view === 'account') return <Account ctx={ctx} />
+    if (['privacy', 'terms', 'data', 'about'].includes(view)) return <Info ctx={ctx} view={view} />
+    if (view === 'plan') return <Plan ctx={ctx} form={form} setForm={setForm} />
+    if (view === 'create') return <CreateHub ctx={ctx} />
+    if (review && active) {
+      if (view === 'outline') return <Outline ctx={ctx} b={active} />
+      if (view === 'preview' || !child) return <Preview ctx={ctx} b={active} />
+      if (view === 'read' && !active.tasks && !active.index) return <Stories ctx={ctx} id="tree" />
+      return <Lesson ctx={ctx} b={active} trial={view === 'trial'} />
+    }
+    if (review && owner.pending)
+      return (
+        <main className="sheet">
+          <div className="skeleton loadingPanel" role="status">
+            {t('正在读取课程…', 'Loading your lesson…')}
+          </div>
+        </main>
+      )
+    return (
+      <main className="sheet center empty">
+        <h1>
+          {review ? t('本机没有找到这节课', 'Lesson unavailable here') : t('找不到这一页', 'Page not found')}
+        </h1>
+        {review && (
+          <p>
+            {t(
+              '请用备课时的浏览器打开。AI 作品需站长登录。',
+              'Use the original browser. AI creations require owner sign-in.',
+            )}
+          </p>
+        )}
+        <button className="primary" onClick={() => go(review ? 'library' : 'home')}>
+          {review ? t('我的内容', 'My content') : t('返回首页', 'Home')}
+        </button>
+      </main>
+    )
+  }
+  return (
+    <div className={en ? 'app en' : 'app'}>
+      {!immersed && (
+        <header>
+          <button className="skip" onClick={() => stage.current?.focus()}>
+            {t('跳到内容', 'Skip to content')}
+          </button>
+          <button
+            className="brand"
+            onClick={() => go('home')}
+            aria-label={t('彩虹桥 KidBridge 首页', 'KidBridge home')}
+          >
+            <img src={fileBase + '/logo.svg'} alt="" />
+            {t('彩虹桥', 'KidBridge')} {!en && <span>KidBridge</span>}
+          </button>
+          <nav aria-label={t('主导航', 'Main navigation')}>
+            {nav.map(([key, name]) => (
+              <button key={key} aria-current={key === selected ? 'page' : undefined} onClick={() => go(key)}>
+                {name}
+              </button>
+            ))}
+          </nav>
+          <button className="lang" onClick={lang} aria-label={t('Switch to English', '切换为中文')}>
+            <Globe />
+            {t('EN', '中文')}
+          </button>
+          <OwnerMenu ctx={ctx} />
+        </header>
+      )}
+      {error && (
+        <div className="saveError">
+          <ErrorNote>{error}</ErrorNote>
+          <button className="link" onClick={() => show('')}>
+            {t('关闭', 'Close')}
+          </button>
+        </div>
+      )}
+      <div className="stage" data-view={view} data-item={id} ref={stage} tabIndex="-1">
+        <RouteBoundary key={route.join('/')} t={t}>
+          <Suspense
+            fallback={
+              <div className="loadingPanel skeleton" role="status">
+                {t('正在准备…', 'Loading…')}
+              </div>
+            }
+          >
+            {content()}
+          </Suspense>
+        </RouteBoundary>
+      </div>
+      {!immersed && <Footer ctx={ctx} />}
+      <SpeechStatus t={t} reader={!!reader || view === 'read'} />
+    </div>
+  )
+}

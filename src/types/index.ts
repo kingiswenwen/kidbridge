@@ -78,6 +78,7 @@ export interface Settings {
 }
 
 export interface Progress {
+  courseware?: Record<string, { stars: number; completed: boolean; updatedAt: number }>;
   totalQuestions: number;
   correctAnswers: number;
   streak: number;

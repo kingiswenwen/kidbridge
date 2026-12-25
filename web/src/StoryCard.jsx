@@ -1,0 +1,91 @@
+import { SpeakerHigh } from '@phosphor-icons/react'
+import { recording } from './narration'
+import React from 'react'
+import { ArrowRight, BookOpen, PencilSimple, Trash } from '@phosphor-icons/react'
+import { Favorite, Picture } from './Commons'
+import { isComplete, finished, imageSource } from './library'
+import { fileBase, ageHint } from './guide'
+import { title } from './catalog'
+export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
+  const { t, en, go } = ctx
+  const complete = isComplete(b)
+  const name = title(b, en)
+  const cover =
+    b.id === 'tree'
+      ? fileBase + '/small/0.webp'
+      : b.id === 'moon'
+        ? fileBase + '/small/moon-0.webp'
+        : b.cover || imageSource(b.pages[0])
+  return (
+    <article className="bookTile">
+      <button
+        className="bookEntry"
+        onClick={() => go('stories', b.id)}
+        disabled={!published && !ctx.owner.session}
+      >
+        {cover ? (
+          <Picture src={cover} alt="" />
+        ) : (
+          <span className="waitingBook">
+            <BookOpen weight="duotone" />
+            {t('文字草稿', 'Text draft')}
+          </span>
+        )}
+        <strong>{name}</strong>
+        {published ? (
+          <>
+            <span className="bookDesc">{t(...b.about)}</span>
+            <span>
+              {ageHint(b.age, en)} · {t('双语', 'Bilingual')} · {b.pages.length}
+              {t(' 页', ' pages')}
+            </span>
+          </>
+        ) : (
+          <span>
+            {t('AI 创作 · 本机', 'AI · This browser')} ·{' '}
+            {complete
+              ? t('可阅读', 'Ready')
+              : b.started
+                ? t('绘制中或待续', 'In progress')
+                : t('待编辑', 'Draft')}{' '}
+            {finished(b)} / {b.pages.length}
+          </span>
+        )}
+        <span className="more">
+          {complete ? t('开始阅读', 'Read story') : t('打开草稿', 'Open draft')}
+          <ArrowRight />
+        </span>
+      </button>
+      {published && (
+        <button
+          className={'playStory' + (recording(b.id, 0, en) ? '' : ' systemStory')}
+          onClick={() => ctx.listenBook(b.id)}
+          aria-label={
+            (recording(b.id, 0, en) ? t('连续听', 'Listen to') : t('设备朗读', 'Device voice')) + ' · ' + name
+          }
+        >
+          <SpeakerHigh weight="duotone" />
+          {recording(b.id, 0, en) ? t('连续听', 'Listen') : t('设备朗读', 'Device voice')}
+        </button>
+      )}
+      {published ? (
+        <Favorite name={name} ctx={ctx} slug={'stories/' + b.id} />
+      ) : (
+        <div className="actions">
+          {edit && (
+            <button className="link" onClick={edit}>
+              <PencilSimple />
+              {t('改名', 'Rename')}
+            </button>
+          )}
+          {erase && (
+            <button className="link dangerLink" onClick={erase}>
+              <Trash />
+              {t('删除', 'Delete')}
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}

@@ -9,6 +9,24 @@
         "navigationStyle": "custom"
       }
     },
+    // #ifdef H5
+    {
+      "path": "pages/courseware/index",
+      "style": { "navigationBarTitleText": "互动课件", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/storybook/index",
+      "style": { "navigationBarTitleText": "我的绘本", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/storybook/create",
+      "style": { "navigationBarTitleText": "新建绘本", "navigationStyle": "custom" }
+    },
+    {
+      "path": "pages/storybook/read",
+      "style": { "navigationBarTitleText": "读绘本", "navigationStyle": "custom" }
+    },
+    // #endif
     {
       "path": "pages/math/practice/index",
       "style": {

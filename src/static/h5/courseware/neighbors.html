@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src data:">
+<title>数字小火车</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff9e6;color:#24344c;font:600 18px system-ui,sans-serif;text-align:center}
+main{margin:auto;max-width:620px;padding:10px 14px 24px}
+header{display:flex;align-items:center;justify-content:space-between}
+button{font:inherit;min-width:64px;min-height:64px;border:0;border-radius:22px;padding:8px 16px;color:#983420;background:#ffe6d5;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:4px solid #245e83;outline-offset:3px}
+button:active{transform:translateY(3px)}
+#stars{color:#ac6500;font-size:29px;letter-spacing:3px}
+h1{font-size:clamp(22px,5vw,30px);margin:12px auto}
+article{padding:18px 10px 24px;border-radius:32px;background:#fffefa;border:2px solid #f6e7ce;box-shadow:0 7px #f6e7ce}
+#words{font-size:clamp(18px,4.6vw,24px);margin:0;min-height:2.6em;display:grid;align-items:center}
+#scene{margin:4px auto 18px;display:flex;justify-content:center;align-items:center;min-height:clamp(136px,29vh,270px);font-size:clamp(28px,8.4vw,56px);background:#e6f6ef;border-radius:24px;overflow-wrap:anywhere}
+#action{background:#c24832;color:white;box-shadow:0 5px #8f321f;padding:10px 26px;font-size:30px;min-width:140px;min-height:76px}
+#action.target{background:#fff1ce;color:#803618;border:3px dashed #c24832;box-shadow:0 5px #ffdf9d;font-size:38px}
+#scene.sky{background:#20365c;position:relative;height:clamp(215px,32vh,300px)}
+.orbit{position:absolute;height:54%;aspect-ratio:1;border:1px dashed #acc8ed;border-radius:50%;animation:spin 8s linear infinite}
+.orbit.outer{height:83%;animation-duration:15s}
+.planet{position:absolute;left:50%;transform:translate(-50%,-50%);font-size:25px}
+.gear{width:31%;overflow:visible;animation:spin 5s linear infinite}
+.tray{width:47%;font-size:clamp(22px,6.7vw,41px);display:grid;gap:9px}
+.tray span{background:white;border-radius:28px;min-height:3em;margin:0 3px;display:grid;place-items:center;line-height:1.3;overflow-wrap:anywhere}
+.tray b{font-size:22px}
+#scene.filled{animation:appear .32s ease-out}
+@keyframes appear{from{opacity:.5;transform:scale(.95)}}
+#scene.note{flex-direction:column;gap:16px}
+#scene small{font-size:clamp(18px,5vw,26px)}
+@media(max-width:340px){header button{padding:6px}#stars{font-size:24px}}
+.gear:nth-child(2){animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-height:560px){main{padding-top:4px}h1{margin:4px}article{padding:6px 8px 14px}#scene{min-height:95px;margin:0 auto 8px}#scene.sky{height:162px}#words{min-height:1.7em}.gear{max-width:118px}}
+</style>
+<main>
+<header><button id="back">‹ 返回</button><span id="stars" aria-live="polite"></span><button id="repeat">重听</button></header>
+<h1>数字小火车</h1>
+<article>
+<p id="words" aria-live="polite"></p>
+<div id="scene"></div>
+<button id="action"></button>
+</article>
+</main>
+<script>
+const { slug, steps } = {"slug":"neighbors","steps":[["把二送到三的前面","🚂 □ 3 4","2","🚂 2 3 4","二比三少一",null],["把五送到四的后面","🚂 3 4 □","5","🚂 3 4 5","五比四多一",null],["谁住在五和七中间？","🚂 5 □ 7","6","🚂 5 6 7","五和七是六的邻居",null]]}
+const embedded = parent !== window
+const sound = location.hash !== '#mute'
+const find = id => document.getElementById(id)
+const scene = find('scene'), action = find('action'), words = find('words')
+const pop = new Audio('data:audio/mpeg;base64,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')
+let step = 0, revealed = false, recording
+function send(type, data = {}) {
+  if (embedded) parent.postMessage({type, slug, ...data}, location.origin)
+}
+function stop() {
+  recording?.pause()
+  if (!embedded) window.speechSynthesis?.cancel()
+}
+function speak(text, clip) {
+  if (!sound) return
+  stop()
+  if (clip) {
+    recording = new Audio(clip)
+    recording.play().catch(() => {})
+  } else if (embedded) send('speak', { text })
+  else if (window.speechSynthesis) {
+    const voice = new SpeechSynthesisUtterance(text)
+    voice.lang = 'zh-CN'
+    voice.rate = .85
+    window.speechSynthesis.speak(voice)
+  }
+}
+function gear(index, state) {
+  const angle = index === 1 ? 15 : 0
+  const clockwise = (index !== 1) !== (state === 'reverse')
+  const teeth = Array.from({length:12}, (_,i) =>
+    '<rect x="44" y="1" width="12" height="12" rx="2" transform="rotate('+ (angle+30*i) +' 50 50)"/>').join('')
+  const direction = clockwise ? 'normal' : 'reverse'
+  return '<svg class="gear" style="animation-direction:'+direction+';animation-play-state:'+(state==='still'?'paused':'running')+'" viewBox="5 0 90 100" fill="'+['#e66746','#297b85','#9e63aa'][index]+'">'+teeth+
+    '<circle cx="50" cy="50" r="40"/><circle cx="50" cy="50" r="25" fill="white"/><text x="50" y="61" font-size="32" text-anchor="middle">'+(clockwise?'↻':'↺')+'</text></svg>'
+}
+function draw(value) {
+  scene.className = ''
+  if (slug === 'split') {
+    const moved = step + Number(revealed)
+    const tray = (face, n) => '<div class="tray">' + face + '<span>' + '🍎'.repeat(n) + '</span><b>' + n + '</b></div>'
+    scene.innerHTML = tray('🐻', 4 - moved) + tray('🐰', moved)
+  } else if (slug === 'orbit') {
+    scene.className = 'sky'
+    scene.innerHTML = '☀️<div class="orbit"><span class="planet">🌍</span></div>'
+    if (value === 'sun') scene.lastChild.style.animationPlayState = 'paused'
+    if (value === 'mars' || value === 'both')
+      scene.innerHTML += '<div class="orbit outer"><span class="planet">🔴</span></div>'
+  } else if (slug === 'gears') {
+    scene.innerHTML = Array.from({length:value==='three'?3:2}, (_,i) => gear(i, value)).join('')
+  } else if (slug === 'compare' && revealed) {
+    scene.className = 'note'
+    scene.innerHTML = '<small>' + steps[step][2] + '　' + steps[step][1] + '</small>' + value
+  } else scene.textContent = value
+  if (revealed) scene.classList.add('filled')
+}
+function replay() { speak(words.textContent, revealed && steps[step][5]) }
+function render() {
+  const [prompt,before,target,after,answer] = steps[step]
+  const count = step + Number(revealed)
+  find('stars').textContent = '★'.repeat(count) + '☆'.repeat(3-count)
+  words.textContent = revealed ? answer : prompt
+  draw(revealed ? after : before)
+  action.setAttribute('aria-label', revealed ? (count === 3 ? '再玩一次' : '下一步') : prompt)
+  action.className = revealed ? '' : 'target'
+  action.textContent = revealed ? count === 3 ? '再玩一次' : '下一步 ›' : target
+  if (revealed) {
+    if (sound) { pop.currentTime = 0; pop.play().catch(() => {}) }
+    send('progress', {stars:count})
+  }
+  replay()
+}
+action.onclick = () => {
+  if (revealed) step = (step+1)%steps.length
+  revealed = !revealed
+  render()
+}
+scene.onclick = () => {
+  if (!revealed) {
+    words.textContent = '试试下方的虚线框'
+    speak(words.textContent)
+  } else replay()
+}
+find('repeat').onclick = () => {
+  if (!revealed) words.textContent = steps[step][0]
+  replay()
+}
+find('back').onclick = () => {
+  stop()
+  if (embedded) send('back')
+  else if (history.length > 1) history.back()
+  else { step = 0; revealed = false; render() }
+}
+window.addEventListener('pagehide', stop)
+render()
+</script>
+</html>

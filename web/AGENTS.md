@@ -1,0 +1,29 @@
+# Prototype Instructions
+
+Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
+
+Before making substantial visual changes, use the Product Design plugin's `get-context` skill when the visual source is unclear or no longer matches the current goal. When the user gives durable prototype-specific design feedback, preferences, or decisions, record them in `AGENTS.md`.
+
+When implementing from a selected generated mock, treat that image as the source of truth for layout, component anatomy, density, spacing, color, typography, visible content, and hierarchy.
+
+Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.
+
+KidBridge redesign decisions, 2026-12-24
+- The parent chooses a topic and learning goal first. The child plays only after the parent reviews a personalized lesson.
+- Use the selected third parent-home design with the green illustrated cloth-bound book on the left, and editable topic, three goal choices, age, language and outline action on the right.
+- Maintain equivalent Chinese and English workflows. No automatic publishing or paid requests from this prototype.
+
+Current product scope, superseding previous prototype choices
+- Keep the selected parent-first layout. Math, Pinyin and English are independent activities with new content. Keep interactive lessons and picture books.
+- Remove mistake review, learning statistics, archive navigation and answer history. Do not erase old site storage.
+- Chinese and international sites have separate Tencent hosts. Build independent deliverables. Do not route the international site through the domestic site.
+
+Owner pilot, 2026-12-24
+- Keep one site-native owner login, no registration and no subscriptions or payments.
+- Only authenticated owner sessions may use the live model, including direct HTTP requests and generated images. Never fall back from failed AI requests to local lessons.
+- Keep public lessons, games and picture books accessible without signing in. Do not bring back score history.
+
+2026-12-25 family usability update
+- Keep the green book and goal-based parent lesson builder. Put one-tap play and reading on the public home, keep separate subject entry points, and separate hands-on exploration from practice without losing old URLs.
+- Public activities require no registration. Keep owner tools private and label their scope. Distinguish on-device content and service-side resources. Never publish a private book automatically.
+- Both domains share usability fixes. The domestic footer uses the operator and registration links from the owner's main website. Preserve the international language default and local language selection.

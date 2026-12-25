@@ -54,6 +54,10 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    proxy: process.env.STORYBOOK_DEV_PROXY === "1" ? {
+      "/api/storybook": { target: "http://127.0.0.1:8787", changeOrigin: false },
+      "/storybook-images/": { target: "http://127.0.0.1:8787", changeOrigin: false },
+    } : undefined,
     host: true,
   },
 });

@@ -1,8 +1,22 @@
+# 彩虹桥 · KidBridge
+
+[国内站](https://kidbridge.wynsunny.cn/) 和 [国际站](https://kidbridge.wynsunny.top/) 面向 3 至 6 岁孩子和家长。打开即可上示例课、玩数学和拼音练习、听英语、读双语绘本或做互动实验。公开内容免费，无广告，无须登录。
+
+家长可以用模板备课，在交给孩子前逐幕审核。已开通实时生成的站点另有站长专用 AI 创作入口。课程、绘本文字、收藏和偏好存于各自站点的本机浏览器。网站不收集孩子的逐题记录。
+
+网站源码、测试和分区发布说明见 [web/README.md](web/README.md)。两台服务器各自运行。公开站点使用 `npm run build:regions` 的地区包。
+
+---
+
+## 旧版 uni-app 和小程序维护资料
+
+以下为历史版本说明。旧版 H5 构建仅供兼容测试，资源导航、历史统计和赛车没有出现在新版国内站或国际站。
+
 <p align="center">
   <img src="src/static/logo/kidbridge-logo.svg" width="112" alt="彩虹桥 Kidbridge 标志" />
 </p>
 
-# 彩虹桥 · Kidbridge
+### 旧版彩虹桥
 
 **给孩子一个探索的入口，给家长一个陪伴学习的起点。**
 

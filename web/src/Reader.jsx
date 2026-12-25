@@ -1,0 +1,408 @@
+import { recording, isAbridged } from './narration'
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CaretLeft,
+  CaretRight,
+  Play,
+  StopCircle,
+  HouseLine,
+  PaintBrush,
+  ShareNetwork,
+  FileArrowDown,
+  Printer,
+  Compass,
+  CheckCircle,
+  BookOpen,
+} from '@phosphor-icons/react'
+import { Picture, Dialog, Favorite, ErrorNote } from './Commons'
+import { title } from './catalog'
+import { speak, stopSpeech } from './speech'
+import { useSpeech } from './Voice'
+import { exportBook, downloadFile } from './export'
+import { imageSource, publicLink } from './library'
+import { descriptions } from './guide'
+
+export function Reader({ book, ctx, published }) {
+  const { t, go } = ctx
+  const [en, lang] = useState(ctx.en && !!book.pages[0].en)
+  const [index, show] = useState(0)
+  const [auto, continuous] = useState(false)
+  const [silent, showSilent] = useState(false)
+  const track = (i) => (published ? recording(book.id, i, en) : null)
+  const [status, report] = useState('')
+  const [busy, work] = useState(false)
+  const [file, prepare] = useState(null)
+  const [shareLink, copy] = useState('')
+  const [print, preview] = useState(false)
+  const [printing, ready] = useState(false)
+  const start = useRef(null)
+  const alive = useRef(true)
+  const speech = useSpeech()
+  const pages = book.pages
+  const page = pages[index]
+  const last = index === pages.length - 1
+  const name = title(book, en)
+  const line = en ? page.en : page.zh
+  const excerpt = published && isAbridged(book.id, index, en)
+  const audible = speech.line === line && speech.en === en && ['playing', 'starting'].includes(speech.status)
+  const back = () => go('stories', published ? undefined : 'mine')
+  function stop() {
+    continuous(false)
+    stopSpeech()
+  }
+  function move(i) {
+    showSilent(false)
+    if (i < 0 || i >= pages.length) return
+    stop()
+    show(i)
+  }
+  function read(i, cycle) {
+    showSilent(false)
+    continuous(cycle)
+    speak(en ? pages[i].en : pages[i].zh, en, {
+      clip: track(i),
+      onEnd() {
+        if (!alive.current) return
+        if (cycle && i < pages.length - 1) {
+          show(i + 1)
+          read(i + 1, true)
+        } else continuous(false)
+      },
+      onError: () => {
+        continuous(false)
+        showSilent(true)
+      },
+    })
+  }
+  useEffect(() => {
+    alive.current = true
+    if (ctx.readOnOpen && published) read(0, true)
+    return () => {
+      alive.current = false
+      stopSpeech()
+    }
+  }, [])
+  useEffect(() => {
+    function keys(e) {
+      if (e.altKey || e.metaKey || e.ctrlKey || document.querySelector('dialog[open]') || print) return
+      if (e.key === 'ArrowRight') move(index + 1)
+      if (e.key === 'ArrowLeft') move(index - 1)
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  }, [index, print])
+  useEffect(() => {
+    if (!last) {
+      const next = new Image()
+      next.src = imageSource(pages[index + 1])
+    }
+  }, [index, book.id, last])
+  useEffect(() => {
+    if (!print) return
+    let canceled = false
+    ready(false)
+    Promise.all(Array.from(document.querySelectorAll('.paperPages img'), (img) => img.decode()))
+      .then(() => {
+        if (!canceled) ready(true)
+      })
+      .catch(() => {
+        if (!canceled)
+          report(t('有插图暂未载入，请稍后再试。', 'Some illustrations failed to load. Try again later.'))
+      })
+    return () => {
+      canceled = true
+    }
+  }, [print])
+  async function save(share = false) {
+    if (busy) return
+    stop()
+    work(true)
+    report('')
+    try {
+      const image = await exportBook({ ...book, title: name })
+      if (!alive.current) return
+      if (share) prepare(image)
+      else downloadFile(image)
+    } catch {
+      report(
+        t(
+          '保存失败，请检查图片是否都能打开后再试，或使用打印。',
+          'Check that all illustrations load or use Print instead.',
+        ),
+      )
+    } finally {
+      work(false)
+    }
+  }
+  async function send() {
+    const link = published ? publicLink('stories/' + book.id) : ''
+    const data = published ? { title: name, url: link } : { title: name, files: [file] }
+    try {
+      if (navigator.share && (!navigator.canShare || navigator.canShare(data))) await navigator.share(data)
+      else if (link) copy(link)
+      else downloadFile(file)
+    } catch (e) {
+      if (e.name !== 'AbortError') {
+        if (link) copy(link)
+        else downloadFile(file)
+      }
+    } finally {
+      prepare(null)
+    }
+  }
+  const experiment = book.lab && descriptions[book.lab]
+  const label = t('AI 生成内容，请家长先预览。', 'AI-generated content. Please review together.')
+  if (print)
+    return (
+      <main className="sheet printArea">
+        <div className="actions">
+          <button
+            className="secondary"
+            onClick={() => {
+              preview(false)
+              ready(false)
+              report('')
+            }}
+          >
+            <ArrowLeft />
+            {t('返回阅读', 'Return to reader')}
+          </button>
+          <button className="primary" disabled={!printing} onClick={() => window.print()}>
+            <Printer />
+            {printing
+              ? t('打印或存为 PDF', 'Print or save as PDF')
+              : t('正在准备插图…', 'Loading illustrations…')}
+          </button>
+        </div>
+        <ErrorNote>{status}</ErrorNote>
+        <div className="paperPages">
+          {pages.map((p, i) => (
+            <section key={i}>
+              <h2>
+                {name} · {i + 1} / {pages.length}
+              </h2>
+              <img src={imageSource(p)} alt={name} loading="eager" />
+              <p lang="zh-CN">{p.zh}</p>
+              <p lang="en">{p.en}</p>
+              <small>KidBridge · {label}</small>
+            </section>
+          ))}
+        </div>
+      </main>
+    )
+  return (
+    <main className="reader">
+      <div className="readerBar">
+        <button className="back" onClick={back}>
+          <ArrowLeft />
+          {published ? t('绘本馆', 'Stories') : t('我的创作', 'My books')}
+        </button>
+        <button className="back" onClick={() => go('home')}>
+          <HouseLine />
+          {t('回首页', 'Home')}
+        </button>
+        {published && <Favorite name={name} slug={'stories/' + book.id} ctx={ctx} />}
+        {page.en && (
+          <div className="segments" role="group" aria-label={t('阅读语言', 'Reading language')}>
+            {['中文', 'English'].map((label, i) => (
+              <button
+                key={i}
+                onClick={() => {
+                  stop()
+                  showSilent(false)
+                  lang(!!i)
+                }}
+                aria-pressed={en === !!i}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <section
+        className="readingSpread"
+        onTouchStart={(e) => {
+          start.current = e.touches.length === 1 ? e.touches[0] : null
+        }}
+        onTouchEnd={(e) => {
+          if (!start.current) return
+          const dx = e.changedTouches[0].clientX - start.current.clientX
+          const dy = e.changedTouches[0].clientY - start.current.clientY
+          start.current = null
+          if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.5) move(index + (dx < 0 ? 1 : -1))
+        }}
+      >
+        <div className="readerArt">
+          <Picture
+            priority
+            key={imageSource(page)}
+            width={768}
+            height={768}
+            src={imageSource(page)}
+            alt={name + ' · ' + (index + 1)}
+          />
+        </div>
+        <div className="passage">
+          <div className="readerTitle">
+            <h1>{name}</h1>
+            <span>
+              {index + 1} / {pages.length}
+            </span>
+          </div>
+          <p className="readingText" aria-live="polite" lang={en ? 'en' : 'zh-CN'}>
+            {line}
+          </p>
+          {excerpt && (
+            <p className="excerptNote">
+              {book.id === 'luna'
+                ? t(
+                    '精简朗读 · 一起看看，月亮的亮面像什么？',
+                    'Short narration · What does the bright part look like?',
+                  )
+                : t('精简朗读 · 和家人一起读完这句话吧。', 'Short narration · Finish the sentence together.')}
+            </p>
+          )}
+          {silent && (
+            <p className="readerAlert" role="status">
+              {t(
+                '这页暂时没有声音，已暂停翻页。可以点“朗读本页”重试，或手动翻页。',
+                'No audio was detected. Auto-turn has stopped. Retry with Read page or turn the page by hand.',
+              )}
+            </p>
+          )}
+          {silent && published && !track(index) && (
+            <button className="link" onClick={() => ctx.listenBook('mix')}>
+              {t('听有配音的《绿色躲在哪儿？》', 'Listen to Where Is Green Hiding?')}
+              <ArrowRight />
+            </button>
+          )}
+          <div className="actions narrate">
+            <button
+              className="secondary"
+              aria-pressed={audible && !auto}
+              onClick={() => (audible && !auto ? stop() : read(index, false))}
+            >
+              {audible && !auto ? <StopCircle /> : <BookOpen />}
+              {audible && !auto ? t('停止', 'Stop') : t('朗读本页', 'Read page')}
+            </button>
+            <button
+              className="secondary"
+              aria-pressed={auto && audible}
+              onClick={() => (auto && audible ? stop() : read(index, true))}
+            >
+              {auto && audible ? <StopCircle /> : <Play weight="fill" />}
+              {auto && audible ? t('停止连读', 'Stop reading') : t('连续听', 'Read aloud')}
+            </button>
+          </div>
+          <div className="turnPage">
+            <button className="secondary" disabled={!index} onClick={() => move(index - 1)}>
+              <CaretLeft />
+              {t('上一页', 'Back')}
+            </button>
+            <button className="primary" onClick={() => move(last ? 0 : index + 1)}>
+              {last ? t('再读一次', 'Read again') : t('下一页', 'Next')}
+              <CaretRight />
+            </button>
+          </div>
+          {last && experiment && (
+            <button className="more nextLab" onClick={() => go('activities', book.lab)}>
+              <Compass />
+              {t(experiment[2], experiment[3])}
+              <ArrowRight />
+            </button>
+          )}
+        </div>
+      </section>
+      <div className="readerTools">
+        <button className="link" disabled={busy} onClick={() => save(false)}>
+          <FileArrowDown />
+          {busy ? t('正在准备…', 'Preparing…') : t('保存双语长图', 'Save image')}
+        </button>
+        <button
+          className="link"
+          onClick={() => {
+            stop()
+            report('')
+            preview(true)
+            window.scrollTo(0, 0)
+          }}
+        >
+          <Printer />
+          {t('打印', 'Print')}
+        </button>
+        <button className="link" disabled={busy} onClick={() => (published ? send() : save(true))}>
+          <ShareNetwork />
+          {published ? t('分享链接', 'Share link') : t('分享图片', 'Share image')}
+        </button>
+        {published && ctx.live && experiment && (
+          <button
+            className="link"
+            onClick={() =>
+              ctx.startTopic(name, t(experiment[2], experiment[3]), ctx.age ? ctx.age >= 5 : book.age >= 5)
+            }
+          >
+            {t('用这本书备课', 'Plan a lesson')}
+            <ArrowRight />
+          </button>
+        )}
+        {!published && ctx.live && (
+          <button className="link" onClick={() => go('studio', book.id)}>
+            <PaintBrush />
+            {t('管理插画', 'Edit pictures')}
+          </button>
+        )}
+      </div>
+      <p className="note">
+        {label}{' '}
+        {track(index)
+          ? t('本页含 AI 朗读。', 'Includes AI narration.')
+          : t('朗读使用设备语音。', 'Read aloud uses your device voice.')}
+      </p>
+      <ErrorNote>{status}</ErrorNote>
+      {file && (
+        <Dialog title={t('只分享这张长图', 'Share this image')} close={() => prepare(null)} t={t}>
+          <p>
+            {t(
+              '不会生成公开链接。请先核对图片和文字，不要分享私人信息。设备不支持分享时可直接保存。',
+              'No public link is created. Review the image and text for personal details. Save the file if sharing is unavailable.',
+            )}
+          </p>
+          <div className="actions">
+            <button className="secondary" onClick={() => prepare(null)}>
+              {t('取消', 'Cancel')}
+            </button>
+            <button className="primary" onClick={send}>
+              <ShareNetwork />
+              {t('分享或保存', 'Share or save')}
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {shareLink && (
+        <Dialog title={t('分享公开绘本', 'Share a public story')} close={() => copy('')} t={t}>
+          <label>
+            {t('复制绘本链接', 'Copy this link')}
+            <input readOnly data-first value={shareLink} onFocus={(e) => e.target.select()} />
+          </label>
+          <button
+            className="primary"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(shareLink)
+                copy('')
+              } catch {
+                document.querySelector('dialog input')?.select()
+              }
+            }}
+          >
+            <CheckCircle />
+            {t('复制链接', 'Copy link')}
+          </button>
+        </Dialog>
+      )}
+    </main>
+  )
+}

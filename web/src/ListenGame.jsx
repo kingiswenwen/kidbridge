@@ -1,0 +1,143 @@
+import React, { useState, useEffect } from 'react'
+import { SpeakerHigh, Lightbulb, CheckCircle, ArrowRight } from '@phosphor-icons/react'
+import { Voice } from './Voice'
+import { speak, stopSpeech } from './speech'
+import { words, groups } from './materials'
+import { shuffled, freshDeck } from './gameRules'
+import { Picture } from './Commons'
+
+// In-memory exercise queue, independent of saved courses or user identity.
+export function Listening({ ctx, cn }) {
+  const { t } = ctx
+  const [deck, setDeck] = useState(() => freshDeck(words.length))
+  const [started, set] = useState(false)
+  const [unheard, miss] = useState(null)
+  useEffect(() => () => stopSpeech(), [])
+  function play(id) {
+    const next = words[id]
+    miss(null)
+    speak(cn ? next.zh : next.en, !cn, { onError: () => miss(id) })
+  }
+  const [index, advance] = useState(0)
+  const w = words[deck[index]]
+  function next() {
+    stopSpeech()
+    if (index === deck.length - 1) {
+      const batch = freshDeck(words.length, w.id)
+      setDeck(batch)
+      advance(0)
+      play(batch[0])
+    } else {
+      advance((i) => i + 1)
+      play(deck[index + 1])
+    }
+  }
+  if (!started)
+    return (
+      <div className="workbench listenIntro">
+        <SpeakerHigh size={68} weight="duotone" />
+        <h2>{cn ? t('听中文，找图片', 'Listen in Mandarin') : t('听英语，找图片', 'Listen in English')}</h2>
+        <p>
+          {t(
+            '打开声音，听到什么就点什么。听不清可以看文字提示。',
+            'Turn up the sound and tap what you hear. A bilingual clue is always available.',
+          )}
+        </p>
+        <button
+          className="primary"
+          onClick={() => {
+            set(true)
+            play(w.id)
+          }}
+        >
+          <SpeakerHigh />
+          {t('开始听', 'Start listening')}
+        </button>
+      </div>
+    )
+  return <Find key={w.id} ctx={ctx} cn={cn} word={w} next={next} unavailable={unheard === w.id} />
+}
+function Find({ ctx, cn, word: w, next, unavailable }) {
+  const { t } = ctx
+  const [options] = useState(() => shuffled(groups.find((g) => g[2].includes(w.id))[2]))
+  const [show, reveal] = useState(false)
+  const [attempt, set] = useState(null)
+  const [failed, fail] = useState(false)
+  const needsText = unavailable || failed
+  const correct = attempt === w.id
+  const line = cn ? w.zh : w.en
+  const revealText = () => {
+    reveal(true)
+    fail(true)
+  }
+
+  const translation = cn ? w.pinyin + ' · ' + w.zh : w.en + ' · ' + w.zh
+  function answer(i) {
+    if (correct) return
+    set(i)
+    if (i === w.id) speak(cn ? w.zh : w.sentence, !cn, { onError: revealText })
+    else speak(line, !cn, { onError: revealText })
+  }
+  return (
+    <div className="workbench findGame">
+      <h2>{t('听一听，找出对应的图。', 'Listen and find the picture.')}</h2>
+      <div className="actions">
+        <Voice
+          line={line}
+          en={!cn}
+          t={t}
+          className="primary"
+          label={correct ? t('跟读单词', 'Repeat word') : t('再听一次', 'Listen again')}
+          onError={revealText}
+        />
+        {!correct && !needsText && (
+          <button className="link" onClick={() => reveal(!show)}>
+            {show ? t('收起提示', 'Hide clue') : t('文字提示', 'Show clue')}
+          </button>
+        )}
+      </div>
+      <p className="matchClue" aria-live="polite">
+        {(show || correct || needsText) && translation}
+      </p>
+      <div className="matches">
+        {options.map((id) => (
+          <button
+            key={id}
+            aria-label={cn ? words[id].zh : words[id].en}
+            className={attempt === id ? (correct ? 'selected' : 'needsTry') : ''}
+            disabled={correct}
+            onClick={() => answer(id)}
+          >
+            <Picture className="pic" src={words[id].pic} priority />
+            {correct && id === w.id && <CheckCircle weight="fill" />}
+          </button>
+        ))}
+      </div>
+      {correct ? (
+        <>
+          <p lang="en" className="phrase">
+            {w.sentence}
+          </p>
+          <p lang="zh-CN">{w.meaning}</p>
+          <div className="actions">
+            <Voice line={w.sentence} t={t} en label={t('跟读句子', 'Repeat sentence')} />
+            <button className="primary" onClick={next}>
+              {t('下一个词', 'Next word')}
+              <ArrowRight />
+            </button>
+          </div>
+        </>
+      ) : attempt !== null ? (
+        <p className="tryAgain" role="status">
+          <Lightbulb />
+          {t('再听一遍，换张图试试。', 'Listen again and try another picture.')}
+        </p>
+      ) : null}
+      {needsText && !correct && (
+        <p className="note">
+          {t('听不到声音也可以看中英文提示选图。', 'Use the text clue if you cannot hear the word.')}
+        </p>
+      )}
+    </div>
+  )
+}

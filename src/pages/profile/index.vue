@@ -75,6 +75,14 @@
         <view class="menu-texts"><text class="menu-name">家长中心</text><text class="menu-desc">赛车任务、审核、奖励与成长备份</text></view><text class="menu-arrow">›</text>
       </view>
 
+      <!-- #ifdef H5 -->
+      <view class="menu-card" role="button" tabindex="0" @click="go('/pages/storybook/index')" @keydown.enter.prevent.stop="activateOnKey" @keydown.space.prevent.stop="activateOnKey">
+        <image class="menu-icon-img" src="/static/icons/book2.svg" mode="aspectFit" />
+        <view class="menu-texts"><text class="menu-name">我的绘本</text><text class="menu-desc">家长验证后创作，陪孩子一起读</text></view>
+        <text class="menu-arrow">›</text>
+      </view>
+      <!-- #endif -->
+
       <!-- 设置 -->
       <view class="menu-card" @click="goSettings" role="button" tabindex="0" @keydown.enter.prevent.stop="activateOnKey" @keydown.space.prevent.stop="activateOnKey">
         <image class="menu-icon-img" src="/static/menu/settings.png" mode="aspectFit" />

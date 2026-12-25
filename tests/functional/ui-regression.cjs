@@ -1,13 +1,11 @@
 // Run against a local H5 production build. Requires Playwright and a Chromium installation.
 // TEST_BASE_URL defaults to http://127.0.0.1:4173/; CHROMIUM_PATH is optional.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const { chromium } = require('playwright');
 
 const base = new URL(process.env.TEST_BASE_URL || 'http://127.0.0.1:4173/');
 if (!base.pathname.endsWith('/')) base.pathname += '/';
-const routes = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../src/pages.json'), 'utf8')).pages;
+const routes = require('../helpers/h5-routes.cjs');
 const sizes = [
   { width: 320, height: 740 },
   { width: 375, height: 812 },
