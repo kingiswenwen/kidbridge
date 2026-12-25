@@ -178,14 +178,24 @@ export function Reader({ book, ctx, published }) {
         <ErrorNote>{status}</ErrorNote>
         <div className="paperPages">
           {pages.map((p, i) => (
-            <section key={i}>
-              <h2>
-                {name} · {i + 1} / {pages.length}
-              </h2>
+            <section key={i} className={p.en?.length > 145 || p.zh.length > 46 ? 'longText' : ''}>
+              <div className="folio">
+                <h2>{name}</h2>
+                <span>
+                  {String(i + 1).padStart(2, '0')} / {String(pages.length).padStart(2, '0')}
+                </span>
+              </div>
               <img src={imageSource(p)} alt={name} loading="eager" />
-              <p lang="zh-CN">{p.zh}</p>
+              <p lang="zh-CN">
+                {p.zh.split(/(?<=[！？。])(?=[^”’])/u).map((part, i) => (
+                  <span key={i}>{part}</span>
+                ))}
+              </p>
               <p lang="en">{p.en}</p>
-              <small>KidBridge · {label}</small>
+              <small>
+                <strong>彩虹桥 KidBridge</strong>
+                <span>{label}</span>
+              </small>
             </section>
           ))}
         </div>

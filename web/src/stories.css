@@ -581,16 +581,52 @@
     margin-top: 7px;
   }
 }
+.paperPages .folio,
+.paperPages small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paperPages .folio {
+  text-align: left;
+  color: var(--pine);
+}
+.paperPages .folio span {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.paperPages p {
+  text-wrap: balance;
+}
+.paperPages small {
+  border-top: 1px solid #d8d4c8;
+  padding-top: 12px;
+  color: #676259;
+  font-size: 14px;
+}
+.paperPages small span {
+  text-align: right;
+}
 @media print {
   @page {
     size: auto;
     margin: 12mm;
   }
+  html,
   body,
-  .app {
-    background: white !important;
+  #root,
+  .app,
+  .stage,
+  .app main.printArea {
+    background: #fff !important;
+    min-height: 0 !important;
   }
-  .app .printArea {
+  .app:has(.printArea),
+  .app:has(.printArea) .stage {
+    display: block;
+  }
+  .app main.printArea {
     width: 100%;
     max-width: none;
     margin: 0;
@@ -604,23 +640,78 @@
     display: none !important;
   }
   .paperPages section {
+    width: 100%;
     margin: 0;
-    padding: 0;
+    min-height: 94vh;
     border: 0 !important;
+    padding: 7mm 3mm 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    break-inside: avoid-page;
+  }
+  .paperPages .folio,
+  .paperPages small {
+    width: 100%;
+  }
+  .paperPages .folio {
+    margin: 0 0 6mm;
+  }
+  .paperPages .folio span {
+    font-size: 13pt;
+    font-weight: 600;
+    letter-spacing: 0.03em;
   }
   .paperPages h2 {
-    font-size: 15pt;
+    font-size: 18pt;
+    line-height: 1.25;
   }
   .paperPages img {
-    width: min(140mm, 58vh);
+    width: min(100%, 168mm, 62vh);
     height: auto;
-    margin: 4mm auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+    margin: 0 auto 7mm;
+    border-radius: 3mm;
   }
   .paperPages p {
-    font-size: 13pt;
+    max-width: 170mm;
+    line-height: 1.52;
+    font-size: 18pt;
+    font-weight: 600;
+    color: #213831;
+  }
+  .paperPages p[lang='en'] {
+    margin-top: 3.5mm;
+    font-size: 14.5pt;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #3b514f;
+  }
+  .paperPages p[lang='zh-CN'] span {
+    display: inline-block;
+    max-width: 100%;
+  }
+  .paperPages p[lang='en'] {
+    margin-bottom: 6mm;
   }
   .paperPages small {
-    font-size: 10pt;
+    font-size: 10.5pt;
+    margin: auto 0 0;
+    padding-top: 4mm;
+  }
+  .paperPages small strong {
+    color: #235432;
+  }
+  .paperPages .longText img {
+    width: min(100%, 130mm, 47vh);
+  }
+  .paperPages .longText p {
+    font-size: 15pt;
+  }
+  .paperPages .longText p[lang='en'] {
+    font-size: 12pt;
   }
 }
 .readerAlert {
