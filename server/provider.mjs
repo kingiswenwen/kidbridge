@@ -1,3 +1,5 @@
+import { inflateSync, crc32 } from 'node:zlib'
+import { randomInt, randomUUID } from 'node:crypto'
 import { request as localRequest } from 'node:http'
 import { taskBrief } from './taskBrief.mjs'
 export class ServiceError extends Error {
@@ -121,7 +123,9 @@ function ownerRequest(socketPath, body, endpoint) {
         path: endpoint || (body ? '/complete' : '/status'),
         headers: { 'Content-Type': 'application/json' },
         agent: false,
-        signal: AbortSignal.timeout(endpoint ? 24000 : body ? 85_000 : 1800),
+        signal: AbortSignal.timeout(
+          body?.operation === 'family-test' ? 58000 : endpoint ? 24000 : body ? 85_000 : 1800,
+        ),
       },
       (res) => {
         const chunks = []
@@ -215,7 +219,195 @@ export function openAI(env, request = fetch) {
       cachedDirectory = { source: env.OPENAI_API_KEY, until: Date.now() + 120000, ids: [...result.ids] }
     return result
   }
-  async function projectSettings(command, busy = () => false) {
+  const probes = new Map()
+  const ttl = 30 * 60_000
+  let changing = false
+  const proofList = (revision) =>
+    [...probes.values()].filter(
+      (t) => t.revision === revision && (t.state === 'running' || t.testedAt + ttl > Date.now()),
+    )
+  const required = (now, next) => {
+    const fields = ['lesson', 'story', 'image', 'subscription'].filter((k) => next[k] && now[k] !== next[k])
+    if (now.mode !== next.mode) {
+      if (next.mode !== 'api' && next.subscription) fields.push('subscription')
+      if (next.mode !== 'plan') fields.push('lesson', 'story')
+    }
+    return [...new Set(fields)]
+  }
+  async function sample(field, model, expected) {
+    if (field === 'subscription') {
+      const result = await ownerRequest(
+        env.KB_OWNER_PLAN_SOCKET,
+        { operation: 'family-test', model, expected },
+        '/settings',
+      )
+      if (result?.error || !result?.test?.success)
+        throw Error(result?.error || result?.test?.reason || 'invalid')
+      const { test } = result
+      if (
+        result.revision !== expected ||
+        test.model !== model ||
+        !Array.isArray(test.operands) ||
+        test.operands[0] + test.operands[1] !== test.sum
+      )
+        throw Error('invalid')
+      return { operands: test.operands, sum: test.sum, tokens: test.totalTokens }
+    }
+    if (field === 'image') {
+      const response = await post('images/generations', {
+        model,
+        prompt:
+          'A single small yellow pear on a pale blue background. Simple flat watercolor picture book illustration, no text, no people.',
+        size: '1024x1024',
+        quality: 'medium',
+        output_format: 'png',
+      })
+      const bytes = Buffer.from(response.data?.[0]?.b64_json || '', 'base64')
+      if (
+        bytes.length < 100 ||
+        bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+        bytes.toString('ascii', 12, 16) !== 'IHDR' ||
+        bytes.toString('ascii', bytes.length - 8, bytes.length - 4) !== 'IEND'
+      )
+        throw Error('invalid')
+      const width = bytes.readUInt32BE(16),
+        height = bytes.readUInt32BE(20)
+      if (!width || !height || width > 8192 || height > 8192) throw Error('invalid')
+      const chunks = []
+      for (let offset = 8; offset < bytes.length; ) {
+        const length = bytes.readUInt32BE(offset)
+        const end = offset + 8 + length
+        if (end + 4 > bytes.length || crc32(bytes.subarray(offset + 4, end)) !== bytes.readUInt32BE(end))
+          throw Error('invalid')
+        if (bytes.toString('ascii', offset + 4, offset + 8) === 'IDAT')
+          chunks.push(bytes.subarray(offset + 8, end))
+        offset = end + 4
+      }
+      if (
+        !chunks.length ||
+        inflateSync(Buffer.concat(chunks), { maxOutputLength: 32 * 1024 * 1024 }).length < height
+      )
+        throw Error('invalid')
+      return { width, height }
+    }
+    const a = randomInt(2, 10),
+      b = randomInt(2, 10)
+    const subject = field === 'lesson' ? 'a counting lesson with blocks' : 'a picture book about rabbits'
+    const answer = await post('chat/completions', {
+      model,
+      store: false,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'user',
+          content:
+            'For ' +
+            subject +
+            ' return a JSON object with integer sum for ' +
+            a +
+            ' + ' +
+            b +
+            ' and field kind equal to "' +
+            field +
+            '".',
+        },
+      ],
+    })
+    const msg = answer.choices?.[0]
+    if (
+      (answer.model &&
+        answer.model !== model &&
+        !(
+          answer.model.startsWith(model + '-') &&
+          /^\d{4}-\d{2}-\d{2}$/.test(answer.model.slice(model.length + 1))
+        )) ||
+      msg?.finish_reason !== 'stop' ||
+      msg.message?.refusal
+    )
+      throw Error('invalid')
+    const result = JSON.parse(msg.message.content)
+    if (result.sum !== a + b || result.kind !== field) throw Error('invalid')
+    return { operands: [a, b], sum: result.sum, tokens: answer.usage?.total_tokens ?? null }
+  }
+  async function probe(command, busy, runProbe) {
+    const { field, model, expected, operation } = command
+    if (
+      !['lesson', 'story', 'image', 'subscription'].includes(field) ||
+      !validName(model) ||
+      typeof expected !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(expected) ||
+      Object.keys(command).sort().join(',') !==
+        (operation === 'probe' ? 'expected,field,model,operation' : 'expected,field,id,model,operation')
+    )
+      throw new ServiceError(400, '测试参数无效')
+    const prior = probes.get(field)
+    if (operation === 'probe-status') {
+      if (!prior || prior.id !== command.id || prior.model !== model || prior.revision !== expected)
+        throw new ServiceError(409, '测试已失效，请刷新')
+      return { probe: prior }
+    }
+    if (changing || busy()) throw new ServiceError(409, '当前有任务进行中')
+    changing = true
+    try {
+      const base = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, { operation: 'read' }, '/settings')
+      if (base.revision !== expected) throw new ServiceError(409, '版本已变化')
+      if (field === 'subscription') {
+        if (!base.plan?.ready || !base.subscriptionModels.includes(model))
+          throw new ServiceError(422, '订阅不可用')
+      } else {
+        if (!(field === 'image' ? isImage : isText)(model)) throw new ServiceError(422, '用途不匹配')
+        const catalog = await listModels(false)
+        if (!catalog.ids.includes(model) && !(await directory(model)).ids.includes(model))
+          throw new ServiceError(422, '不在可用目录内')
+      }
+      if (busy()) throw new ServiceError(409, '当前有任务进行中')
+      const start = Date.now()
+      const row = {
+        id: randomUUID(),
+        field,
+        model,
+        revision: expected,
+        state: 'running',
+        testedAt: start,
+        latencyMs: 0,
+      }
+      probes.set(field, row)
+      const done = (result) =>
+        Object.assign(row, result, { testedAt: Date.now(), latencyMs: Date.now() - start })
+      void runProbe(field, () => sample(field, model, expected)).then(
+        (details) => done({ state: 'passed', ...details }),
+        (e) =>
+          done({
+            state: 'failed',
+            reason:
+              e.status === 429 || e.status === 402 || e.message === 'plan_limit'
+                ? 'limit'
+                : e.invalidKey || e.status === 403 || e.message === 'reconnect'
+                  ? 'auth'
+                  : e.message === 'invalid'
+                    ? 'invalid'
+                    : e.status === 503
+                      ? 'unavailable'
+                      : 'failed',
+          }),
+      )
+      return { probe: row }
+    } finally {
+      changing = false
+    }
+  }
+  async function projectSettings(command, busy = () => false, runProbe) {
+    if (['probe', 'probe-status'].includes(command.operation)) return probe(command, busy, runProbe)
+    if (command.operation !== 'save') return settings(command, busy)
+    if (changing || busy()) throw new ServiceError(409, '正在处理其他任务')
+    changing = true
+    try {
+      return await settings(command, busy)
+    } finally {
+      changing = false
+    }
+  }
+  async function settings(command, busy) {
     if (!env.KB_OWNER_PLAN_SOCKET) throw new ServiceError(503, '模型管理服务未配置')
     const { operation, expected, selection } = command
     const editing = ['validate', 'save'].includes(operation)
@@ -285,11 +477,26 @@ export function openAI(env, request = fetch) {
         catalog.ids.push(...absent)
       }
       if (operation === 'save' && busy()) throw new ServiceError(409, '正在生成内容，请完成后再保存')
+      if (
+        operation === 'save' &&
+        required(now, selection).some(
+          (k) =>
+            !proofList(expected).some(
+              (t) => t.field === k && t.model === selection[k] && t.state === 'passed',
+            ),
+        )
+      )
+        throw new ServiceError(422, '请先实测通过所选模型')
       data = await send({ operation, expected, selection })
+      if (operation === 'save')
+        for (const test of proofList(expected)) {
+          if (test.model === selection[test.field] && test.state === 'passed') test.revision = data.revision
+        }
     }
     applyStatus(data.plan)
     return {
       revision: data.revision,
+      checks: proofList(data.revision),
       changedAt: data.changedAt,
       settings: effective(data.settings),
       previous: effective(data.previous),

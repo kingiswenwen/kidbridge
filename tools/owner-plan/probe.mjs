@@ -55,3 +55,25 @@ export async function checkModel(credential, model, signal, request) {
   if (value.sum !== a + b || value.color !== colors[channel]) throw new PlanFault('probe_mismatch', 422)
   return { sum: value.sum, operands: [a, b], color: value.color, totalTokens: usage.totalTokens }
 }
+
+export async function checkFamilyText(credential, model, signal, request) {
+  const a = randomInt(2, 10),
+    b = randomInt(2, 10)
+  const task = {
+    kind: 'lesson',
+    messages: [
+      {
+        role: 'user',
+        content:
+          'A bunny has ' +
+          a +
+          ' red blocks and finds ' +
+          b +
+          ' blue blocks. Return only a JSON object with integer sum (total blocks) and blue (blue blocks).',
+      },
+    ],
+  }
+  const { value, usage } = await infer(credential, payload('family', task, model), signal, request, true)
+  if (value.sum !== a + b || value.blue !== b) throw new PlanFault('probe_mismatch', 422)
+  return { operands: [a, b], sum: value.sum, totalTokens: usage.totalTokens }
+}

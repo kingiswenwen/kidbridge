@@ -168,3 +168,33 @@ test('explicit test works independently from routing, account limit stops furthe
   await assert.rejects(probe(), { code: 'plan_limit' })
   assert.equal(calls.length, 1)
 })
+
+test('family-only test uses one bounded text challenge with the candidate and leaves routing unchanged', async () => {
+  const { probe, read, calls } = await setup({
+    profile: 'family',
+    respondWith: (body) => {
+      assert.equal(body.model, 'candidate')
+      assert.equal(typeof body.input[0].content, 'string')
+      const [a, b] = body.input[0].content.match(/\d+/g).map(Number)
+      const text = JSON.stringify({ sum: a + b, blue: b })
+      return new Response(
+        'data: ' +
+          JSON.stringify({
+            type: 'response.completed',
+            response: {
+              model: body.model,
+              status: 'completed',
+              output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
+            },
+          }) +
+          '\n\n',
+      )
+    },
+  })
+  const original = await read()
+  const result = await probe({ operation: 'family-test' })
+  assert.equal(result.test.success, true)
+  assert.equal(calls.length, 1)
+  assert.deepEqual((await read()).settings, original.settings)
+  await assert.rejects((await setup()).probe({ operation: 'family-test' }), { code: 'bad_input' })
+})

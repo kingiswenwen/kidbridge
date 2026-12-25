@@ -157,6 +157,29 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   function check(reason) {
     if (reason) throw new ServiceError(reason === unavailable ? 503 : 429, reason)
   }
+  let probing = false
+  // Diagnostic requests have the same monthly caps, but no fallback, public assets or book records.
+  async function runProbe(field, send) {
+    const type = field === 'image' ? 'image' : 'text'
+    const used = totals()
+    if (probing || writing || active.size) throw new ServiceError(409, '当前有任务进行中')
+    if (
+      env.STORYBOOK_ENABLED !== 'yes' ||
+      used[type] >= limit(type === 'image' ? env.IMAGE_MONTH_LIMIT : env.TEXT_MONTH_LIMIT)
+    )
+      throw new ServiceError(429, exhausted)
+    if (field !== 'subscription') check(apiGate(used))
+    const id = run('INSERT INTO calls(time,type,pages) VALUES(?,?,0)', now(), type).lastInsertRowid
+    run('UPDATE totals SET ' + type + '=' + type + '+1 WHERE month=?', month())
+    probing = true
+    try {
+      const proof = await send()
+      run('UPDATE calls SET success=1 WHERE rowid=?', id)
+      return proof
+    } finally {
+      probing = false
+    }
+  }
   async function call(type, pages, send) {
     check(gate(type))
     const period = month()
@@ -417,6 +440,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   }
   return {
     // Local Unix socket only. No identifiers or credentials in maintenance checks.
+    runProbe,
     health() {
       return {
         configured: env.STORYBOOK_ENABLED === 'yes' && (!!env.OPENAI_API_KEY || planEnabled()),
@@ -426,7 +450,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         }),
         textAvailable: !gate('text'),
         imageAvailable: !gate(),
-        busy: !!(active.size || writing),
+        busy: !!(active.size || writing || probing),
       }
     },
     story,

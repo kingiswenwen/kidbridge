@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, renameSync, rmSync, openSync, fsyncSync, c
 import { join } from 'node:path'
 import { PlanFault, renew, revoke } from './identity.mjs'
 import { catalog, payload, infer } from './plan.mjs'
-import { checkModel } from './probe.mjs'
+import { checkFamilyText, checkModel } from './probe.mjs'
 
 export function vault(dir, key, profile, host) {
   if (!['life', 'family'].includes(profile) || key.length !== 32) throw new Error('invalid vault')
@@ -203,7 +203,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
   async function testModel(command, signal) {
     const { expected, model } = command
     if (
-      profile !== 'life' ||
+      command.operation !== (profile === 'family' ? 'family-test' : 'test') ||
       Object.keys(command).sort().join(',') !== 'expected,model,operation' ||
       typeof model !== 'string' ||
       !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(model)
@@ -223,7 +223,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
         const list = await available(row)
         const candidate = list.find((m) => m.slug === model)
         if (!candidate) throw new PlanFault('unavailable_model', 422)
-        if (candidate.vision === false) throw new PlanFault('requires_vision', 422)
+        if (profile === 'life' && candidate.vision === false) throw new PlanFault('requires_vision', 422)
         signal.throwIfAborted()
         row.models = list
         await storage.save(row)
@@ -234,7 +234,8 @@ export function registration({ profile, host, storage, request = fetch, clock = 
       let outcome
       try {
         signal.throwIfAborted()
-        const proof = await checkModel(credential, model, signal, request)
+        const verify = profile === 'family' ? checkFamilyText : checkModel
+        const proof = await verify(credential, model, signal, request)
         outcome = { success: true, ...proof }
       } catch (err) {
         const reason = err instanceof PlanFault ? err.code : signal.aborted ? 'timeout' : 'plan_unavailable'
@@ -263,7 +264,7 @@ export function registration({ profile, host, storage, request = fetch, clock = 
   }
   // Private UDS only. Each socket has exactly one profile. There is no grant import, export or revocation here.
   async function settings(command, signal = AbortSignal.timeout(50000)) {
-    if (command?.operation === 'test') return testModel(command, signal)
+    if (['test', 'family-test'].includes(command?.operation)) return testModel(command, signal)
     return exclusive(async () => {
       const row = await storage.read()
       const { operation, expected, selection } = command || {}
