@@ -92,7 +92,9 @@ test('a stopped narration cannot turn a page, clips can fall back, empty engines
       this.onerror()
     }
   }
+  let time = 0
   const engine = createSpeaker({
+    performance: { now: () => time },
     Audio: Failing,
     SpeechSynthesisUtterance: Voice,
     speechSynthesis: {
@@ -112,6 +114,7 @@ test('a stopped narration cannot turn a page, clips can fall back, empty engines
   assert.equal(ended, 0)
   assert.equal(utterances[1].lang, 'zh-CN')
   assert.equal(engine.snapshot().line, '中文')
+  time += 1400
   utterances[1].onend()
   assert.equal(ended, 1)
   assert.equal(engine.snapshot().status, 'idle')
@@ -177,4 +180,55 @@ test('safe library parsing, stale job replies and owner-only clearing', (t) => {
   assert(!writeBook(ready))
   assert.deepEqual(shelf(), [])
   assert.deepEqual([...saved.keys()], ['another-app'])
+})
+
+test('an immediate system speech completion is silent and never advances a book', () => {
+  let turns = 0,
+    errors = 0,
+    now = 250
+  const speaker = createSpeaker({
+    performance: { now: () => now },
+    SpeechSynthesisUtterance: class {},
+    speechSynthesis: {
+      speak(u) {
+        u.onstart()
+        now += 12
+        u.onend()
+      },
+      cancel() {},
+    },
+  })
+  const ok = speaker.speak('一粒种子会长出一棵树吗？', false, {
+    onEnd: () => turns++,
+    onError: () => errors++,
+  })
+  assert.equal(ok, false)
+  assert.equal(turns, 0)
+  assert.equal(errors, 1)
+  assert.equal(speaker.snapshot().status, 'unavailable')
+})
+
+test('narrations only reference published content, preserving the complete text edition', async () => {
+  const { recording, isAbridged } = await import('../src/narration.js')
+  for (const id of [crypto.randomUUID(), 'tree', '..', 'constructor', '__proto__'])
+    assert.equal(recording(id, 0, false), null)
+  const audio = new Set()
+  let short = 0
+  for (const id of ['moon', 'luna', 'mix']) {
+    for (const en of [false, true]) {
+      for (let i = 0; i < 8; i++) {
+        const file = recording(id, i, en)
+        assert(file && existsSync('public' + file), file)
+        audio.add(file)
+        if (isAbridged(id, i, en)) {
+          assert(!en)
+          short++
+        }
+      }
+    }
+    assert.equal(recording(id, 8, true), null)
+    assert.equal(recording(id, -1, false), null)
+  }
+  assert.equal(short, 5)
+  assert.equal(audio.size, 48)
 })

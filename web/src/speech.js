@@ -21,7 +21,11 @@ export function phoneticClip(mode, key, index) {
   return '/static/kb-voice/han-' + slug + '.mp3'
 }
 export function createSpeaker(host) {
+  const now = () => host.performance?.now?.() ?? Date.now()
   let current
+  // Reuse the same audio element during a read-aloud session so subsequent
+  // pages keep the playback permission granted by the initial tap.
+  let player
   let state = { status: 'idle' }
   const listeners = new Set()
   const publish = (value) => {
@@ -62,6 +66,13 @@ export function createSpeaker(host) {
     }
     const finish = () => {
       if (current !== token) return
+      // Some webviews report available voices and end the utterance immediately
+      // without delivering audio. Never skip through the pages on such a signal.
+      const shortest = Math.min(1500, Math.max(90, line.trim().length * (en ? 14 : 40)))
+      if (token.utterance && now() - (token.started ?? token.requested) < shortest) {
+        fail()
+        return
+      }
       clearTimeout(token.timer)
       current = null
       publish({ status: 'idle' })
@@ -75,6 +86,7 @@ export function createSpeaker(host) {
     }
     const playing = () => {
       if (current !== token) return
+      token.started ??= now()
       change('playing')
       timeout(Math.max(12000, line.length * 850 + 8000), fail)
     }
@@ -93,6 +105,8 @@ export function createSpeaker(host) {
         }
         const voice = new host.SpeechSynthesisUtterance(line)
         token.utterance = voice
+        token.requested = now()
+        token.started = null
         voice.lang = en ? 'en-US' : 'zh-CN'
         // Prefer an installed matching voice. Mobile browsers may populate their list lazily.
         const choices = (synth.getVoices?.() || []).filter(
@@ -114,7 +128,9 @@ export function createSpeaker(host) {
     const source = options.clip || clipFor(line, en)
     if (source && host.Audio) {
       try {
-        const audio = (token.audio = new host.Audio(source))
+        if (!player) player = new host.Audio(source)
+        else player.src = source
+        const audio = (token.audio = player)
         audio.onplaying = playing
         audio.onended = finish
         audio.onerror = synthesize

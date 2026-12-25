@@ -1,3 +1,5 @@
+import { SpeakerHigh } from '@phosphor-icons/react'
+import { recording } from './narration'
 import React from 'react'
 import { ArrowRight, BookOpen, PencilSimple, Trash } from '@phosphor-icons/react'
 import { Favorite, Picture } from './Commons'
@@ -54,6 +56,18 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
           <ArrowRight />
         </span>
       </button>
+      {published && (
+        <button
+          className={'playStory' + (recording(b.id, 0, en) ? '' : ' systemStory')}
+          onClick={() => ctx.listenBook(b.id)}
+          aria-label={
+            (recording(b.id, 0, en) ? t('连续听', 'Listen to') : t('设备朗读', 'Device voice')) + ' · ' + name
+          }
+        >
+          <SpeakerHigh weight="duotone" />
+          {recording(b.id, 0, en) ? t('连续听', 'Listen') : t('设备朗读', 'Device voice')}
+        </button>
+      )}
       {published ? (
         <Favorite name={name} ctx={ctx} slug={'stories/' + b.id} />
       ) : (

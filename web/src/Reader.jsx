@@ -1,3 +1,4 @@
+import { recording, isAbridged } from './narration'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft,
@@ -28,6 +29,8 @@ export function Reader({ book, ctx, published }) {
   const [en, lang] = useState(ctx.en && !!book.pages[0].en)
   const [index, show] = useState(0)
   const [auto, continuous] = useState(false)
+  const [silent, showSilent] = useState(false)
+  const track = (i) => (published ? recording(book.id, i, en) : null)
   const [status, report] = useState('')
   const [busy, work] = useState(false)
   const [file, prepare] = useState(null)
@@ -42,6 +45,7 @@ export function Reader({ book, ctx, published }) {
   const last = index === pages.length - 1
   const name = title(book, en)
   const line = en ? page.en : page.zh
+  const excerpt = published && isAbridged(book.id, index, en)
   const audible = speech.line === line && speech.en === en && ['playing', 'starting'].includes(speech.status)
   const back = () => go('stories', published ? undefined : 'mine')
   function stop() {
@@ -49,13 +53,16 @@ export function Reader({ book, ctx, published }) {
     stopSpeech()
   }
   function move(i) {
+    showSilent(false)
     if (i < 0 || i >= pages.length) return
     stop()
     show(i)
   }
   function read(i, cycle) {
+    showSilent(false)
     continuous(cycle)
     speak(en ? pages[i].en : pages[i].zh, en, {
+      clip: track(i),
       onEnd() {
         if (!alive.current) return
         if (cycle && i < pages.length - 1) {
@@ -63,11 +70,15 @@ export function Reader({ book, ctx, published }) {
           read(i + 1, true)
         } else continuous(false)
       },
-      onError: () => continuous(false),
+      onError: () => {
+        continuous(false)
+        showSilent(true)
+      },
     })
   }
   useEffect(() => {
     alive.current = true
+    if (ctx.readOnOpen && published) read(0, true)
     return () => {
       alive.current = false
       stopSpeech()
@@ -200,6 +211,7 @@ export function Reader({ book, ctx, published }) {
                 key={i}
                 onClick={() => {
                   stop()
+                  showSilent(false)
                   lang(!!i)
                 }}
                 aria-pressed={en === !!i}
@@ -243,6 +255,30 @@ export function Reader({ book, ctx, published }) {
           <p className="readingText" aria-live="polite" lang={en ? 'en' : 'zh-CN'}>
             {line}
           </p>
+          {excerpt && (
+            <p className="excerptNote">
+              {book.id === 'luna'
+                ? t(
+                    '精简朗读 · 一起看看，月亮的亮面像什么？',
+                    'Short narration · What does the bright part look like?',
+                  )
+                : t('精简朗读 · 和家人一起读完这句话吧。', 'Short narration · Finish the sentence together.')}
+            </p>
+          )}
+          {silent && (
+            <p className="readerAlert" role="status">
+              {t(
+                '这页暂时没有声音，已暂停翻页。可以点“朗读本页”重试，或手动翻页。',
+                'No audio was detected. Auto-turn has stopped. Retry with Read page or turn the page by hand.',
+              )}
+            </p>
+          )}
+          {silent && published && !track(index) && (
+            <button className="link" onClick={() => ctx.listenBook('mix')}>
+              {t('听有配音的《绿色躲在哪儿？》', 'Listen to Where Is Green Hiding?')}
+              <ArrowRight />
+            </button>
+          )}
           <div className="actions narrate">
             <button
               className="secondary"
@@ -319,7 +355,12 @@ export function Reader({ book, ctx, published }) {
           </button>
         )}
       </div>
-      <p className="note">{label}</p>
+      <p className="note">
+        {label}{' '}
+        {track(index)
+          ? t('本页含 AI 朗读。', 'Includes AI narration.')
+          : t('朗读使用设备语音。', 'Read aloud uses your device voice.')}
+      </p>
       <ErrorNote>{status}</ErrorNote>
       {file && (
         <Dialog title={t('只分享这张长图', 'Share this image')} close={() => prepare(null)} t={t}>

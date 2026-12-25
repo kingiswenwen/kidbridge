@@ -49,7 +49,7 @@ export function Voice({
   )
 }
 
-export function SpeechStatus({ t }) {
+export function SpeechStatus({ t, reader = false }) {
   const { status } = useSpeech()
   useEffect(() => {
     if (status !== 'unavailable') return
@@ -67,7 +67,8 @@ export function SpeechStatus({ t }) {
       document.removeEventListener('visibilitychange', hidden)
     }
   }, [])
-  if (status === 'idle') return null
+  // The reader already has inline play, stop and recovery controls.
+  if (status === 'idle' || reader) return null
   const fail = status === 'unavailable'
   return (
     <aside className={'soundStatus' + (fail ? ' failed' : '')}>

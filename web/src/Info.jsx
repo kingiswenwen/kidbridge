@@ -267,8 +267,8 @@ export function Info({ ctx, view }) {
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>
           <p>
             {t(
-              '部分单词使用本站音频，其余朗读依赖设备或浏览器的语音服务。某些设备可能把要朗读的文字交给系统语音提供方。网站托管方可能记录 IP、访问时间与请求路径以保障运行。',
-              'Some words use bundled recordings. Other narration uses the browser or device voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
+              '单词、拼音例字和部分绘本使用本站录音，其他朗读依赖设备或浏览器的语音服务。某些设备可能把要朗读的文字交给系统语音提供方。网站托管方可能记录 IP、访问时间与请求路径以保障运行。',
+              'Vocabulary, Pinyin examples and selected stories use bundled recordings. Other narration uses the browser or device voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
             )}
           </p>
           <h2>{t('仅限站长的功能', 'Owner-only features')}</h2>

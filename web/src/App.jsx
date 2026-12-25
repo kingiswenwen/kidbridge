@@ -76,7 +76,8 @@ export function App() {
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
-  const [view, id] = route
+  const [view, id, readOnOpen] = route
+  const readNext = useRef(null)
   const [storySeed, prepare] = useState(null)
   const signed = useRef(false)
   signed.current = !!owner.session
@@ -104,7 +105,10 @@ export function App() {
     }
     function nav() {
       stopSpeech()
-      setRoute(parseRoute(location.hash))
+      const [page, item] = parseRoute(location.hash)
+      const auto = page === 'stories' && !!item && readNext.current === item
+      readNext.current = null
+      setRoute([page, item, auto])
       window.scrollTo(0, 0)
       stage.current?.focus({ preventScroll: true })
     }
@@ -162,6 +166,11 @@ export function App() {
     owner,
     books,
     live,
+    readOnOpen,
+    listenBook(bookId) {
+      readNext.current = bookId
+      go('stories', bookId)
+    },
     liveRegion: region === 'international' || aiEnabled,
     startTopic(topic, goal, older = olderBand(age)) {
       setForm({ ...seed, en, older, topic: topic.trim().slice(0, 110), custom: goal.trim().slice(0, 110) })
@@ -349,7 +358,7 @@ export function App() {
         </RouteBoundary>
       </div>
       {!immersed && <Footer ctx={ctx} />}
-      <SpeechStatus t={t} />
+      <SpeechStatus t={t} reader={!!reader || view === 'read'} />
     </div>
   )
 }
