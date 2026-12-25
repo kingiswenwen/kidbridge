@@ -109,7 +109,7 @@ const isImage = (id) => validName(id) && /^(?:gpt-image-|chatgpt-image-)/.test(i
 const isText = (id) =>
   validName(id) &&
   /^(?:gpt-|chatgpt-|o[1-9])/.test(id) &&
-  !/(?:image|tts|transcri|audio|realtime|codex|deep-research|embedding|moderation|instruct|search-preview|computer-use|(?:^|-)pro(?:-|$))/.test(
+  !/(?:image|tts|transcri|audio|realtime|codex|deep-research|embedding|moderation|instruct|search-preview|search-api|healthcare|^gpt-live-|computer-use|(?:^|-)pro(?:-|$))/.test(
     id,
   )
 function ownerRequest(socketPath, body, endpoint) {
@@ -199,6 +199,22 @@ export function openAI(env, request = fetch) {
       return { state: 'unavailable', ids: [] }
     }
   }
+  // Only a successful metadata response may be reused. A refresh bypasses this cache.
+  let cachedDirectory = null
+  async function listModels(force) {
+    if (
+      !force &&
+      cachedDirectory &&
+      cachedDirectory.until > Date.now() &&
+      cachedDirectory.source === env.OPENAI_API_KEY
+    )
+      return { state: 'ready', ids: [...cachedDirectory.ids] }
+    cachedDirectory = null
+    const result = await directory()
+    if (result.state === 'ready')
+      cachedDirectory = { source: env.OPENAI_API_KEY, until: Date.now() + 120000, ids: [...result.ids] }
+    return result
+  }
   async function projectSettings(command, busy = () => false) {
     if (!env.KB_OWNER_PLAN_SOCKET) throw new ServiceError(503, '模型管理服务未配置')
     const { operation, expected, selection } = command
@@ -220,6 +236,8 @@ export function openAI(env, request = fetch) {
     const send = async (body) => {
       const value = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, body, '/settings')
       if (value.error) {
+        if (['plan_unavailable', 'catalog_unavailable', 'authorization_unavailable'].includes(value.error))
+          throw new ServiceError(503, '订阅目录暂时不可用，请稍后刷新')
         const msg = {
           busy: '有任务进行中，请稍后再保存',
           stale: '配置已发生变化，请刷新后重试',
@@ -236,7 +254,7 @@ export function openAI(env, request = fetch) {
       return value
     }
     const [catalog, initial] = await Promise.all([
-      directory(),
+      listModels(operation === 'refresh'),
       send({ operation: operation === 'refresh' ? 'refresh' : 'read' }),
     ])
     const effective = (s) =>
