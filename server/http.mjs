@@ -114,7 +114,7 @@ export function createApp(options) {
       const route = req.method + ' ' + url.pathname
       if (route === 'POST /api/storybook/project-settings') {
         const command = await checkConsole(req)
-        const updated = await options.provider.projectSettings(command, () => api.health().busy)
+        const updated = await options.provider.projectSettings(command, () => api.health().busy, api.runProbe)
         if (command.operation === 'save') checking = null
         const state = api.health()
         return res.end(

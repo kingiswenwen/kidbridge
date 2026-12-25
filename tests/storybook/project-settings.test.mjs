@@ -18,7 +18,7 @@ const initial = {
   image: 'gpt-image-one',
 }
 const next = { ...initial, lesson: 'gpt-b', story: 'gpt-c', image: 'gpt-image-two' }
-async function setup(t) {
+async function setup(t, broken = false) {
   const root = mkdtempSync(join(tmpdir(), 'kb-set-'))
   const socket = join(root, 'owner.sock')
   const keys = generateKeyPairSync('ed25519')
@@ -53,6 +53,13 @@ async function setup(t) {
       return send({ value: await fixture.generatePlan({}) })
     }
     assert.equal(req.url, '/settings')
+    if (data.operation === 'family-test') {
+      calls.push('subscription:' + data.model)
+      return send({
+        revision,
+        test: { model: data.model, success: true, sum: 7, operands: [3, 4], totalTokens: 51 },
+      })
+    }
     if (data.operation === 'save') {
       assert.equal(data.expected, revision)
       selected = data.selection
@@ -88,7 +95,23 @@ async function setup(t) {
     }
     const body = JSON.parse(opts.body)
     calls.push(body.model)
+    if (broken)
+      return Response.json({
+        data: [{ b64_json: Buffer.alloc(120).toString('base64') }],
+        choices: [{ finish_reason: 'stop', message: { content: '{}' } }],
+      })
     if (url.includes('/images/')) return Response.json({ data: [{ b64_json: png.toString('base64') }] })
+    const match = body.messages?.[0].content.match(/integer sum for (\d+) \+ (\d+).*"(story|lesson)"/)
+    if (match)
+      return Response.json({
+        model: body.model,
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: { content: JSON.stringify({ kind: match[3], sum: +match[1] + Number(match[2]) }) },
+          },
+        ],
+      })
     return Response.json({ choices: [{ message: { content: '{"ok":true}' } }] })
   })
   await provider.refreshPlan()
@@ -123,6 +146,17 @@ async function setup(t) {
   }
   return { api, execute, provider, origin: env.SITE_ORIGIN, calls, lookups, saves: () => saves }
 }
+async function runTest(execute, field, model, revision = 'a'.repeat(64)) {
+  const base = { field, model, expected: revision }
+  const result = await execute({ ...base, operation: 'probe' })
+  assert.equal(result.status, 200)
+  let test = result.value.probe
+  for (let i = 0; test.state === 'running' && i < 20; i++) {
+    test = (await execute({ ...base, operation: 'probe-status', id: test.id })).value.probe
+  }
+  assert.equal(test.state, 'passed')
+  return test
+}
 test('only a fresh server signature, issued for this site and command, can access model settings', async (t) => {
   const { execute, saves } = await setup(t)
   const cmd = { operation: 'read' }
@@ -156,6 +190,8 @@ test('scoped model discovery, non-billable validation and atomic, versioned chan
     assert.ok([400, 422].includes((await execute({ ...command, selection, operation: 'save' })).status))
   }
   assert.equal(saves(), 0)
+  assert.equal((await execute({ ...command, operation: 'save' })).status, 422)
+  for (const field of ['lesson', 'story', 'image']) await runTest(execute, field, next[field])
   assert.equal((await execute({ ...command, operation: 'save' })).status, 200)
   assert.deepEqual((await execute({ operation: 'read' })).value.settings, next)
   assert.equal((await execute({ ...command, operation: 'save' })).status, 409)
@@ -163,10 +199,11 @@ test('scoped model discovery, non-billable validation and atomic, versioned chan
   await provider.generatePlan({}, false)
   await provider.generateStory(input, false)
   await provider.generateImage({ style: 'ink', scene: { zh: '月光' }, character: '小兔' })
-  assert.deepEqual(calls, [next.lesson, next.story, next.image])
+  assert.deepEqual(calls, [next.lesson, next.story, next.image, next.lesson, next.story, next.image])
 })
 test('subscription-only text leaves illustrations on their separate API route', async (t) => {
   const { execute, api, calls } = await setup(t)
+  await runTest(execute, 'subscription', 'plan-a')
   const saved = await execute({
     operation: 'save',
     expected: 'a'.repeat(64),
@@ -175,7 +212,7 @@ test('subscription-only text leaves illustrations on their separate API route', 
   assert.equal(saved.value.usingPlan, true)
   assert.equal(saved.value.imageAvailable, true)
   await api.plan('owner', { topic: '苹果', goal: '数一数', ageGroup: '3-4', en: false })
-  assert.deepEqual(calls, ['personal'])
+  assert.deepEqual(calls, ['subscription:plan-a', 'personal'])
   assert.equal(api.quota('owner').textOnly, false)
 })
 
@@ -184,6 +221,7 @@ test('checking and saving reuse a successful directory and explicit refresh bypa
   const { value } = await execute({ operation: 'read' })
   const cmd = { expected: value.revision, selection: next }
   assert.equal((await execute({ ...cmd, operation: 'validate' })).status, 200)
+  for (const field of ['lesson', 'story', 'image']) await runTest(execute, field, next[field])
   assert.equal((await execute({ ...cmd, operation: 'save' })).status, 200)
   assert.equal(lookups.length, 1)
   assert.equal((await execute({ operation: 'refresh' })).status, 200)
@@ -196,4 +234,51 @@ test('checking and saving reuse a successful directory and explicit refresh bypa
     })
     assert.equal(checked.status, 400)
   }
+})
+
+test('probe results never cross slots or revisions and probes reject custom inputs', async (t) => {
+  const { execute, calls, saves } = await setup(t)
+  const expected = 'a'.repeat(64)
+  for (const change of [
+    { model: 'not-listed' },
+    { field: 'image' },
+    { field: 'extra' },
+    { prompt: 'injection' },
+    { expected: 'c'.repeat(64) },
+  ]) {
+    const r = await execute({ operation: 'probe', model: 'gpt-b', field: 'lesson', expected, ...change })
+    assert.ok([400, 409, 422].includes(r.status))
+  }
+  assert.deepEqual(calls, [])
+  const receipt = await runTest(execute, 'lesson', 'gpt-b')
+  const save = (selection) => execute({ operation: 'save', expected, selection })
+  assert.equal((await save({ ...initial, story: 'gpt-b' })).status, 422)
+  assert.equal((await save({ ...initial, lesson: 'gpt-c' })).status, 422)
+  assert.equal(saves(), 0)
+  assert.equal((await save({ ...initial, lesson: 'gpt-b' })).status, 200)
+  assert.equal(
+    (await execute({ operation: 'probe-status', model: 'gpt-b', field: 'lesson', expected, id: receipt.id }))
+      .status,
+    409,
+  )
+  assert.deepEqual(calls, ['gpt-b'])
+})
+
+test('a bad upstream result cannot be saved, polls do not regenerate', async (t) => {
+  const { execute, calls, saves } = await setup(t, true)
+  const expected = 'a'.repeat(64)
+  for (const field of ['lesson', 'image']) {
+    const cmd = { expected, field, model: next[field] }
+    const first = await execute({ ...cmd, operation: 'probe' })
+    const status = { ...cmd, operation: 'probe-status', id: first.value.probe.id }
+    for (let i = 0; i < 12; i++) if ((await execute(status)).value.probe.state !== 'running') break
+    assert.equal((await execute(status)).value.probe.state, 'failed')
+    assert.equal(
+      (await execute({ operation: 'save', expected, selection: { ...initial, [field]: next[field] } }))
+        .status,
+      422,
+    )
+  }
+  assert.equal(saves(), 0)
+  assert.deepEqual(calls, [next.lesson, next.image])
 })
