@@ -55,7 +55,8 @@ function serve(name, handler) {
 for (const [name, profile] of registry) {
   serve(name, async (req, signal) => {
     if (req.url === '/status' && req.method === 'GET') return profile.status()
-    if (req.url === '/settings' && req.method === 'POST') return profile.settings(await json(req, 4096))
+    if (req.url === '/settings' && req.method === 'POST')
+      return profile.settings(await json(req, 4096), AbortSignal.any([signal, AbortSignal.timeout(50000)]))
     if (req.url !== '/complete' || req.method !== 'POST') throw new PlanFault('not_found', 404)
     return profile.run(
       await json(req, name === 'family' ? 64 * 1024 : 25 * 1024 * 1024),
