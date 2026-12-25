@@ -96,12 +96,7 @@ test('PKCE, OIDC identity, consent and dynamic client binding', async () => {
     { code: 'permission_missing' },
   )
   await assert.rejects(
-    exchange(
-      a,
-      params,
-      async () => Response.json({ ...valid, id_token: await sign('wrong') }),
-      publicKey,
-    ),
+    exchange(a, params, async () => Response.json({ ...valid, id_token: await sign('wrong') }), publicKey),
   )
   await assert.rejects(
     exchange({ ...a, prior: { subject: 'other', client_id: client } }, params, post, publicKey),
@@ -233,4 +228,82 @@ test('no application-managed retry of rejected auth or policy decisions', async 
     await assert.rejects(reg.run(task))
     assert.equal(n, 1)
   }
+})
+
+test('project settings retain authorization, expose no identity, persist and reject stale edits', async (t) => {
+  const { dir, key, storage, reg } = await create(t, async () => catalog())
+  const read = await reg.settings({ operation: 'read' })
+  assert.equal(read.settings.mode, 'auto')
+  assert.equal(read.settings.subscription, 'sample-model')
+  for (const forbidden of [
+    session.access_token,
+    session.refresh_token,
+    session.subject,
+    session.client_id,
+    host,
+  ])
+    assert.ok(!JSON.stringify(read).includes(forbidden))
+  const draft = {
+    mode: 'api',
+    subscription: 'sample-model',
+    lesson: 'gpt-test-a',
+    story: 'gpt-test-b',
+    image: 'gpt-image-sample',
+  }
+  const edit = { expected: read.revision, selection: draft }
+  assert.equal((await reg.settings({ ...edit, operation: 'validate' })).revision, read.revision)
+  await assert.rejects(
+    reg.settings({ ...edit, operation: 'save', selection: { ...draft, subscription: 'unlisted' } }),
+    { code: 'unavailable_model' },
+  )
+  await assert.rejects(reg.settings({ ...edit, operation: 'save', selection: { ...draft, host: 'foo' } }), {
+    code: 'bad_input',
+  })
+  assert.equal((await reg.settings({ operation: 'read' })).revision, read.revision)
+  const saved = await reg.settings({ ...edit, operation: 'save' })
+  assert.notEqual(saved.revision, read.revision)
+  assert.equal(saved.previous.mode, 'auto')
+  await assert.rejects(reg.settings({ ...edit, operation: 'save' }), { code: 'stale' })
+  await assert.rejects(reg.run(task), { code: 'disabled' })
+  const second = registration({ profile: 'family', host, storage: vault(dir, key, 'family', host) })
+  assert.deepEqual((await second.settings({ operation: 'read' })).settings, draft)
+  assert.equal((await storage.read()).grant.refresh_token, session.refresh_token)
+})
+test('new subscription selection applies to the correct profile, including subsequent inferences', async (t) => {
+  const { storage } = await create(t, async () => catalog())
+  let requested
+  const r = registration({
+    profile: 'family',
+    host,
+    storage,
+    request: async (url, o) => {
+      if (url.endsWith('/models'))
+        return Response.json({
+          models: [
+            { slug: 'sample-model', visibility: 'list' },
+            { slug: 'fresh-model', visibility: 'list' },
+          ],
+        })
+      requested = JSON.parse(o.body).model
+      return new Response(final())
+    },
+  })
+  const a = await r.settings({ operation: 'refresh' })
+  assert.deepEqual(a.subscriptionModels, ['sample-model', 'fresh-model'])
+  const edit = {
+    operation: 'save',
+    expected: a.revision,
+    selection: {
+      mode: 'auto',
+      subscription: 'fresh-model',
+      lesson: 'gpt-a',
+      story: 'gpt-b',
+      image: 'gpt-image-c',
+    },
+  }
+  await r.settings(edit)
+  await r.run(task)
+  assert.equal(requested, 'fresh-model')
+  assert.equal((await r.status()).model, 'fresh-model')
+  assert.equal((await r.manage('status')).model, 'fresh-model')
 })

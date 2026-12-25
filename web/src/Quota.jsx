@@ -25,10 +25,12 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
     <div className="allowance" aria-live="polite">
       {showPlanStatus && data.ownerPlan?.active && kind !== 'images' && (
         <p>
-          {t(
-            '文字正在使用你的 ChatGPT 套餐。API 恢复后可以续画。',
-            'Using your ChatGPT plan for text. Resume illustrations when API access returns.',
-          )}{' '}
+          {!data.textOnly
+            ? t('文字正在使用你的 ChatGPT 套餐。', 'Using your ChatGPT plan for text.')
+            : t(
+                '文字正在使用你的 ChatGPT 套餐。API 恢复后可以续画。',
+                'Using your ChatGPT plan for text. Resume illustrations when API access returns.',
+              )}{' '}
           <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
             {t('管理用量', 'Manage usage')}
           </a>

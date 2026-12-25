@@ -1,5 +1,5 @@
 import { CompactEncrypt, compactDecrypt } from 'jose'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync, renameSync, rmSync, openSync, fsyncSync, closeSync } from 'node:fs'
 import { join } from 'node:path'
 import { PlanFault, renew, revoke } from './identity.mjs'
@@ -61,10 +61,29 @@ export function registration({ profile, host, storage, request = fetch, clock = 
     queue = result.catch(() => {})
     return result
   }
+  // Model choices share the same atomic, encrypted record as the registration.
+  // Expose only the choices. The OAuth identity and tokens never leave this process via /settings.
+  const choice = (row) => ({
+    mode: row.mode || 'auto',
+    subscription: row.model || null,
+    ...(profile === 'family'
+      ? {
+          lesson: row.apiModels?.lesson || null,
+          story: row.apiModels?.story || null,
+          image: row.apiModels?.image || null,
+        }
+      : {}),
+  })
+  const revision = (row) =>
+    createHash('sha256')
+      .update(JSON.stringify([host, row.version, choice(row), !!row.grant]))
+      .digest('hex')
   const status = (entry, privateView = false) => {
     const connected = !!entry.grant
     return {
       connected,
+      mode: entry.mode || 'auto',
+      ...(profile === 'family' && entry.apiModels ? { apiModels: entry.apiModels } : {}),
       ready: connected && !entry.pause && !!entry.model,
       reason: entry.pause || (!connected ? 'not_linked' : null),
       model: entry.model || null,
@@ -127,22 +146,89 @@ export function registration({ profile, host, storage, request = fetch, clock = 
           !g.scopes?.includes('resource.invoke')
         )
           throw new PlanFault('permission_missing')
-        if (
-          row.identity &&
-          (g.subject !== row.identity.subject || g.client_id !== row.identity.client_id)
-        )
+        if (row.identity && (g.subject !== row.identity.subject || g.client_id !== row.identity.client_id))
           throw new PlanFault('account_mismatch')
-        const next = { identity: identity(g), grant: g, model: row.model }
+        const next = { ...row, identity: identity(g), grant: g, version: randomUUID() }
         await refreshCatalog(next)
         row = next
       } else if (op === 'disconnect') {
         const revoked = row.grant ? await revoke(row.grant, request).catch(() => false) : true
-        row = { identity: row.identity }
+        row = { identity: row.identity, mode: row.mode, apiModels: row.apiModels, version: randomUUID() }
         await storage.save(row)
         return { ...status(row, true), revoked }
-      } else if (op === 'resume') await refreshCatalog(row, body.model)
-      else throw new PlanFault('bad_input', 400)
+      } else if (op === 'resume') {
+        if (body.model && row.model !== body.model) {
+          row.previous = choice(row)
+          row.changedAt = clock()
+          row.version = randomUUID()
+        }
+        await refreshCatalog(row, body.model)
+      } else throw new PlanFault('bad_input', 400)
       return status(row, true)
+    })
+  }
+  // Private UDS only. Each socket has exactly one profile. There is no grant import, export or revocation here.
+  async function settings(command) {
+    return exclusive(async () => {
+      const row = await storage.read()
+      const { operation, expected, selection } = command || {}
+      if (!['read', 'refresh', 'validate', 'save'].includes(operation)) throw new PlanFault('bad_input', 400)
+      const view = () => ({
+        revision: revision(row),
+        settings: choice(row),
+        previous: row.previous || null,
+        changedAt: row.changedAt || null,
+        plan: status(row),
+        subscriptionModels: (row.models || []).map((x) => x.slug),
+      })
+      if (operation === 'read') return view()
+      if (operation === 'refresh') {
+        if (row.grant) {
+          const list = await catalog(await grant(row), request)
+          row.models = list
+          await storage.save(row)
+        }
+        return view()
+      }
+      if (expected !== revision(row)) throw new PlanFault('stale', 409)
+      const current = choice(row)
+      const valid = (value) => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(value)
+      if (
+        !selection ||
+        typeof selection !== 'object' ||
+        Array.isArray(selection) ||
+        Object.keys(selection).sort().join(',') !== Object.keys(current).sort().join(',') ||
+        !['auto', 'api', 'plan'].includes(selection.mode) ||
+        (profile === 'family' && !['lesson', 'story', 'image'].every((key) => valid(selection[key])))
+      )
+        throw new PlanFault('bad_input', 400)
+      if (selection.subscription !== null && !valid(selection.subscription))
+        throw new PlanFault('bad_input', 400)
+      const changed = selection.subscription !== current.subscription
+      if (!row.grant) {
+        if (changed || selection.mode === 'plan') throw new PlanFault('not_linked', 409)
+      } else if (changed || selection.mode !== 'api') {
+        if (!selection.subscription) throw new PlanFault('unavailable_model', 422)
+        if (selection.mode === 'plan' && row.pause) throw new PlanFault('paused', 409)
+        const list = await catalog(await grant(row), request)
+        const chosen = list.find((m) => m.slug === selection.subscription)
+        if (!chosen) throw new PlanFault('unavailable_model', 422)
+        if (profile === 'life' && chosen.vision === false && changed)
+          throw new PlanFault('requires_vision', 422)
+        row.models = list
+      }
+      if (operation === 'validate') return view()
+      if (busy) throw new PlanFault('busy', 409)
+      if (Object.keys(current).every((k) => selection[k] === current[k])) return view()
+      row.previous = current
+      row.version = randomUUID()
+      row.changedAt = clock()
+      row.mode = selection.mode
+      row.model = selection.subscription
+      if (profile === 'family')
+        row.apiModels = { lesson: selection.lesson, story: selection.story, image: selection.image }
+      await storage.save(row)
+      return view()
     })
   }
   async function run(task, signal) {
@@ -151,14 +237,13 @@ export function registration({ profile, host, storage, request = fetch, clock = 
     try {
       const { credential, body } = await exclusive(async () => {
         const row = await storage.read()
+        if (row.mode === 'api') throw new PlanFault('disabled', 409)
         if (row.pause) throw new PlanFault(row.pause, row.pause === 'plan_limit' ? 429 : 503)
         if (!row.grant || !row.model) throw new PlanFault('not_linked')
         const body = payload(profile, task, row.model)
         if (
           row.models?.find((m) => m.slug === row.model)?.vision === false &&
-          body.input.some(
-            (i) => Array.isArray(i.content) && i.content.some((x) => x.type === 'input_image'),
-          )
+          body.input.some((i) => Array.isArray(i.content) && i.content.some((x) => x.type === 'input_image'))
         )
           throw new PlanFault('unsupported')
         return { credential: await grant(row), body }
@@ -192,8 +277,9 @@ export function registration({ profile, host, storage, request = fetch, clock = 
   }
   return {
     manage,
+    settings,
     run,
-    status: () => exclusive(async () => status(await storage.read())),
+    status: async () => status(await storage.read()),
     maintain: () =>
       exclusive(async () => {
         const row = await storage.read()

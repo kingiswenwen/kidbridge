@@ -104,16 +104,24 @@ export function validateScenes(scenes, book, legacy = false) {
 }
 
 // Only the system service chooses the local socket. Session tokens and API keys never cross it.
-function ownerRequest(socketPath, body) {
+const validName = (v) => typeof v === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}$/.test(v)
+const isImage = (id) => validName(id) && /^(?:gpt-image-|chatgpt-image-)/.test(id)
+const isText = (id) =>
+  validName(id) &&
+  /^(?:gpt-|chatgpt-|o[1-9])/.test(id) &&
+  !/(?:image|tts|transcri|audio|realtime|codex|deep-research|embedding|moderation|instruct|search-preview|computer-use|(?:^|-)pro(?:-|$))/.test(
+    id,
+  )
+function ownerRequest(socketPath, body, endpoint) {
   return new Promise((resolve, reject) => {
     const req = localRequest(
       {
         socketPath,
         method: body ? 'POST' : 'GET',
-        path: body ? '/complete' : '/status',
+        path: endpoint || (body ? '/complete' : '/status'),
         headers: { 'Content-Type': 'application/json' },
         agent: false,
-        signal: AbortSignal.timeout(body ? 85_000 : 1800),
+        signal: AbortSignal.timeout(endpoint ? 24000 : body ? 85_000 : 1800),
       },
       (res) => {
         const chunks = []
@@ -139,6 +147,23 @@ function ownerRequest(socketPath, body) {
 
 export function openAI(env, request = fetch) {
   let personal = null
+  const defaults = { lesson: env.TEXT_MODEL, story: env.TEXT_MODEL, image: env.IMAGE_MODEL }
+  let api = { ...defaults }
+  const applyStatus = (status) => {
+    if (status.apiModels && Object.keys(defaults).every((k) => validName(status.apiModels[k])))
+      api = { ...status.apiModels }
+    personal = {
+      ready: status.ready === true && status.connected === true,
+      connected: status.connected === true,
+      mode: ['api', 'plan'].includes(status.mode) ? status.mode : 'auto',
+      reason: ['not_linked', 'reconnect', 'plan_limit', 'access_denied', 'plan_paused'].includes(
+        status.reason,
+      )
+        ? status.reason
+        : null,
+      model: validName(status.model) ? status.model : null,
+    }
+  }
   async function refreshPlan() {
     if (!env.KB_OWNER_PLAN_SOCKET || env.STORYBOOK_ENABLED !== 'yes') {
       personal = null
@@ -146,21 +171,123 @@ export function openAI(env, request = fetch) {
     }
     try {
       const status = await ownerRequest(env.KB_OWNER_PLAN_SOCKET)
-      personal = {
-        ready: status.ready === true && status.connected === true,
-        connected: status.connected === true,
-        reason: ['not_linked', 'reconnect', 'plan_limit', 'access_denied', 'plan_paused'].includes(
-          status.reason,
-        )
-          ? status.reason
-          : null,
-        model:
-          typeof status.model === 'string' && /^[a-z0-9._-]{1,120}$/i.test(status.model)
-            ? status.model
-            : null,
-      }
+      if (status.error) throw new Error()
+      applyStatus(status)
     } catch {
-      personal = { ready: false, connected: false, reason: 'unavailable' }
+      personal = { ready: false, connected: false, mode: personal?.mode || 'auto', reason: 'unavailable' }
+    }
+  }
+  // Catalog queries never submit content or require a paid generation.
+  async function directory(id = '') {
+    if (!env.OPENAI_API_KEY) return { state: 'no_key', ids: [] }
+    try {
+      const response = await request(
+        'https://api.openai.com/v1/models' + (id ? '/' + encodeURIComponent(id) : ''),
+        {
+          method: 'GET',
+          headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY },
+          redirect: 'error',
+          signal: AbortSignal.timeout(12000),
+        },
+      )
+      if (!response.ok) return { state: response.status === 401 ? 'rejected' : 'unavailable', ids: [] }
+      const data = await response.json()
+      const rows = id ? [data] : data?.data
+      if (!Array.isArray(rows)) return { state: 'unavailable', ids: [] }
+      return { state: 'ready', ids: [...new Set(rows.map((r) => r?.id).filter(validName))].sort() }
+    } catch {
+      return { state: 'unavailable', ids: [] }
+    }
+  }
+  async function projectSettings(command, busy = () => false) {
+    if (!env.KB_OWNER_PLAN_SOCKET) throw new ServiceError(503, '模型管理服务未配置')
+    const { operation, expected, selection } = command
+    const editing = ['validate', 'save'].includes(operation)
+    if (!editing && !['read', 'refresh'].includes(operation)) throw new ServiceError(400, '不支持的操作')
+    if (
+      editing &&
+      (!selection ||
+        !['api', 'plan', 'auto'].includes(selection.mode) ||
+        !isText(selection.lesson) ||
+        !isText(selection.story) ||
+        !isImage(selection.image) ||
+        (selection.subscription !== null && !validName(selection.subscription)) ||
+        Object.keys(selection).sort().join(',') !== 'image,lesson,mode,story,subscription' ||
+        typeof expected !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(expected))
+    )
+      throw new ServiceError(400, '模型用途或配置格式不正确')
+    const send = async (body) => {
+      const value = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, body, '/settings')
+      if (value.error) {
+        const msg = {
+          busy: '有任务进行中，请稍后再保存',
+          stale: '配置已发生变化，请刷新后重试',
+          not_linked: '请先完成本站的 ChatGPT 授权',
+          paused: '套餐已暂停，请先在授权工具恢复',
+          unavailable_model: '套餐模型不可用，请刷新目录',
+          plan_limit: '套餐额度暂不可用',
+        }
+        throw new ServiceError(
+          ['stale', 'busy'].includes(value.error) ? 409 : 422,
+          msg[value.error] || '未能核验本站订阅，请检查授权',
+        )
+      }
+      return value
+    }
+    const [catalog, initial] = await Promise.all([
+      directory(),
+      send({ operation: operation === 'refresh' ? 'refresh' : 'read' }),
+    ])
+    const effective = (s) =>
+      s && {
+        ...s,
+        lesson: s.lesson || defaults.lesson,
+        story: s.story || defaults.story,
+        image: s.image || defaults.image,
+      }
+    let data = initial
+    if (editing) {
+      if (expected !== initial.revision) throw new ServiceError(409, '设置已更新，请刷新后重试')
+      const now = effective(initial.settings)
+      const need = [
+        ...new Set(
+          ['lesson', 'story', 'image']
+            .filter((k) => now[k] !== selection[k] || operation === 'validate')
+            .map((k) => selection[k]),
+        ),
+      ]
+      if (need.length && catalog.state !== 'ready')
+        throw new ServiceError(422, '本站 API 模型列表暂不可用，无法验证本次选择')
+      const absent = need.filter((id) => !catalog.ids.includes(id))
+      if (absent.length) {
+        const checks = await Promise.all(absent.map((id) => directory(id)))
+        if (!checks.every((d, i) => d.ids.includes(absent[i])))
+          throw new ServiceError(422, '有模型不在本站账号的可用目录中，请重新选择')
+        catalog.ids.push(...absent)
+      }
+      if (operation === 'save' && busy()) throw new ServiceError(409, '正在生成内容，请完成后再保存')
+      data = await send({ operation, expected, selection })
+    }
+    applyStatus(data.plan)
+    return {
+      revision: data.revision,
+      changedAt: data.changedAt,
+      settings: effective(data.settings),
+      previous: effective(data.previous),
+      plan: {
+        connected: personal.connected,
+        ready: personal.ready,
+        reason: personal.reason,
+        lastUsed: data.plan.lastUsed,
+      },
+      choices: {
+        text: catalog.ids.filter(isText),
+        image: catalog.ids.filter(isImage),
+        subscription: data.subscriptionModels.filter(validName),
+      },
+      apiState: catalog.state,
+      deadline: env.FREE_UNTIL || null,
     }
   }
   async function ownerText(kind, messages) {
@@ -229,6 +356,8 @@ export function openAI(env, request = fetch) {
   }
   return {
     refreshPlan,
+    projectSettings,
+    currentModels: () => ({ text: api.lesson, story: api.story, image: api.image }),
     planStatus: () => personal,
     // Model discovery neither generates content nor exposes the credential.
     // A successful check does not imply a positive provider balance.
@@ -248,8 +377,8 @@ export function openAI(env, request = fetch) {
         reachable: true,
         status: response.status,
         authenticated: true,
-        text: ids.has(env.TEXT_MODEL),
-        image: ids.has(env.IMAGE_MODEL),
+        text: ids.has(api.lesson) && ids.has(api.story),
+        image: ids.has(api.image),
       }
     },
     async generatePlan(input, rewrite, personalRequest = false) {
@@ -272,7 +401,7 @@ export function openAI(env, request = fetch) {
       ]
       if (personalRequest) return ownerText('lesson', messages)
       const data = await post('chat/completions', {
-        model: env.TEXT_MODEL,
+        model: api.lesson,
         store: false,
         response_format: { type: 'json_object' },
         messages,
@@ -313,7 +442,7 @@ export function openAI(env, request = fetch) {
       ]
       if (personalRequest) return ownerText('story', messages)
       const response = await post('chat/completions', {
-        model: env.TEXT_MODEL,
+        model: api.story,
         store: false,
         response_format: { type: 'json_object' },
         messages,
@@ -334,7 +463,7 @@ export function openAI(env, request = fetch) {
         '温暖安全，无恐怖、暴力、危险行为、品牌。无文字、无水印、儿童绘本插画。',
       ].join('\n')
       const params = {
-        model: env.IMAGE_MODEL,
+        model: api.image,
         prompt,
         size: '1024x1024',
         output_format: 'png',

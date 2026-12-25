@@ -251,10 +251,11 @@ function ModelStatus({ ctx }) {
     }
   }
   const personal = state?.ownerPlan ?? session.quota?.ownerPlan
+  const textOnly = !!session.quota?.textOnly
   const success = state?.text && state.image && state.authenticated
   const status =
-    state && (!success || personal?.active)
-      ? personal?.active
+    state && (!success || textOnly)
+      ? textOnly
         ? t(
             '已使用个人套餐继续备课和故事创作，插画暂不可用。',
             'Using your plan for lessons and stories. Illustration generation is paused.',
@@ -272,24 +273,31 @@ function ModelStatus({ ctx }) {
     <section className="modelStatus">
       <h2>{t('AI 服务', 'AI service')}</h2>
       <p>
-        {personal?.ready
+        {personal?.mode === 'plan'
           ? t(
-              '优先使用 OpenAI API。密钥失效或额度用尽时，站长的文字创作会使用个人 ChatGPT 套餐。',
-              'OpenAI API first. Your ChatGPT plan backs up owner text requests if the key or credits are unavailable.',
+              '备课和故事使用个人 ChatGPT 套餐，插画使用 OpenAI API。',
+              'Your ChatGPT plan handles text. Illustrations use the OpenAI API.',
             )
-          : t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}
+          : personal?.ready && personal.mode !== 'api'
+            ? t(
+                '优先使用 OpenAI API。密钥失效或额度用尽时，站长的文字创作会使用个人 ChatGPT 套餐。',
+                'OpenAI API first. Your ChatGPT plan backs up owner text requests if the key or credits are unavailable.',
+              )
+            : t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}
       </p>
       {personal && (
         <p role="status">
-          {personal.ready
-            ? personal.active
-              ? t('正在使用 ChatGPT 套餐', 'Using ChatGPT plan')
-              : t('ChatGPT 备用已就绪', 'ChatGPT fallback ready')
-            : personal.reason === 'plan_limit'
-              ? t('ChatGPT 套餐已达用量上限', 'ChatGPT plan limit reached')
-              : personal.reason === 'not_linked'
-                ? t('ChatGPT 套餐尚未授权', 'ChatGPT plan not connected')
-                : t('请在站长工具检查 ChatGPT 授权', 'Check ChatGPT access in your owner tools')}
+          {personal.mode === 'api'
+            ? t('仅使用 API', 'API only')
+            : personal.ready
+              ? personal.active
+                ? t('正在使用 ChatGPT 套餐', 'Using ChatGPT plan')
+                : t('ChatGPT 备用已就绪', 'ChatGPT fallback ready')
+              : personal.reason === 'plan_limit'
+                ? t('ChatGPT 套餐已达用量上限', 'ChatGPT plan limit reached')
+                : personal.reason === 'not_linked'
+                  ? t('ChatGPT 套餐尚未授权', 'ChatGPT plan not connected')
+                  : t('请在站长工具检查 ChatGPT 授权', 'Check ChatGPT access in your owner tools')}
           {' · '}
           <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
             {t('管理用量', 'Manage usage')}
@@ -298,12 +306,16 @@ function ModelStatus({ ctx }) {
       )}
       <dl>
         <div>
-          <dt>{t('备课与故事', 'Lessons and stories')}</dt>
+          <dt>{t('AI 备课', 'Lessons')}</dt>
           <dd>{personal?.active ? personal.model : session.models.text}</dd>
         </div>
         <div>
+          <dt>{t('绘本文字', 'Story text')}</dt>
+          <dd>{personal?.active ? personal.model : session.models.story || session.models.text}</dd>
+        </div>
+        <div>
           <dt>{t('绘本插画', 'Illustrations')}</dt>
-          <dd>{personal?.active ? t('等待 API 恢复', 'Waiting for API access') : session.models.image}</dd>
+          <dd>{textOnly ? t('等待 API 恢复', 'Waiting for API access') : session.models.image}</dd>
         </div>
       </dl>
       {session.features?.checkModels && (
@@ -313,7 +325,7 @@ function ModelStatus({ ctx }) {
               {pending ? t('检查中…', 'Checking…') : t('检查 AI 连接', 'Check AI connection')}
             </button>
             <span role="status">
-              {success && !personal?.active
+              {success && !textOnly
                 ? t('已连接，文字和插画模型均可访问。', 'Connected. Both models are accessible.')
                 : null}
             </span>

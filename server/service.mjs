@@ -68,6 +68,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     return get('SELECT * FROM totals WHERE month=?', month())
   }
   const planState = () => provider.planStatus?.()
+  const planEnabled = () => planState()?.mode !== 'api' && !!planState()?.ready
+  const usePlan = (reason) => planEnabled() && (planState()?.mode === 'plan' || !!reason)
   let keyRejectedUntil = 0
   function apiGate(used = totals()) {
     if (used.blocked) return exhausted
@@ -91,13 +93,14 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     )
       return exhausted
     const reason = apiGate(used)
-    if (type === 'text' && reason) {
-      if (planState()?.ready) return ''
+    if (type === 'text' && (reason || planState()?.mode === 'plan')) {
+      if (planEnabled()) return ''
+      if (planState()?.mode === 'api') return reason
       if (planState()?.reason === 'plan_limit') return 'ChatGPT 订阅已达用量上限，请查看套餐用量'
       if (planState()?.reason === 'reconnect') return '请在站长工具重新授权 ChatGPT 订阅'
+      if (planState()?.mode === 'plan') return '个人订阅不可用，请在管理后台检查授权'
     }
-    if (type === 'image' && reason && planState()?.ready)
-      return '插画需要可用的 API，文字可继续保存，恢复后可续画'
+    if (type === 'image' && reason && planEnabled()) return '插画需要可用的 API，文字可继续保存，恢复后可续画'
     return reason
   }
   function quota(device) {
@@ -118,7 +121,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const usage = totals()
     const personal = planState()
     const apiReason = apiGate(usage)
-    const textOnly = !!personal?.ready && !!apiReason
+    const textOnly = planEnabled() && !!apiReason
     const imageRemaining = textOnly ? 0 : Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - usage.image)
     const textRemaining = Math.max(0, limit(env.TEXT_MONTH_LIMIT) - usage.text)
     const reason =
@@ -139,7 +142,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         ? new Date(env.FREE_UNTIL).toISOString()
         : null
     return {
-      ...(personal && { ownerPlan: { ...personal, active: textOnly }, textOnly }),
+      ...(personal && { ownerPlan: { ...personal, active: usePlan(apiReason) }, textOnly }),
       daily,
       monthly,
       reason,
@@ -163,7 +166,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     try {
       // One admitted operation, at most one provider switch. Keep the site budget,
       // owner login, character rules and content validation identical on both paths.
-      const backup = type === 'text' && !!apiGate() && planState()?.ready
+      const backup = type === 'text' && usePlan(apiGate())
       let result
       try {
         result = await send(backup)
@@ -175,7 +178,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
           run('UPDATE totals SET blocked=1 WHERE month=?', period)
           alert('绘本额度不足，已停止调用', period)
         }
-        if (type !== 'text' || !planState()?.ready) throw error
+        if (type !== 'text' || !planEnabled()) throw error
         result = await send(true)
       }
       run('UPDATE calls SET success=1 WHERE rowid=?', id)
@@ -416,10 +419,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     // Local Unix socket only. No identifiers or credentials in maintenance checks.
     health() {
       return {
-        configured: env.STORYBOOK_ENABLED === 'yes' && (!!env.OPENAI_API_KEY || !!planState()?.ready),
+        configured: env.STORYBOOK_ENABLED === 'yes' && (!!env.OPENAI_API_KEY || planEnabled()),
         ...(planState() && {
           ownerPlanReady: !!planState().ready,
-          usingPlan: !!apiGate() && !!planState().ready,
+          usingPlan: usePlan(apiGate()),
         }),
         textAvailable: !gate('text'),
         imageAvailable: !gate(),
