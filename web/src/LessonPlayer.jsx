@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Picture, Dialog } from './Commons'
-import { Voice } from './Voice'
+import { Voice, SpeechNotice } from './Voice'
 import { stopSpeech } from './speech'
 
 import { spot } from './guide'
@@ -251,6 +251,7 @@ export function Lesson({ ctx, b, trial }) {
           <ArrowLeft />
           {trial ? ctx.t('返回试播', 'End trial') : t('休息一下', 'Take a break')}
         </button>
+        <SpeechNotice t={t} compact />
         <strong>{step < 4 ? step + 1 + ' / 4' : t('完成', 'All done')}</strong>
       </div>
       {step === 4 ? (

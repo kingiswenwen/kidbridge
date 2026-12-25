@@ -634,7 +634,7 @@
   }
   .printArea > .actions,
   .printArea > .trouble,
-  .soundStatus,
+  .speechInline,
   .app:has(.paperPages) header,
   .app:has(.paperPages) footer {
     display: none !important;

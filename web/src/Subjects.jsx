@@ -1,5 +1,5 @@
 import { phoneticClip } from './speech'
-import { Voice } from './Voice'
+import { Voice, SpeechNotice } from './Voice'
 import { stopSpeech } from './speech'
 import { Listening } from './ListenGame'
 import { Picture as ArtImage, AgePick, Favorite, Meta } from './Commons'
@@ -410,7 +410,9 @@ export function Subjects({ ctx, view, id }) {
       </div>
       {current ? (
         <div className="levelBar">
-          <Meta en={ctx.en} min={description[0]} minutes={description[1]} />
+          <SpeechNotice t={t}>
+            <Meta en={ctx.en} min={description[0]} minutes={description[1]} />
+          </SpeechNotice>
           {view === 'math' && (
             <div className="switches">
               {[false, true].map((v) => (
