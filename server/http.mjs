@@ -1,3 +1,4 @@
+import { createPublicKey, verify } from 'node:crypto'
 import { createServer } from 'node:http'
 import { ownerSessions } from './owner.mjs'
 import { createReadStream, existsSync } from 'node:fs'
@@ -24,7 +25,63 @@ async function json(req) {
   throw new ServiceError(400, '请检查输入内容')
 }
 
+// A signature can only authorize a model-settings command for one deployment.
+// Public login cookies, user-supplied hosts and API keys confer no such authority.
+function modelControl(env) {
+  const nonces = new Map()
+  let key = null
+  if (env.KB_CONSOLE_PUBLIC_KEY) {
+    key = createPublicKey({
+      key: Buffer.from(env.KB_CONSOLE_PUBLIC_KEY, 'base64'),
+      format: 'der',
+      type: 'spki',
+    })
+    if (key.asymmetricKeyType !== 'ed25519') throw new Error('Invalid console verification key')
+  }
+  return async (req) => {
+    const reject = () => {
+      throw new ServiceError(403, '管理请求未通过验证')
+    }
+    const proof = req.headers['x-project-signature']
+    if (
+      !key ||
+      !env.SITE_ORIGIN ||
+      req.headers.cookie ||
+      req.headers.origin ||
+      typeof proof !== 'string' ||
+      !/^[a-zA-Z0-9_-]{86}$/.test(proof)
+    )
+      reject()
+    const envelope = await json(req)
+    const { version, origin, issued, nonce, command } = envelope
+    const now = Date.now()
+    if (
+      version !== 1 ||
+      origin !== env.SITE_ORIGIN ||
+      !Number.isSafeInteger(issued) ||
+      Math.abs(issued - now) > 60000 ||
+      !command ||
+      typeof command !== 'object' ||
+      Array.isArray(command) ||
+      typeof nonce !== 'string' ||
+      !/^[0-9a-f-]{36}$/.test(nonce) ||
+      !verify(
+        null,
+        Buffer.from('kidbridge-project-settings\n' + JSON.stringify(envelope)),
+        key,
+        Buffer.from(proof, 'base64url'),
+      )
+    )
+      reject()
+    for (const [id, until] of nonces) if (until < now) nonces.delete(id)
+    if (nonces.has(nonce) || nonces.size >= 500) reject()
+    nonces.set(nonce, issued + 60000)
+    return command
+  }
+}
+
 export function createApp(options) {
+  const checkConsole = modelControl(options.env)
   const api = service(options)
   const sessions = ownerSessions(options)
   const device = 'owner'
@@ -55,6 +112,20 @@ export function createApp(options) {
     try {
       const url = new URL(req.url, 'http://localhost')
       const route = req.method + ' ' + url.pathname
+      if (route === 'POST /api/storybook/project-settings') {
+        const command = await checkConsole(req)
+        const updated = await options.provider.projectSettings(command, () => api.health().busy)
+        if (command.operation === 'save') checking = null
+        const state = api.health()
+        return res.end(
+          JSON.stringify({
+            ...updated,
+            usingPlan: !!state.usingPlan,
+            imageAvailable: state.imageAvailable,
+            textAvailable: state.textAvailable,
+          }),
+        )
+      }
       let token = sessions.guard(req)
       if (route === 'POST /api/storybook/login') {
         const body = await json(req)
@@ -74,6 +145,7 @@ export function createApp(options) {
           'POST /api/storybook/plan',
           'POST /api/storybook/story',
           'POST /api/storybook/connection',
+          'POST /api/storybook/images',
         ].includes(route)
       )
         await options.provider?.refreshPlan?.()
@@ -94,7 +166,12 @@ export function createApp(options) {
               checkModels: !!options.provider?.checkModels,
             },
             ai: enabled,
-            models: enabled ? { text: options.env.TEXT_MODEL, image: options.env.IMAGE_MODEL } : undefined,
+            models: enabled
+              ? options.provider?.currentModels?.() || {
+                  text: options.env.TEXT_MODEL,
+                  image: options.env.IMAGE_MODEL,
+                }
+              : undefined,
             quota: api.quota(device),
           }),
         )
