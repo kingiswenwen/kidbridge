@@ -2,7 +2,7 @@ import React from 'react'
 import { Clock, WarningCircle, BookOpenText, ChalkboardTeacher } from '@phosphor-icons/react'
 import { reasonText } from './catalog'
 
-export function Quota({ ctx, kind = 'both', pages = 0, override }) {
+export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus = true }) {
   const { t, owner } = ctx
   const data = override || owner.session?.quota
   if (!owner.session || !ctx.live) return null
@@ -18,9 +18,30 @@ export function Quota({ ctx, kind = 'both', pages = 0, override }) {
   const books = kind !== 'plan',
     plans = kind === 'both' || kind === 'plan'
   const explain =
-    kind === 'images' ? data.imageReason : data.reason || (pages > data.imageRemaining ? '插画名额不足' : '')
+    kind === 'images'
+      ? data.imageReason
+      : data.reason || (!data.textOnly && pages > data.imageRemaining ? '插画名额不足' : '')
   return (
     <div className="allowance" aria-live="polite">
+      {showPlanStatus && data.ownerPlan?.active && kind !== 'images' && (
+        <p>
+          {t(
+            '文字正在使用你的 ChatGPT 套餐。API 恢复后可以续画。',
+            'Using your ChatGPT plan for text. Resume illustrations when API access returns.',
+          )}{' '}
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+            {t('管理用量', 'Manage usage')}
+          </a>
+        </p>
+      )}
+      {showPlanStatus && data.ownerPlan?.reason === 'plan_limit' && (
+        <p>
+          {t('个人套餐已达上限。', 'Your plan has reached a limit.')}{' '}
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+            {t('管理用量', 'Manage usage')}
+          </a>
+        </p>
+      )}
       {plans && (
         <div>
           <strong>
@@ -85,7 +106,13 @@ export function Quota({ ctx, kind = 'both', pages = 0, override }) {
           ? t('插画按实际请求次数计。', 'Each image request counts.')
           : t('每日名额按北京时间零点更新。', 'Daily limits reset at midnight in Beijing (UTC+8).')}
       </p>
-      {date && <p>{t('本轮内测截止于北京时间 ', 'Pilot ends at ') + date + t('。', ' Beijing time.')}</p>}
+      {date && !data.ownerPlan?.active && (
+        <p>
+          {t('本轮 API 额度窗口截止于北京时间 ', 'Current API window ends at ') +
+            date +
+            t('。', ' Beijing time.')}
+        </p>
+      )}
     </div>
   )
 }

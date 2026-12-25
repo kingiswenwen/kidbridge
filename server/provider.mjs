@@ -1,3 +1,4 @@
+import { request as localRequest } from 'node:http'
 import { taskBrief } from './taskBrief.mjs'
 export class ServiceError extends Error {
   constructor(status, message) {
@@ -102,7 +103,81 @@ export function validateScenes(scenes, book, legacy = false) {
   })
 }
 
+// Only the system service chooses the local socket. Session tokens and API keys never cross it.
+function ownerRequest(socketPath, body) {
+  return new Promise((resolve, reject) => {
+    const req = localRequest(
+      {
+        socketPath,
+        method: body ? 'POST' : 'GET',
+        path: body ? '/complete' : '/status',
+        headers: { 'Content-Type': 'application/json' },
+        agent: false,
+        signal: AbortSignal.timeout(body ? 85_000 : 1800),
+      },
+      (res) => {
+        const chunks = []
+        let size = 0
+        res.on('data', (b) => {
+          if ((size += b.length) > 1_600_000) res.destroy(new Error('oversized plan response'))
+          else chunks.push(b)
+        })
+        res.on('error', reject)
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString()))
+          } catch {
+            reject(new Error('invalid plan response'))
+          }
+        })
+      },
+    )
+    req.on('error', reject)
+    req.end(body ? JSON.stringify(body) : undefined)
+  })
+}
+
 export function openAI(env, request = fetch) {
+  let personal = null
+  async function refreshPlan() {
+    if (!env.KB_OWNER_PLAN_SOCKET || env.STORYBOOK_ENABLED !== 'yes') {
+      personal = null
+      return
+    }
+    try {
+      const status = await ownerRequest(env.KB_OWNER_PLAN_SOCKET)
+      personal = {
+        ready: status.ready === true && status.connected === true,
+        connected: status.connected === true,
+        reason: ['not_linked', 'reconnect', 'plan_limit', 'access_denied', 'plan_paused'].includes(
+          status.reason,
+        )
+          ? status.reason
+          : null,
+        model:
+          typeof status.model === 'string' && /^[a-z0-9._-]{1,120}$/i.test(status.model)
+            ? status.model
+            : null,
+      }
+    } catch {
+      personal = { ready: false, connected: false, reason: 'unavailable' }
+    }
+  }
+  async function ownerText(kind, messages) {
+    if (!personal?.ready) throw new ServiceError(503, '个人订阅暂未就绪，请在站长工具查看授权')
+    const answer = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, { kind, messages })
+    if (answer.error) {
+      await refreshPlan()
+      if (answer.error === 'plan_limit')
+        throw new ServiceError(429, 'ChatGPT 订阅已达用量上限，请查看套餐用量')
+      if (answer.error === 'reconnect') throw new ServiceError(503, '请在站长工具重新授权 ChatGPT 订阅')
+      throw new ServiceError(503, '个人订阅请求未完成，请查看站长工具')
+    }
+    if (!answer.value || typeof answer.value !== 'object')
+      throw new ServiceError(503, '个人订阅未返回完整内容')
+    return answer.value
+  }
+
   const post = async (path, body) => {
     const multipart = body instanceof FormData
     const response = await request('https://api.openai.com/v1/' + path, {
@@ -117,28 +192,44 @@ export function openAI(env, request = fetch) {
     })
     const data = await response.json().catch(() => ({}))
     if (
-      [
-        'credit_balance_exhausted',
-        'insufficient_quota',
-        'billing_hard_limit_reached',
-        'billing_not_active',
-      ].includes(data.error?.code) ||
+      ([400, 429].includes(response.status) &&
+        [data?.error?.code, data?.error?.type].some((value) =>
+          [
+            'credit_balance_exhausted',
+            'insufficient_quota',
+            'billing_hard_limit_reached',
+            'billing_not_active',
+          ].includes(value),
+        )) ||
       response.status === 402
     )
       throw new ServiceError(402, exhausted)
+    if (
+      response.status === 401 &&
+      (!data?.error?.code ||
+        ['invalid_api_key', 'key_revoked', 'api_key_expired', 'invalid_authentication'].includes(
+          data.error.code,
+        ))
+    ) {
+      const err = new ServiceError(503, '模型授权暂不可用，请检查站长账号的连接状态')
+      err.invalidKey = true
+      throw err
+    }
     if ([401, 403].includes(response.status))
       throw new ServiceError(503, '模型授权暂不可用，请检查站长账号的连接状态')
     if (response.status === 429 || response.status === 408)
       throw new ServiceError(429, '请求繁忙，请稍后继续')
     if (
       path === 'images/edits' &&
-      ['unsupported_model', 'model_not_supported', 'unsupported_parameter'].includes(data.error?.code)
+      ['unsupported_model', 'model_not_supported', 'unsupported_parameter'].includes(data?.error?.code)
     )
       throw new ServiceError(415, '该模型不支持参考图')
     if (!response.ok) throw new ServiceError(502, '生成暂时失败，请稍后再试')
     return data
   }
   return {
+    refreshPlan,
+    planStatus: () => personal,
     // Model discovery neither generates content nor exposes the credential.
     // A successful check does not imply a positive provider balance.
     async checkModels() {
@@ -161,7 +252,7 @@ export function openAI(env, request = fetch) {
         image: ids.has(env.IMAGE_MODEL),
       }
     },
-    async generatePlan(input, rewrite) {
+    async generatePlan(input, rewrite, personalRequest = false) {
       const system = [
         'Create one short parent-reviewed interactive preschool lesson for ages ' +
           input.ageGroup +
@@ -175,14 +266,16 @@ export function openAI(env, request = fetch) {
         taskBrief,
         rewrite ? 'Rewrite the whole response and strictly check safety and the requested JSON schema.' : '',
       ].join('\n')
+      const messages = [
+        { role: 'system', content: system },
+        { role: 'user', content: JSON.stringify({ topic: input.topic, goal: input.goal }) },
+      ]
+      if (personalRequest) return ownerText('lesson', messages)
       const data = await post('chat/completions', {
         model: env.TEXT_MODEL,
         store: false,
         response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: JSON.stringify({ topic: input.topic, goal: input.goal }) },
-        ],
+        messages,
       })
       try {
         return JSON.parse(data.choices[0].message.content)
@@ -190,7 +283,7 @@ export function openAI(env, request = fetch) {
         throw new ServiceError(400, '请换个主题重试')
       }
     },
-    async generateStory(input, rewrite) {
+    async generateStory(input, rewrite, personalRequest = false) {
       const system = [
         '为' + (input.age || input.ageGroup) + '岁儿童编写温暖的绘本。主角仅限虚构动物，不出现真人。',
         '主角是' +
@@ -214,14 +307,16 @@ export function openAI(env, request = fetch) {
         input.bilingual ? '每页附 en 字段，简短英文译文。' : '仅输出中文。',
         rewrite ? '重新创作，仔细检查儿童安全、语言、页数和字数。' : '',
       ].join('\n')
+      const messages = [
+        { role: 'system', content: system },
+        { role: 'user', content: JSON.stringify({ 主角昵称: input.name, 故事素材: input.idea }) },
+      ]
+      if (personalRequest) return ownerText('story', messages)
       const response = await post('chat/completions', {
         model: env.TEXT_MODEL,
         store: false,
         response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: JSON.stringify({ 主角昵称: input.name, 故事素材: input.idea }) },
-        ],
+        messages,
       })
       try {
         return JSON.parse(response.choices[0].message.content)

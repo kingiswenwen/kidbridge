@@ -250,30 +250,60 @@ function ModelStatus({ ctx }) {
       wait(false)
     }
   }
+  const personal = state?.ownerPlan ?? session.quota?.ownerPlan
   const success = state?.text && state.image && state.authenticated
   const status =
-    state && !success
-      ? !state.reachable
-        ? t('连接失败，请检查本站服务和网络。', 'Connection failed. Check the site service and network.')
-        : !state.authenticated
-          ? t(
-              '未完成模型鉴权，请检查服务端授权。',
-              'The service could not authenticate. Check server access.',
-            )
-          : t('部分模型不可用，请检查模型配置。', 'A model is unavailable. Check configuration.')
+    state && (!success || personal?.active)
+      ? personal?.active
+        ? t(
+            '已使用个人套餐继续备课和故事创作，插画暂不可用。',
+            'Using your plan for lessons and stories. Illustration generation is paused.',
+          )
+        : !state.reachable
+          ? t('连接失败，请检查本站服务和网络。', 'Connection failed. Check the site service and network.')
+          : !state.authenticated
+            ? t(
+                '未完成模型鉴权，请检查服务端授权。',
+                'The service could not authenticate. Check server access.',
+              )
+            : t('部分模型不可用，请检查模型配置。', 'A model is unavailable. Check configuration.')
       : ''
   return (
     <section className="modelStatus">
       <h2>{t('AI 服务', 'AI service')}</h2>
-      <p>{t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}</p>
+      <p>
+        {personal?.ready
+          ? t(
+              '优先使用 OpenAI API。密钥失效或额度用尽时，站长的文字创作会使用个人 ChatGPT 套餐。',
+              'OpenAI API first. Your ChatGPT plan backs up owner text requests if the key or credits are unavailable.',
+            )
+          : t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}
+      </p>
+      {personal && (
+        <p role="status">
+          {personal.ready
+            ? personal.active
+              ? t('正在使用 ChatGPT 套餐', 'Using ChatGPT plan')
+              : t('ChatGPT 备用已就绪', 'ChatGPT fallback ready')
+            : personal.reason === 'plan_limit'
+              ? t('ChatGPT 套餐已达用量上限', 'ChatGPT plan limit reached')
+              : personal.reason === 'not_linked'
+                ? t('ChatGPT 套餐尚未授权', 'ChatGPT plan not connected')
+                : t('请在站长工具检查 ChatGPT 授权', 'Check ChatGPT access in your owner tools')}
+          {' · '}
+          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+            {t('管理用量', 'Manage usage')}
+          </a>
+        </p>
+      )}
       <dl>
         <div>
           <dt>{t('备课与故事', 'Lessons and stories')}</dt>
-          <dd>{session.models.text}</dd>
+          <dd>{personal?.active ? personal.model : session.models.text}</dd>
         </div>
         <div>
           <dt>{t('绘本插画', 'Illustrations')}</dt>
-          <dd>{session.models.image}</dd>
+          <dd>{personal?.active ? t('等待 API 恢复', 'Waiting for API access') : session.models.image}</dd>
         </div>
       </dl>
       {session.features?.checkModels && (
@@ -283,7 +313,7 @@ function ModelStatus({ ctx }) {
               {pending ? t('检查中…', 'Checking…') : t('检查 AI 连接', 'Check AI connection')}
             </button>
             <span role="status">
-              {success
+              {success && !personal?.active
                 ? t('已连接，文字和插画模型均可访问。', 'Connected. Both models are accessible.')
                 : null}
             </span>
@@ -291,8 +321,8 @@ function ModelStatus({ ctx }) {
           <ErrorNote>{status}</ErrorNote>
           <small>
             {t(
-              '只检查授权和可用模型，不请求生成，不会扣本站名额。',
-              'Checks authorization and model availability without generating content or using site quota.',
+              '检查 API 和套餐连接，不生成内容，也不查询剩余余额。',
+              'Checks API and plan access without generating content or checking the remaining balance.',
             )}
           </small>
         </>
@@ -379,7 +409,7 @@ export function Account({ ctx }) {
       {ctx.live ? (
         <>
           <ModelStatus ctx={ctx} />
-          <Quota ctx={ctx} />
+          <Quota ctx={ctx} showPlanStatus={false} />
           <button className="primary" onClick={() => go('create')}>
             {t('进入 AI 创作', 'Open AI Studio')}
             <ArrowRight />

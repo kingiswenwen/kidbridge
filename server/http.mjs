@@ -45,6 +45,7 @@ export function createApp(options) {
       authenticated: result.authenticated === true,
       text: result.text === true,
       image: result.image === true,
+      ...(options.provider?.planStatus?.() && { ownerPlan: api.quota(device).ownerPlan }),
     }
   }
   const server = createServer(async (req, res) => {
@@ -64,6 +65,18 @@ export function createApp(options) {
         sessions.logout(token, res)
         return res.end(JSON.stringify({ authenticated: false }))
       }
+      if (
+        token &&
+        [
+          'GET /api/storybook/session',
+          'POST /api/storybook/login',
+          'GET /api/storybook/quota',
+          'POST /api/storybook/plan',
+          'POST /api/storybook/story',
+          'POST /api/storybook/connection',
+        ].includes(route)
+      )
+        await options.provider?.refreshPlan?.()
       if (route === 'GET /api/storybook/session' || route === 'POST /api/storybook/login') {
         if (!token) return res.end(JSON.stringify({ authenticated: false }))
         const enabled = api.health().configured

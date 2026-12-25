@@ -95,6 +95,8 @@ jobs:
           npm --prefix web run build
           npm run test:web
           npm run test:storybook
+          npm --prefix tools/owner-plan ci --ignore-scripts --registry=https://registry.npmjs.org --no-audit --fund=false
+          npm --prefix tools/owner-plan test
           npm run build:regions
           cp web/dist/kidbridge-domestic.tar.gz site.tar.gz
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

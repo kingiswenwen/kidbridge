@@ -67,26 +67,38 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     run('INSERT OR IGNORE INTO totals(month) VALUES(?)', month())
     return get('SELECT * FROM totals WHERE month=?', month())
   }
-  function gate(type = 'image') {
-    const used = totals()
+  const planState = () => provider.planStatus?.()
+  let keyRejectedUntil = 0
+  function apiGate(used = totals()) {
     if (used.blocked) return exhausted
     if (
-      env.STORYBOOK_ENABLED !== 'yes' ||
       !approvedMonth(env, used.month) ||
       (env.FREE_UNTIL && !(Date.parse(env.FREE_UNTIL) > now())) ||
       !env.OPENAI_API_KEY ||
       !env.TEXT_MODEL ||
       !env.IMAGE_MODEL ||
-      !limit(env.TEXT_MONTH_LIMIT) ||
-      !limit(env.IMAGE_MONTH_LIMIT)
+      now() < keyRejectedUntil
     )
       return unavailable
+    return ''
+  }
+  function gate(type = 'image') {
+    const used = totals()
+    if (env.STORYBOOK_ENABLED !== 'yes' || !limit(env.TEXT_MONTH_LIMIT) || !limit(env.IMAGE_MONTH_LIMIT))
+      return unavailable
     if (
-      (type === 'image' && used.image >= limit(env.IMAGE_MONTH_LIMIT)) ||
-      (type === 'text' && used.text >= limit(env.TEXT_MONTH_LIMIT))
+      type === 'image' ? used.image >= limit(env.IMAGE_MONTH_LIMIT) : used.text >= limit(env.TEXT_MONTH_LIMIT)
     )
       return exhausted
-    return ''
+    const reason = apiGate(used)
+    if (type === 'text' && reason) {
+      if (planState()?.ready) return ''
+      if (planState()?.reason === 'plan_limit') return 'ChatGPT 订阅已达用量上限，请查看套餐用量'
+      if (planState()?.reason === 'reconnect') return '请在站长工具重新授权 ChatGPT 订阅'
+    }
+    if (type === 'image' && reason && planState()?.ready)
+      return '插画需要可用的 API，文字可继续保存，恢复后可续画'
+    return reason
   }
   function quota(device) {
     const count = get(
@@ -104,11 +116,18 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const daily = Math.max(0, limit(env.DAILY_BOOK_LIMIT ?? 2) - count.today - removed.today)
     const monthly = Math.max(0, limit(env.MONTHLY_BOOK_LIMIT ?? 10) - count.n - removed.n)
     const usage = totals()
-    const imageRemaining = Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - usage.image)
+    const personal = planState()
+    const apiReason = apiGate(usage)
+    const textOnly = !!personal?.ready && !!apiReason
+    const imageRemaining = textOnly ? 0 : Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - usage.image)
     const textRemaining = Math.max(0, limit(env.TEXT_MONTH_LIMIT) - usage.text)
     const reason =
       gate('text') ||
-      (!monthly || imageRemaining < 6 ? exhausted : !daily ? '今天的绘本名额已用完，明天再来吧' : '')
+      (!monthly || (!textOnly && imageRemaining < 6)
+        ? exhausted
+        : !daily
+          ? '今天的绘本名额已用完，明天再来吧'
+          : '')
     const plansToday = get('SELECT count FROM plans WHERE device=? AND day=?', device, day())?.count || 0
     const planReason =
       gate('text') || (plansToday >= limit(env.DAILY_PLAN_LIMIT ?? 2) ? '今天的备课名额已用完' : '')
@@ -120,6 +139,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         ? new Date(env.FREE_UNTIL).toISOString()
         : null
     return {
+      ...(personal && { ownerPlan: { ...personal, active: textOnly }, textOnly }),
       daily,
       monthly,
       reason,
@@ -141,15 +161,27 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const id = run('INSERT INTO calls(time,type,pages) VALUES(?,?,?)', now(), type, pages).lastInsertRowid
     if (gate(type)) alert('绘本月度调用触顶', period, type)
     try {
-      const result = await send()
+      // One admitted operation, at most one provider switch. Keep the site budget,
+      // owner login, character rules and content validation identical on both paths.
+      const backup = type === 'text' && !!apiGate() && planState()?.ready
+      let result
+      try {
+        result = await send(backup)
+      } catch (error) {
+        if (!(error instanceof ServiceError) || backup || (!error.invalidKey && error.status !== 402))
+          throw error
+        if (error.invalidKey) keyRejectedUntil = now() + 15 * 60_000
+        if (error.status === 402) {
+          run('UPDATE totals SET blocked=1 WHERE month=?', period)
+          alert('绘本额度不足，已停止调用', period)
+        }
+        if (type !== 'text' || !planState()?.ready) throw error
+        result = await send(true)
+      }
       run('UPDATE calls SET success=1 WHERE rowid=?', id)
       if (type === 'image') run('UPDATE totals SET completedImages=completedImages+1 WHERE month=?', period)
       return result
     } catch (error) {
-      if (error.status === 402) {
-        run('UPDATE totals SET blocked=1 WHERE month=?', period)
-        alert('绘本额度不足，已停止调用', period)
-      }
       if (error instanceof ServiceError) throw error
       throw new ServiceError(503, '生成超时或网络异常，请稍后继续')
     }
@@ -171,8 +203,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     try {
       for (const rewrite of [false, true]) {
         try {
-          return await call('text', 4, async () => {
-            const data = await provider.generatePlan(input, rewrite)
+          return await call('text', 4, async (viaPlan) => {
+            const data = await provider.generatePlan(input, rewrite, viaPlan)
             if (
               !Array.isArray(data?.lines) ||
               data.lines.length !== 4 ||
@@ -201,7 +233,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const input = validateInput(body)
     const remaining = quota(device)
     check(remaining.reason)
-    if (input.pages > remaining.imageRemaining) check(exhausted)
+    if (!remaining.textOnly && input.pages > remaining.imageRemaining) check(exhausted)
     if (writing >= 4) throw new ServiceError(429, '故事生成繁忙，请稍后再试')
     const id = randomUUID()
     run(
@@ -218,8 +250,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     try {
       for (const rewrite of [false, true]) {
         try {
-          const result = await call('text', input.pages, async () => {
-            const raw = await provider.generateStory(input, rewrite)
+          const result = await call('text', input.pages, async (viaPlan) => {
+            const raw = await provider.generateStory(input, rewrite, viaPlan)
             return {
               title: chinese(raw?.title, 24),
               english: raw?.english ? clean(raw.english, 80) : undefined,
@@ -384,7 +416,11 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     // Local Unix socket only. No identifiers or credentials in maintenance checks.
     health() {
       return {
-        configured: env.STORYBOOK_ENABLED === 'yes' && !!env.OPENAI_API_KEY,
+        configured: env.STORYBOOK_ENABLED === 'yes' && (!!env.OPENAI_API_KEY || !!planState()?.ready),
+        ...(planState() && {
+          ownerPlanReady: !!planState().ready,
+          usingPlan: !!apiGate() && !!planState().ready,
+        }),
         textAvailable: !gate('text'),
         imageAvailable: !gate(),
         busy: !!(active.size || writing),

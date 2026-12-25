@@ -1,0 +1,39 @@
+[Unit]
+Description=Owner Plan private authorization and inference
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=owner-plan
+Group=owner-plan
+WorkingDirectory=/opt/owner-plan/current
+ExecStart=/opt/kidbridge/node /opt/owner-plan/current/daemon.mjs
+LoadCredentialEncrypted=owner-master:/etc/owner-plan/master.cred
+LoadCredential=hosts:/etc/owner-plan/hosts.json
+StateDirectory=owner-plan
+StateDirectoryMode=0700
+RuntimeDirectory=owner-plan
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LimitCORE=0
+MemoryMax=400M
+TasksMax=64
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

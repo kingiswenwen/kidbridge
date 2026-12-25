@@ -1,0 +1,10 @@
+{
+  "name": "owner-plan",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Single-owner ChatGPT plan tools for a private self-hosted installation",
+  "engines": {"node": ">=22"},
+  "scripts": {"test":"node --test test/*.test.mjs"},
+  "dependencies": {"jose":"6.3.1"}
+}

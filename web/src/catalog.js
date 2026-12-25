@@ -66,6 +66,15 @@ export function problemText(err, t) {
 }
 export function reasonText(msg, t) {
   if (!msg) return ''
+  if (/ChatGPT 订阅已达/.test(msg))
+    return t('ChatGPT 套餐已达用量上限，请查看用量。', 'ChatGPT plan usage limit reached. Check your usage.')
+  if (/授权 ChatGPT/.test(msg))
+    return t('请在站长工具重新连接 ChatGPT。', 'Reconnect ChatGPT in your owner tools.')
+  if (/插画需要可用/.test(msg))
+    return t(
+      '插画等待 API 恢复，文字草稿可以保留。',
+      'Illustrations need API access. Your text draft can be saved.',
+    )
   if (/今天.*备课/.test(msg))
     return t('今日 AI 课次已用完，明天可再创作。', 'No AI lessons left today. Try again tomorrow.')
   if (/今天.*绘本/.test(msg))
