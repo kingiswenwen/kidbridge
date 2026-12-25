@@ -1,6 +1,7 @@
 // Approximate time for one activity, not a timer or an activity history.
 // [recommended age, minutes, Chinese, English, icon or illustration]
 export const descriptions = {
+  boots: [3, 3, '配好一双雨靴，数数一共有几只', 'Match the boots, then count them', 'boots'],
   balance: [4, 3, '调一调，让两篮水果一样多', 'Balance two baskets of fruit', 'Scales'],
   count: [3, 2, '点一点，每个只数一次', 'Touch each object once', 'NumberCircleOne'],
   compare: [3, 2, '比较两堆实物的多少', 'Find the bigger group', 'ChartBar'],

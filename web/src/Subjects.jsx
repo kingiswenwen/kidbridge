@@ -1,12 +1,13 @@
 import { phoneticClip } from './speech'
-import { Voice } from './Voice'
+import { Voice, SpeechNotice } from './Voice'
 import { stopSpeech } from './speech'
 import { Listening } from './ListenGame'
 import { Picture as ArtImage, AgePick, Favorite, Meta } from './Commons'
 import { GuideGroup } from './GuideCards'
 import { SubjectCards } from './Commons'
 import { olderBand, descriptions } from './guide'
-import Lab from './Labs'
+import Lab, { RelatedBook } from './Labs'
+import { BootPairs } from './BootPairs'
 import { sequences } from './materials'
 import { featured } from './pictureBooks'
 import { shuffled } from './gameRules'
@@ -409,7 +410,9 @@ export function Subjects({ ctx, view, id }) {
       </div>
       {current ? (
         <div className="levelBar">
-          <Meta en={ctx.en} min={description[0]} minutes={description[1]} />
+          <SpeechNotice t={t}>
+            <Meta en={ctx.en} min={description[0]} minutes={description[1]} />
+          </SpeechNotice>
           {view === 'math' && (
             <div className="switches">
               {[false, true].map((v) => (
@@ -441,6 +444,11 @@ export function Subjects({ ctx, view, id }) {
         ) : (
           <GuideGroup ctx={ctx} view={view} list={list} />
         )
+      ) : id === 'boots' ? (
+        <>
+          <BootPairs ctx={ctx} key={turn + String(older)} turn={turn} older={older} next={next} />
+          <RelatedBook ctx={ctx} lab="boots" />
+        </>
       ) : id === 'balance' ? (
         <Balance key={turn + String(older)} ctx={ctx} older={older} next={next} />
       ) : ['pairs', 'sequence', 'spellPairs'].includes(id) ? (
@@ -525,6 +533,11 @@ function Extra({ ctx, mode, turn, next }) {
   )
   const story = featured[turn % featured.length]
   const stories = {
+    boots: [
+      [1, 4, 6],
+      ['找到第一只', '两只排排站', '踩水花'],
+      ['Find one boot', 'Line up two boots', 'Splash in a puddle'],
+    ],
     tree: [
       [2, 3, 4],
       ['埋种子', '浇水', '发芽'],

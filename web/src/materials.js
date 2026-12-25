@@ -71,6 +71,7 @@ export const tones = [
 ]
 export const catalogs = {
   math: [
+    ['boots', '雨靴找朋友', 'Pair the boots', 0],
     ['balance', '天平小商店', 'Balance shop', 2],
     ['count', '点点数数', 'Touch and count', 0],
     ['compare', '哪边更多', 'Which has more?', 1],

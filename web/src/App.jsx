@@ -3,7 +3,7 @@ import { Home } from './Home'
 import { Account, OwnerMenu, useOwner } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
 import { ErrorNote } from './Commons'
-import { SpeechStatus } from './Voice'
+import { SpeechLifecycle } from './Voice'
 import { stopSpeech } from './speech'
 import {
   preferences,
@@ -359,7 +359,7 @@ export function App() {
         </RouteBoundary>
       </div>
       {!immersed && <Footer ctx={ctx} />}
-      <SpeechStatus t={t} reader={!!reader || view === 'read'} />
+      <SpeechLifecycle />
     </div>
   )
 }

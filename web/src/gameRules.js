@@ -39,3 +39,27 @@ export function freshDeck(size, previous, random = Math.random) {
 export function findNumber(set, index) {
   return set.includes(index) ? set : set.concat(index)
 }
+
+// One unanswered boot at a time. Older children can count several pairs.
+export function bootRound(older, turn, random = Math.random) {
+  const count = older ? 2 + (turn % 4) : 1 + (turn % 2)
+  const pool = [0, 1, 2, 3, 4]
+  const left = shuffled(pool, random).slice(0, count)
+  return {
+    left,
+    choices: left.map((id) =>
+      shuffled(
+        [
+          id,
+          ...shuffled(
+            pool.filter((v) => v !== id),
+            random,
+          ).slice(0, 2),
+        ],
+        random,
+      ),
+    ),
+    total: count * 2,
+    answers: shuffled([count, count * 2, count * 2 + (count === 5 ? -1 : 1)], random),
+  }
+}

@@ -592,3 +592,156 @@ header nav {
     grid-area: 1/3;
   }
 }
+
+.bootGame {
+  padding: clamp(15px, 3vw, 30px);
+  background: #f0efde;
+  border-radius: 28px;
+  margin: 18px auto 24px;
+  max-width: 940px;
+  text-align: center;
+}
+.bootGame .actions,
+.bootHeading,
+.bootRack,
+.bootPair,
+.bootChoices,
+.bootGame p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+.bootHeading {
+  flex-wrap: wrap;
+}
+.bootHeading h2 {
+  font-size: clamp(20px, 2vw, 29px);
+  width: fit-content;
+}
+.bootGame .bootHeading button {
+  min-height: 48px;
+}
+.bootRack {
+  margin: 18px 0;
+  flex-wrap: wrap;
+}
+.bootPair {
+  gap: 4px;
+  background-color: #fffdf8;
+  border: 2px solid #e7e0ce;
+  padding: 12px 15px;
+  border-radius: 21px;
+}
+.bootPair.openPair {
+  border: 2px dashed var(--green);
+}
+.rubberBoot,
+.missingBoot {
+  width: min(14vw, 115px);
+  display: block;
+  position: relative;
+  aspect-ratio: 108/115;
+}
+.rubberBoot > svg:first-child {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.rubberBoot > svg:last-child {
+  width: 24%;
+  height: 24%;
+  color: white;
+  position: absolute;
+  left: 52%;
+  top: 28%;
+}
+.rubberBoot.rightBoot {
+  transform: scaleX(-1);
+}
+.missingBoot {
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: #f2ecdf;
+  font-size: clamp(23px, 3.7vw, 43px);
+  color: #6e785f;
+  font-weight: 700;
+}
+.openPair .missingBoot {
+  background: #e5efd9;
+  color: var(--green);
+}
+.manyPairs .bootPair .rubberBoot,
+.manyPairs .missingBoot {
+  width: clamp(52px, 8vw, 80px);
+}
+.bootChoices button {
+  border-radius: 22px;
+  background: #fffdf8;
+  border: 2px solid #e3dbc7;
+  padding: 10px 16px;
+  box-shadow: 0 4px #dfd7c0;
+}
+.bootChoices button:hover {
+  border-color: var(--fern);
+}
+.bootChoices button.needsTry,
+.bootGame .options button.needsTry {
+  background: #ffe1d4;
+  border-color: var(--warn);
+}
+.bootGame p {
+  font-weight: 630;
+  margin: 20px auto 4px;
+  min-height: 34px;
+}
+.bootGame .pairHelp {
+  color: var(--green);
+}
+.bootGame .pairHelp svg {
+  flex-shrink: 0;
+}
+.bootGame .options .selected {
+  opacity: 1;
+}
+.bootGame .primary {
+  min-height: 55px;
+}
+@media (max-width: 700px) {
+  .bootRack,
+  .bootChoices,
+  .bootHeading {
+    gap: 9px;
+  }
+  .bootPair {
+    padding: 8px;
+  }
+  .bootPair:only-child .rubberBoot,
+  .bootPair:only-child .missingBoot {
+    width: min(25vw, 115px);
+  }
+  .bootPair .rubberBoot,
+  .bootPair .missingBoot,
+  .manyPairs .bootPair .rubberBoot,
+  .manyPairs .missingBoot {
+    width: min(15.3vw, 75px);
+  }
+  .bootChoices button {
+    padding: 8px;
+  }
+  .bootChoices .rubberBoot {
+    width: min(18vw, 91px);
+  }
+  .bootGame .options {
+    gap: 10px;
+  }
+  .bootGame .options button {
+    min-height: 62px;
+    min-width: 62px;
+    padding: 9px;
+  }
+  .bootGame p {
+    font-size: 16px;
+  }
+}

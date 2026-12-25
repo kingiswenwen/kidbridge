@@ -1,8 +1,8 @@
 import React, { useState } from 'react'
-import { ArrowRight, BookOpen, Sparkle, Cloud } from '@phosphor-icons/react'
-import { featured } from './catalog'
+import { ArrowRight, BookOpen, Sparkle, Cloud, SpeakerHigh } from '@phosphor-icons/react'
+import { featured, title } from './catalog'
 import { shelf, isComplete } from './library'
-import { AgePick } from './Commons'
+import { AgePick, Picture, Favorite } from './Commons'
 import { GuideCard } from './GuideCards'
 import { sequences } from './materials'
 import { StoryCard } from './StoryCard'
@@ -10,12 +10,47 @@ import { StoryEditor, NewStory } from './StoryStudio'
 import { Reader } from './Reader'
 
 import { DeleteBook } from './PrivateBooks'
+function FeaturedRead({ ctx, book }) {
+  const { t, en, go } = ctx
+  const name = title(book, en)
+  return (
+    <article className="shelfFeature">
+      <button className="featureArt" onClick={() => go('stories', book.id)} aria-label={name}>
+        <Picture priority src={book.cover} alt="" width={440} height={440} />
+      </button>
+      <div className="featureText">
+        <span className="eyebrow">
+          <span>{t('数学新书', 'New · Math')}</span>
+          <span>{t('3–6 岁 · 6 页', 'Ages 3–6 · 6 pages')}</span>
+        </span>
+        <h2>{name}</h2>
+        <p>{t(...book.about)}</p>
+      </div>
+      <div className="featureActions">
+        <button className="primary" onClick={() => ctx.listenBook(book.id)}>
+          <SpeakerHigh weight="duotone" />
+          {t('连续听', 'Listen')}
+        </button>
+        <button className="secondary" onClick={() => go('stories', book.id)}>
+          <BookOpen />
+          {t('翻开绘本', 'Read')}
+        </button>
+        <button className="more" onClick={() => go('math', 'boots')}>
+          {t('玩雨靴配对', 'Play the matching game')}
+          <ArrowRight />
+        </button>
+      </div>
+      <Favorite name={name} slug="stories/boots" ctx={ctx} />
+    </article>
+  )
+}
 function StoriesHome({ ctx, mine }) {
   const { go, en, t, age, owner, live } = ctx
   const [selected, select] = useState(null)
   const privateBooks = owner.session ? shelf() : []
-  const recommended = featured.filter((b) => !age || b.age <= age)
-  const rest = featured.filter((b) => !recommended.includes(b))
+  const lead = featured.find((b) => b.id === 'boots')
+  const recommended = featured.filter((b) => b !== lead && (!age || b.age <= age))
+  const rest = featured.filter((b) => b !== lead && !recommended.includes(b))
   const books = (array, published) => (
     <div className="storyShelf">
       {array.map((b) => (
@@ -77,14 +112,10 @@ function StoriesHome({ ctx, mine }) {
       ) : (
         <>
           <div className="shelfIntro">
-            <p>
-              {t(
-                '每本 8 页，可切换中英文。读完还有一个小实验。',
-                'Eight pages each. Choose a language and try a related experiment.',
-              )}
-            </p>
+            <p>{t('切换中英朗读，读完再动手玩。', 'Read in two languages, then try a hands-on activity.')}</p>
             <AgePick ctx={ctx} small />
           </div>
+          <FeaturedRead ctx={ctx} book={lead} />
           {books(recommended, true)}
           {rest.length > 0 && (
             <details className="later">

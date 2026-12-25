@@ -49,7 +49,7 @@ export function Voice({
   )
 }
 
-export function SpeechStatus({ t, reader = false }) {
+export function SpeechLifecycle() {
   const { status } = useSpeech()
   useEffect(() => {
     if (status !== 'unavailable') return
@@ -67,19 +67,37 @@ export function SpeechStatus({ t, reader = false }) {
       document.removeEventListener('visibilitychange', hidden)
     }
   }, [])
-  // The reader already has inline play, stop and recovery controls.
-  if (status === 'idle' || reader) return null
-  const fail = status === 'unavailable'
-  return (
-    <aside className={'soundStatus' + (fail ? ' failed' : '')}>
-      <span role="status">
-        {fail
-          ? t('暂时无法朗读，请看文字和图片。', 'Audio unavailable. Follow the text and pictures.')
-          : status === 'starting'
-            ? t('准备朗读…', 'Preparing audio…')
-            : t('正在朗读', 'Playing')}
+  return null
+}
+
+// Keep controls within the page so a status message can never steal a child's tap.
+export function SpeechNotice({ t, children = null, compact = false }) {
+  const { status } = useSpeech()
+  if (status === 'idle') return children
+  if (status === 'unavailable') {
+    const explanation = t(
+      '暂时无法朗读，可以看文字和图片。',
+      'Audio unavailable. Use the words and pictures.',
+    )
+    return (
+      <span className="speechInline failed" role="status" aria-label={explanation} title={explanation}>
+        <SpeakerSlash />
+        {compact ? t('无声音', 'No audio') : t('暂时无法朗读', 'Audio unavailable')}
       </span>
-      <button onClick={stopSpeech}>{fail ? t('知道了', 'Dismiss') : t('停止', 'Stop')}</button>
-    </aside>
+    )
+  }
+  const title = status === 'starting' ? t('准备朗读', 'Loading') : t('正在朗读', 'Playing')
+  return (
+    <button
+      className="speechInline"
+      type="button"
+      title={title}
+      aria-label={title + ' · ' + t('停止', 'Stop')}
+      onClick={stopSpeech}
+    >
+      <StopCircle weight="fill" />
+      {!compact && title + ' · '}
+      {t('停止', 'Stop')}
+    </button>
   )
 }
