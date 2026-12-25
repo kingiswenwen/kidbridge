@@ -40,3 +40,16 @@ test('model output is constrained and solutions are not screen positions', () =>
   ])
     assert.throws(() => validateTask({ ...base, ...patch }))
 })
+test('AI quantity games check object IDs, age-specific caps and position-independent answers', () => {
+  const base = { feedback: '摆好啦', hint: '一次移动一个', object: 'book' }
+  const build = { ...base, kind: 'build', amount: 7 }
+  const compare = { ...base, kind: 'compare', a: 2, b: 5, direction: 'fewer' }
+  assert.throws(() => validateTask(build))
+  assert.equal(solution(validateTask(build, '5-6')), '7')
+  assert.equal(solution(validateTask(compare)), '2')
+  assert.equal(solution(validateTask({ ...compare, a: 5, b: 2 })), '2')
+  assert.equal(solution(validateTask({ ...compare, direction: 'more' })), '5')
+  for (const patch of [{ a: 0 }, { b: 6 }, { b: 2 }, { a: 3.4 }, { direction: 'up' }, { object: 'no-image' }])
+    assert.throws(() => validateTask({ ...compare, ...patch }))
+  for (const amount of [0, 1, 3.5, 10, 11]) assert.throws(() => validateTask({ ...build, amount }, '5-6'))
+})

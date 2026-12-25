@@ -22,3 +22,8 @@ Owner pilot, 2026-12-24
 - Keep one site-native owner login, no registration and no subscriptions or payments.
 - Only authenticated owner sessions may use the live model, including direct HTTP requests and generated images. Never fall back from failed AI requests to local lessons.
 - Keep public lessons, games and picture books accessible without signing in. Do not bring back score history.
+
+2026-12-25 family usability update
+- Keep the green book and goal-based parent lesson builder. Put one-tap play and reading on the public home, keep separate subject entry points, and separate hands-on exploration from practice without losing old URLs.
+- Public activities require no registration. Keep owner tools private and label their scope. Distinguish on-device content and service-side resources. Never publish a private book automatically.
+- Both domains share usability fixes. The domestic footer uses the operator and registration links from the owner's main website. Preserve the international language default and local language selection.

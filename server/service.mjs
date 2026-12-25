@@ -1,9 +1,17 @@
 import { validateTask, lessonMeta } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ServiceError, clean, exhausted, validateInput, validateScenes } from './provider.mjs'
+import {
+  ServiceError,
+  clean,
+  chinese,
+  characterCard,
+  exhausted,
+  validateInput,
+  validateScenes,
+} from './provider.mjs'
 
 const dayMs = 86400000
 const limit = (value) => (Number.isSafeInteger(+value) && +value > 0 ? +value : 0)
@@ -25,6 +33,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       month TEXT PRIMARY KEY, text INTEGER DEFAULT 0, image INTEGER DEFAULT 0,
       completedImages INTEGER DEFAULT 0, blocked INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS removed (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
     CREATE TABLE IF NOT EXISTS plans (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
     CREATE TABLE IF NOT EXISTS calls (time INTEGER, type TEXT, pages INTEGER, success INTEGER DEFAULT 0);
     DELETE FROM books WHERE character IS NULL;
@@ -34,9 +43,12 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   const day = () => new Date(now() + 8 * 3600000).toISOString().slice(0, 10)
   const month = () => day().slice(0, 7)
   const active = new Map()
+  const paused = new Set()
+  const currentPages = new Map()
   let writing = 0
   function cleanup() {
     run('DELETE FROM plans WHERE day < ?', day())
+    run('DELETE FROM removed WHERE day < ?', month() + '-01')
     run('DELETE FROM calls WHERE time <= ?', now() - 29 * dayMs)
     run('DELETE FROM books WHERE day < ?', new Date(now() - 90 * dayMs).toISOString().slice(0, 10))
   }
@@ -75,8 +87,14 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       device,
       month() + '-01',
     )
-    const daily = Math.max(0, limit(env.DAILY_BOOK_LIMIT ?? 2) - count.today)
-    const monthly = Math.max(0, limit(env.MONTHLY_BOOK_LIMIT ?? 10) - count.n)
+    const removed = get(
+      'SELECT coalesce(sum(count),0) AS n,coalesce(sum(CASE WHEN day=? THEN count ELSE 0 END),0) AS today FROM removed WHERE device=? AND day>=?',
+      day(),
+      device,
+      month() + '-01',
+    )
+    const daily = Math.max(0, limit(env.DAILY_BOOK_LIMIT ?? 2) - count.today - removed.today)
+    const monthly = Math.max(0, limit(env.MONTHLY_BOOK_LIMIT ?? 10) - count.n - removed.n)
     const imageRemaining = Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - totals().image)
     const reason =
       gate('text') ||
@@ -84,7 +102,21 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const plansToday = get('SELECT count FROM plans WHERE device=? AND day=?', device, day())?.count || 0
     const planReason =
       gate('text') || (plansToday >= limit(env.DAILY_PLAN_LIMIT ?? 2) ? '今天的备课名额已用完' : '')
-    return { daily, monthly, reason, planReason, imageReason: gate(), imageRemaining }
+    const planRemaining = Math.max(0, limit(env.DAILY_PLAN_LIMIT ?? 2) - plansToday)
+    const deadline =
+      env.FREE_UNTIL && Number.isFinite(Date.parse(env.FREE_UNTIL))
+        ? new Date(env.FREE_UNTIL).toISOString()
+        : null
+    return {
+      daily,
+      monthly,
+      reason,
+      planReason,
+      planRemaining,
+      imageReason: gate(),
+      imageRemaining,
+      deadline,
+    }
   }
   function check(reason) {
     if (reason) throw new ServiceError(reason === unavailable ? 503 : 429, reason)
@@ -135,9 +167,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
               data.tasks.length !== 2
             )
               throw invalid()
-            const lines = data.lines.map((v) => clean(v, input.en ? 140 : 45))
+            const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
             if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
-            const tasks = data.tasks.map(validateTask)
+            const tasks = data.tasks.map((task) => validateTask(task, input.ageGroup))
             if (data.tasks[0].kind && tasks[0].kind === tasks[1].kind) throw invalid()
             return { lines, tasks, ...lessonMeta(data) }
           })
@@ -176,9 +208,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
           const result = await call('text', input.pages, async () => {
             const raw = await provider.generateStory(input, rewrite)
             return {
-              title: clean(raw?.title, 24),
+              title: chinese(raw?.title, 24),
               english: raw?.english ? clean(raw.english, 80) : undefined,
-              character: clean(raw?.character, 160),
+              character: characterCard(raw?.character, input),
               scenes: validateScenes(raw?.scenes, input),
             }
           })
@@ -205,10 +237,56 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   }
   const file = (id, i) => join(images, id, i + '.png')
   const notices = new Map()
+  const version = (id, i) => statSync(file(id, i), { throwIfNoEntry: false })?.mtimeMs || 0
+  function assets(device) {
+    return db
+      .prepare(
+        'SELECT id,day,pages FROM books WHERE device=? AND character IS NOT NULL ORDER BY day DESC,rowid DESC',
+      )
+      .all(device)
+      .map((book) => ({
+        ...book,
+        images: Array.from({ length: book.pages }, (_, i) => existsSync(file(book.id, i))).filter(Boolean)
+          .length,
+        running: active.has(book.id),
+      }))
+  }
+  function erase(device, { storyId, confirm }) {
+    if (confirm !== true || typeof storyId !== 'string' || !/^[a-f0-9-]{36}$/.test(storyId))
+      throw new ServiceError(400, '请确认需要删除的绘本')
+    const book = owned(device, storyId)
+    if (active.has(storyId)) throw new ServiceError(409, '正在绘制，请先暂停并等待当前页完成')
+    // Deleting private content must not bypass the owner's daily/monthly quotas.
+    run('BEGIN IMMEDIATE')
+    try {
+      run(
+        'INSERT INTO removed(device,day,count) VALUES(?,?,1) ON CONFLICT(device,day) DO UPDATE SET count=count+1',
+        device,
+        book.day,
+      )
+      run('DELETE FROM books WHERE id=? AND device=?', storyId, device)
+      rmSync(join(images, storyId), { recursive: true, force: true })
+      run('COMMIT')
+    } catch (error) {
+      run('ROLLBACK')
+      throw error
+    }
+    notices.delete(storyId)
+    return { erased: true }
+  }
+  function pause(device, { storyId }) {
+    owned(device, storyId)
+    if (active.has(storyId)) paused.add(storyId)
+    return progress(device, storyId)
+  }
   function progress(device, id) {
     const book = owned(device, id)
     return {
       running: active.has(id),
+      started: !!book.sceneHash,
+      pausing: paused.has(id),
+      currentPage: currentPages.get(id) ?? null,
+      versions: Array.from({ length: book.pages }, (_, i) => version(id, i)),
       message: notices.get(id) || '',
       urls: Array.from({ length: book.pages }, (_, i) =>
         existsSync(file(id, i)) ? '/storybook-images/' + id + '/' + i + '.png' : '',
@@ -219,10 +297,13 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     mkdirSync(join(images, book.id), { recursive: true })
     let useReference = true
     for (const index of indices) {
+      if (paused.has(book.id)) break
+      currentPages.set(book.id, index)
       for (let attempt = 0; attempt < 2; attempt++) {
+        if (paused.has(book.id)) break
         try {
           const first = file(book.id, 0)
-          const reference = useReference && index && existsSync(first) ? readFileSync(first) : undefined
+          const reference = useReference && existsSync(first) ? readFileSync(first) : undefined
           const bytes = await call('image', 1, () =>
             provider.generateImage({
               style: book.style,
@@ -246,37 +327,61 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       }
     }
   }
-  function start(device, { storyId, scenes, style, page }) {
+  function start(device, { storyId, scenes, style, page, redraw = false, expectedVersion }) {
     const book = owned(device, storyId)
     if (
       style !== book.style ||
+      typeof redraw !== 'boolean' ||
+      (redraw && page === undefined) ||
       (page !== undefined && (!Number.isInteger(page) || page < 0 || page >= book.pages))
     )
       throw new ServiceError(400, '画风或页码无效')
     const safe = validateScenes(scenes, book)
+    // Prior releases hashed the NFKC version of the text, including punctuation.
+    // Check both representations to keep partially illustrated old drafts resumable.
     const hash = digest(JSON.stringify(safe))
-    if (book.sceneHash && book.sceneHash !== hash) throw new ServiceError(409, '开始绘制后不能更换故事内容')
+    const legacyHash = book.sceneHash && digest(JSON.stringify(validateScenes(scenes, book, true)))
+    if (book.sceneHash && book.sceneHash !== hash && book.sceneHash !== legacyHash)
+      throw new ServiceError(409, '开始绘制后不能更换故事内容')
     const status = progress(device, storyId)
     if (status.running) return status
+    if (redraw && (!status.urls[page] || expectedVersion !== status.versions[page]))
+      throw new ServiceError(409, '插图已变化，请刷新后确认要重绘的页码')
     const missing = status.urls
       .map((_, i) => i)
-      .filter((i) => !status.urls[i] && (page === undefined || page === i))
+      .filter((i) => (redraw ? i === page : !status.urls[i] && (page === undefined || page === i)))
     if (!missing.length) return status
     check(gate())
     if (active.size >= 3) throw new ServiceError(429, '绘制繁忙，请稍后继续')
-    run('UPDATE books SET sceneHash=? WHERE id=?', hash, storyId)
+    if (!book.sceneHash) run('UPDATE books SET sceneHash=? WHERE id=?', hash, storyId)
     notices.delete(storyId)
     const job = illustrate(book, safe, missing)
       .catch((error) => {
         notices.set(storyId, error instanceof ServiceError ? error.message : '图片保存失败，请稍后继续')
       })
-      .finally(() => active.delete(storyId))
+      .finally(() => {
+        active.delete(storyId)
+        paused.delete(storyId)
+        currentPages.delete(storyId)
+      })
     active.set(storyId, job)
     return progress(device, storyId)
   }
   return {
+    // Local Unix socket only. No identifiers or credentials in maintenance checks.
+    health() {
+      return {
+        configured: env.STORYBOOK_ENABLED === 'yes' && !!env.OPENAI_API_KEY,
+        textAvailable: !gate('text'),
+        imageAvailable: !gate(),
+        busy: !!(active.size || writing),
+      }
+    },
     story,
     plan,
+    pause,
+    erase,
+    assets,
     start,
     progress,
     quota,

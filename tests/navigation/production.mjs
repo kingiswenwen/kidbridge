@@ -9,35 +9,60 @@ assert.match(expected, /^[a-f0-9]{40}$/)
 const output = process.env.PRODUCTION_SMOKE_ARTIFACTS || 'artifacts/production-smoke'
 const international = process.env.KIDBRIDGE_REGION === 'international'
 const routes = [
+  ['home', '开始亲子课', 'Play a lesson'],
+  ['today', '下一步', 'Next'],
   ['plan', '用模板备课', 'Use lesson template'],
-  ['subjects','学科乐园','Subjects'],
-  ['math/count','数一数','How many'],
-  ['pinyin/spell','看图拼读','Blend sounds'],
-  ['english/animals','动物朋友','Animal friends'],
-  ['stories/tree','团团的小树','Tuantuan'],
-  ['stories/moon','米米的影子剧场','Mimi'],
-  ['activities/sun','地球','Earth'],
-  ['activities/gear','齿轮','gears'],
-  ['library','我的课','My lessons'],
+  ['subjects', '学科乐园', 'Subjects'],
+  ['math/count', '数一数', 'How many'],
+  ['pinyin/spell', '看图拼读', 'Blend sounds'],
+  ['english/animals', '动物朋友', 'Animal friends'],
+  ['stories/tree', '团团的小树', 'Tuantuan'],
+  ['stories/moon', '米米的影子剧场', 'Mimi'],
+  ['activities/sun', '地球', 'Earth'],
+  ['activities/gear', '齿轮', 'gears'],
+  ['library', '我的内容', 'My content'],
+  ['stories/mix', '绿色躲在哪儿', 'Where Is Green Hiding'],
+  ['stories/luna', '栗栗的月亮日记', 'Moon Diary'],
+  ['activities/paint', '小象调色盘', 'Mix paint'],
+  ['activities/sprout', '豆子发芽了', 'Growing beans'],
+  ['activities/shadows', '小车与影子', 'Shadows & light'],
+  ['activities/phases', '月亮变变变', 'Moon phases'],
+  ['english/listen', '开始听', 'Start listening'],
+  ['privacy', '隐私与儿童信息', 'Privacy & children'],
 ]
-await mkdir(output,{recursive:true})
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined)})
-const page=await browser.newPage({viewport:{width:390,height:844}})
-const errors=[]
-page.on('pageerror',e=>errors.push(e.message))
-page.on('response',res=>{if(res.status()>=400&&res.url().startsWith(root.origin))errors.push(res.url())})
+await mkdir(output, { recursive: true })
+const browser = await chromium.launch({
+  headless: true,
+  executablePath:
+    process.env.CHROMIUM_PATH || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+})
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+const errors = []
+page.on('pageerror', (e) => errors.push(e.message))
+page.on('response', (res) => {
+  if (res.status() >= 400 && res.url().startsWith(root.origin)) errors.push(res.url())
+})
 try {
- for (const [path,cn,en] of routes){
-   const url=new URL(root)
-   url.hash=path
-   await page.goto(url.href)
-   await page.waitForFunction(label=>document.body.innerText.includes(label),international?en:cn)
-   assert.equal(await page.locator('meta[name="kidbridge-release"]').getAttribute('content'),expected)
-   assert.equal(await page.locator('meta[name="kidbridge-region"]').getAttribute('content'),international?'international':'domestic')
-   await page.evaluate(()=>Promise.all([...document.images].map(img=>img.decode())))
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,path)
-   await page.screenshot({path:output+'/'+path.replace('/','-')+'.png'})
- }
- assert.deepEqual(errors,[])
- await writeFile(output+'/result.json',JSON.stringify({release:expected,routes,errors},null,2))
-} finally { await browser.close() }
+  for (const [path, cn, en] of routes) {
+    const url = new URL(root)
+    url.hash = path
+    await page.goto(url.href)
+    await page.waitForFunction((label) => document.body.innerText.includes(label), international ? en : cn)
+    assert.equal(await page.locator('meta[name="kidbridge-release"]').getAttribute('content'), expected)
+    assert.equal(
+      await page.locator('meta[name="kidbridge-region"]').getAttribute('content'),
+      international ? 'international' : 'domestic',
+    )
+    await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())))
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+      true,
+      path,
+    )
+    await page.screenshot({ path: output + '/' + path.replace('/', '-') + '.png' })
+  }
+  assert.deepEqual(errors, [])
+  await writeFile(output + '/result.json', JSON.stringify({ release: expected, routes, errors }, null, 2))
+} finally {
+  await browser.close()
+}

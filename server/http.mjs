@@ -51,6 +51,14 @@ export function createApp(options) {
           JSON.stringify({
             authenticated: true,
             username: options.owner.username,
+            features: {
+              password: true,
+              erase: true,
+              redraw: true,
+              pause: true,
+              assets: true,
+              character: true,
+            },
             ai: options.env.STORYBOOK_ENABLED === 'yes' && !!options.env.OPENAI_API_KEY,
             quota: api.quota(device),
           }),
@@ -70,6 +78,18 @@ export function createApp(options) {
       }
       let result
       switch (route) {
+        case 'POST /api/storybook/password':
+          result = await sessions.password(req, res, await json(req), token)
+          break
+        case 'POST /api/storybook/erase':
+          result = api.erase(device, await json(req))
+          break
+        case 'GET /api/storybook/assets':
+          result = api.assets(device)
+          break
+        case 'POST /api/storybook/pause':
+          result = api.pause(device, await json(req))
+          break
         case 'GET /api/storybook/quota':
           result = api.quota(device)
           break

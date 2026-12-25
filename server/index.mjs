@@ -30,6 +30,10 @@ if (process.argv.includes('--stats')) {
         data += part
         if (data.length > 512) return socket.destroy()
         if (!data.endsWith('\n')) return
+        if (data === 'status\n') {
+          data = ''
+          return socket.end(JSON.stringify(api.health()))
+        }
         const key = data.trim()
         if (!/^sk-[A-Za-z0-9_-]{24,500}$/.test(key)) return socket.destroy()
         env.OPENAI_API_KEY = key
@@ -39,6 +43,6 @@ if (process.argv.includes('--stats')) {
     })
     input.listen(env.KB_KEY_SOCKET)
   }
-  const { server } = createApp({ root, env, owner, provider: openAI(env) })
+  const { server, api } = createApp({ root, env, owner, provider: openAI(env) })
   server.listen(Number(env.PORT || 8787), '127.0.0.1', () => console.log('绘本服务已启动，仅监听本机'))
 }

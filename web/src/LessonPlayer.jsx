@@ -1,0 +1,331 @@
+import React, { useState } from 'react'
+import { Picture, Dialog } from './Commons'
+import { Voice } from './Voice'
+import { stopSpeech } from './speech'
+
+import { spot } from './guide'
+
+import { shuffled } from './gameRules'
+import { Art, Play as PlayTask } from './Play'
+import { ArrowRight, ArrowLeft, Lightbulb, Drop, Shovel, Leaf, Acorn } from '@phosphor-icons/react'
+import { say, image, caption, sceneNames, topicOf, goalOf, titleOf, choose, speak } from './lessons'
+
+function Challenge({ b, step, onResult }) {
+  const t = (zh, en) => choose(b, zh, en)
+  const [hint, setHint] = useState(false)
+  const [won, setWon] = useState(false)
+  const [found, setFound] = useState([])
+  const counting = b.mode === 1
+  const sequence = b.mode === 2
+  const seed = !b.index && !b.mode
+  const n = b.older ? 5 : 3
+  const count = n - (step === 2 ? 1 : 0)
+  const [order] = useState(() => shuffled([0, 1]))
+  const [nums] = useState(() => shuffled([count + 1, count - 1, count]))
+  const [missed, miss] = useState(false)
+  const Unit = b.index === 2 ? Acorn : Leaf
+  const left = seed && step === 1
+  const options = sequence
+    ? step === 1
+      ? [b.art[1], b.art[0]]
+      : [b.art[2], b.art[0]]
+    : b.index === 1
+      ? [5, 7]
+      : [2, 7]
+  const correct = sequence ? (step === 1 ? 1 : 0) : step === 2 ? 1 : left ? 0 : 1
+  const clue = counting
+    ? t('一个一个慢慢数。', 'Count them one at a time.')
+    : sequence
+      ? t('回想一下刚才的故事。', 'Remember how the story began.')
+      : seed
+        ? step === 1
+          ? t('种子想喝水啦。', 'The seed needs water.')
+          : t('看看哪边有水滴。', 'Look for tiny drops.')
+        : t('看看金黄色在哪里。', 'Look for the golden color.')
+  const feedback =
+    sequence && step === 1
+      ? caption(b.art[1], b.en)
+      : seed
+        ? step === 1
+          ? t('浇了水，过了几天，小芽钻出来了！', 'After a few days, a little sprout appeared!')
+          : t('发芽需要水，也需要空气和合适的温度。', 'Seeds need water, air and the right temperature.')
+        : counting
+          ? t('数到了，一共有 ' + count + ' 个！', 'Yes! There are ' + count + '.')
+          : t('找到了！', 'You found it!')
+  function help() {
+    setHint(true)
+    speak(clue, b.en)
+  }
+  function pick(ok) {
+    if (won) return
+    if (!ok) {
+      miss(true)
+      speak(clue, b.en)
+      return
+    }
+    setWon(true)
+    speak(feedback, b.en)
+  }
+  function collect(k) {
+    if (found.includes(k) || won) return
+    setFound([...found, k])
+    if (found.length + 1 === count) pick(true, '')
+    else speak(String(found.length + 1), b.en)
+  }
+  function finish() {
+    onResult()
+  }
+  const mark = (idx) => (hint && idx === correct ? 'target' : '')
+  return (
+    <section className="challenge">
+      <div className="question">
+        <h2>{b.lines[step]}</h2>
+        <Voice line={b.lines[step]} en={b.en} t={t} auto />
+      </div>
+      {counting ? (
+        <div className="counting">
+          <div className="units">
+            {Array.from({ length: count }, (_, k) =>
+              step === 1 ? (
+                <button
+                  disabled={found.includes(k)}
+                  key={k}
+                  onClick={() => collect(k)}
+                  aria-label={t('第 ' + (k + 1) + ' 个', 'Item ' + (k + 1))}
+                >
+                  {found.includes(k) ? <b>{found.indexOf(k) + 1}</b> : <Unit weight="duotone" />}
+                </button>
+              ) : (
+                <Unit key={k} weight="duotone" />
+              ),
+            )}
+          </div>
+          {step === 1 ? (
+            <strong>
+              {found.length} / {count}
+            </strong>
+          ) : (
+            <div className="answers">
+              {nums.map((m) => (
+                <button
+                  key={m}
+                  disabled={won}
+                  className={hint && m === count ? 'target' : ''}
+                  onClick={() => pick(m === count, String(m))}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : seed && step === 2 ? (
+        <div className="experiment">
+          <img
+            style={{ transform: order[0] ? 'scaleX(-1)' : 'none' }}
+            src="/static/kb2-art/small/beans.webp"
+            alt={t('两颗豆子分别放在干、湿纸巾上', 'Two beans on dry and damp paper towels')}
+          />
+          {[t('左边', 'Left'), t('右边', 'Right')].map((label, i) => (
+            <button
+              key={label}
+              disabled={won}
+              className={mark(order[i])}
+              onClick={() => pick(order[i] === 1)}
+            >
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      ) : b.index === 2 && b.mode === 0 && step === 1 ? (
+        <div className="water">
+          <img src={image(1)} alt={t('团团的围巾', 'Tuantuan’s scarf')} />
+          <div className="answers">
+            {order
+              .map((i) => [t('绿色', 'Green'), t('黄色', 'Yellow')][i])
+              .map((color, i) => (
+                <button
+                  className={mark(order[i])}
+                  key={color}
+                  disabled={won}
+                  onClick={() => pick(order[i] === 1)}
+                >
+                  <Leaf color={order[i] ? '#efb61c' : '#558b31'} weight="fill" />
+                  {color}
+                </button>
+              ))}
+          </div>
+        </div>
+      ) : seed ? (
+        <div className="water">
+          {won ? (
+            <img src={image(4)} alt={t('小芽', 'A sprout')} />
+          ) : (
+            <>
+              <img src={image(2)} alt={t('种下种子', 'A planted seed')} />
+              <div className="answers">
+                {order.map((i) => {
+                  const I = [Drop, Shovel][i]
+                  const label = i ? t('铲子', 'Shovel') : t('水滴', 'Water')
+                  return (
+                    <button className={mark(i)} key={i} onClick={() => pick(i === correct, label)}>
+                      <I weight="duotone" />
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="photos">
+          {order
+            .map((i) => options[i])
+            .map((id, i) => (
+              <button
+                key={i}
+                aria-label={caption(id, b.en)}
+                disabled={won}
+                className={mark(order[i])}
+                onClick={() => pick(order[i] === correct)}
+              >
+                <img src={image(id)} alt={caption(id, b.en)} />
+              </button>
+            ))}
+        </div>
+      )}
+      <p aria-live="polite" className={missed && !won ? 'feedback tryAgain' : 'feedback'}>
+        {won ? feedback : hint || missed ? clue : ''}
+      </p>
+      {won ? (
+        <button className="primary" onClick={() => finish()}>
+          {t('继续', 'Continue')}
+          <ArrowRight />
+        </button>
+      ) : (
+        <div className="actions">
+          <button onClick={help} className="secondary">
+            <Lightbulb />
+            {t('提示', 'Hint')}
+          </button>
+          <button className="link" onClick={() => finish()}>
+            {t('先跳过', 'Skip for now')}
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+export function Lesson({ ctx, b, trial }) {
+  const { go } = ctx
+  const t = (zh, en) => choose(b, zh, en)
+  const [step, setStep] = useState(0)
+  const [exit, setExit] = useState(false)
+  const guided = !b.tasks && !!(b.topic || b.custom)
+  const line = b.lines[step]
+  const part = !b.tasks && b.mode === 2 && !guided
+  function advance() {
+    stopSpeech()
+    setStep(step + 1)
+    window.scrollTo(0, 0)
+  }
+  function handOver() {
+    if (trial) {
+      go('preview', b.id)
+      return
+    }
+    go(b.quick ? 'home' : 'library')
+  }
+  return (
+    <main className="child">
+      {step < 4 && <h1 className="srOnly">{titleOf(b)}</h1>}
+      <div className="spread">
+        <button
+          className="back"
+          onClick={() => {
+            stopSpeech()
+            setExit(true)
+          }}
+        >
+          <ArrowLeft />
+          {trial ? ctx.t('返回试播', 'End trial') : t('休息一下', 'Take a break')}
+        </button>
+        <strong>{step < 4 ? step + 1 + ' / 4' : t('完成', 'All done')}</strong>
+      </div>
+      {step === 4 ? (
+        <section className="center">
+          <img className="end" src={image(8)} alt="" />
+          <h1>{t('谢谢你陪我一起玩！', 'Thanks for playing with me!')}</h1>
+          <p className="endGoal">
+            {t('今天一起探索了', 'We explored')} · {goalOf(b)}
+          </p>
+          <p className="subtitle">{b.lines[3]}</p>
+          <button className="primary" onClick={handOver}>
+            {trial
+              ? ctx.t('返回审核', 'Back to review')
+              : b.quick
+                ? t('回首页', 'Home')
+                : t('交还家长', 'Hand back to a grown-up')}
+            <ArrowRight />
+          </button>
+        </section>
+      ) : step === 1 || step === 2 ? (
+        b.tasks ? (
+          <PlayTask key={step} task={b.tasks[step - 1]} line={line} en={b.en} next={advance} />
+        ) : !guided ? (
+          <Challenge key={step} b={b} step={step} onResult={advance} />
+        ) : null
+      ) : null}
+      {step < 4 && (guided || step === 0 || step === 3) && (
+        <section className="media play" key={step}>
+          {part && step === 3 ? (
+            <div className="series">
+              {b.art.slice(0, 3).map((id) => (
+                <img src={image(id)} key={id} alt={caption(id, b.en)} />
+              ))}
+            </div>
+          ) : b.tasks ? (
+            <Art name={b.illustration} />
+          ) : (
+            <Picture
+              priority
+              src={guided ? spot(8) : image(b.art[step])}
+              alt={guided ? topicOf(b) : caption(b.art[step], b.en)}
+            />
+          )}
+          <div>
+            <span className="tag">{say(b.en, sceneNames[step])}</span>
+            <h2>{line}</h2>
+            {step === 3 && !b.tasks && b.older && !guided && b.mode === 0 && b.index === 0 && (
+              <p>{t('你可以说“因为……所以……”', 'Try saying “because …”')}</p>
+            )}
+            {guided && step === 1 && <p>{goalOf(b)}</p>}
+            <div className="actions">
+              <Voice line={line} en={b.en} t={t} auto />
+              <button className="primary" onClick={() => advance()}>
+                {step === 3 ? t('讲完啦', 'All done') : t('下一步', 'Next')}
+                <ArrowRight />
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+      {exit && (
+        <Dialog t={t} title={t('现在离开课堂？', 'Leave this lesson?')} close={() => setExit(false)}>
+          <div className="actions">
+            <button
+              className="secondary"
+              onClick={() => go(trial ? 'preview' : b.quick ? 'home' : 'library', trial ? b.id : undefined)}
+            >
+              {t('离开', 'Leave')}
+            </button>
+            <button className="primary" onClick={() => setExit(false)}>
+              {t('继续', 'Keep going')}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </main>
+  )
+}

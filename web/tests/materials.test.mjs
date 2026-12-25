@@ -1,21 +1,32 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
-import { roundFor, choices, catalogs, initials, vowels, words, slides } from '../src/materials.js'
+import { groups, roundFor, choices, catalogs, initials, vowels, words, slides } from '../src/materials.js'
 import { featured } from '../src/catalog.js'
 
-test('illustrations, two bilingual books and activity links resolve', () => {
-  assert.equal(words.length, 16)
+test('illustrations, four bilingual books and activity links resolve', () => {
+  assert.equal(words.length, 32)
+  assert.equal(new Set(words.map((w) => w.en)).size, words.length)
+  assert.equal(groups.length, 8)
+  assert.deepEqual(
+    groups.flatMap((g) => g[2]),
+    words.map((w) => w.id),
+  )
+  assert.deepEqual(
+    Object.values(catalogs).map((list) => list.length),
+    [8, 6, 12],
+  )
   assert.equal(initials.length, 23)
   assert.equal(vowels.length, 6)
-  assert.equal(slides.length, 11)
+  assert.equal(slides.length, 6)
   for (const board of slides) {
     if (typeof board[3] !== 'string') continue
     const [topic, activity] = board[3].split('/')
     if (activity) assert(catalogs[topic].find((row) => row[0] === activity))
   }
-  assert.equal(featured.length, 2)
+  assert.equal(featured.length, 4)
   for (const book of featured) {
+    assert(slides.some(([id]) => id === book.lab))
     assert.equal(book.pages.length, 8)
     assert(book.pages.every((p) => p.zh && p.en))
   }

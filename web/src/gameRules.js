@@ -21,6 +21,21 @@ export function matchPick(done, left, right) {
 export function solution(task) {
   if (task.kind === 'order') return task.options.join(' → ')
   if (task.kind === 'pair') return task.options.map((v, i) => v + ' · ' + task.matches[i]).join(' / ')
-  if (task.kind === 'count') return String(task.amount)
+  if (task.kind === 'count' || task.kind === 'build') return String(task.amount)
+  if (task.kind === 'compare')
+    return String(task.direction === 'more' ? Math.max(task.a, task.b) : Math.min(task.a, task.b))
   return task.options[task.answer]
+}
+
+// A round is a shuffled deck. Never remember a child's answers or fixed first word.
+export function freshDeck(size, previous, random = Math.random) {
+  const deck = shuffled(
+    Array.from({ length: size }, (_, i) => i),
+    random,
+  )
+  if (size > 1 && deck[0] === previous) deck.push(deck.shift())
+  return deck
+}
+export function findNumber(set, index) {
+  return set.includes(index) ? set : set.concat(index)
 }

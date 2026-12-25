@@ -44,7 +44,7 @@ export const sceneNames = [
 ]
 export const topicOf = (b) => b.topic || say(b.en, topics[b.index].name)
 export const goalOf = (b) => b.custom || say(b.en, topics[b.index].goals[b.mode])
-export const titleOf = (b) => b.title || b.topic || say(b.en, topics[b.index].title)
+export const titleOf = (b) => b.localTitle || b.title || b.topic || say(b.en, topics[b.index].title)
 export const choose = (b, zh, en) => (b.en ? en : zh)
 
 export function outline(b) {
@@ -129,12 +129,4 @@ export function readData(key) {
     return []
   }
 }
-export function speak(line, en) {
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false
-  window.speechSynthesis.cancel()
-  const voice = new SpeechSynthesisUtterance(line)
-  voice.lang = en ? 'en-US' : 'zh-CN'
-  voice.rate = 0.88
-  window.speechSynthesis.speak(voice)
-  return true
-}
+export { speak } from './speech.js'

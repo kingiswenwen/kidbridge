@@ -926,10 +926,6 @@ small {
     gap: 12px;
     align-items: start;
   }
-  .lessonItem .actions {
-    margin-left: -74px;
-    margin-right: -42px;
-  }
   .lessonItem .actions button {
     padding: 8px 12px;
   }

@@ -1,12 +1,23 @@
+import { imageSource } from './library.js'
 function lines(ctx, text, maxWidth) {
   const rows = []
   let line = ''
-  for (const char of text) {
+  for (const char of text.match(/[a-zA-Z’'-]+|./gs) || []) {
     if (char === '\n' || ctx.measureText(line + char).width > maxWidth) {
       rows.push(line)
       line = ''
     }
-    if (char !== '\n') line += char
+    if (char !== '\n' && (!/^\s+$/.test(char) || line)) {
+      if (ctx.measureText(char).width > maxWidth) {
+        for (const c of char) {
+          if (ctx.measureText(line + c).width > maxWidth) {
+            rows.push(line)
+            line = ''
+          }
+          line += c
+        }
+      } else line += char
+    }
   }
   if (line) rows.push(line)
   return rows
@@ -21,7 +32,7 @@ export async function exportBook(book) {
   ctx.font = font
   const header = lines(ctx, book.title, 640)
   const blocks = book.pages.map((page) => ({
-    url: page.imageUrl,
+    url: imageSource(page),
     text: [...lines(ctx, page.zh, 640), ...lines(ctx, page.en || '', 640)],
   }))
   canvas.width = 720
@@ -49,12 +60,18 @@ export async function exportBook(book) {
     }
     y += 36
   }
-  ctx.fillText('AI 生成内容，请家长先预览', 40, y)
+  ctx.font = '20px system-ui,sans-serif'
+  ctx.fillText('KidBridge · AI 生成，请家长先预览 · AI-generated, please review', 40, y, 640)
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
   if (!blob) throw new Error('长图保存失败')
+  return new File([blob], book.title.replace(/[^\p{L}\d -]/gu, '').slice(0, 60) + '.jpg', {
+    type: 'image/jpeg',
+  })
+}
+export function downloadFile(blob) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
-  link.download = book.title + '.jpg'
+  link.download = blob.name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
 }

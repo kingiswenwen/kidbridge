@@ -1,0 +1,140 @@
+// One active sound for the entire site. Do not let an old completion callback
+// move the reader forward after a page turn, language change or manual stop.
+import { words } from './materials.js'
+const clips = new Set([
+  ...words.map((w) => w.en),
+  ...'red yellow blue green pink purple black white one two three four five six seven eight nine ten'.split(
+    ' ',
+  ),
+])
+const digits = 'zero one two three four five six seven eight nine ten'.split(' ')
+export function clipFor(line, en) {
+  if (!en) return /^([1-9]|10)$/.test(line) ? '/static/kb-voice/num-' + line + '.mp3' : null
+  const key = /^([1-9]|10)$/.test(line) ? digits[Number(line)] : line.trim().toLowerCase()
+  return clips.has(key) ? '/static/kb-voice/' + key + '.mp3' : null
+}
+
+// Play Mandarin example characters. A bare Latin letter can be pronounced as
+// an English letter even when given to a Chinese browser voice.
+export function phoneticClip(mode, key, index) {
+  const slug = mode === 'tone' ? 'ma' + (index + 1) : key === 'ü' ? 'v' : key
+  return '/static/kb-voice/han-' + slug + '.mp3'
+}
+export function createSpeaker(host) {
+  let current
+  let state = { status: 'idle' }
+  const listeners = new Set()
+  const publish = (value) => {
+    state = value
+    listeners.forEach((fn) => fn())
+  }
+  function release() {
+    const old = current
+    current = null
+    if (!old) return
+    clearTimeout(old.timer)
+    if (old.audio) {
+      old.audio.onerror = old.audio.onended = old.audio.onplaying = null
+      old.audio.pause()
+    }
+    if (old.utterance) {
+      old.utterance.onstart = old.utterance.onerror = old.utterance.onend = null
+      try {
+        host.speechSynthesis.cancel()
+      } catch {
+        /* Some webviews expose partial support. */
+      }
+    }
+  }
+  function stop() {
+    release()
+    if (state.status !== 'idle') publish({ status: 'idle' })
+  }
+  function speak(line, en, options = {}) {
+    if (!line) return false
+    release()
+    const token = { line, en }
+    current = token
+    const change = (status) => publish({ line, en, status })
+    const timeout = (ms, fn) => {
+      clearTimeout(token.timer)
+      token.timer = setTimeout(fn, ms)
+    }
+    const finish = () => {
+      if (current !== token) return
+      clearTimeout(token.timer)
+      current = null
+      publish({ status: 'idle' })
+      options.onEnd?.()
+    }
+    const fail = () => {
+      if (current !== token) return
+      release()
+      change('unavailable')
+      options.onError?.()
+    }
+    const playing = () => {
+      if (current !== token) return
+      change('playing')
+      timeout(Math.max(12000, line.length * 850 + 8000), fail)
+    }
+    const synthesize = () => {
+      if (current !== token || token.utterance) return
+      if (token.audio) {
+        token.audio.onerror = token.audio.onended = token.audio.onplaying = null
+        token.audio.pause()
+        token.audio = null
+      }
+      try {
+        const synth = host.speechSynthesis
+        if (!synth || !host.SpeechSynthesisUtterance) {
+          fail()
+          return
+        }
+        const voice = new host.SpeechSynthesisUtterance(line)
+        token.utterance = voice
+        voice.lang = en ? 'en-US' : 'zh-CN'
+        // Prefer an installed matching voice. Mobile browsers may populate their list lazily.
+        const choices = (synth.getVoices?.() || []).filter(
+          (v) => v.lang.replace('_', '-').toLowerCase() === voice.lang.toLowerCase(),
+        )
+        if (choices.length) voice.voice = choices.find((v) => v.localService) || choices[0]
+        voice.rate = 0.88
+        voice.onstart = playing
+        voice.onerror = fail
+        voice.onend = finish
+        timeout(5000, fail)
+        if (synth.paused) synth.resume()
+        synth.speak(voice)
+      } catch {
+        fail()
+      }
+    }
+    change('starting')
+    const source = options.clip || clipFor(line, en)
+    if (source && host.Audio) {
+      try {
+        const audio = (token.audio = new host.Audio(source))
+        audio.onplaying = playing
+        audio.onended = finish
+        audio.onerror = synthesize
+        timeout(3500, synthesize)
+        audio.play()?.catch(synthesize)
+      } catch {
+        synthesize()
+      }
+    } else synthesize()
+    return state.status !== 'unavailable'
+  }
+  return {
+    speak,
+    stop,
+    snapshot: () => state,
+    subscribe(fn) {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+  }
+}
+const engine = createSpeaker(globalThis)
+export const { speak, stop: stopSpeech, snapshot, subscribe } = engine

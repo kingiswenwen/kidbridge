@@ -1,9 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="/static/kb2-art/logo.svg" /><title>彩虹桥 KidBridge · 家长备课</title>
+    <link rel="icon" href="/static/kb2-art/logo.svg" />
+    <title>彩虹桥 KidBridge · 亲子互动课堂</title>
+    <meta name="theme-color" content="#fdf9f2" />
+    <meta name="description" content="彩虹桥 KidBridge 为 3 至 6 岁孩子和家长提供免费双语绘本、数学、拼音、英语和互动实验。无需注册，无广告。" />
+    <script>
+      // Only the home and builder need a cover. Respect the same language order as the app.
+      if (['', '#home', '#plan'].includes(location.hash)) {
+        let saved
+        try { saved = JSON.parse(localStorage.getItem('kidbridge-preferences-v1'))?.language } catch {}
+        const selected = [new URLSearchParams(location.search).get('lang'), saved]
+          .find(value => value === 'en' || value === 'zh')
+        const language = selected || (document.documentElement.lang === 'en' ? 'en' : 'zh')
+        const link = document.createElement('link')
+        link.rel = 'preload'
+        link.as = 'image'
+        link.fetchPriority = 'high'
+        link.href = '/static/kb2-art/small/cover-' + language + '.webp'
+        document.head.appendChild(link)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

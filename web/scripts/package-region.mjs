@@ -19,6 +19,11 @@ for (const [region, lang, title] of [
   const index = resolve(dir, 'index.html')
   const html = readFileSync(index, 'utf8')
     .replace(/<html lang="[^"]+">/, '<html lang="' + lang + '">')
+    .replace(/<meta name="description" content="([^"]+)"\s*\/?>/, (tag) =>
+      region === 'domestic'
+        ? tag
+        : '<meta name="description" content="Play and learn with KidBridge. Free bilingual stories, hands-on experiments, math, Pinyin and English for families with children ages 3–6. No sign-up or ads.">',
+    )
     .replace(/<title>.*?<\/title>/, '<title>' + title + '</title>')
     .replace(
       '</head>',

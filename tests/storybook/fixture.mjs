@@ -15,7 +15,25 @@ export const input = {
 }
 export const png = readFileSync(new URL('../../src/static/icons/book.png', import.meta.url))
 export const fixture = {
-  async generatePlan() {
+  async generatePlan(data) {
+    if (data?.topic === '天平小商店')
+      return {
+        title: '分苹果',
+        illustration: 'apple',
+        lines: ['我们去买苹果。', '帮忙放三个苹果。', '哪一篮比较多？', '讲给家人听。'],
+        tasks: [
+          { kind: 'build', amount: 3, object: 'apple', hint: '一次移动一个', feedback: '三个，正好！' },
+          {
+            kind: 'compare',
+            direction: 'more',
+            a: 2,
+            b: 5,
+            object: 'apple',
+            hint: '两边数一数',
+            feedback: '五个比两个多。',
+          },
+        ],
+      }
     return {
       title: '小兔的花园',
       illustration: 'rabbit',

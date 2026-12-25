@@ -1,0 +1,207 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync, existsSync, readFileSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
+import { createApp } from '../../server/http.mjs'
+import { service } from '../../server/service.mjs'
+import { ownerHash } from '../../server/owner.mjs'
+import { chinese, validateInput, validateScenes, openAI, ServiceError } from '../../server/provider.mjs'
+import { config, fixture, input, png } from './fixture.mjs'
+
+function temp(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'kb-family-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return dir
+}
+function isolated(t, extra = {}) {
+  const root = temp(t)
+  const options = { root, env: config(), provider: fixture, alert() {}, ...extra }
+  const api = service(options)
+  t.after(() => api.close())
+  return { api, root, options }
+}
+async function waiting(api, id) {
+  for (let i = 0; i < 100; i++) {
+    const info = api.progress('owner', id)
+    if (!info.running) return info
+    await sleep(10)
+  }
+  assert.fail('illustration did not finish')
+}
+const draft = async (api) => ({ ...(await api.story('owner', input)), style: input.style })
+
+test('punctuation, character controls and model prompt are consistent', async () => {
+  assert.equal(chinese('你好, 3.5厘米! 月亮呢?', 40), '你好，3.5厘米！月亮呢？')
+  assert.equal(chinese('小兔，快来！', 40), '小兔，快来！')
+  for (const patch of [
+    { color: 'undefined' },
+    { pronoun: 'test' },
+    { animal: 'constructor' },
+    { animal: [] },
+    { age: 5 },
+    { science: 1 },
+  ]) {
+    assert.throws(() => validateInput({ ...input, ...patch }), { status: 400 })
+  }
+  const messages = []
+  const provider = openAI(config(), async (url, opts) => {
+    messages.push(JSON.parse(opts.body).messages)
+    return Response.json({ choices: [{ message: { content: '{}' } }] })
+  })
+  await provider.generateStory(
+    validateInput({ ...input, age: 4, animal: 'hedgehog', color: 'blue', idea: '月亮变圆' }),
+  )
+  const system = messages[0][0].content
+  for (const word of ['小刺猬', '蓝色', '月相', '4岁', 'they', '标点']) assert(system.includes(word))
+  assert(!system.includes('月亮变圆'))
+})
+
+test('pause drains the active page, restart skips it, redraw uses the latest revision and preserves the original on error', async (t) => {
+  let count = 0,
+    shouldFail = false
+  const { api, root } = isolated(t, {
+    provider: {
+      ...fixture,
+      async generateImage() {
+        count++
+        await sleep(10)
+        if (shouldFail) throw new ServiceError(429, '稍后再试')
+        return Buffer.concat([png, Buffer.from([count])])
+      },
+    },
+  })
+  const b = await draft(api),
+    storyId = b.storyId
+  assert.equal(api.progress('owner', storyId).started, false)
+  const info = api.start('owner', b)
+  assert(info.running && info.started)
+  assert.equal(info.currentPage, 0)
+  assert.throws(() => api.pause('other', { storyId }), { status: 404 })
+  assert.throws(() => api.erase('owner', { storyId, confirm: true }), { status: 409 })
+  assert(api.pause('owner', { storyId }).pausing)
+  const first = await waiting(api, storyId)
+  assert.equal(first.urls.filter(Boolean).length, 1)
+  assert(!first.pausing)
+  assert.throws(() => api.start('owner', { ...b, redraw: true }), { status: 400 })
+  const redraw = { ...b, redraw: true, page: 0, expectedVersion: first.versions[0] }
+  assert.throws(() => api.start('owner', { ...redraw, expectedVersion: 0 }), { status: 409 })
+  assert.throws(() => api.start('other', redraw), { status: 404 })
+  const path = join(root, 'images', storyId, '0.png')
+  const old = readFileSync(path)
+  shouldFail = true
+  api.start('owner', redraw)
+  const failure = await waiting(api, storyId)
+  assert(failure.message)
+  assert.deepEqual(readFileSync(path), old)
+  shouldFail = false
+  api.start('owner', redraw)
+  api.start('owner', redraw)
+  const after = await waiting(api, storyId)
+  assert.equal(count, 3)
+  assert.notDeepEqual(readFileSync(path), old)
+  assert(after.versions[0] > first.versions[0])
+  assert.throws(() => api.start('owner', redraw), { status: 409 })
+  api.start('owner', b)
+  assert.equal((await waiting(api, storyId)).urls.filter(Boolean).length, 8)
+  assert.equal(count, 10)
+  assert.equal(api.assets('owner')[0].images, 8)
+  assert.deepEqual(api.assets('other'), [])
+})
+
+test('old scene hashes still allow fixing missing pages, edits after illustration stay locked', async (t) => {
+  const { api, root } = isolated(t)
+  const book = await draft(api)
+  book.scenes[1].zh = '早上, 种子醒了!'
+  const old = validateScenes(book.scenes, input, true)
+  const db = new DatabaseSync(join(root, 'usage.sqlite'))
+  db.prepare('UPDATE books SET sceneHash=? WHERE id=?').run(
+    createHash('sha256').update(JSON.stringify(old)).digest('hex'),
+    book.storyId,
+  )
+  db.close()
+  api.start('owner', { ...book, page: 1 })
+  assert((await waiting(api, book.storyId)).urls[1])
+  book.scenes[0].zh = '不能换掉整本。'
+  assert.throws(() => api.start('owner', book), { status: 409 })
+})
+
+test('server erasure requires explicit owner action, clears files and content, keeps spent quota', async (t) => {
+  const { api, root } = isolated(t)
+  const b = await draft(api),
+    storyId = b.storyId
+  api.start('owner', { ...b, page: 0 })
+  await waiting(api, storyId)
+  const before = api.quota('owner')
+  assert.throws(() => api.erase('owner', { storyId }), { status: 400 })
+  assert.throws(() => api.erase('owner', { storyId: '../', confirm: true }), { status: 400 })
+  assert.throws(() => api.erase('other', { storyId, confirm: true }), { status: 404 })
+  assert(api.erase('owner', { storyId, confirm: true }).erased)
+  assert(!existsSync(join(root, 'images', storyId)))
+  assert.throws(() => api.progress('owner', storyId), { status: 404 })
+  assert.deepEqual(api.quota('owner'), before)
+  assert.deepEqual(api.assets('owner'), [])
+  assert.throws(() => api.erase('owner', { storyId, confirm: true }), { status: 404 })
+  await draft(api)
+  await assert.rejects(draft(api), { status: 429 })
+  assert.equal(api.quota('owner').monthly, 8)
+})
+
+test('owner password changes survive restart, expire all sessions and preserve origin protection', async (t) => {
+  const root = temp(t)
+  const salt = 'fa'.repeat(24)
+  const before = 'fixture original',
+    after = 'fixture changed 123'
+  const owner = { username: 'preview', salt, hash: (await ownerHash(before, salt)).toString('hex') }
+  async function boot() {
+    const { api, server } = createApp({ root, env: config(), provider: fixture, owner })
+    await new Promise((done) => server.listen(0, '127.0.0.1', done))
+    let closed = false
+    const close = async () => {
+      if (!closed) {
+        closed = true
+        await new Promise((done) => server.close(done))
+        await api.close()
+      }
+    }
+    t.after(close)
+    const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/storybook/'
+    function call(path, body, cookie = '', origin) {
+      return fetch(endpoint + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', cookie, ...(origin ? { origin } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+    }
+    const login = (password) => call('login', { username: 'preview', password })
+    return { call, close, login }
+  }
+  const { call, login, close } = await boot()
+  for (const name of ['password', 'pause', 'erase', 'assets'])
+    assert.equal((await call(name, name === 'assets' ? null : {})).status, 401)
+  const first = await login(before)
+  const cookie = first.headers.get('set-cookie').split(';')[0]
+  const other = (await login(before)).headers.get('set-cookie').split(';')[0]
+  const profile = await first.json()
+  assert(
+    profile.features.password && profile.features.erase && profile.features.redraw && profile.features.pause,
+  )
+  assert.equal(profile.quota.planRemaining, 2)
+  const body = { password: after, currentPassword: before }
+  assert.equal((await call('password', body, cookie, 'https://elsewhere.invalid')).status, 403)
+  assert.equal((await call('password', { ...body, password: 'short' }, cookie)).status, 400)
+  assert.equal((await call('password', { ...body, currentPassword: 'wrong' }, cookie)).status, 401)
+  assert.equal((await call('password', body, cookie)).status, 200)
+  assert.equal((await call('assets', null, other)).status, 401)
+  assert.equal((await call('quota', null, cookie)).status, 401)
+  const stored = join(root, 'owner-override.json')
+  assert.equal(statSync(stored).mode & 0o777, 0o600)
+  assert(!readFileSync(stored, 'utf8').includes(after))
+  await close()
+  const next = await boot()
+  assert.equal((await next.login(before)).status, 401)
+  assert.equal((await next.login(after)).status, 200)
+})
