@@ -10,7 +10,11 @@ for (const [region, lang, title] of [
   ['international', 'en', 'KidBridge · Interactive lessons for families'],
 ]) {
   const dir = resolve('dist', region)
-  const ai = process.env['KB_' + region.toUpperCase() + '_AI'] === 'on'
+  // Keep official builds ready for their own authenticated backend. The explicit
+  // 'off' override still makes a region package incapable of issuing model requests.
+  const policy = process.env['KB_' + region.toUpperCase() + '_AI'] ?? 'session'
+  if (!['on', 'off', 'session'].includes(policy)) throw Error('Unknown region AI mode')
+  const ai = policy !== 'off'
   await build({
     mode: region,
     define: { 'import.meta.env.VITE_KB_AI': JSON.stringify(ai ? 'on' : 'off') },
@@ -36,7 +40,7 @@ for (const [region, lang, title] of [
   writeFileSync(index, html)
   writeFileSync(
     resolve(dir, 'kidbridge-release.json'),
-    JSON.stringify({ commit: revision, region, ai }) + '\n',
+    JSON.stringify({ commit: revision, region, ai, activation: ai ? 'owner-session' : 'off' }) + '\n',
   )
   const redirect = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>${title}</title><script>
   const page=location.hash.split('?')[0].split('/')[2]
@@ -50,5 +54,5 @@ for (const [region, lang, title] of [
     ['-czf', file, '-C', dir, 'index.html', 'learning.html', 'kidbridge-release.json', 'assets', 'static'],
     { env: { ...process.env, COPYFILE_DISABLE: '1' } },
   )
-  console.log(region, lang, ai ? 'AI enabled' : 'offline content', file)
+  console.log(region, lang, ai ? 'Owner session controls AI' : 'offline content', file)
 }

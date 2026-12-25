@@ -18,6 +18,14 @@ const limit = (value) => (Number.isSafeInteger(+value) && +value > 0 ? +value : 
 const digest = (text) => createHash('sha256').update(text).digest('hex')
 const unavailable = '生成服务暂未开放，已保存的绘本可以继续阅读'
 
+// An approved grant can span a calendar boundary. A multi-month window
+// requires a real cut-off date. An empty or malformed value never enables AI.
+function approvedMonth(env, month) {
+  const allowed = (env.FREE_ONLY_MONTH || '').split(',')
+  if (!allowed.every((value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value))) return false
+  if (allowed.length > 1 && !Number.isFinite(Date.parse(env.FREE_UNTIL))) return false
+  return allowed.includes(month)
+}
 // One Node process owns this SQLite database. No await between a limit check and reservation.
 export function service({ root, env, provider, now = Date.now, alert = console.warn }) {
   const images = join(root, 'images')
@@ -64,7 +72,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (used.blocked) return exhausted
     if (
       env.STORYBOOK_ENABLED !== 'yes' ||
-      env.FREE_ONLY_MONTH !== used.month ||
+      !approvedMonth(env, used.month) ||
       (env.FREE_UNTIL && !(Date.parse(env.FREE_UNTIL) > now())) ||
       !env.OPENAI_API_KEY ||
       !env.TEXT_MODEL ||
@@ -74,7 +82,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     )
       return unavailable
     if (
-      used.image >= limit(env.IMAGE_MONTH_LIMIT) ||
+      (type === 'image' && used.image >= limit(env.IMAGE_MONTH_LIMIT)) ||
       (type === 'text' && used.text >= limit(env.TEXT_MONTH_LIMIT))
     )
       return exhausted
@@ -95,14 +103,18 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     )
     const daily = Math.max(0, limit(env.DAILY_BOOK_LIMIT ?? 2) - count.today - removed.today)
     const monthly = Math.max(0, limit(env.MONTHLY_BOOK_LIMIT ?? 10) - count.n - removed.n)
-    const imageRemaining = Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - totals().image)
+    const usage = totals()
+    const imageRemaining = Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - usage.image)
+    const textRemaining = Math.max(0, limit(env.TEXT_MONTH_LIMIT) - usage.text)
     const reason =
       gate('text') ||
       (!monthly || imageRemaining < 6 ? exhausted : !daily ? '今天的绘本名额已用完，明天再来吧' : '')
     const plansToday = get('SELECT count FROM plans WHERE device=? AND day=?', device, day())?.count || 0
     const planReason =
       gate('text') || (plansToday >= limit(env.DAILY_PLAN_LIMIT ?? 2) ? '今天的备课名额已用完' : '')
-    const planRemaining = Math.max(0, limit(env.DAILY_PLAN_LIMIT ?? 2) - plansToday)
+    const planRemaining = planReason
+      ? 0
+      : Math.min(textRemaining, Math.max(0, limit(env.DAILY_PLAN_LIMIT ?? 2) - plansToday))
     const deadline =
       env.FREE_UNTIL && Number.isFinite(Date.parse(env.FREE_UNTIL))
         ? new Date(env.FREE_UNTIL).toISOString()
@@ -115,6 +127,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       planRemaining,
       imageReason: gate(),
       imageRemaining,
+      textRemaining,
       deadline,
     }
   }

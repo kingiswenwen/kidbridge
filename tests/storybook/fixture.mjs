@@ -15,6 +15,9 @@ export const input = {
 }
 export const png = readFileSync(new URL('../../src/static/icons/book.png', import.meta.url))
 export const fixture = {
+  async checkModels() {
+    return { reachable: true, authenticated: true, text: true, image: true }
+  },
   async generatePlan(data) {
     if (data?.topic === '天平小商店')
       return {
