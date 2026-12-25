@@ -54,7 +54,7 @@ test('public catalog has distinct practice, exploration and story routes with ag
     ...Array.from({ length: 9 }, (_, i) => spot(i)),
     ...['0', '1', '2', '3'].map((i) => '/static/kb2-art/growth/' + i + '.webp'),
   ])
-    assert(existsSync('public' + file), file)
+    assert(existsSync('public' + file.split('?')[0]), file)
 })
 test('vocabulary deck covers every picture once, without recording an answer history', () => {
   for (let i = 0; i < 80; i++) {
@@ -209,26 +209,21 @@ test('an immediate system speech completion is silent and never advances a book'
 })
 
 test('narrations only reference published content, preserving the complete text edition', async () => {
-  const { recording, isAbridged } = await import('../src/narration.js')
+  const { recording } = await import('../src/narration.js')
   for (const id of [crypto.randomUUID(), 'tree', '..', 'constructor', '__proto__'])
     assert.equal(recording(id, 0, false), null)
   const audio = new Set()
-  let short = 0
-  for (const id of ['moon', 'luna', 'mix']) {
+  for (const id of ['moon', 'luna', 'mix', 'boots']) {
+    const count = id === 'boots' ? 6 : 8
     for (const en of [false, true]) {
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < count; i++) {
         const file = recording(id, i, en)
-        assert(file && existsSync('public' + file), file)
+        assert(file && existsSync('public' + file.split('?')[0]), file)
         audio.add(file)
-        if (isAbridged(id, i, en)) {
-          assert(!en)
-          short++
-        }
       }
     }
-    assert.equal(recording(id, 8, true), null)
+    assert.equal(recording(id, count, true), null)
     assert.equal(recording(id, -1, false), null)
   }
-  assert.equal(short, 5)
-  assert.equal(audio.size, 48)
+  assert.equal(audio.size, 60)
 })

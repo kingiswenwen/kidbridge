@@ -27,3 +27,8 @@ Owner pilot, 2026-12-24
 - Keep the green book and goal-based parent lesson builder. Put one-tap play and reading on the public home, keep separate subject entry points, and separate hands-on exploration from practice without losing old URLs.
 - Public activities require no registration. Keep owner tools private and label their scope. Distinguish on-device content and service-side resources. Never publish a private book automatically.
 - Both domains share usability fixes. The domestic footer uses the operator and registration links from the owner's main website. Preserve the international language default and local language selection.
+
+December 25, 2026 — owner verification and published sample
+- Keep both installations on the OpenAI API. Region selection, language and the signed-in owner's access are separate. No proxy details, account credentials, private image links or secrets in the client.
+- The owner approved publishing the fully fictional six-page math story about a pair of yellow rain boots. Keep all earlier books on the shelf. Other generated work stays private by default.
+- Publish via dev and verified promotion to main. Deliver the international web package independently from the same revision.

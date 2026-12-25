@@ -51,13 +51,15 @@ export function GuideCard({ row, ctx, slug }) {
   const [min, minutes, a, b, icon] = descriptions[key]
   const Icon = icons[icon]
   const pic =
-    typeof icon === 'number'
-      ? words[icon].pic
-      : icon.startsWith('spot-')
-        ? spot(icon.split('-')[1])
-        : icon.startsWith('word-')
-          ? words[icon.split('-')[1]].pic
-          : null
+    icon === 'boots'
+      ? '/static/kb2-art/boots/0.webp'
+      : typeof icon === 'number'
+        ? words[icon].pic
+        : icon.startsWith('spot-')
+          ? spot(icon.split('-')[1])
+          : icon.startsWith('word-')
+            ? words[icon.split('-')[1]].pic
+            : null
   const name = t(zh, eng)
   return (
     <article className={'entryItem kind-' + key}>

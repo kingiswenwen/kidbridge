@@ -53,3 +53,21 @@ test('AI quantity games check object IDs, age-specific caps and position-indepen
     assert.throws(() => validateTask({ ...compare, ...patch }))
   for (const amount of [0, 1, 3.5, 10, 11]) assert.throws(() => validateTask({ ...build, amount }, '5-6'))
 })
+
+test('each boot has one unique matching pattern, then counts within the selected range', async () => {
+  const { bootRound } = await import('../src/gameRules.js')
+  for (const older of [false, true])
+    for (let i = 0; i < 40; i++) {
+      const round = bootRound(older, i)
+      assert.equal(round.total, 2 * round.left.length)
+      assert(round.total <= (older ? 10 : 5))
+      assert.equal(new Set(round.left).size, round.left.length)
+      assert.equal(new Set(round.answers).size, 3)
+      assert(round.answers.includes(round.total))
+      assert(round.answers.every((n) => n >= 1 && n <= (older ? 10 : 5)))
+      round.choices.forEach((options, j) => {
+        assert.equal(new Set(options).size, 3)
+        assert(options.includes(round.left[j]))
+      })
+    }
+})

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { groups, roundFor, choices, catalogs, initials, vowels, words, slides } from '../src/materials.js'
 import { featured } from '../src/catalog.js'
 
-test('illustrations, four bilingual books and activity links resolve', () => {
+test('illustrations, five bilingual books and activity links resolve', () => {
   assert.equal(words.length, 32)
   assert.equal(new Set(words.map((w) => w.en)).size, words.length)
   assert.equal(groups.length, 8)
@@ -14,7 +14,7 @@ test('illustrations, four bilingual books and activity links resolve', () => {
   )
   assert.deepEqual(
     Object.values(catalogs).map((list) => list.length),
-    [8, 6, 12],
+    [9, 6, 12],
   )
   assert.equal(initials.length, 23)
   assert.equal(vowels.length, 6)
@@ -24,10 +24,10 @@ test('illustrations, four bilingual books and activity links resolve', () => {
     const [topic, activity] = board[3].split('/')
     if (activity) assert(catalogs[topic].find((row) => row[0] === activity))
   }
-  assert.equal(featured.length, 4)
+  assert.equal(featured.length, 5)
   for (const book of featured) {
-    assert(slides.some(([id]) => id === book.lab))
-    assert.equal(book.pages.length, 8)
+    assert((catalogs[book.subject] || slides).some(([id]) => id === book.lab))
+    assert.equal(book.pages.length, book.id === 'boots' ? 6 : 8)
     assert(book.pages.every((p) => p.zh && p.en))
   }
   for (const path of [
@@ -40,7 +40,7 @@ test('illustrations, four bilingual books and activity links resolve', () => {
 test('math answers, single correct choices and age limits', () => {
   for (const older of [true, false])
     for (let turn = 0; turn < 100; turn++)
-      for (const [mode] of catalogs.math) {
+      for (const [mode] of catalogs.math.filter(([id]) => id !== 'boots')) {
         const { a, b, answer, row } = roundFor(mode, turn, older)
         const cap = older ? 10 : 5
         assert(a <= cap && b <= cap && answer <= cap)

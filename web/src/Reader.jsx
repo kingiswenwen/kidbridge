@@ -1,4 +1,4 @@
-import { recording, isAbridged } from './narration'
+import { recording } from './narration'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft,
@@ -45,7 +45,6 @@ export function Reader({ book, ctx, published }) {
   const last = index === pages.length - 1
   const name = title(book, en)
   const line = en ? page.en : page.zh
-  const excerpt = published && isAbridged(book.id, index, en)
   const audible = speech.line === line && speech.en === en && ['playing', 'starting'].includes(speech.status)
   const back = () => go('stories', published ? undefined : 'mine')
   function stop() {
@@ -255,16 +254,6 @@ export function Reader({ book, ctx, published }) {
           <p className="readingText" aria-live="polite" lang={en ? 'en' : 'zh-CN'}>
             {line}
           </p>
-          {excerpt && (
-            <p className="excerptNote">
-              {book.id === 'luna'
-                ? t(
-                    '精简朗读 · 一起看看，月亮的亮面像什么？',
-                    'Short narration · What does the bright part look like?',
-                  )
-                : t('精简朗读 · 和家人一起读完这句话吧。', 'Short narration · Finish the sentence together.')}
-            </p>
-          )}
           {silent && (
             <p className="readerAlert" role="status">
               {t(
@@ -308,7 +297,7 @@ export function Reader({ book, ctx, published }) {
             </button>
           </div>
           {last && experiment && (
-            <button className="more nextLab" onClick={() => go('activities', book.lab)}>
+            <button className="more nextLab" onClick={() => go(book.subject || 'activities', book.lab)}>
               <Compass />
               {t(experiment[2], experiment[3])}
               <ArrowRight />

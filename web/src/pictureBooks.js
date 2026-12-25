@@ -71,7 +71,44 @@ function edition(id, title, english, lab, age, about, pairs) {
     pages: pairs.map(([zh, en], i) => ({ zh, en, imageUrl: base + (i + 1) + '.webp' })),
   }
 }
+// The six-page domestic pilot was approved for the public shelf. Only the
+// reviewed strings and exported illustrations belong here, never a private ID.
+const boots = [
+  ['雨停了，咚咚在门垫上找到一只黄雨靴。', 'The rain stopped. Dongdong found one yellow boot on the mat.'],
+  [
+    '“另一只呢？”小蜗牛慢慢爬向门边的蓝伞。',
+    '“Where’s the other one?” A little snail crept toward the blue umbrella by the door.',
+  ],
+  [
+    '咚咚抬起蓝伞。哇，伞下藏着一只黄雨靴！',
+    'Dongdong lifted the umbrella. A yellow boot was hiding underneath!',
+  ],
+  [
+    '咚咚把两只黄雨靴并排放好。一只加一只，正好两只！',
+    'Dongdong lined up the boots. One boot plus one boot makes two!',
+  ],
+  [
+    '左脚一只，右脚一只。两只黄雨靴，正好一双！',
+    'One for the left foot, one for the right. Two yellow boots make a pair!',
+  ],
+  [
+    '扑通！咚咚穿着一双黄雨靴，跳进小水洼。小蜗牛也探出了头。',
+    'Splash! Dongdong jumped in a puddle with both boots on. The little snail peeked out, too.',
+  ],
+]
 export const featured = [
+  {
+    ...edition(
+      'boots',
+      '另一只雨靴呢？',
+      'Where’s the Other Boot?',
+      'boots',
+      3,
+      ['帮小熊咚咚找雨靴，数数一双有几只。', 'Help Dongdong find a missing boot. How many make a pair?'],
+      boots,
+    ),
+    subject: 'math',
+  },
   edition(
     'tree',
     '团团的小树',

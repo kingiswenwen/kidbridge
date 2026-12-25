@@ -41,9 +41,9 @@ export function Home({ ctx }) {
               <Play weight="fill" />
               {t('开始亲子课', 'Play a lesson')} <span>{t('约 5 分钟', '5 min')}</span>
             </button>
-            <button className="secondary" onClick={() => ctx.listenBook('tree')}>
+            <button className="secondary" onClick={() => ctx.listenBook('boots')}>
               <BookOpen />
-              {t('听绘本', 'Read aloud')}
+              {t('听新绘本', 'Listen')}
             </button>
           </div>
           <button className="forParents" onClick={() => go('plan')}>

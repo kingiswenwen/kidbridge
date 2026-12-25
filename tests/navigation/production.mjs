@@ -16,6 +16,8 @@ const routes = [
   ['math/count', '数一数', 'How many'],
   ['pinyin/spell', '看图拼读', 'Blend sounds'],
   ['english/animals', '动物朋友', 'Animal friends'],
+  ['stories/boots', '另一只雨靴呢', 'Where’s the Other Boot'],
+  ['math/boots', '雨靴找朋友', 'Pair the boots'],
   ['stories/tree', '团团的小树', 'Tuantuan'],
   ['stories/moon', '米米的影子剧场', 'Mimi'],
   ['activities/sun', '地球', 'Earth'],
