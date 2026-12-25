@@ -171,7 +171,8 @@ export function App() {
       readNext.current = bookId
       go('stories', bookId)
     },
-    liveRegion: region === 'international' || aiEnabled,
+    isInternational: region === 'international',
+    aiCapable: aiEnabled,
     startTopic(topic, goal, older = olderBand(age)) {
       setForm({ ...seed, en, older, topic: topic.trim().slice(0, 110), custom: goal.trim().slice(0, 110) })
       go('plan')

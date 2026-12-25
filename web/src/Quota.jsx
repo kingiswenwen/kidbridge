@@ -67,6 +67,18 @@ export function Quota({ ctx, kind = 'both', pages = 0, override }) {
           )}
         </div>
       )}
+      {Number.isInteger(data.textRemaining) && kind !== 'images' && (
+        <p>
+          {t(
+            '本站本月剩余请求 · 文字 ' + data.textRemaining + ' 次，插画 ' + data.imageRemaining + ' 次。',
+            'Remaining on this site this month · ' +
+              data.textRemaining +
+              ' text and ' +
+              data.imageRemaining +
+              ' image requests.',
+          )}
+        </p>
+      )}
       <p>
         <Clock />
         {kind === 'images'

@@ -12,7 +12,7 @@
 
 ## 站长内测
 
-站长入口只验证一个预设账号。会话最长 8 小时，点击退出可撤销。通过“账号”修改密码后，本站所有设备需重新登录。独立服务使用 scrypt 哈希，首次设置依靠 systemd 凭据。改密将新哈希原子写入权限为 0600 的 `owner-override.json`。管理员需要恢复访问时可按原有程序重置初始凭据，采用新盐并重启。重启会清空内存中的 API 凭据。
+站长入口只验证一个预设账号。会话最长 8 小时，点击退出可撤销。通过“账号”修改密码后，本站所有设备需重新登录。独立服务使用 scrypt 哈希，首次设置依靠 systemd 凭据。改密将新哈希原子写入权限为 0600 的 `owner-override.json`。管理员需要恢复访问时可按原有程序重置初始凭据，采用新盐并重启。启用 systemd 加密凭据的站点会在启动时从只读运行目录载入本站凭据。纯进程内模式仍会在重启后清空。
 
 AI 备课由服务器根据目标生成大纲和两项互动。选择、排序、配对、点数、摆放、比较均在本站组件中执行，不运行模型返回的代码。数量题的判定独立于选项显示顺序。可从活动或公开绘本带入主题，提交前须确认内容安全。模板与 AI 分开，生成失败会明确报错。
 
@@ -39,12 +39,21 @@ npm run build:regions
 
 ## 两站分别发布
 
-`web/dist/kidbridge-domestic.tar.gz` 和 `web/dist/kidbridge-international.tar.gz` 分开部署。打包默认关闭实时生成。仅在服务端同样启用且具备实际使用条件时设置对应的 `KB_DOMESTIC_AI=on` 或 `KB_INTERNATIONAL_AI=on`。勿将密钥放入 Vite、公开网站或代码库。旧 `learning.html` 链接按照原有兼容映射转入新版。静态资源发布使用 `scripts/activate-server.py`，备份在站点目录外。现有 CI 自动发布目标仍为国内站，国际包需独立发布。
+`web/dist/kidbridge-domestic.tar.gz` 和 `web/dist/kidbridge-international.tar.gz` 分开部署。正式地区包默认跟随各自后端的站长会话，未登录时不显示创作权限。可用 `KB_DOMESTIC_AI=off` 或 `KB_INTERNATIONAL_AI=off` 单独构建不发起生成请求的版本。勿将密钥放入 Vite、公开网站或代码库。旧 `learning.html` 链接按照原有兼容映射转入新版。静态资源发布使用 `scripts/activate-server.py`，备份在站点目录外。现有 CI 自动发布目标仍为国内站，国际包需独立发布。
 
-已有独立 Node 24 后端的服务器可用 `scripts/activate-api.py`，依次执行 `prepare` 和 `switch`，按需使用 `rollback`。参数为地区名、同一次发布的 32 位十六进制回执、40 位提交号、后端包 SHA-256。包名固定为 `backend.tar.gz`，放在脚本旁，仅含 `server/` 下的七个顶层 mjs 文件。脚本校验站点、模块、摘要与近期任务，在 `/opt/kidbridge/releases` 下备份，重启后验证环回地址，失败时回退。它不写密钥、不改 Nginx、不复制用户数据。进程内模式必须另行通过受限的本地套接字装载授权凭据，重启或回退代码都不会自动恢复凭据。同一套接字接受一行 `status`，仅返回配置、生成门控和忙闲布尔值。生产的服务配置与初始凭据不随发布包更新。
+已有独立 Node 24 后端的服务器可用 `scripts/activate-api.py`，依次执行 `prepare` 和 `switch`，按需使用 `rollback`。参数为地区名、同一次发布的 32 位十六进制回执、40 位提交号、后端包 SHA-256。包名固定为 `backend.tar.gz`，放在脚本旁，仅含 `server/` 下的七个顶层 mjs 文件。脚本校验站点、模块、摘要与近期任务，在 `/opt/kidbridge/releases` 下备份，重启后验证环回地址，失败时回退。它不写密钥、不改 Nginx、不复制用户数据。进程内模式必须另行通过受限的本地套接字装载授权凭据，重启或回退代码都不会自动恢复凭据。同一套接字接受 `status` 或 `check-models`，分别返回配置状态和不带凭据的模型检查结果。使用 systemd 加密凭据时禁用套接字写入。生产的服务配置与初始凭据不随发布包更新。
 
 ## 教学素材
 
 插画为本项目绘制，英文主题词和三本绘本的分页面朗读由 Sound 生成并核听。拼音例字、数字和颜色来自仓库原有教学音频。界面图标使用 Phosphor。国内站的运营主体及备案链接沿用[运营方官网](https://wynsunny.cn/)公开页脚。
 
 月相参考 [NASA 月球问答](https://science.nasa.gov/moon/top-moon-questions/)，影子实验参考 [Smithsonian 学前光影活动](https://scienceinprek.si.edu/science-light-and-shadows)。
+
+
+## GPT 连接与恢复
+
+两站使用各自本机的后端接入 OpenAI API。站长可在“账号”检查文字模型和插画模型。检查读取模型目录，不发生成请求，也不能表示账户余额。符合条件的 [ChatGPT 订阅附赠 API 额度](https://developers.openai.com/api/docs/guides/chatgpt-api-credits)由所关联的 OpenAI 组织抵扣。到期与额度耗尽后按服务端限制停止。不要把 ChatGPT 网页会话或其他项目的凭据交给本应用。
+
+生产服务使用 `LoadCredentialEncrypted=kidbridge-ai:/etc/kidbridge/kidbridge-ai.cred` 和 `KB_USE_SYSTEMD_AI=yes`。凭据由本机 systemd 在启动时解密，应用只读取 `CREDENTIALS_DIRECTORY` 中的指定文件。加密文件绑定本机，迁移时需要在目标机重新安装。受管模式不会使用遗留环境变量，也不接受运行时套接字换钥。网络设置由运维在各机独立配置，保持证书校验和 OpenAI 官方 API 地址。详见 [systemd 加密凭据](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html)。
+
+试用期从 `FREE_ONLY_MONTH` 与 `FREE_UNTIL` 取交集。一个周期横跨两个月时可用逗号分隔两个获准的月份，并设置明确的 UTC 截止时刻。按北京时间统计日、月用量。独立服务器若共用同一组织，应分配上限以控制两站合计请求数。不得把站内剩余请求次数当成 OpenAI 的免费余额。

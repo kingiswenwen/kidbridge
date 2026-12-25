@@ -126,6 +126,8 @@ export function openAI(env, request = fetch) {
       response.status === 402
     )
       throw new ServiceError(402, exhausted)
+    if ([401, 403].includes(response.status))
+      throw new ServiceError(503, '模型授权暂不可用，请检查站长账号的连接状态')
     if (response.status === 429 || response.status === 408)
       throw new ServiceError(429, '请求繁忙，请稍后继续')
     if (
@@ -137,6 +139,28 @@ export function openAI(env, request = fetch) {
     return data
   }
   return {
+    // Model discovery neither generates content nor exposes the credential.
+    // A successful check does not imply a positive provider balance.
+    async checkModels() {
+      if (!env.OPENAI_API_KEY || env.STORYBOOK_ENABLED !== 'yes') return { configured: false }
+      const response = await request('https://api.openai.com/v1/models', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer ' + env.OPENAI_API_KEY },
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      })
+      if (!response.ok) return { reachable: true, status: response.status, authenticated: false }
+      const data = await response.json()
+      if (!Array.isArray(data?.data)) return { reachable: false }
+      const ids = new Set(data.data.map((m) => m.id))
+      return {
+        reachable: true,
+        status: response.status,
+        authenticated: true,
+        text: ids.has(env.TEXT_MODEL),
+        image: ids.has(env.IMAGE_MODEL),
+      }
+    },
     async generatePlan(input, rewrite) {
       const system = [
         'Create one short parent-reviewed interactive preschool lesson for ages ' +

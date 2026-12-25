@@ -122,7 +122,7 @@ export function OwnerMenu({ ctx }) {
       const data = await request('login', body, 15000)
       form.reset()
       owner.accept(data)
-      go(ctx.liveRegion ? 'create' : 'account')
+      go(ctx.aiCapable && data.ai ? 'create' : 'account')
     } catch (e) {
       show(
         e.status === 401
@@ -179,15 +179,12 @@ export function OwnerMenu({ ctx }) {
               )}
             </p>
             <p className="accessSummary">
-              {ctx.liveRegion
+              {ctx.aiCapable
                 ? t(
-                    '国际站可在开通后使用 AI 备课与绘本创作。',
-                    'AI lessons and stories are available to the owner when enabled.',
+                    '登录后可查看本站 AI 备课和绘本的开通状态与名额。',
+                    'Sign in to check AI lesson and book access and limits for this site.',
                   )
-                : t(
-                    '国内站仅供站长管理，当前不开放实时 AI 生成。',
-                    'Live AI creation is off for this region.',
-                  )}
+                : t('本站只提供本机模板和公开体验。', 'Local templates and public activities only.')}
             </p>
             <label htmlFor="username">{t('用户名', 'Username')}</label>
             <input
@@ -235,6 +232,74 @@ export function OwnerMenu({ ctx }) {
   )
 }
 
+function ModelStatus({ ctx }) {
+  const { t, owner } = ctx
+  const [state, update] = useState(null)
+  const [pending, wait] = useState(false)
+  const session = owner.session
+  if (!session?.models) return null
+  async function verify() {
+    if (pending) return
+    wait(true)
+    update(null)
+    try {
+      update(await request('connection', {}, 19000))
+    } catch {
+      update({ reachable: false })
+    } finally {
+      wait(false)
+    }
+  }
+  const success = state?.text && state.image && state.authenticated
+  const status =
+    state && !success
+      ? !state.reachable
+        ? t('连接失败，请检查本站服务和网络。', 'Connection failed. Check the site service and network.')
+        : !state.authenticated
+          ? t(
+              '未完成模型鉴权，请检查服务端授权。',
+              'The service could not authenticate. Check server access.',
+            )
+          : t('部分模型不可用，请检查模型配置。', 'A model is unavailable. Check configuration.')
+      : ''
+  return (
+    <section className="modelStatus">
+      <h2>{t('AI 服务', 'AI service')}</h2>
+      <p>{t('本站通过 OpenAI API 生成。', 'This site uses the OpenAI API.')}</p>
+      <dl>
+        <div>
+          <dt>{t('备课与故事', 'Lessons and stories')}</dt>
+          <dd>{session.models.text}</dd>
+        </div>
+        <div>
+          <dt>{t('绘本插画', 'Illustrations')}</dt>
+          <dd>{session.models.image}</dd>
+        </div>
+      </dl>
+      {session.features?.checkModels && (
+        <>
+          <div className="actions">
+            <button className="secondary" disabled={pending} onClick={verify}>
+              {pending ? t('检查中…', 'Checking…') : t('检查 AI 连接', 'Check AI connection')}
+            </button>
+            <span role="status">
+              {success
+                ? t('已连接，文字和插画模型均可访问。', 'Connected. Both models are accessible.')
+                : null}
+            </span>
+          </div>
+          <ErrorNote>{status}</ErrorNote>
+          <small>
+            {t(
+              '只检查授权和可用模型，不请求生成，不会扣本站名额。',
+              'Checks authorization and model availability without generating content or using site quota.',
+            )}
+          </small>
+        </>
+      )}
+    </section>
+  )
+}
 export function Account({ ctx }) {
   const { t, owner, go } = ctx
   const [editing, edit] = useState(false)
@@ -309,10 +374,11 @@ export function Account({ ctx }) {
       </div>
       <p className="subtitle">
         <b>{current.username}</b> ·{' '}
-        {ctx.liveRegion ? t('国际站', 'International site') : t('国内站', 'China site')}
+        {ctx.isInternational ? t('国际站', 'International site') : t('国内站', 'China site')}
       </p>
       {ctx.live ? (
         <>
+          <ModelStatus ctx={ctx} />
           <Quota ctx={ctx} />
           <button className="primary" onClick={() => go('create')}>
             {t('进入 AI 创作', 'Open AI Studio')}

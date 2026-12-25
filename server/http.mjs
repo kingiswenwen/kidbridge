@@ -28,6 +28,25 @@ export function createApp(options) {
   const api = service(options)
   const sessions = ownerSessions(options)
   const device = 'owner'
+  let checkUntil = 0,
+    checking
+  // Never send topics, story text or credentials to the browser for the check.
+  // Reuse the result briefly so repeated taps cannot fan out upstream requests.
+  async function checkModels() {
+    if (!api.health().configured || !options.provider?.checkModels)
+      throw new ServiceError(503, '生成服务暂未开放')
+    if (!checking || Date.now() >= checkUntil) {
+      checkUntil = Date.now() + 30000
+      checking = options.provider.checkModels().catch(() => ({ reachable: false }))
+    }
+    const result = await checking
+    return {
+      reachable: result.reachable === true,
+      authenticated: result.authenticated === true,
+      text: result.text === true,
+      image: result.image === true,
+    }
+  }
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -47,6 +66,7 @@ export function createApp(options) {
       }
       if (route === 'GET /api/storybook/session' || route === 'POST /api/storybook/login') {
         if (!token) return res.end(JSON.stringify({ authenticated: false }))
+        const enabled = api.health().configured
         return res.end(
           JSON.stringify({
             authenticated: true,
@@ -58,8 +78,10 @@ export function createApp(options) {
               pause: true,
               assets: true,
               character: true,
+              checkModels: !!options.provider?.checkModels,
             },
-            ai: options.env.STORYBOOK_ENABLED === 'yes' && !!options.env.OPENAI_API_KEY,
+            ai: enabled,
+            models: enabled ? { text: options.env.TEXT_MODEL, image: options.env.IMAGE_MODEL } : undefined,
             quota: api.quota(device),
           }),
         )
@@ -78,6 +100,10 @@ export function createApp(options) {
       }
       let result
       switch (route) {
+        case 'POST /api/storybook/connection':
+          await json(req)
+          result = await checkModels()
+          break
         case 'POST /api/storybook/password':
           result = await sessions.password(req, res, await json(req), token)
           break
