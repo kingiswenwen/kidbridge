@@ -32,3 +32,8 @@ December 25, 2026 — owner verification and published sample
 - Keep both installations on the OpenAI API. Region selection, language and the signed-in owner's access are separate. No proxy details, account credentials, private image links or secrets in the client.
 - The owner approved publishing the fully fictional six-page math story about a pair of yellow rain boots. Keep all earlier books on the shelf. Other generated work stays private by default.
 - Publish via dev and verified promotion to main. Deliver the international web package independently from the same revision.
+
+Personal plan continuity, 2026-12-25
+- Both installations keep the API as primary. The authenticated site owner may authorize a separate private ChatGPT plan fallback for lessons and story text on each self-hosted installation.
+- Never use the owner's plan for anonymous content or other accounts. Keep daily and monthly limits, saved text drafts and unfinished pages. Illustration generation still requires its own API availability.
+- Indicate the active text route and link to ChatGPT usage settings only in the authenticated owner experience. Do not include tokens or expose the private authorization page.

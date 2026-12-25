@@ -33,6 +33,7 @@ if (process.argv.includes('--stats')) {
     }
   }
   const provider = openAI(env)
+  await provider.refreshPlan()
   const { server, api } = createApp({ root, env, owner, provider })
   // Only the service user and root can access the socket in the private runtime directory.
   // Encrypted deployments allow diagnostics but do not accept replacement secrets here.
@@ -60,7 +61,7 @@ if (process.argv.includes('--stats')) {
         }
         if (data === 'status\n') {
           data = ''
-          return socket.end(JSON.stringify(api.health()))
+          return provider.refreshPlan().then(() => socket.end(JSON.stringify(api.health())))
         }
         if (managed) return socket.destroy()
         const key = data.trim()

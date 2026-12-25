@@ -57,3 +57,7 @@ npm run build:regions
 生产服务使用 `LoadCredentialEncrypted=kidbridge-ai:/etc/kidbridge/kidbridge-ai.cred` 和 `KB_USE_SYSTEMD_AI=yes`。凭据由本机 systemd 在启动时解密，应用只读取 `CREDENTIALS_DIRECTORY` 中的指定文件。加密文件绑定本机，迁移时需要在目标机重新安装。受管模式不会使用遗留环境变量，也不接受运行时套接字换钥。网络设置由运维在各机独立配置，保持证书校验和 OpenAI 官方 API 地址。详见 [systemd 加密凭据](https://www.freedesktop.org/software/systemd/man/latest/systemd-creds.html)。
 
 试用期从 `FREE_ONLY_MONTH` 与 `FREE_UNTIL` 取交集。一个周期横跨两个月时可用逗号分隔两个获准的月份，并设置明确的 UTC 截止时刻。按北京时间统计日、月用量。独立服务器若共用同一组织，应分配上限以控制两站合计请求数。不得把站内剩余请求次数当成 OpenAI 的免费余额。
+
+### 站长个人备用
+
+文字创作在明确的 API 额度或密钥问题下可使用站长本人单独授权的 ChatGPT 套餐。参阅 [本机授权组件](../tools/owner-plan/README.md)。服务器未配置组件或尚未授权时不启用备用。两台服务器分别授权，公开玩法和其他账号不使用个人套餐。图像 API 暂停时，站长仍可保存和修改文字草稿，之后从缺失页继续绘制。站内日限额和月限额持续生效。

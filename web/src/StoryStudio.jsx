@@ -130,7 +130,8 @@ export function NewStory({ ctx }) {
       : !adult
         ? t('请先确认下方的隐私说明。', 'Confirm the privacy statement.')
         : null
-  const blocked = !quota || !!quota.reason || quota.imageRemaining < form.pages || owner.unreachable
+  const blocked =
+    !quota || !!quota.reason || (!quota.textOnly && quota.imageRemaining < form.pages) || owner.unreachable
   const change = (key, v) => {
     warn('')
     set((old) => ({ ...old, [key]: v }))
@@ -164,7 +165,7 @@ export function NewStory({ ctx }) {
     try {
       const fresh = await request('quota', undefined, 15000)
       if (!alive.current) return
-      if (fresh.reason || fresh.imageRemaining < form.pages) {
+      if (fresh.reason || (!fresh.textOnly && fresh.imageRemaining < form.pages)) {
         warn(reasonText(fresh.reason || '插画名额', t))
         return
       }
