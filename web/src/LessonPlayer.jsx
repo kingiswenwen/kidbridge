@@ -22,7 +22,7 @@ function Challenge({ b, step, onResult }) {
   const count = n - (step === 2 ? 1 : 0)
   const [order] = useState(() => shuffled([0, 1]))
   const [nums] = useState(() => shuffled([count + 1, count - 1, count]))
-  const [missed, miss] = useState(false)
+  const [missed, miss] = useState(0)
   const Unit = b.index === 2 ? Acorn : Leaf
   const left = seed && step === 1
   const options = sequence
@@ -52,6 +52,14 @@ function Challenge({ b, step, onResult }) {
         : counting
           ? t('数到了，一共有 ' + count + ' 个！', 'Yes! There are ' + count + '.')
           : t('找到了！', 'You found it!')
+  const support = (level) =>
+    level === 1
+      ? t('再听一次，仔细看图。', 'Listen again and look closely.')
+      : level === 2
+        ? clue
+        : counting
+          ? t('数到 ' + count + '，再点这个数字。', 'Try counting to ' + count + '.')
+          : t('看看标出来的那一步。', 'Look at the highlighted step.')
   function help() {
     setHint(true)
     speak(clue, b.en)
@@ -59,8 +67,9 @@ function Challenge({ b, step, onResult }) {
   function pick(ok) {
     if (won) return
     if (!ok) {
-      miss(true)
-      speak(clue, b.en)
+      miss(missed + 1)
+      setHint(missed >= 2)
+      speak(support(missed + 1), b.en)
       return
     }
     setWon(true)
@@ -121,7 +130,8 @@ function Challenge({ b, step, onResult }) {
         </div>
       ) : seed && step === 2 ? (
         <div className="experiment">
-          <img
+          <Picture
+            priority
             style={{ transform: order[0] ? 'scaleX(-1)' : 'none' }}
             src="/static/kb2-art/small/beans.webp"
             alt={t('两颗豆子分别放在干、湿纸巾上', 'Two beans on dry and damp paper towels')}
@@ -139,7 +149,7 @@ function Challenge({ b, step, onResult }) {
         </div>
       ) : b.index === 2 && b.mode === 0 && step === 1 ? (
         <div className="water">
-          <img src={image(1)} alt={t('团团的围巾', 'Tuantuan’s scarf')} />
+          <Picture priority src={image(1)} alt={t('团团的围巾', 'Tuantuan’s scarf')} />
           <div className="answers">
             {order
               .map((i) => [t('绿色', 'Green'), t('黄色', 'Yellow')][i])
@@ -159,10 +169,10 @@ function Challenge({ b, step, onResult }) {
       ) : seed ? (
         <div className="water">
           {won ? (
-            <img src={image(4)} alt={t('小芽', 'A sprout')} />
+            <Picture priority src={image(4)} alt={t('小芽', 'A sprout')} />
           ) : (
             <>
-              <img src={image(2)} alt={t('种下种子', 'A planted seed')} />
+              <Picture priority src={image(2)} alt={t('种下种子', 'A planted seed')} />
               <div className="answers">
                 {order.map((i) => {
                   const I = [Drop, Shovel][i]
@@ -190,13 +200,13 @@ function Challenge({ b, step, onResult }) {
                 className={mark(order[i])}
                 onClick={() => pick(order[i] === correct)}
               >
-                <img src={image(id)} alt={caption(id, b.en)} />
+                <Picture priority src={image(id)} alt={caption(id, b.en)} />
               </button>
             ))}
         </div>
       )}
       <p aria-live="polite" className={missed && !won ? 'feedback tryAgain' : 'feedback'}>
-        {won ? feedback : hint || missed ? clue : ''}
+        {won ? feedback : missed ? support(missed) : hint ? clue : ''}
       </p>
       {won ? (
         <button className="primary" onClick={() => finish()}>
@@ -256,7 +266,7 @@ export function Lesson({ ctx, b, trial }) {
       </div>
       {step === 4 ? (
         <section className="center">
-          <img className="end" src={guided ? discussionArt(b, 3) : image(8)} alt="" />
+          <Picture priority className="end" src={guided ? discussionArt(b, 3) : image(8)} alt="" />
           <h1>{t('谢谢你陪我一起玩！', 'Thanks for playing with me!')}</h1>
           <p className="endGoal">
             {t('今天一起探索了', 'We explored')} · {goalOf(b)}
@@ -283,7 +293,7 @@ export function Lesson({ ctx, b, trial }) {
           {part && step === 3 ? (
             <div className="series">
               {b.art.slice(0, 3).map((id) => (
-                <img src={image(id)} key={id} alt={caption(id, b.en)} />
+                <Picture priority src={image(id)} key={id} alt={caption(id, b.en)} />
               ))}
             </div>
           ) : b.tasks ? (

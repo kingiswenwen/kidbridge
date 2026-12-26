@@ -64,3 +64,34 @@ test('family site does not collect answers or show old reporting routes', () => 
     )
   }
 })
+
+test('recent activities deduplicate, exclude private data and never touch earlier storage', async (t) => {
+  const { visit, recent, clearRecent, activityName } = await import('../src/activityLog.js')
+  const data = new Map([['legacy', 'preserve']])
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => data.get(k),
+      setItem: (k, v) => data.set(k, v),
+      removeItem: (k) => data.delete(k),
+    },
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  for (const [topic, rows] of Object.entries(catalogs)) for (const [id] of rows) visit(topic + '/' + id)
+  visit('stories/tree')
+  visit('stories/tree')
+  visit('stories/private')
+  visit('studio/secret')
+  assert.equal(recent().length, 12)
+  assert.equal(
+    activityName(recent()[0].route, (zh) => zh),
+    '团团的小树',
+  )
+  assert.equal(recent().filter((x) => x.route === 'stories/tree').length, 1)
+  clearRecent()
+  assert.deepEqual([...data], [['legacy', 'preserve']])
+})

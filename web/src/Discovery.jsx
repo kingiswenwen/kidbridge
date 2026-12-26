@@ -14,7 +14,7 @@ import {
   Sun,
 } from '@phosphor-icons/react'
 import { Dialog, Picture } from './Commons'
-import { Voice, SpeechNotice } from './Voice'
+import { Voice, SpeechNotice, LessonAudioClue } from './Voice'
 import { stopSpeech, speak, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
@@ -341,6 +341,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <SpeechNotice t={t} compact />
         </div>
       </div>
+      {page < 4 && <LessonAudioClue task={page < 3 ? task.task : null} t={t} en={en} />}
       {page < 4 && (
         <div aria-hidden className="stepsDots">
           {names.map((name, i) => (
@@ -426,8 +427,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
               alt={t('灯照着一个小球', 'A lamp shines on a ball')}
             />
           )}
+          {page === 2 && evidence?.task.lab === 'share' && task.task.kind === 'choice' && (
+            <Evidence {...evidence} t={t} hideAnswer />
+          )}
           <Play
-            key={String(task.support)}
+            key={page + String(task.support)}
             task={task.task}
             en={en}
             line={task.line}

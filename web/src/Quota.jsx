@@ -20,9 +20,36 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
   const explain =
     kind === 'images'
       ? data.imageReason
-      : data.reason || (!data.textOnly && pages > data.imageRemaining ? '插画名额不足' : '')
+      : data.reason ||
+        (!data.textOnly && pages > (data.requestRemaining ?? data.imageRemaining) ? '插画名额不足' : '')
   return (
     <div className="allowance" aria-live="polite">
+      {kind !== 'both' && (
+        <p>
+          <strong>
+            {kind === 'plan'
+              ? t(
+                  '本次成功备课占 1 节，文字请求 1–2 次，不用插画。',
+                  'One lesson on success, 1–2 text requests, no illustrations.',
+                )
+              : kind === 'story'
+                ? t(
+                    '本次成功生成占 1 本，文字请求 1–2 次。插画另确认，画完需 ' + pages + ' 张。',
+                    'One book on success, 1–2 text requests. The ' +
+                      pages +
+                      ' illustrations need separate approval.',
+                  )
+                : t(
+                    '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页占 1 张。',
+                    'Complete with ' +
+                      pages +
+                      ' images, up to ' +
+                      pages * 2 +
+                      ' requests. A single page uses one image.',
+                  )}
+          </strong>
+        </p>
+      )}
       {showPlanStatus && data.ownerPlan?.active && kind !== 'images' && (
         <p>
           {!data.textOnly
@@ -82,8 +109,8 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           <span>
             {kind === 'images'
               ? t(
-                  '本月还可请求 ' + data.imageRemaining + ' 张插画',
-                  data.imageRemaining + ' image requests left this month',
+                  '本月插画余额 ' + data.imageRemaining + ' 张',
+                  data.imageRemaining + ' image credits left this month',
                 )
               : t(
                   '今天剩 ' + data.daily + ' 本 · 本月剩 ' + data.monthly + ' 本',
@@ -98,36 +125,47 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           )}
         </div>
       )}
-      {Number.isInteger(data.textRemaining) && kind !== 'images' && (
-        <p>
-          {t(
-            '本站本月剩余请求 · 文字 ' + data.textRemaining + ' 次，插画 ' + data.imageRemaining + ' 次。',
-            'Remaining on this site this month · ' +
-              data.textRemaining +
-              ' text and ' +
-              data.imageRemaining +
-              ' image requests.',
-          )}
-        </p>
-      )}
-      <p>
-        <Clock />
-        {kind === 'images'
-          ? t('插画按实际请求次数计。', 'Each image request counts.')
-          : t('每日名额按北京时间零点更新。', 'Daily limits reset at midnight in Beijing (UTC+8).')}
-      </p>
-      {date && (
-        <p>
-          {t('本轮 API 授权截止于北京时间 ', 'Current API window ends at ') +
-            date +
-            t('。', ' Beijing time.')}
-          {data.ownerPlan?.active &&
-            t(
-              '此日期影响插画和 API 请求，不代表个人订阅到期。',
-              'This affects illustrations and API requests. Your plan has its own dates.',
+      <details>
+        <summary>{t('查看名额和请求上限', 'Limits and request details')}</summary>
+        {Number.isInteger(data.requestRemaining) && (
+          <p>
+            {t(
+              'API 插画请求剩余 ' + data.requestRemaining + ' 次，达到上限后即使有余额也需等待。',
+              data.requestRemaining + ' API image requests left. The cap applies even with unused credits.',
             )}
+          </p>
+        )}
+        {Number.isInteger(data.textRemaining) && kind !== 'images' && (
+          <p>
+            {t(
+              '本站本月剩余请求 · 文字 ' + data.textRemaining + ' 次，插画 ' + data.imageRemaining + ' 张。',
+              'Remaining on this site this month · ' +
+                data.textRemaining +
+                ' text and ' +
+                data.imageRemaining +
+                ' image credits.',
+            )}
+          </p>
+        )}
+        <p>
+          <Clock />
+          {kind === 'images'
+            ? t('只按成功保存的插画扣站内名额。', 'Only saved images use site credits.')
+            : t('每日名额按北京时间零点更新。', 'Daily limits reset at midnight in Beijing (UTC+8).')}
         </p>
-      )}
+        {date && (
+          <p>
+            {t('本轮 API 授权截止于北京时间 ', 'Current API window ends at ') +
+              date +
+              t('。', ' Beijing time.')}
+            {data.ownerPlan?.active &&
+              t(
+                '此日期影响插画和 API 请求，不代表个人订阅到期。',
+                'This affects illustrations and API requests. Your plan has its own dates.',
+              )}
+          </p>
+        )}
+      </details>
     </div>
   )
 }

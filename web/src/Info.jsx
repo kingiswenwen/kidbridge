@@ -1,3 +1,4 @@
+import { OwnerMenu } from './Owner'
 import { ServerFiles } from './PrivateBooks'
 import React, { useState } from 'react'
 import {
@@ -31,6 +32,8 @@ export function Footer({ ctx }) {
         <strong>
           {cn ? t('彩虹桥 · 国内站', 'KidBridge · China') : t('彩虹桥 · 国际站', 'KidBridge · International')}
         </strong>
+        <OwnerMenu ctx={ctx} />
+        {ctx.live && <button onClick={() => go('create')}>{t('站长 AI 创作', 'Owner AI Studio')}</button>}
         {nav.map(([id, zh, en]) => (
           <button key={id} onClick={() => go(id)}>
             {t(zh, en)}
@@ -266,6 +269,12 @@ export function Info({ ctx, view }) {
             {t('管理本机数据', 'Manage data here')}
             <ArrowRight />
           </button>
+          <p>
+            {t(
+              '本机保留最近打开的 12 项公开练习、实验和绘本及时间，可在“我的内容”清除。',
+              'This browser keeps the last 12 public activities and books opened and their visit times. Clear them in My content.',
+            )}
+          </p>
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>
           <p>
             {t(

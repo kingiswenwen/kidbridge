@@ -47,6 +47,7 @@ export function Plan({ ctx, form, setForm }) {
   const { en, t, go, storeLesson } = ctx
   const [modal, setModal] = useState('')
   const [draft, setDraft] = useState('')
+  const size = (text) => [...text.trim().normalize('NFKC')].length
   const topic = topics[form.index]
   const change = (patch) => {
     if (!pending.current) {
@@ -60,7 +61,7 @@ export function Plan({ ctx, form, setForm }) {
   }
   function apply(e) {
     e.preventDefault()
-    if (!draft.trim()) return
+    if (!draft.trim() || size(draft) > 110) return
     if (modal === 'topic') {
       const index = topics.findIndex((item) => item.name.includes(draft.trim()))
       if (index >= 0) return selectTopic(index)
@@ -86,11 +87,12 @@ export function Plan({ ctx, form, setForm }) {
         t('用自己的话把发现讲出来', 'Explain the discovery in your own words'),
       ]
     : topic.goals.map((pair) => say(en, pair))
-  const noGoal = !!form.topic && !form.custom.trim()
+  const noGoal = (!!form.topic && !form.custom.trim()) || size(form.custom) > 110 || size(form.topic) > 110
   const planBlock = ctx.owner.session?.quota?.planReason
   const unavailable = live && ctx.owner.session?.quota?.guidedLessons !== true
   const [approvedForm, consent] = useState(null)
-  const allow = approvedForm === form && live
+  const scope = JSON.stringify({ ...form, older: undefined })
+  const allow = approvedForm === scope && live
   const [waiting, wait] = useState(false)
   const [problem, warn] = useState('')
   const pending = useRef(false)
@@ -210,7 +212,9 @@ export function Plan({ ctx, form, setForm }) {
                 <Picture
                   priority
                   alt=""
-                  src={form.topic ? sampleImage || '/static/kb2-art/discovery.webp' : image(topic.image)}
+                  src={
+                    form.topic ? sampleImage || '/static/kb2-art/small/discovery.webp' : image(topic.image)
+                  }
                 />
               )}
               <figcaption>{form.topic || say(en, topic.title)}</figcaption>
@@ -287,11 +291,15 @@ export function Plan({ ctx, form, setForm }) {
               type="text"
               aria-label={t('自己写目标', 'Write your own goal')}
               placeholder={t('也可以自己写一个目标', 'Or write a goal')}
-              maxLength={110}
+              aria-invalid={size(form.custom) > 110}
               value={form.topic && goalChoices.includes(form.custom) ? '' : form.custom}
               onChange={(e) => change({ custom: e.target.value })}
             />
           </label>
+          <small className="inputCount">
+            {size(form.topic && goalChoices.includes(form.custom) ? '' : form.custom)} / 110{' '}
+            {size(form.custom) > 110 && t('请缩短目标', 'Shorten the goal')}
+          </small>
           <div className="picks" inert={waiting}>
             <Selector
               label={t('年龄段', 'Age group')}
@@ -306,7 +314,7 @@ export function Plan({ ctx, form, setForm }) {
               onChange={(en) => change({ en })}
             />
           </div>
-          {noGoal && (
+          {noGoal && !form.custom.trim() && (
             <p className="notice">{t('先选一个目标，或自己写一个。', 'Choose or write a goal first.')}</p>
           )}
           {ctx.owner.pending ? (
@@ -333,7 +341,7 @@ export function Plan({ ctx, form, setForm }) {
                       type="checkbox"
                       disabled={waiting || unavailable}
                       checked={allow}
-                      onChange={(e) => consent(e.target.checked ? form : null)}
+                      onChange={(e) => consent(e.target.checked ? scope : null)}
                     />
                     <span>
                       {t(
@@ -417,27 +425,6 @@ export function Plan({ ctx, form, setForm }) {
               </p>
             </details>
           ) : null}
-          {!live && !ctx.owner.pending && (
-            <section className="howAIWorks">
-              <strong>
-                <Sparkle weight="fill" />
-                {t('站长专用 · AI 定制课', 'AI lessons for the site owner')}
-              </strong>
-              <p>
-                {ctx.aiCapable
-                  ? t(
-                      '站长可用 GPT 生成猜想、动手任务和提示，审核后再交给孩子。',
-                      'The owner can generate predictions, activities and hints with GPT, then review both paths.',
-                    )
-                  : t('本机预览未连接 GPT。', 'GPT is not connected in this preview.')}
-              </p>
-              {ctx.aiCapable && !ctx.owner.session && (
-                <button className="link" type="button" onClick={() => ctx.owner.showLogin(true)}>
-                  {t('站长登录', 'Owner sign-in')}
-                </button>
-              )}
-            </section>
-          )}
         </section>
       </div>
       {modal && (
@@ -466,7 +453,7 @@ export function Plan({ ctx, form, setForm }) {
                 data-first
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                maxLength={en ? 110 : 42}
+                aria-invalid={size(draft) > 110}
                 placeholder={
                   modal === 'topic'
                     ? t('例如，小恐龙找朋友', 'e.g. A dinosaur makes a friend')
@@ -480,7 +467,10 @@ export function Plan({ ctx, form, setForm }) {
                 'Custom topics use sample artwork. Leave out personal information.',
               )}
             </p>
-            <button className="primary" disabled={!draft.trim()}>
+            <small className="inputCount">
+              {size(draft)} / 110 {size(draft) > 110 && t('请缩短主题', 'Shorten the topic')}
+            </small>
+            <button className="primary" disabled={!draft.trim() || size(draft) > 110}>
               {t('确定', 'Apply')}
             </button>
           </form>

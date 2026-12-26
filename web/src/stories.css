@@ -970,3 +970,17 @@
     gap: 5px;
   }
 }
+.pageQuestion {
+  padding: 8px 12px;
+  background: #fff3ce;
+  border-radius: 14px;
+  line-height: 1.5;
+}
+.pageQuestion summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.readerBar .segments button {
+  white-space: nowrap;
+  word-break: normal;
+}

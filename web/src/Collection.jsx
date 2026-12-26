@@ -1,3 +1,4 @@
+import { recent, activityName, clearRecent } from './activityLog'
 import { discussionArt } from './discussions'
 import React, { useState } from 'react'
 import { BookOpen, ArrowRight, NotePencil, Trash } from '@phosphor-icons/react'
@@ -16,6 +17,7 @@ export function Library({ ctx, id }) {
   const [error, show] = useState('')
   const [editing, rename] = useState(null)
   const [name, set] = useState('')
+  const [history, updateHistory] = useState(recent)
   const privateBooks = owner.session ? shelf() : []
   const favorites = ctx.favorites
   const sections = [
@@ -66,6 +68,40 @@ export function Library({ ctx, id }) {
           {t('管理数据', 'Manage data')}
         </button>
       </p>
+      <details className="pageQuestion">
+        <summary>
+          {t('学习记录 · 最近打开', 'Learning history · Recently opened')} ({history.length})
+        </summary>
+        <p>
+          {t(
+            '仅本机保留最近 12 项公开练习、实验和绘本，不保存作答。',
+            'This browser keeps the last 12 public activities and books. Answers stay private and unsaved.',
+          )}
+        </p>
+        {history.map(({ route, time }) => (
+          <div key={route}>
+            <button className="link" onClick={() => go(...route.split('/'))}>
+              {activityName(route, t)}
+            </button>{' '}
+            · {new Date(time).toLocaleDateString(en ? 'en-US' : 'zh-CN')}
+          </div>
+        ))}
+        {!!history.length && (
+          <button
+            className="secondary"
+            onClick={() => {
+              try {
+                clearRecent()
+                updateHistory([])
+              } catch {
+                show(t('无法清除记录', 'Cannot clear history'))
+              }
+            }}
+          >
+            {t('清除学习记录', 'Clear learning history')}
+          </button>
+        )}
+      </details>
       <div className="chips" role="group" aria-label={t('筛选内容', 'Content filters')}>
         {sections.map(([key, label]) => (
           <button key={key} aria-pressed={page === key} onClick={() => go('library', key)}>

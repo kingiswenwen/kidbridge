@@ -26,7 +26,37 @@ import { exportBook, downloadFile } from './export'
 import { imageSource, publicLink } from './library'
 import { descriptions } from './guide'
 
+import { visit } from './activityLog'
+const prompts = {
+  tree: [
+    ['种子住在哪里？', 'Where is the seed now?'],
+    ['找找小芽，像什么？', 'Find the sprout. What does it look like?'],
+    ['风来了，怎样让团团暖和起来？', 'How could we keep Tuantuan warm?'],
+  ],
+  mix: [
+    ['指给我看，碟子里有什么颜色？', 'Point to the colors in the dishes.'],
+    ['两种颜色碰在一起会怎样？', 'What if the colors touch?'],
+    ['找找两片叶子，它们是什么颜色？', 'Find two leaves. What color are they?'],
+  ],
+  moon: [
+    ['用手指找出小车的影子。', 'Point to the shadow of the car.'],
+    ['小车离灯远了，车影怎么变？', 'What changed as the car moved away from the lamp?'],
+    ['用小手也做一个影子吧。', 'Can you make a shadow with your hands?'],
+  ],
+  luna: [
+    ['用手指画出弯月吧。', 'Trace the crescent with your finger.'],
+    ['和开头比，亮面有什么变化？', 'Compare the bright part with the first page.'],
+    ['灯和小球，哪个像太阳？', 'Which is like the Sun, the lamp or the ball?'],
+  ],
+  boots: [
+    ['你想先去哪里找？', 'Where would you look first?'],
+    ['伸出手指，数数现在有几只雨靴。', 'Count the boots on your fingers.'],
+  ],
+}
 export function Reader({ book, ctx, published }) {
+  useEffect(() => {
+    if (published) visit('stories/' + book.id)
+  }, [published, book.id])
   const { t, go } = ctx
   const [en, lang] = useState(ctx.en && !!book.pages[0].en)
   const [index, show] = useState(0)
@@ -298,6 +328,25 @@ export function Reader({ book, ctx, published }) {
           <p className="readingText" aria-live="polite" lang={en ? 'en' : 'zh-CN'}>
             {line}
           </p>
+          {!last && index % 2 === 1 && (
+            <details
+              key={index}
+              className="pageQuestion"
+              onToggle={(e) => {
+                if (e.currentTarget.open) stop()
+              }}
+            >
+              <summary>{en ? 'Pause and talk' : '停一下，说一说'}</summary>
+              {prompts[book.id]?.[(index - 1) / 2]?.[Number(en)] ||
+                (index % 4 === 1
+                  ? en
+                    ? 'What do you think will happen next?'
+                    : '你猜下一页会发生什么？'
+                  : en
+                    ? 'What changed since the last page? Point it out.'
+                    : '和上一页比，哪里变了？指给我看吧。')}
+            </details>
+          )}
           {silent && (
             <p className="readerAlert" role="status">
               {t(

@@ -2079,3 +2079,41 @@ button.speechInline {
   margin-top: 12px;
   font-size: 14px;
 }
+
+.moveGuide {
+  margin: 8px auto;
+  padding: 8px 14px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--ink);
+  background: #fff3ce;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.speechInline.failed {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  white-space: normal;
+  height: auto;
+}
+.speechInline.failed span {
+  max-width: min(48vw, 26rem);
+  max-height: 4.5em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.inputCount {
+  display: block;
+  text-align: right;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+[aria-invalid='true'] {
+  outline: 2px solid #a83a29;
+}
+.app.en :is(nav button, .lang, .segments button, .subjectCard strong) {
+  word-break: normal;
+  overflow-wrap: normal;
+  hyphens: none;
+}

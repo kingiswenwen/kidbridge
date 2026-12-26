@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { Home } from './Home'
-import { Account, OwnerMenu, useOwner } from './Owner'
+import { Account, useOwner } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
 import { ErrorNote } from './Commons'
 import { SpeechLifecycle } from './Voice'
@@ -84,6 +84,8 @@ export function App() {
   const [view, id, readOnOpen] = route
   const readNext = useRef(null)
   const [storySeed, prepare] = useState(null)
+  const lastURL = useRef(location.href)
+  const lastQuery = useRef(location.search)
   const wasOwner = useRef(false)
   const stage = useRef(null)
   const t = (zh, eng) => (en ? eng : zh)
@@ -110,7 +112,23 @@ export function App() {
     function sync() {
       refresh(loadLibrary())
     }
+    // Hash navigation may dispatch both events. History traversal across a
+    // changed query string may dispatch only popstate, even when the hash differs.
+    function stampLanguage(language) {
+      history.replaceState({ ...history.state, kbLanguage: language }, '', location.href)
+    }
+    if (!history.state?.kbLanguage) stampLanguage(isEnglish ? 'en' : 'zh')
     function nav() {
+      if (location.href === lastURL.current) return
+      lastURL.current = location.href
+      const language = localeFor(location.search, history.state?.kbLanguage || preferences().language, region)
+      if (!history.state?.kbLanguage) stampLanguage(language)
+      if (location.search !== lastQuery.current) {
+        lastQuery.current = location.search
+        const english = language === 'en'
+        setEn(english)
+        setForm((old) => (old.remix || old.en === english ? old : { ...old, en: english }))
+      }
       stopSpeech()
       const [page, item] = parseRoute(location.hash)
       const auto = page === 'stories' && !!item && readNext.current === item
@@ -119,10 +137,12 @@ export function App() {
       window.scrollTo(0, 0)
       stage.current?.focus({ preventScroll: true })
     }
+    window.addEventListener('popstate', nav)
     window.addEventListener('storage', sync)
     window.addEventListener('kb-library', sync)
     window.addEventListener('hashchange', nav)
     return () => {
+      window.removeEventListener('popstate', nav)
       window.removeEventListener('storage', sync)
       window.removeEventListener('kb-library', sync)
       window.removeEventListener('hashchange', nav)
@@ -160,7 +180,9 @@ export function App() {
     const url = new URL(location.href)
     const code = en ? 'zh' : 'en'
     url.searchParams.set('lang', code)
-    history.replaceState(null, '', url)
+    history.replaceState({ ...history.state, kbLanguage: code }, '', url)
+    lastQuery.current = url.search
+    lastURL.current = url.href
     stopSpeech()
     savePref({ language: code })
     setEn(!en)
@@ -195,8 +217,8 @@ export function App() {
         ...seed,
         en: lessonEnglish,
         older,
-        topic: topic.trim().slice(0, 110),
-        custom: goal.trim().slice(0, 110),
+        topic: topic.trim(),
+        custom: goal.trim(),
       })
       go('plan')
     },
@@ -258,7 +280,7 @@ export function App() {
     },
   }
   const nav = [
-    live ? ['create', t('AI 创作', 'AI Studio')] : ['plan', t('AI 备课', 'AI planner')],
+    ['plan', t('家长备课', 'Plan a lesson')],
     ['subjects', t('学科乐园', 'Subjects')],
     ['activities', t('探索课堂', 'Explore')],
     ['stories', t('绘本馆', 'Stories')],
@@ -269,9 +291,7 @@ export function App() {
     : view === 'studio' ||
         (view === 'stories' && id === 'new') ||
         ['plan', 'preview', 'outline'].includes(view)
-      ? live
-        ? 'create'
-        : 'plan'
+      ? 'plan'
       : view
   const current = nav.find(([key]) => key === selected)
   useEffect(() => {
@@ -283,7 +303,11 @@ export function App() {
   const demo = { ...seed, en, older: olderBand(age) }
   const review = ['preview', 'trial', 'play', 'read', 'outline'].includes(view)
   function content() {
-    if (owner.pending && ['create', 'account', 'data'].includes(view))
+    if (
+      owner.pending &&
+      (['create', 'account', 'data'].includes(view) ||
+        (owner.remembered && ['home', 'plan', 'stories', 'studio'].includes(view)))
+    )
       return (
         <main className="sheet">
           <div className="skeleton loadingPanel">{t('正在检查访问权限…', 'Checking access…')}</div>
@@ -363,7 +387,6 @@ export function App() {
             <Globe />
             {t('EN', '中文')}
           </button>
-          <OwnerMenu ctx={ctx} />
         </header>
       )}
       {error && (

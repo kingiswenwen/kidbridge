@@ -1,6 +1,7 @@
 import React, { useSyncExternalStore, useEffect } from 'react'
 import { SpeakerHigh, SpeakerSlash, StopCircle, SpinnerGap } from '@phosphor-icons/react'
-import { speak, stopSpeech, snapshot, subscribe } from './speech'
+import { words } from './materials'
+import { speak, stopSpeech, snapshot, subscribe, clipFor } from './speech'
 
 export function useSpeech() {
   return useSyncExternalStore(subscribe, snapshot)
@@ -48,7 +49,7 @@ export function Voice({
       className={className + ' voiceBtn'}
       aria-label={compact ? copy + ' · ' + line : undefined}
       aria-pressed={!!active}
-      onClick={() => (active ? stopSpeech() : speak(line, en, { clip, onError }))}
+      onClick={() => (active ? stopSpeech() : failed ? speech.retry() : speak(line, en, { clip, onError }))}
     >
       <Icon weight="duotone" className={loading ? 'spinning' : ''} />
       {!compact && copy}
@@ -57,12 +58,6 @@ export function Voice({
 }
 
 export function SpeechLifecycle() {
-  const { status } = useSpeech()
-  useEffect(() => {
-    if (status !== 'unavailable') return
-    const timeout = window.setTimeout(stopSpeech, 4800)
-    return () => window.clearTimeout(timeout)
-  }, [status])
   useEffect(() => {
     const hidden = () => {
       if (document.hidden) stopSpeech()
@@ -77,19 +72,69 @@ export function SpeechLifecycle() {
   return null
 }
 
+export function failureReason(reason, t) {
+  if (reason === 'silent') return t('设备语音提前结束，未能读完。', 'The device voice ended too soon.')
+  if (reason === 'blocked') return t('浏览器阻止了播放，请点按重试。', 'Playback blocked. Tap to retry.')
+  return t(
+    '暂时无法朗读，可以和大人看着图文一起读。',
+    'Audio unavailable. Read the words together with a grown-up.',
+  )
+}
+
+// These are isolated recorded cues, never a synthesized substitute for a story.
+export function LessonAudioClue({ task, t, en }) {
+  const { status, reason } = useSpeech()
+  if (status !== 'unavailable') return null
+  const item = words.find((word) => word.en === task?.object)
+  const parts =
+    task?.lab === 'share' && item
+      ? [String(task.target), en ? item.en : item.zh, String(task.shares || 2)]
+      : []
+  function play(index) {
+    speak(parts[index], en, {
+      onEnd: () => {
+        if (index + 1 < parts.length) play(index + 1)
+      },
+    })
+  }
+  return (
+    <div className="audioClue" role="status">
+      {failureReason(reason, t)}
+      {parts.length > 0 && parts.every((part) => clipFor(part, en)) && (
+        <button className="link" onClick={() => play(0)}>
+          {t('听录音线索 · 总数、物品、人数', 'Hear clues · total, item, friends')}
+        </button>
+      )}
+    </div>
+  )
+}
+
 // Keep controls within the page so a status message can never steal a child's tap.
 export function SpeechNotice({ t, children = null, compact = false }) {
-  const { status } = useSpeech()
+  const { status, line, retry, reason } = useSpeech()
   if (status === 'idle') return children
   if (status === 'unavailable') {
-    const explanation = t(
-      '暂时无法朗读，可以和大人看着图文一起读。',
-      'Audio unavailable. Read the words together with a grown-up.',
-    )
+    const explanation = failureReason(reason, t)
+    if (compact)
+      return (
+        <button
+          type="button"
+          className="speechInline failed"
+          onClick={retry}
+          title={explanation}
+          aria-label={t('重试朗读', 'Retry audio') + ' · ' + line}
+        >
+          <SpeakerSlash />
+          {t('重试', 'Retry')}
+        </button>
+      )
     return (
       <span className="speechInline failed" role="status" aria-label={explanation} title={explanation}>
         <SpeakerSlash />
-        {compact ? t('一起读', 'Read together') : t('未能播放，请看文字', 'Read together for now')}
+        <button type="button" onClick={retry}>
+          {t('重试朗读', 'Retry audio')}
+        </button>
+        <span lang={/[一-龥]/.test(line) ? 'zh-CN' : 'en'}>{line}</span>
       </span>
     )
   }

@@ -13,6 +13,14 @@ import { request } from './catalog'
 import { ErrorNote, Dialog } from './Commons'
 import { Quota } from './Quota'
 
+// A display hint only. Private views always wait for a fresh cookie check.
+function lastOwner() {
+  try {
+    return sessionStorage.getItem('kb-owner-present') === 'yes'
+  } catch {
+    return false
+  }
+}
 export function useOwner() {
   const [status, setStatus] = useState({ pending: true, session: null, unreachable: false })
   const [login, showLogin] = useState(false)
@@ -23,6 +31,11 @@ export function useOwner() {
   function set(session) {
     if (!session) epoch.current++
     counter.current++
+    try {
+      sessionStorage.setItem('kb-owner-present', session ? 'yes' : 'no')
+    } catch {
+      /* optional */
+    }
     setStatus({ pending: false, session, unreachable: false })
   }
   function clear() {
@@ -76,6 +89,7 @@ export function useOwner() {
   }, [])
   return {
     ...status,
+    remembered: lastOwner(),
     login,
     showLogin,
     accept,
@@ -155,6 +169,8 @@ export function OwnerMenu({ ctx }) {
   }
   if (!ctx.aiCapable && owner.unreachable && !current)
     return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
+  if (owner.pending && owner.remembered)
+    return <span role="status">{t('正在核对站长会话…', 'Checking owner session…')}</span>
   if (owner.pending)
     return (
       <span
