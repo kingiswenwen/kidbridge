@@ -1,3 +1,5 @@
+import { localVoice, wave } from './localVoice.js'
+import { lessonClip } from './lessonClips.js'
 import { teacherClip } from './teacherAudio.js'
 // One active sound for the entire site. Do not let an old completion callback
 // move the reader forward after a page turn, language change or manual stop.
@@ -20,9 +22,11 @@ export function clipFor(line, en) {
   if (!en)
     return /^([1-9]|10)$/.test(line)
       ? '/static/kb-voice/num-' + line + '.mp3'
-      : mandarin.get(line) || teacherClip(line)
+      : mandarin.get(line) || teacherClip(line) || lessonClip(line, false)
   const key = /^([1-9]|10)$/.test(line) ? digits[Number(line)] : line.trim().toLowerCase()
-  return clips.has(key) ? '/static/kb-voice/' + key + '.mp3' : teacherClip(line, true)
+  return clips.has(key)
+    ? '/static/kb-voice/' + key + '.mp3'
+    : teacherClip(line, true) || lessonClip(line, true)
 }
 
 // Play Mandarin example characters. A bare Latin letter can be pronounced as
@@ -33,164 +37,296 @@ export function phoneticClip(mode, key, index) {
 }
 export function createSpeaker(host) {
   const now = () => host.performance?.now?.() ?? Date.now()
-  // Warm the voice list without moving speak() outside the user's tap.
-  try {
-    host.speechSynthesis?.getVoices?.()
-  } catch {
-    /* partial WebView */
-  }
-  let current
-  // Reuse the same audio element during a read-aloud session so subsequent
-  // pages keep the playback permission granted by the initial tap.
-  let player
+  const local = localVoice(host)
+  const unreliable = new Set()
+  let current,
+    player,
+    context,
+    activated = false
   let state = { status: 'idle' }
   const listeners = new Set()
-  const publish = (value) => {
+  function publish(value) {
     state = value
     listeners.forEach((fn) => fn())
+  }
+  function warmVoices() {
+    try {
+      host.speechSynthesis?.getVoices?.()
+    } catch {
+      /* partial WebView */
+    }
+  }
+  warmVoices()
+
+  // Capture the actual gesture before React effects, hash changes or a fetch.
+  // iOS may put a previously unlocked context in the "interrupted" state.
+  function unlock(event) {
+    if (event?.type === 'WeixinJSBridgeReady' && !activated) return
+    activated = true
+    const Context = host.AudioContext || host.webkitAudioContext
+    if (!Context) return
+    try {
+      if (!context || context.state === 'closed') context = new Context()
+      if (context.state !== 'running') {
+        context.resume()?.catch(() => {})
+        const prime = context.createBufferSource()
+        prime.buffer = context.createBuffer(1, 1, context.sampleRate)
+        prime.connect(context.destination)
+        prime.start(0)
+      }
+    } catch {
+      /* HTML audio can still play */
+    }
   }
   function release() {
     const old = current
     current = null
     if (!old) return
     clearTimeout(old.timer)
-    if (old.audio) {
-      old.audio.onerror = old.audio.onended = old.audio.onplaying = null
-      old.audio.pause()
-    }
-    if (old.utterance) {
-      old.utterance.onstart = old.utterance.onerror = old.utterance.onend = null
-      try {
-        host.speechSynthesis.cancel()
-      } catch {
-        /* Some webviews expose partial support. */
-      }
-    }
+    old.dispose?.()
   }
   function stop() {
     release()
     if (state.status !== 'idle') publish({ status: 'idle' })
   }
   function speak(line, en, options = {}) {
-    if (!line) return false
+    if (!line?.trim()) return false
     release()
-    const token = { line, en }
-    current = token
-    const change = (status) =>
-      publish({
-        line,
-        en,
-        status,
-        ...(status === 'unavailable' && {
-          reason: token.reason,
-          retry: () => speak(line, en, { clip: options.clip, systemDefault: true }),
-        }),
-      })
-    const timeout = (ms, fn) => {
-      clearTimeout(token.timer)
-      token.timer = setTimeout(fn, ms)
-    }
-    const finish = () => {
-      if (current !== token) return
-      // Some webviews report available voices and end the utterance immediately
-      // without delivering audio. Never skip through the pages on such a signal.
-      const shortest = Math.min(1500, Math.max(90, line.trim().length * (en ? 14 : 40)))
-      if (token.utterance && now() - (token.started ?? token.requested) < shortest) {
-        token.reason = 'silent'
-        fail()
-        return
-      }
-      clearTimeout(token.timer)
-      current = null
-      publish({ status: 'idle' })
-      options.onEnd?.()
-    }
-    const fail = () => {
+    if (host.navigator?.userActivation?.isActive) unlock()
+    const source = options.clip || clipFor(line, en)
+    const token = (current = { attempt: 0 })
+    const lang = en ? 'en-US' : 'zh-CN'
+    const change = (status, method) => publish({ line, en, status, method })
+    function end(ok, reason) {
       if (current !== token) return
       release()
-      change('unavailable')
-      options.onError?.()
-    }
-    const playing = () => {
-      if (current !== token) return
-      token.started ??= now()
-      change('playing')
-      timeout(Math.max(12000, line.length * 850 + 8000), fail)
-    }
-    const synthesize = () => {
-      if (current !== token || token.utterance) return
-      if (token.audio) {
-        token.audio.onerror = token.audio.onended = token.audio.onplaying = null
-        token.audio.pause()
-        token.audio = null
+      if (ok) {
+        publish({ status: 'idle' })
+        options.onEnd?.()
+      } else {
+        publish({
+          line,
+          en,
+          status: 'unavailable',
+          reason,
+          retry: () => speak(line, en, { clip: options.clip, systemDefault: true }),
+        })
+        options.onError?.()
       }
+    }
+    // One attempt owns every callback. Invalidate it before calling pause/cancel,
+    // which can synchronously dispatch another error or end in some WebViews.
+    function attempt(method, limit, next, start) {
+      if (current !== token) return
+      const number = ++token.attempt
+      const active = () => current === token && token.attempt === number
+      let started
+      const fail = (reason = 'unavailable') => {
+        if (!active()) return
+        token.attempt++
+        clearTimeout(token.timer)
+        token.dispose?.()
+        token.dispose = null
+        if (next) next(reason)
+        else end(false, reason)
+      }
+      const watchdog = (ms) => {
+        clearTimeout(token.timer)
+        token.timer = setTimeout(() => fail('timeout'), ms)
+      }
+      const playing = (duration) => {
+        if (!active() || started !== undefined) return
+        started = now()
+        change('playing', method)
+        watchdog(Math.max(12000, duration ? duration * 1600 + 4000 : line.length * 850 + 8000))
+      }
+      const finish = (minimum = 0) => {
+        if (!active()) return
+        if (started === undefined || now() - started < minimum) fail('silent')
+        else end(true)
+      }
+      change('starting', method)
+      watchdog(limit)
       try {
-        const synth = host.speechSynthesis
-        if (!synth || !host.SpeechSynthesisUtterance) {
-          fail()
-          return
-        }
-        const voice = new host.SpeechSynthesisUtterance(line)
-        token.utterance = voice
-        token.requested = now()
-        token.started = null
-        voice.lang = en ? 'en-US' : 'zh-CN'
-        // Prefer an installed matching voice. Mobile browsers may populate their list lazily.
-        const choices = (synth.getVoices?.() || []).filter(
-          (v) => v.lang.replace('_', '-').toLowerCase() === voice.lang.toLowerCase(),
-        )
-        // Some systems sort novelty voices first. Prefer an installed default,
-        // then a familiar reading voice. Otherwise let the OS choose by locale.
-        const local = choices.filter((v) => v.localService)
-        const narrator =
-          local.find((v) => v.default) ||
-          local.find((v) =>
-            /^(Samantha|Tingting|婷婷|Ava|Alex|Microsoft (?:Huihui|Zira))\b/iu.test(v.name || ''),
-          ) ||
-          (local.length === 1 ? local[0] : null)
-        if (narrator && !options.systemDefault) voice.voice = narrator
-        voice.rate = 0.88
-        voice.onstart = playing
-        voice.onerror = (event) => {
-          token.reason = event?.error === 'not-allowed' ? 'blocked' : 'unavailable'
-          fail()
-        }
-        voice.onend = finish
-        timeout(5000, fail)
-        if (synth.paused) synth.resume()
-        synth.speak(voice)
+        const job = start({
+          active,
+          fail,
+          playing,
+          finish,
+          dispose(fn) {
+            if (active()) token.dispose = fn
+          },
+        })
+        job?.catch?.(() => fail())
       } catch {
         fail()
       }
     }
-    change('starting')
-    const source = options.clip || clipFor(line, en)
-    if (source && host.Audio) {
-      try {
-        if (!player) player = new host.Audio(source)
-        else player.src = source
-        const audio = (token.audio = player)
-        audio.setAttribute?.('playsinline', '')
-        audio.muted = false
-        audio.onplaying = playing
-        audio.onended = finish
-        audio.onerror = synthesize
-        timeout(3500, synthesize)
-        audio.play()?.catch((error) => {
-          if (error?.name === 'NotAllowedError' && current === token && !token.utterance) {
-            token.reason = 'blocked'
-            fail()
-          } else synthesize()
-        })
-      } catch {
-        synthesize()
+    function playElement(url, isBlob, next) {
+      attempt(
+        isBlob ? 'local-wav' : 'recording',
+        6500,
+        next,
+        ({ active, fail, playing, finish, dispose }) => {
+          const audio = (player ??= new host.Audio())
+          const detach = () => {
+            audio.onplaying = audio.onended = audio.onerror = null
+            audio.pause()
+            if (isBlob) host.URL.revokeObjectURL(url)
+          }
+          dispose(detach)
+          audio.setAttribute?.('playsinline', '')
+          audio.setAttribute?.('webkit-playsinline', '')
+          audio.preload = 'auto'
+          audio.muted = false
+          audio.src = url
+          audio.onplaying = () => playing(audio.duration)
+          audio.onerror = () => fail()
+          audio.onended = () => {
+            if (!active()) return
+            const duration = audio.duration
+            if (Number.isFinite(duration) && audio.currentTime + 0.25 < duration) return fail('silent')
+            finish(Number.isFinite(duration) ? duration * 600 : 50)
+          }
+          audio.play()?.catch((error) => fail(error?.name === 'NotAllowedError' ? 'blocked' : 'unavailable'))
+        },
+      )
+    }
+    // Decode a recording ourselves if the media element was blocked or stalled.
+    // The same context also plays locally synthesized PCM.
+    function playBuffer(buffer, controls) {
+      const { active, dispose, fail, playing, finish } = controls
+      if (!active()) return
+      if (context.state !== 'running' || !(buffer.duration > 0)) return fail('blocked')
+      const node = context.createBufferSource()
+      node.buffer = buffer
+      node.connect(context.destination)
+      const session = host.navigator?.audioSession
+      let restore
+      if (session?.type === 'auto') {
+        try {
+          session.type = 'playback'
+          restore = () => {
+            if (session.type === 'playback') session.type = 'auto'
+          }
+        } catch {
+          /* Some builds expose a read-only session. */
+        }
       }
-    } else synthesize()
+      dispose(() => {
+        node.onended = null
+        try {
+          node.stop()
+        } catch {}
+        node.disconnect()
+        try {
+          restore?.()
+        } catch {}
+      })
+      const at = context.currentTime
+      node.onended = () => {
+        if (context.currentTime - at + 0.06 < buffer.duration) return fail('silent')
+        finish(buffer.duration * 600)
+      }
+      node.start(0)
+      playing(buffer.duration)
+    }
+    function offline(reason) {
+      if (!host.Worker || (!host.Audio && !context)) return end(false, reason)
+      if (!activated && reason === 'blocked') return end(false, reason)
+      let rendered
+      attempt(
+        'local',
+        18000,
+        (why) => {
+          if (rendered && host.Audio && host.URL?.createObjectURL) {
+            const url = host.URL.createObjectURL(wave(rendered.pcm, rendered.rate))
+            playElement(url, true, null)
+          } else end(false, why)
+        },
+        async (controls) => {
+          let loading = true
+          controls.dispose(() => {
+            if (loading) local.reset()
+          })
+          rendered = await local.render(line, en)
+          loading = false
+          if (!controls.active()) return
+          if (!context || context.state !== 'running') return controls.fail('blocked')
+          const { pcm, rate } = rendered
+          const buffer = context.createBuffer(1, pcm.length, rate)
+          const channel = buffer.getChannelData(0)
+          for (let i = 0; i < pcm.length; i++) channel[i] = pcm[i] / 32768
+          playBuffer(buffer, controls)
+        },
+      )
+    }
+    function native(reason) {
+      if (!options.systemDefault && unreliable.has(lang)) return offline(reason)
+      if (!host.SpeechSynthesisUtterance || !host.speechSynthesis) return offline(reason)
+      attempt(
+        'device',
+        3200,
+        (why) => {
+          if (why === 'silent' || why === 'timeout') unreliable.add(lang)
+          offline(why)
+        },
+        ({ fail, playing, finish, dispose }) => {
+          const synth = host.speechSynthesis
+          const voice = new host.SpeechSynthesisUtterance(line)
+          // Keep the utterance alive until its final callback.
+          dispose(() => {
+            voice.onstart = voice.onerror = voice.onend = null
+            try {
+              synth.cancel()
+            } catch {}
+          })
+          voice.lang = lang
+          const choices = (synth.getVoices?.() || []).filter(
+            (v) => v.localService && v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase(),
+          )
+          const narrator =
+            choices.find((v) => v.default) ||
+            choices.find((v) =>
+              /^(Samantha|Tingting|婷婷|Ava|Alex|Microsoft (?:Huihui|Zira))/iu.test(v.name || ''),
+            ) ||
+            (choices.length === 1 ? choices[0] : null)
+          if (narrator && !options.systemDefault) voice.voice = narrator
+          voice.rate = 0.88
+          voice.onstart = () => playing()
+          voice.onerror = (e) => fail(e?.error === 'not-allowed' ? 'blocked' : 'unavailable')
+          voice.onend = (e) => {
+            const min = Math.max(90, line.trim().length * (en ? 18 : 52))
+            if (e?.elapsedTime > 0 && e.elapsedTime * 1000 < min) return fail('silent')
+            finish(min)
+          }
+          if (synth.paused) synth.resume()
+          synth.speak(voice)
+        },
+      )
+    }
+    function decode(reason) {
+      if (!context || !host.fetch) return native(reason)
+      attempt('decoded', 8500, native, async (controls) => {
+        const abort = new AbortController()
+        controls.dispose(() => abort.abort())
+        const res = await host.fetch(source, { signal: abort.signal, credentials: 'same-origin' })
+        if (!res.ok) throw Error()
+        const bytes = await res.arrayBuffer()
+        const buffer = await new Promise((resolve, reject) => context.decodeAudioData(bytes, resolve, reject))
+        playBuffer(buffer, controls)
+      })
+    }
+    if (source && host.Audio) playElement(source, false, decode)
+    else if (source) decode()
+    else native()
     return state.status !== 'unavailable'
   }
   return {
     speak,
     stop,
+    unlock,
+    warmVoices,
     snapshot: () => state,
     subscribe(fn) {
       listeners.add(fn)
@@ -199,4 +335,4 @@ export function createSpeaker(host) {
   }
 }
 const engine = createSpeaker(globalThis)
-export const { speak, stop: stopSpeech, snapshot, subscribe } = engine
+export const { speak, stop: stopSpeech, unlock: unlockSpeech, warmVoices, snapshot, subscribe } = engine

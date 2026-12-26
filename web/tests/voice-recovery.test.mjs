@@ -1,0 +1,246 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { clipFor, createSpeaker } from '../src/speech.js'
+import { wave } from '../src/localVoice.js'
+import { sampleLesson } from '../src/discoveries.js'
+import { words } from '../src/materials.js'
+
+const settle = () => new Promise((resolve) => setImmediate(resolve))
+function device() {
+  const calls = { buffers: [], requests: [], voices: [], now: 0 }
+  class Context {
+    constructor() {
+      this.state = 'suspended'
+      this.sampleRate = 44100
+      calls.ctx = this
+    }
+    resume() {
+      this.state = 'running'
+      return Promise.resolve()
+    }
+    get currentTime() {
+      return calls.now / 1000
+    }
+    createBuffer(n, len, rate) {
+      const channel = new Float32Array(len)
+      return { duration: len / rate, getChannelData: () => channel }
+    }
+    createBufferSource() {
+      return {
+        connect() {},
+        start() {
+          if (this.buffer.duration > 0.01) calls.buffers.push(this)
+        },
+        stop() {
+          this.stopped = true
+        },
+        disconnect() {},
+      }
+    }
+    decodeAudioData(bytes, resolve) {
+      resolve(this.createBuffer(1, 22050, 22050))
+    }
+  }
+  const host = {
+    webkitAudioContext: Context,
+    performance: { now: () => calls.now },
+    navigator: { audioSession: { type: 'auto' } },
+    speechSynthesis: {
+      speak(v) {
+        calls.voices.push(v)
+      },
+      cancel() {},
+    },
+    SpeechSynthesisUtterance: class {
+      constructor(text) {
+        this.text = text
+      }
+    },
+    Worker: class {
+      constructor(url) {
+        assert.equal(url, '/static/kb-speech-v1/worker.js')
+      }
+      postMessage(job) {
+        calls.requests.push(job)
+        queueMicrotask(() =>
+          this.onmessage({ data: { id: job.id, pcm: new Int16Array(22050).fill(1000), rate: 22050 } }),
+        )
+      }
+      terminate() {}
+    },
+  }
+  const engine = createSpeaker(host)
+  return { host, calls, engine }
+}
+
+test('gesture unlock survives delayed navigation and WeChat bridge recovery', () => {
+  const { engine, calls } = device()
+  engine.unlock({ type: 'WeixinJSBridgeReady' })
+  assert(!calls.ctx)
+  engine.unlock({ type: 'touchend' })
+  assert.equal(calls.ctx.state, 'running')
+  calls.ctx.state = 'interrupted'
+  engine.unlock({ type: 'WeixinJSBridgeReady' })
+  assert.equal(calls.ctx.state, 'running')
+})
+for (const en of [true, false])
+  test(
+    'early native end automatically speaks full ' + (en ? 'English' : 'Mandarin') + ' locally, once',
+    async () => {
+      const { engine, calls, host } = device()
+      engine.unlock()
+      const line = en ? 'A little dragon in my own story.' : '一只小恐龙踩在我的草地上。'
+      let turns = 0
+      engine.speak(line, en, { onEnd: () => turns++ })
+      const v = calls.voices[0]
+      const stale = v.onend
+      v.onstart()
+      calls.now = 4
+      stale()
+      await settle()
+      assert.equal(turns, 0)
+      assert.equal(engine.snapshot().method, 'local')
+      assert.equal(calls.requests[0].text, line)
+      assert.equal(calls.requests[0].english, en)
+      const source = calls.buffers[0]
+      assert(source.buffer.getChannelData(0)[5] > 0)
+      stale()
+      assert.equal(turns, 0)
+      calls.now += 1001
+      source.onended()
+      assert.equal(turns, 1)
+      assert.equal(host.navigator.audioSession.type, 'auto')
+      engine.speak(line, en)
+      await settle()
+      assert.equal(calls.voices.length, 1)
+      engine.stop()
+    },
+  )
+test('end without start never flips a page, stop invalidates worker and PCM callbacks', async () => {
+  const { engine, calls } = device()
+  engine.unlock()
+  let turns = 0
+  const onEnd = () => turns++
+  engine.speak('小雨滴去哪了？', false, { onEnd })
+  calls.now += 8000
+  calls.voices[0].onend()
+  engine.stop()
+  await settle()
+  assert.equal(calls.buffers.length, 0)
+  engine.speak('它飞到天上了。', false, { onEnd })
+  await settle()
+  const old = calls.buffers[0].onended
+  engine.stop()
+  calls.now += 2000
+  old()
+  assert.equal(turns, 0)
+  assert.equal(engine.snapshot().status, 'idle')
+})
+test('blocked media plays original recording through Web Audio, never native TTS', async () => {
+  const { host, engine, calls } = device()
+  host.Audio = class {
+    pause() {}
+    play() {
+      return Promise.reject({ name: 'NotAllowedError' })
+    }
+  }
+  host.fetch = async (path) => {
+    assert.equal(path, clipFor('apple', true))
+    return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) }
+  }
+  engine.unlock()
+  engine.speak('apple', true)
+  await settle()
+  assert.equal(engine.snapshot().method, 'decoded')
+  assert.equal(engine.snapshot().status, 'playing')
+  assert.equal(calls.voices.length, 0)
+  engine.stop()
+})
+test('no Web Audio uses PCM in a local WAV blob and cleans up its URL', async () => {
+  const { host, engine } = device()
+  delete host.webkitAudioContext
+  delete host.speechSynthesis
+  let revoked
+  host.URL = {
+    createObjectURL(blob) {
+      assert.equal(blob.type, 'audio/wav')
+      return 'blob:local'
+    },
+    revokeObjectURL(url) {
+      revoked = url
+    },
+  }
+  host.Audio = class {
+    pause() {}
+    play() {
+      this.onplaying()
+      return Promise.resolve()
+    }
+  }
+  engine.speak('一朵蓝色的小花。', false)
+  await settle()
+  assert.equal(engine.snapshot().method, 'local-wav')
+  engine.stop()
+  assert.equal(revoked, 'blob:local')
+  const header = new DataView(await wave(Int16Array.of(-1, 32767), 22050).arrayBuffer())
+  assert.equal(header.getUint32(24, true), 22050)
+  assert.equal(header.getInt16(46, true), 32767)
+})
+test('public samples, English sentences and both editions of the tree story have real recordings', () => {
+  const files = new Set()
+  function check(line, en) {
+    const file = clipFor(line, en)
+    assert(file && existsSync('public' + file), line)
+    files.add(file)
+  }
+  for (const en of [true, false]) {
+    for (const slug of ['moon', 'seed', 'paint', 'shadow', 'share-5-apple', 'share-9-apple-3'])
+      for (const older of [false, true]) {
+        const lesson = sampleLesson(slug, en, older)
+        check(lesson.lines[0] + ' ' + lesson.coach.question, en)
+        for (const line of lesson.lines.slice(1)) check(line, en)
+        for (const idea of lesson.coach.ideas) {
+          check(idea.label, en)
+          check(idea.reply, en)
+        }
+        for (const task of lesson.tasks) check(task.hint, en)
+      }
+    for (const page of JSON.parse(readFileSync('src/story.json'))) check(en ? page.en : page.zh, en)
+  }
+  for (const word of words) check(word.sentence, true)
+  assert(files.size >= 150)
+})
+
+test('no start callback times out into speech, even if a late device callback arrives', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { engine, calls } = device()
+  engine.unlock()
+  engine.speak('试着把纸杯叠起来。', false)
+  const stale = calls.voices[0].onend
+  t.mock.timers.tick(3300)
+  await settle()
+  stale()
+  assert.equal(engine.snapshot().method, 'local')
+  assert.equal(engine.snapshot().status, 'playing')
+  engine.stop()
+})
+
+test('a failed audio download and missing native voice still render the full line', async () => {
+  const { engine, host, calls } = device()
+  delete host.speechSynthesis
+  host.Audio = class {
+    pause() {}
+    play() {
+      this.onerror()
+    }
+  }
+  host.fetch = async () => ({ ok: false })
+  engine.unlock()
+  const line = 'How many are there?'
+  engine.speak(line, true)
+  await settle()
+  assert.equal(calls.requests[0].text, line)
+  assert.equal(calls.buffers.length, 1)
+  engine.stop()
+})

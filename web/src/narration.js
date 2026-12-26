@@ -1,6 +1,7 @@
 // Published titles only. Never derive a media URL from a local draft or an
-// arbitrary hash. Pages without a bundled recording keep device narration.
+// arbitrary hash. Private text uses the speech engine.
 const editions = {
+  tree: { zh: 8, en: 8 },
   boots: { zh: 6, en: 6 },
   mix: { zh: 8, en: 8 },
   moon: { zh: 8, en: 8 },

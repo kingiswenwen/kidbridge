@@ -1,7 +1,7 @@
 import React, { useSyncExternalStore, useEffect } from 'react'
 import { SpeakerHigh, SpeakerSlash, StopCircle, SpinnerGap } from '@phosphor-icons/react'
 import { words } from './materials'
-import { speak, stopSpeech, snapshot, subscribe, clipFor } from './speech'
+import { speak, stopSpeech, snapshot, subscribe, clipFor, unlockSpeech, warmVoices } from './speech'
 
 export function useSpeech() {
   return useSyncExternalStore(subscribe, snapshot)
@@ -36,11 +36,15 @@ export function Voice({
     return stopSpeech
   }, [line, en, auto, clip, prelude])
   const copy = loading
-    ? t('准备中', 'Loading')
+    ? speech.method === 'local'
+      ? t('正在合成语音', 'Preparing local speech')
+      : t('准备中', 'Loading')
     : playing
       ? t('停止朗读', 'Stop')
       : failed
-        ? t('再试一次', 'Retry')
+        ? speech.reason === 'blocked'
+          ? t('点按播放', 'Tap to play')
+          : t('再试一次', 'Retry')
         : label || t('朗读', 'Listen')
   const Icon = loading ? SpinnerGap : playing ? StopCircle : failed ? SpeakerSlash : SpeakerHigh
   return (
@@ -62,9 +66,16 @@ export function SpeechLifecycle() {
     const hidden = () => {
       if (document.hidden) stopSpeech()
     }
+    const gestures = ['touchend', 'click', 'keydown']
+    for (const type of gestures) document.addEventListener(type, unlockSpeech, true)
+    document.addEventListener('WeixinJSBridgeReady', unlockSpeech)
+    window.addEventListener('pageshow', warmVoices)
     window.addEventListener('pagehide', stopSpeech)
     document.addEventListener('visibilitychange', hidden)
     return () => {
+      for (const type of gestures) document.removeEventListener(type, unlockSpeech, true)
+      document.removeEventListener('WeixinJSBridgeReady', unlockSpeech)
+      window.removeEventListener('pageshow', warmVoices)
       window.removeEventListener('pagehide', stopSpeech)
       document.removeEventListener('visibilitychange', hidden)
     }
