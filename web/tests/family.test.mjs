@@ -211,10 +211,10 @@ test('an immediate system speech completion is silent and never advances a book'
 
 test('narrations only reference published content, preserving the complete text edition', async () => {
   const { recording } = await import('../src/narration.js')
-  for (const id of [crypto.randomUUID(), 'tree', '..', 'constructor', '__proto__'])
+  for (const id of [crypto.randomUUID(), '..', 'constructor', '__proto__'])
     assert.equal(recording(id, 0, false), null)
   const audio = new Set()
-  for (const id of ['moon', 'luna', 'mix', 'boots']) {
+  for (const id of ['moon', 'luna', 'mix', 'boots', 'tree']) {
     const count = id === 'boots' ? 6 : 8
     for (const en of [false, true]) {
       for (let i = 0; i < count; i++) {
@@ -226,5 +226,5 @@ test('narrations only reference published content, preserving the complete text 
     assert.equal(recording(id, count, true), null)
     assert.equal(recording(id, -1, false), null)
   }
-  assert.equal(audio.size, 60)
+  assert.equal(audio.size, 76)
 })

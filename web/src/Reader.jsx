@@ -455,7 +455,7 @@ export function Reader({ book, ctx, published }) {
         {label}{' '}
         {track(index)
           ? t('本页含 AI 朗读。', 'Includes AI narration.')
-          : t('朗读使用设备语音。', 'Read aloud uses your device voice.')}
+          : t('优先使用设备语音，必要时由浏览器本地合成。', 'Uses your device voice with a local backup.')}
       </p>
       <ErrorNote>{status}</ErrorNote>
       {file && (

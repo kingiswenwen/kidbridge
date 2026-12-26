@@ -203,8 +203,8 @@ export function Sample({ id, ctx, playing }) {
           {deviceVoice && (
             <p className="note audioInfo">
               {t(
-                '使用设备朗读。没有声音时，可以一起看图读题。',
-                'Uses device speech. You can read the words and pictures together.',
+                '首次使用备用语音时，会下载本站语音包。',
+                'The local backup voice downloads once on first use.',
               )}
             </p>
           )}

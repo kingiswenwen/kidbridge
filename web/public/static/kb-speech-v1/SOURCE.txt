@@ -1,0 +1,14 @@
+KidBridge local speech worker, 2026-12-26
+This independent text-to-PCM worker includes eSpeak NG (eSpeak NG contributors)
+and the Echogarden Emscripten port. Distributed under GNU GPL version 3.
+See COPYING.txt alongside this file. No warranty.
+
+Upstream source and build instructions:
+https://github.com/echogarden-project/espeak-ng/tree/fork
+https://github.com/echogarden-project/espeak-ng-emscripten/tree/ea36b43595facf07f1c5dc487b9f0de3340c1b5e
+Port archive: @echogarden/espeak-ng-emscripten 0.3.5
+https://registry.npmjs.org/@echogarden/espeak-ng-emscripten/-/espeak-ng-emscripten-0.3.5.tgz
+
+Local changes: English and Mandarin dictionaries only, classic worker loader.
+worker.js and prepare-speech.mjs in this directory are the local sources.
+Rebuild by running prepare-speech.mjs from web/ with the archive path.
