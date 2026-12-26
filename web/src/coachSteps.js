@@ -1,3 +1,4 @@
+import { division } from '../../server/taskBrief.mjs'
 import { blend, changePaint, phaseType, place, sharesMatch } from './experimentRules.js'
 import { portion } from './discoveries.js'
 
@@ -69,6 +70,47 @@ export const shadowGoal = (task) => (task.target === 'big' ? 0 : shadowStops.len
 
 // The cue and the demonstration are computed from the same legal move.
 // A preview never mutates the learner's tray or wins the task for them.
+export function fairRound(task, value, t) {
+  const { each, plates, remainder } = division(task.target, task.shares ?? value.length)
+  if (sharesMatch(value, task.target)) return null
+  const lowest = Math.min(...value),
+    highest = Math.max(...value)
+  const equal = lowest === highest
+  // Only show a whole round. When someone already took too much, undo the
+  // excess first and fill any short plates without starting a partial round.
+  const level = equal && highest < each ? highest + 1 : Math.min(highest, each)
+  const next = level === each ? plates : Array(value.length).fill(level)
+  const left = task.target - next.length * level
+  const deltas = value.map((n, i) =>
+    n === level
+      ? ''
+      : n > level
+        ? t(
+            '从' + friendName(i, t) + '拿回' + (n - level) + '个',
+            'Take ' + (n - level) + ' back from ' + friendName(i, t),
+          )
+        : t(
+            '给' + friendName(i, t) + '补' + (level - n) + '个',
+            'Give ' + (level - n) + ' to ' + friendName(i, t),
+          ),
+  )
+  const changes = deltas.filter(Boolean)
+  const action = equal
+    ? t('每人再分一个', 'Give everyone one more')
+    : changes.length === 1
+      ? changes[0]
+      : t('先拿回多出的，再把每盘补到' + level + '个', 'Return any excess, then bring each plate to ' + level)
+  const label =
+    action +
+    t('。每人' + level + '个，盘外' + left + '个。', '. ' + level + ' each, ' + left + ' outside. ') +
+    (level === each
+      ? remainder
+        ? t('不够再分一轮，留在盘外。', 'Not enough for another full round. Leave the extras aside.')
+        : t('刚好分完。', 'None left.')
+      : t('再看看够不够下一轮。', 'Can you make another full round?'))
+  const step = nextMove(task, value, t)
+  return { value: next, label, key: changes.length === 1 ? step.key : null, observation: step.observation }
+}
 export function nextMove(task, value, t) {
   const { lab, target } = task
   if (lab === 'share') {

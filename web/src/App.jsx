@@ -1,3 +1,4 @@
+import { explicitShare, verifiedSharing } from '../../server/taskBrief.mjs'
 import { forgetImages } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
@@ -114,7 +115,16 @@ export function App() {
   const t = (zh, eng) => (en ? eng : zh)
   const live = !!owner.session?.ai && aiEnabled
   const books = local.lessons.filter((b) => !b.tasks || owner.session)
-  const active = books.find((b) => b.id === id)
+  const saved = books.find((b) => b.id === id)
+  // Only the playback view is normalized. Never migrate a parent's saved draft in place.
+  const active = React.useMemo(() => {
+    if (!saved?.tasks || !['trial', 'play', 'read'].includes(view)) return saved
+    const requested = explicitShare(saved.topic) || explicitShare(saved.custom)
+    const spec = requested || saved.tasks.find((task) => task.lab === 'share')
+    if (!spec || spec.target > 10 || spec.target < spec.shares || ![2, 3, 4].includes(spec.shares ?? 2))
+      return saved
+    return verifiedSharing(saved, spec, saved.en)
+  }, [saved, view])
   const quick = view === 'today'
   const child = quick || (active && (view === 'trial' || (active.ready && ['play', 'read'].includes(view))))
   const publicStory = featured.find((b) => b.id === id)
@@ -415,6 +425,17 @@ export function App() {
             <Globe />
             {t('EN', '中文')}
           </button>
+          {aiEnabled &&
+            !owner.pending &&
+            (owner.session ? (
+              <button className="topOwner" onClick={() => go('account')}>
+                {t('账号', 'Account')}
+              </button>
+            ) : (
+              <button className="topOwner" onClick={() => owner.showLogin(true)}>
+                {t('站长登录', 'Owner sign-in')}
+              </button>
+            ))}
         </header>
       )}
       {!immersed && owner.session && <JobNotice ctx={ctx} />}

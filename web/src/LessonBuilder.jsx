@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice, SpeechNotice } from './Voice'
 
-import { Quota } from './Quota'
+import { Quota, PublicLimits } from './Quota'
 import { discussionArt, topicGoal } from './discussions'
 import { problemText } from './catalog'
 
@@ -90,10 +90,10 @@ export function Plan({ ctx, form, setForm }) {
   const noGoal = (!!form.topic && !form.custom.trim()) || size(form.custom) > 110 || size(form.topic) > 110
   const planBlock = ctx.owner.session?.quota?.planReason
   const unavailable = live && ctx.owner.session?.quota?.guidedLessons !== true
-  const [approvedForm, consent] = useState(null)
-  const scope = JSON.stringify({ ...form, older: undefined })
-  const allow = approvedForm === scope && live
+  // A running job was explicitly approved. Restoring it never submits a second POST.
   const waiting = ctx.generation.busy('plan')
+  const [approved, consent] = useState(() => waiting)
+  const allow = approved && live
   const [problem, warn] = useState('')
   function generate(useModel = false) {
     if (
@@ -137,6 +137,7 @@ export function Plan({ ctx, form, setForm }) {
               'Signed-in site owners can create two learning paths from a question and review bilingual books page by page. Families can use templates and interactive samples without signing in.',
             )}
           </p>
+          <PublicLimits t={t} />
           {!ctx.owner.session && (
             <button className="link" disabled={ctx.owner.pending} onClick={() => ctx.owner.showLogin(true)}>
               {t('站长登录', 'Owner sign-in')}
@@ -264,7 +265,10 @@ export function Plan({ ctx, form, setForm }) {
               label={t('课堂语言', 'Lesson language')}
               labels={en ? ['Chinese', 'English'] : ['中文', '英文']}
               value={form.en}
-              onChange={(en) => change({ en })}
+              onChange={(en) => {
+                consent(false)
+                change({ en })
+              }}
             />
           </div>
           {noGoal && !form.custom.trim() && (
@@ -294,7 +298,7 @@ export function Plan({ ctx, form, setForm }) {
                       type="checkbox"
                       disabled={waiting || unavailable}
                       checked={allow}
-                      onChange={(e) => consent(e.target.checked ? scope : null)}
+                      onChange={(e) => consent(e.target.checked)}
                     />
                     <span>
                       {t(

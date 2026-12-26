@@ -24,14 +24,16 @@ function record(k, value) {
   if (!remember('job-' + k, value)) throw new DOMException('Cannot save', 'QuotaExceededError')
   window.dispatchEvent(new Event('kb-work'))
 }
-export function trackImages(id) {
-  record('images', { kind: 'images', id, at: Date.now(), state: 'running' })
+export function trackImages(id, reviewKey) {
+  record('images', { kind: 'images', id, reviewKey, at: Date.now(), state: 'running' })
 }
 export function finishImages(id, info) {
   const old = draft('job-images')
   if (old?.id === id && old.state === 'running' && !info.running)
     record('images', {
-      ...old,
+      id,
+      kind: 'images',
+      at: old.at,
       state: 'done',
       target: id,
       partial: info.urls.some((u) => !u) || !!info.message,

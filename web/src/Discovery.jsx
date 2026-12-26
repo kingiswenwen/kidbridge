@@ -572,7 +572,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 </p>
               )}
               <p className="pathTrace">
-                {trial ? t('按试播操作演示。', 'Based on the trial.') : describeFirst(reason, t)}{' '}
+                {(trial ? t('按试播操作演示。', 'Based on the trial.') : describeFirst(reason, t)) + ' '}
                 {task.support ? t('分步练习', 'Small steps') : t('新挑战', 'Challenge')}
                 {!finished
                   ? t('留到下次。', ' left for later.')

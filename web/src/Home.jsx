@@ -1,5 +1,6 @@
 import { BookImage, coverFor } from './BookImage'
 import React from 'react'
+import { PublicLimits } from './Quota'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -183,6 +184,12 @@ function QuestionDesk({ ctx }) {
               'AI beta · Explore adaptive lessons and bilingual stories',
             )}
           </button>
+        )}
+        {!live && ctx.aiCapable && !ctx.owner.pending && (
+          <details className="pilotCaps">
+            <summary>{t('查看站长内测额度', 'Owner beta limits')}</summary>
+            <PublicLimits t={t} />
+          </details>
         )}
         {needCounts && <ShareSetup key={value} ctx={ctx} />}
       </div>

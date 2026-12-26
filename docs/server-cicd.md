@@ -102,3 +102,7 @@ python3 /tmp/kidbridge-deploy.实际目录/activate-server.py --rollback /实际
 若当前 SHA 已变化、版本标记不完整或回退被拒绝，应由维护者核对 manifest 与备份文件后恢复，不能绕过版本保护覆盖其他发布。网络完全中断、runner 被强制终止或服务器断电时，自动恢复可能无法完成；此时不能把任务改成成功来掩盖问题。
 
 只读的 `Check current live illustrations` 工作流不会部署。它对首次版本读取做有界 HTTP 重试，使用页面实际就绪状态和逐页图片检查；正常页面跳转导致的 `net::ERR_ABORTED` 不作为坏图，但 HTTP 错误、加载失败和页面异常仍会导致检查失败。
+
+## 公开素材增量传输
+
+完整构建和发布包演练保持不变。国内站部署时，scripts/static-delta.py 只比较 static 下 kb-voice、kb2-art 和 kb-speech-v1 的普通文件。传输包保留入口、清单、应用代码和所有新增或修改的素材。切换前再次核对复用文件的 SHA-256，若不一致则停止。回滚仅恢复实际切换的文件，未变素材原地保留。不会清理远端多余文件或触碰私人图片。

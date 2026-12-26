@@ -112,6 +112,22 @@ export function pageConstraints(scenes, index, character) {
     '小鸟',
     '小鹿',
   ]
+  const tracks = /脚印|爪印|足迹|脚丫印/.test(text)
+  const shoePrints = /鞋印|靴印|鞋底印/.test(text)
+  const props = [
+    ...new Set(
+      text.match(
+        /苹果|香蕉|草莓|橙子|雨伞|雨靴|篮子|萝卜|松果|围巾|帽子|灯笼|叶子|树叶|小车|种子|花朵|气球|小船|书包|果篮/g,
+      ) || [],
+    ),
+  ]
+  const visible = props.filter((name) => {
+    const clause = text.split(/[，。！；？]/).findLast((part) => part.includes(name)) || ''
+    return (
+      !/找不到|寻找|不见|藏起|藏在|没有|消失|还没|哪[里儿]|吃光|吃完|像一/.test(clause) ||
+      /找到|找到了|发现|看见|看到|露出|捧着|拿着|给了/.test(clause)
+    )
+  })
   const mentioned = names.filter((n) => text.includes(n))
   const later = names.filter(
     (n) =>
@@ -131,9 +147,18 @@ export function pageConstraints(scenes, index, character) {
       '本页数量线索：' + counts.join('、') + '。只画当前时刻的总量，不把分项、重复叙述或合计再画一遍。',
     /雨靴|靴子|鞋子/.test(text) &&
       '鞋靴总量包括脚上、手中和地面。一双只有两只，左右各一，不能多画第三只。按原文保留颜色。',
-    /鞋印|脚印|足迹/.test(text)
-      ? '按原文画清印迹的种类、数量、朝向和位置。鞋底纹与鞋相符，不能用动物爪印代替鞋印。'
-      : '不要额外添加脚印或鞋印。',
+    visible.length &&
+      '本页必须清晰可见的实物：' +
+        visible.join('、') +
+        '。句末出现的物品也要画全，避免裁切、遮挡或用装饰图案替代。',
+    tracks &&
+      !/脚印消失|没有脚印|看不见脚印/.test(text) &&
+      '本页必须画出小动物的小爪印，放在地面前景，印迹末端完整可见，清楚表现小肉垫和趾印。禁止人类足印和鞋底纹。',
+    shoePrints && !tracks && '仅按本页明确提到的鞋印或靴印，画对应小动物穿的鞋留下的鞋底纹，不画人类大鞋印。',
+    !tracks && !shoePrints && '不要额外添加脚印或鞋印。',
+    index === scenes.length - 1 &&
+      visible.length &&
+      '这是结尾，定格在物品仍能看清的时刻，逐一核对：' + visible.join('、'),
   ]
     .filter(Boolean)
     .join('\n')
@@ -672,6 +697,7 @@ export function openAI(env, request = fetch) {
           (input.en ? 90 : 32) +
           ' characters). In order: a concrete opening story, a short instruction for game one, a different instruction for game two that tests the same goal, and an invitation to tell a parent.',
         'Use the chosen language for every human-readable label, hint, title, response and feedback. Do not append a translation. Preserve intentional vocabulary examples only. Separate English sentences with spaces.',
+        'For whole-item equal sharing, use the share board. A parent-specified total up to 10 is allowed even for younger children. Keep the support task within the age limit.',
         taskBrief,
         input.adaptive ? coachingBrief : '',
         input.guided ? guidedBrief : '',
@@ -704,7 +730,7 @@ export function openAI(env, request = fetch) {
           '围巾。所有场景保持同一地点和时间线，场景转换要用一句过渡。英文代词用法为' +
           pronouns[input.pronoun] +
           '。',
-        '逐页写明在场角色、可见关键道具及确切数量。新角色只在登场页首次出现。区分鞋印和脚印，一双雨靴总数只有两只。中英文角色与数量必须一致。',
+        '逐页写明在场角色、可见关键道具及确切数量。新角色只在登场页首次出现。动物脚印写成小爪印，只有明确穿鞋留下才写鞋印。一双雨靴总数只有两只。最后一页明确写出故事关键物品的去向和可见状态。中英文角色与数量必须一致。',
         '使用中文全角标点，多用短句和拟声词。角色用行动解决疑问，结尾用具体动作或可和家人讨论的问题，不说教，不写道理总结。',
         input.science || /为什么|月亮|月相|影子|发芽|why|moon|shadow|sprout/i.test(input.idea)
           ? '把科学原理用孩子能观察到的具体因果说清楚。比喻不是实际动作。避免编造事实。若讲月相，月球受太阳照亮的一半中，从地球看到的部分会随它绕地球运动而变化，不是地球的影子。'

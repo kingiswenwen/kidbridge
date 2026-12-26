@@ -97,7 +97,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
       : level === 2
         ? task.hint
         : building
-          ? explanation
+          ? t('对照目标 ' + target + ' 个。', 'Compare with the target of ' + target + '. ') + explanation
           : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
   const copy = won ? task.feedback : attempt !== null ? cue(misses) : hint ? task.hint : ''
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
@@ -268,7 +268,9 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
             pair: t('先看左边，再找它的伙伴。', 'Look on the left, then find its partner.'),
           }[task.kind] || t('再听一次问题，找找关键的词。', 'Listen again. Which words matter?')
         : level === 2
-          ? task.hint
+          ? task.kind === 'choice' && task.options.some((v) => v === task.hint)
+            ? t('排除刚选的，再比较其他选项。', 'Rule out your last pick and compare the others.')
+            : task.hint
           : (task.clues?.[option] && task.clues[option] !== task.hint ? task.clues[option] + ' ' : '') +
             t('看这一步：', 'Try this step: ') +
             (task.kind === 'order'

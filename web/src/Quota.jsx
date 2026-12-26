@@ -1,7 +1,40 @@
-import React from 'react'
-import { Clock, WarningCircle, BookOpenText, ChalkboardTeacher } from '@phosphor-icons/react'
-import { reasonText } from './catalog'
+import React, { useState, useEffect } from 'react'
+import { WarningCircle, BookOpenText, ChalkboardTeacher } from '@phosphor-icons/react'
+import { reasonText, request } from './catalog'
 
+export function PublicLimits({ t }) {
+  const [limits, set] = useState()
+  useEffect(() => {
+    let alive = true
+    request('limits', undefined, 8000)
+      .then((value) => {
+        if (alive) set(value)
+      })
+      .catch(() => {
+        if (alive) set(null)
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+  if (!limits)
+    return (
+      <p>
+        {limits === null
+          ? t('名额暂时无法读取。', 'Limits unavailable.')
+          : t('正在查看内测上限…', 'Loading limits…')}
+      </p>
+    )
+  const { dailyLessons, dailyBooks, monthlyBooks, monthlyText, monthlyImages } = limits
+  return (
+    <p className="publicLimits">
+      {t(
+        `站长内测上限：每天 ${dailyLessons} 节课、${dailyBooks} 本书，每月 ${monthlyBooks} 本书。备课和故事每月共用 ${monthlyText} 次文字请求，插画每月 ${monthlyImages} 次。登录后查看实际余量。`,
+        `Owner beta limits: ${dailyLessons} lessons and ${dailyBooks} books per day, up to ${monthlyBooks} books per month. Monthly limits are ${monthlyText} shared text requests and ${monthlyImages} illustration requests. Sign in for current availability.`,
+      )}
+    </p>
+  )
+}
 export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus = true }) {
   const { t, owner } = ctx
   const data = override || owner.session?.quota
@@ -12,7 +45,11 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
         {t('正在核对可用名额…', 'Checking availability…')}
       </p>
     )
-  const usage = data.accounting
+  const images =
+    data.availableImages ?? (data.imageReason ? 0 : (data.requestRemaining ?? data.imageRemaining))
+  const daily =
+    data.dailyLessonRemaining ??
+    Math.max(0, (data.accounting?.planLimit || 0) - (data.accounting?.plansToday || 0))
   const date =
     data.deadline &&
     new Date(Date.parse(data.deadline) + 28800000).toISOString().slice(0, 16).replace('T', ' ')
@@ -44,16 +81,16 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                   )
                 : pages === 0
                   ? t(
-                      '插画已齐。仅在确认重绘某页后使用 1 张名额。',
-                      'All pages illustrated. Confirming a redraw uses one image credit.',
+                      '插画已齐。重绘每页请求 1 次，自动重试另计。',
+                      'All pages illustrated. Each redraw uses one request plus any retry.',
                     )
                   : t(
-                      '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页占 1 张。',
+                      '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页请求 1 次，重试另计。',
                       'Complete with ' +
                         pages +
                         (pages === 1 ? ' image, up to ' : ' images, up to ') +
                         pages * 2 +
-                        ' requests. A single page uses one image.',
+                        ' requests. One request per page plus any retry.',
                     )}
           </strong>
         </p>
@@ -71,72 +108,61 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           </a>
         </p>
       )}
-      {showPlanStatus && data.ownerPlan?.reason === 'plan_limit' && (
-        <p>
-          {data.ownerPlan.mode === 'plan_first' &&
-          data.ownerPlan.connected &&
-          !(kind === 'plan' ? data.planReason : data.reason) &&
-          kind !== 'images'
-            ? t(
-                '订阅已达用量上限，文字暂用 API。用量恢复后，请在项目模型中重测订阅。',
-                'Plan limit reached. Text now uses the API. After your allowance resets, retest your plan in Project Models.',
-              )
-            : t('个人套餐已达上限。', 'Your plan has reached a limit.')}{' '}
-          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
-            {t('管理用量', 'Manage usage')}
-          </a>
-        </p>
-      )}
+      {showPlanStatus &&
+        kind !== 'images' &&
+        !data.ownerPlan?.active &&
+        data.ownerPlan?.reason === 'plan_limit' &&
+        !data.planReason && (
+          <p>
+            {t(
+              '文字生成已切换到 API。插画使用独立的图片额度。',
+              'Text generation has switched to the API. Illustrations have a separate limit.',
+            )}
+          </p>
+        )}
       {plans && (
         <div>
           <strong>
             <ChalkboardTeacher />
             {t('AI 备课', 'AI lessons')}
           </strong>
-          {usage && (
+          <span>
+            {t(
+              '今天最多还可做 ' + data.planRemaining + ' 节',
+              'Up to ' + data.planRemaining + ' more lessons today',
+            )}
+          </span>
+          {data.planReason ? (
+            <small>{reasonText(data.planReason, t)}</small>
+          ) : (
             <small>
               {t(
-                '今日已用或预占 ' + usage.plansToday + ' / ' + usage.planLimit + ' 节，失败释放。',
-                'Used or reserved today ' +
-                  usage.plansToday +
-                  ' / ' +
-                  usage.planLimit +
-                  '. Failures release the slot.',
+                `每日剩余 ${daily} 节，本月备课和故事共用的文字请求还剩 ${data.textRemaining} 次。可用量取较小值，重试也使用文字请求。`,
+                `${daily} daily slots and ${data.textRemaining} monthly text requests left across lessons and stories. The lower limit applies. Retries also use requests.`,
               )}
-            </small>
-          )}
-          <span>
-            {Number.isInteger(data.planRemaining)
-              ? t('今天还可做 ' + data.planRemaining + ' 节', data.planRemaining + ' left today')
-              : data.planReason
-                ? t('暂不可用', 'Unavailable')
-                : t('请刷新核对', 'Refresh to check')}
-          </span>
-          {data.planReason && (
-            <small>
-              <WarningCircle />
-              {reasonText(data.planReason, t)}
             </small>
           )}
         </div>
       )}
       {books && (
         <div>
-          <strong>
-            <BookOpenText />
-            {t('AI 绘本', 'AI books')}
-          </strong>
-          <span>
-            {kind === 'images'
-              ? t(
-                  '本月插画余额 ' + data.imageRemaining + ' 张',
-                  data.imageRemaining + ' image credits left this month',
-                )
-              : t(
-                  '今天剩 ' + data.daily + ' 本 · 本月剩 ' + data.monthly + ' 本',
-                  data.daily + ' left today · ' + data.monthly + ' this month',
+          {kind !== 'images' && (
+            <>
+              <strong>
+                <BookOpenText />
+                {t('绘本文字', 'Story drafts')}
+              </strong>
+              <span>
+                {t(
+                  '今天最多还可写 ' + (data.availableBooks ?? data.daily) + ' 本',
+                  'Up to ' + (data.availableBooks ?? data.daily) + ' more books today',
                 )}
-          </span>
+              </span>
+            </>
+          )}
+          <strong>
+            {t('本月还可请求插画 ' + images + ' 次', images + ' illustration requests available this month')}
+          </strong>
           {explain && (
             <small>
               <WarningCircle />
@@ -145,41 +171,13 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           )}
         </div>
       )}
-      {books && usage && (
-        <p>
-          {t(
-            '本月插画上限 ' +
-              usage.imageLimit +
-              ' 张，已请求 ' +
-              usage.imageRequests +
-              ' 次，退回 ' +
-              usage.returned +
-              ' 张，净占 ' +
-              usage.netImages +
-              ' 张。实际还可请求 ' +
-              data.requestRemaining +
-              ' 次。',
-            'Monthly image limit ' +
-              usage.imageLimit +
-              '. Requests ' +
-              usage.imageRequests +
-              ', credits returned ' +
-              usage.returned +
-              ', net used ' +
-              usage.netImages +
-              '. Remaining requests ' +
-              data.requestRemaining +
-              '.',
-          )}
-        </p>
-      )}
       {data.ledger && (
         <details className="usageHistory">
           <summary>{t('消耗流水 · 北京时间', 'Usage history · UTC+8')}</summary>
           <p>
             {t(
-              '本次更新起最近 30 笔。预占不重复扣除，退回站内名额不恢复请求次数。',
-              'Last 30 entries since this update. Reservations settle once. Returned credits do not restore request limits.',
+              '本次更新起最近 30 笔。失败或取消会释放作品名额，已发出的请求仍计入月上限。',
+              'Last 30 entries since this update. A failed or cancelled job releases the item. Sent requests still count toward the monthly limit.',
             )}
           </p>
           <button className="link" type="button" onClick={() => owner.refresh()}>
@@ -202,9 +200,9 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
               {
                 {
                   reserved: t('预占 1', '1 reserved'),
-                  spent: t('扣 1', '1 spent'),
-                  cancelled: t('取消已退', 'Cancelled, returned'),
-                  returned: t('失败已退', 'Failed, returned'),
+                  spent: t('成功 1', '1 completed'),
+                  cancelled: t('取消，释放预占', 'Cancelled, slot released'),
+                  returned: t('失败，释放预占', 'Failed, slot released'),
                   interrupted: t('中断待核对', 'Interrupted, check balance'),
                 }[row.state]
               }
@@ -219,31 +217,11 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
       )}
       <details>
         <summary>{t('查看名额和请求上限', 'Limits and request details')}</summary>
-        {Number.isInteger(data.requestRemaining) && (
-          <p>
-            {t(
-              'API 插画请求剩余 ' + data.requestRemaining + ' 次，达到上限后即使有余额也需等待。',
-              data.requestRemaining + ' API image requests left. The cap applies even with unused credits.',
-            )}
-          </p>
-        )}
-        {Number.isInteger(data.textRemaining) && kind !== 'images' && (
-          <p>
-            {t(
-              '本站本月剩余请求 · 文字 ' + data.textRemaining + ' 次，插画 ' + data.imageRemaining + ' 张。',
-              'Remaining on this site this month · ' +
-                data.textRemaining +
-                ' text and ' +
-                data.imageRemaining +
-                ' image credits.',
-            )}
-          </p>
-        )}
         <p>
-          <Clock />
-          {kind === 'images'
-            ? t('只按成功保存的插画扣站内名额。', 'Only saved images use site credits.')
-            : t('每日名额按北京时间零点更新。', 'Daily limits reset at midnight in Beijing (UTC+8).')}
+          {t(
+            '每日上限按北京时间零点更新。已发出的插画请求含失败和重试。',
+            'Daily limits reset at midnight in Beijing (UTC+8). Image requests include failed attempts and retries.',
+          )}
         </p>
         {date && (
           <p>

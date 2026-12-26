@@ -66,7 +66,7 @@ export const coachingBrief = [
   'For relevant topics you may use a hands-on experiment instead of one game. Use {kind:"experiment",lab,target,hint,feedback}, with EXACTLY these lab and target combinations. Align the spoken prompt with the target.',
   'moon: target full (find the full moon), half (find half the visible disk lit) or crescent (find a thin crescent). The Moon is always a sphere. Sunlight illuminates one half and the part seen from Earth varies. No eclipse.',
   'paint: target green, orange or purple. Mix two different paints. Do not name the recipe in the instruction. seed: target left or right. Dampen only the specified towel and watch roots appear. Adequate warmth and air are assumed.',
-  'share: target an integer 2–5, or up to 10 for ages 5–6. Also include object, one of apple, banana, orange, strawberry, leaf or flower. Add shares (2, 3 or 4 friends, no greater than target). Share whole items equally and leave extras aside. State total items, number of friends and rule, never the answer. Respect the parent’s quantities. If unsupported, use a different kind of task.',
+  'share: target an integer 2–5, or up to 10 for ages 5–6 or when a parent explicitly requests this total. Also include object, one of apple, banana, orange, strawberry, leaf or flower. Add shares (2, 3 or 4 friends, no greater than target). Use integer division. Every plate must contain floor(target divided by shares). The remainder stays outside. Never suggest a partial round or unequal finish in any hint, option, demonstration or branch. State total items, number of friends and rule, never the answer. Respect the parent’s quantities. If unsupported, use a different kind of task.',
 ].join('\n')
 
 export const guidedBrief = [
@@ -79,3 +79,164 @@ export const guidedBrief = [
   'For light and shadow questions the experiment lab "shadow" is available. A red toy car moves between a fixed lamp and screen. target "big" means the largest shadow by the lamp. "small" means the smallest shadow by the screen. The car stays the same size. Ask for an extreme, without telling which direction to move. A simpler support task can include oneAway:true to start one step from the target.',
   'Use only the selected lesson language for all spoken text and goals. Do not mention recordings, names, grades, scores, personal traits or private child data. Do not claim to observe or listen to a child.',
 ].join('\n')
+
+// Shared by the service and the player. The model supplies the context, but
+// all quantities, the answer key and the explanation come from integer division.
+const items = {
+  apple: ['个苹果', 'apples'],
+  banana: ['根香蕉', 'bananas'],
+  orange: ['个橙子', 'oranges'],
+  strawberry: ['颗草莓', 'strawberries'],
+  leaf: ['片树叶', 'leaves'],
+  flower: ['朵花', 'flowers'],
+}
+export function division(total, people) {
+  if (!Number.isInteger(total) || ![2, 3, 4].includes(people) || total < people || total > 10)
+    throw RangeError('Invalid whole-item sharing problem')
+  const each = Math.floor(total / people)
+  const remainder = total % people
+  return { each, remainder, plates: Array(people).fill(each) }
+}
+
+export function explicitShare(text) {
+  if (typeof text !== 'string') return
+  const q = text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\b(among|between|for)\s+(\d+|two|three|four)\s*([?.!]|$)/g, '$1 $2 friends$3')
+  if (
+    !/分给|平均分|平分|分成|怎么分|人分|均分|\b(?:shar(?:e|ed|ing)|divid(?:e|ing|ed)|split|equally|among|between)\b/.test(
+      q,
+    )
+  )
+    return
+  const digits = 'zero one two three four five six seven eight nine ten'.split(' ')
+  const number = (s) =>
+    /^\d+$/.test(s)
+      ? Number(s)
+      : s.length === 1
+        ? '零一二三四五六七八九十'.indexOf(s.replace('两', '二'))
+        : digits.indexOf(s)
+  const matches = [
+    ...q.matchAll(
+      /(\d+|[一二两三四五六七八九十]+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b)\s*(?:个|颗|根|片|朵|位|只)?\s*(香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|人|朋友|小朋友|孩子|盘子|小伙伴|同学|people|friends|kids|children|plates|students|rabbits)/g,
+    ),
+  ]
+  if (matches.length !== 2) return
+  const pair = matches.map(([, n, name]) => ({
+    n: number(n),
+    object: Object.keys(items).find(
+      (key) =>
+        items[key][0].slice(1) === name ||
+        items[key][1] === name ||
+        key === name ||
+        (name === '叶子' && key === 'leaf') ||
+        (name === '花朵' && key === 'flower'),
+    ),
+  }))
+  const fruit = pair.filter((p) => p.object),
+    people = pair.filter((p) => !p.object)
+  if (fruit.length === 1 && people.length === 1)
+    return { target: fruit[0].n, shares: people[0].n, object: fruit[0].object }
+}
+
+export function sharingCopy({ target, shares = 2, object }, en) {
+  const { each, remainder } = division(target, shares)
+  const amount = target + (en ? ' ' + items[object][1] : items[object][0])
+  return {
+    each,
+    remainder,
+    amount,
+    line: en
+      ? `Share ${amount} equally among ${shares} friends. Leave extras aside.`
+      : `把${amount}平均分给${shares}位朋友，分不完的留下。`,
+    hint: en
+      ? 'Give one to everyone per round. Stop before a round you cannot finish.'
+      : '轮流给每个盘子放一个。不够再分完整的一轮，就把剩下的放在盘外。',
+    feedback: en
+      ? `${each} each, ${remainder} left over. Check: ${shares} × ${each} + ${remainder} = ${target}.`
+      : `每人${each}${items[object][0][0]}，剩${remainder}${items[object][0][0]}。验算：${shares} × ${each} + ${remainder} = ${target}。`,
+  }
+}
+
+// Apply only to validated, structured model output, never to a failed request.
+// Avoid propagating model guesses as arithmetic facts through a different path.
+export function verifiedSharing(lesson, spec, en) {
+  const t = (zh, english) => (en ? english : zh)
+  const { target, object, shares = 2 } = spec
+  const main = sharingCopy(spec, en)
+  const task = (n, k) => {
+    const { hint, feedback } = sharingCopy({ target: n, shares: k, object }, en)
+    return { kind: 'experiment', lab: 'share', object, target: n, shares: k, hint, feedback }
+  }
+  const alt = task(target === 2 ? 4 : 2, 2)
+  const next = t('如果多一件，能不能再分一整轮？', 'With one more item, could everyone get another one?')
+  const challenge = {
+    kind: 'choice',
+    options: [String(main.each), String(main.each + 1)],
+    answer: 0,
+    hint: t('只数一个盘子，盘外的先别动。', 'Count one plate. Leave the extras outside.'),
+    clues: ['', t('再多给一个，其他人也都能拿到吗？', 'Would there be enough for every other friend too?')],
+    feedback: main.feedback,
+  }
+  const open = (line) =>
+    typeof line === 'string' &&
+    !/[\d零一二三四五六七八九十两分剩给拿均多半少]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|share|give|left|each|extra|rest|more|fewer|all|half|unequal|different|keep|another|none)\b/i.test(
+      line,
+    )
+  const result = {
+    ...lesson,
+    illustration: object,
+    title: t(`${main.amount}怎么平均分？`, `How can we share ${main.amount} equally?`),
+    lines: [
+      t(`桌上有${main.amount}，来了${shares}位朋友。`, `There are ${main.amount} for ${shares} friends.`),
+      main.line,
+      t('每个盘子里有几个？', 'How many are on each plate?'),
+      t(
+        '怎么知道一样多？盘外的够再分一轮吗？',
+        'How do you know it is fair? Can you make another full round?',
+      ),
+    ],
+    tasks: [task(target, shares), challenge],
+  }
+  if (lesson.coach) {
+    // Retain the model's open-ended reflection if it contains no allocation advice.
+    if (open(lesson.lines[3]) && /[?？]$/.test(lesson.lines[3])) result.lines[3] = lesson.lines[3]
+    result.coach = {
+      question: t('每人一样多，还会剩下吗？', 'Will any be left if everyone gets the same number?'),
+      ideas: [
+        {
+          label: t('可能有剩余', 'There might be extras'),
+          reply: t('完整地分一轮，看看盘外还剩多少。', 'Try one full round and look at what is left.'),
+          revisit: t('盘外的够所有人再拿一个吗？', 'Are there enough extras for everyone?'),
+        },
+        {
+          label: t('也许刚好分完', 'It might work out exactly'),
+          reply: t('每轮都要照顾到每位朋友。', 'Check every friend in each round.'),
+          revisit: t('怎样确认最后一轮分完了？', 'How can we check the last round was complete?'),
+        },
+      ],
+      support: { line: sharingCopy(alt, en).line, task: alt },
+      home: open(lesson.coach.home)
+        ? lesson.coach.home
+        : t(
+            '跟大人一起分袜子。每人一样多，多出的放在旁边。',
+            'Share socks with a grown-up. Make equal piles and set extras aside.',
+          ),
+      next,
+      paths: {
+        practice: {
+          intro: t('用两个盘子练习整轮分。', 'Practice full rounds with two plates.'),
+          question: t('怎么检查每盘一样多？', 'How can you check that the plates match?'),
+          goal: t('逐个配对，比较数量', 'Pair items to check equality'),
+        },
+        challenge: {
+          intro: t('看看刚刚分好的盘子。', 'Look at the plates you filled.'),
+          question: next,
+          goal: t('判断够不够分完整的一轮', 'Decide whether a full round is possible'),
+        },
+      },
+    }
+  }
+  return result
+}

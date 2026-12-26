@@ -254,3 +254,50 @@ test('invalid guidance can neither silently downgrade a lesson nor consume its d
   assert.equal(api.quota('owner').planRemaining, slots)
   assert.equal(api.totals().text, 2)
 })
+
+test('a generated 8/3 lesson repairs wrong math across answer, narration, branches and hints', async (t) => {
+  for (const en of [true, false])
+    for (const ageGroup of ['3-4', '5-6']) {
+      const bad = en ? 'Give 3, 2, 2. One is left.' : '分成3、2、2，剩1个。'
+      const raw = sampleLesson('share-8-banana-3', en, false)
+      raw.tasks[1].clues = ['', bad]
+      raw.tasks[0].hint =
+        raw.tasks[0].feedback =
+        raw.coach.support.task.feedback =
+        raw.lines[3] =
+        raw.coach.home =
+        raw.coach.ideas[0].reply =
+        raw.coach.paths.challenge.intro =
+          bad
+      const api = make(t, { generatePlan: async () => raw })
+      const result = await api.plan('owner', {
+        ...request,
+        adaptive: true,
+        guided: true,
+        en,
+        ageGroup,
+        topic: en ? 'Share eight bananas among three friends' : '8根香蕉分给3人',
+      })
+      assert.equal(result.tasks[0].shares, 3)
+      assert.equal(result.tasks[0].target, 8)
+      assert.equal(result.tasks[1].options[result.tasks[1].answer], '2')
+      assert.match(result.tasks[0].feedback, /3 × 2 \+ 2 = 8/)
+      assert.doesNotMatch(JSON.stringify(result), /3[、,] ?2[、,] ?2/)
+      assert.equal(api.totals().text, 1)
+      assert(validLesson({ ...stub, ...result }))
+    }
+})
+
+test('the math gate rejects unequal distributions, wrong per-person values and remainders', async () => {
+  const { validateTeaching } = await import('../../server/activity.mjs')
+  for (const en of [true, false]) {
+    const b = sampleLesson('share-8-banana-3', en, false)
+    for (const feedback of en
+      ? ['3, 2, 2 and 1 left', 'three each', '2 each, 1 left over']
+      : ['3、2、2，剩1根', '每人三根', '每人2根，剩1根']) {
+      assert.throws(() => validateTeaching(b.lines, [{ ...b.tasks[0], feedback }, b.tasks[1]], b.coach, en), {
+        status: 400,
+      })
+    }
+  }
+})

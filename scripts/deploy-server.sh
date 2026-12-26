@@ -46,6 +46,7 @@ retry_connection() {
 }
 
 remote_tmp=''
+transfer_dir=''
 receipt=''
 activated=false
 verified=false
@@ -79,6 +80,10 @@ cleanup() {
   if [[ -n $remote_tmp && $preserve_remote == false ]]; then
     ssh "${ssh_options[@]}" "$remote" "rm -rf -- $remote_tmp" || true
   fi
+  if [[ -n $transfer_dir ]]; then
+    rm -f -- "$transfer_dir"/{site.tar.gz,reuse.json,inventory.json}
+    rmdir -- "$transfer_dir" || true
+  fi
   exit "$status"
 }
 trap cleanup EXIT
@@ -93,8 +98,22 @@ if [[ ! $candidate =~ ^/tmp/kidbridge-deploy\.[A-Za-z0-9]+$ ]]; then
 fi
 remote_tmp=$candidate
 stage=uploading
+payload=(site.tar.gz scripts/activate-server.py)
+# Keep HTML, JS, CSS and release markers in every upload. Only skip public
+# media that match the full artifact, then check their hashes again before switching.
+if [[ -f site.tar.gz ]]; then
+  transfer_dir=$(mktemp -d)
+  ssh "${ssh_options[@]}" "$remote" "python3 - inventory $DEPLOY_PATH" \
+    <scripts/static-delta.py >"$transfer_dir/inventory.json"
+  python3 scripts/static-delta.py pack site.tar.gz "$transfer_dir" <"$transfer_dir/inventory.json"
+  payload=("$transfer_dir/site.tar.gz" "$transfer_dir/reuse.json" scripts/static-delta.py scripts/activate-server.py)
+fi
 retry_connection scp -P "$DEPLOY_PORT" "${ssh_common[@]}" \
-  site.tar.gz scripts/activate-server.py "$remote:$remote_tmp/"
+  "${payload[@]}" "$remote:$remote_tmp/"
+if [[ -n $transfer_dir ]]; then
+  retry_connection ssh "${ssh_options[@]}" "$remote" \
+    "python3 $remote_tmp/static-delta.py verify $DEPLOY_PATH $remote_tmp/reuse.json"
+fi
 
 # Know the receipt before activation, even if its SSH response is lost. A
 # reused receipt is rejected by the server rather than overwriting its backup.

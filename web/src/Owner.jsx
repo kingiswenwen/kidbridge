@@ -357,7 +357,15 @@ function ModelStatus({ ctx }) {
                 ? t('正在使用 ChatGPT 套餐', 'Using ChatGPT plan')
                 : t('ChatGPT 备用已就绪', 'ChatGPT fallback ready')
               : personal.reason === 'plan_limit'
-                ? t('ChatGPT 套餐已达用量上限', 'ChatGPT plan limit reached')
+                ? personal.mode === 'plan_first' && personal.connected && !session.quota?.planReason
+                  ? t(
+                      '订阅文字额度暂用完，已切换到 API，插画单独计量',
+                      'Plan text limit reached. Text uses the API. Images have their own allowance.',
+                    )
+                  : t(
+                      'ChatGPT 文字订阅暂不可用，插画额度独立计算',
+                      'ChatGPT text plan unavailable. Image limits are separate.',
+                    )
                 : personal.reason === 'not_linked'
                   ? t('ChatGPT 套餐尚未授权', 'ChatGPT plan not connected')
                   : t('请在站长工具检查 ChatGPT 授权', 'Check ChatGPT access in your owner tools')}

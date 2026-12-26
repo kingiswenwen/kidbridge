@@ -2117,3 +2117,59 @@ button.speechInline {
   overflow-wrap: normal;
   hyphens: none;
 }
+.app header .topOwner {
+  background: #e1efda;
+  color: #245238;
+  min-height: 40px;
+  font-size: 14px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  white-space: nowrap;
+}
+.publicLimits {
+  color: var(--pine);
+  font-weight: 600;
+}
+@media (max-width: 1160px) {
+  .app header .topOwner {
+    grid-area: 1/3;
+  }
+}
+@media (max-width: 390px) {
+  .app header .topOwner {
+    padding: 4px 7px;
+    font-size: 13px;
+  }
+  .app header {
+    column-gap: 7px;
+  }
+}
+.compactVoice {
+  position: relative;
+}
+.voiceBtn .rapidTap {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.compactVoice .rapidTap {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 5;
+  min-width: 145px;
+  padding: 6px 10px;
+  white-space: normal;
+  color: var(--pine);
+  background: #fff3ce;
+  border-radius: 10px;
+}
+.pilotCaps {
+  text-align: left;
+  margin: 6px auto;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pilotCaps summary {
+  cursor: pointer;
+  color: var(--pine);
+}
