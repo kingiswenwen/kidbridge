@@ -1938,12 +1938,16 @@ dialog.bookTry {
 .fieldGame.solved .beanLab .timeJump {
   display: none;
 }
-@media (max-width: 365px) {
-  .en .questActions .primary {
-    padding-inline: 10px;
+@media (max-width: 440px) {
+  .app header nav button {
+    min-width: 44px;
+  }
+  .questActions .primary {
+    font-size: 15px;
+    padding-inline: 9px;
     gap: 5px;
   }
-  .en .questActions .primary svg:last-child {
+  .questActions .primary svg:last-child {
     display: none;
   }
 }
