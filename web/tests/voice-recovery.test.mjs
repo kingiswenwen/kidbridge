@@ -244,3 +244,19 @@ test('a failed audio download and missing native voice still render the full lin
   assert.equal(calls.buffers.length, 1)
   engine.stop()
 })
+
+test('each variable Mandarin arithmetic prompt has a dedicated lesson recording', () => {
+  const paths = new Set()
+  for (let n = 1; n <= 9; n++) {
+    for (const line of [
+      '谁排在 ' + n + ' 的后面？',
+      '拿走 ' + n + ' 个，还剩几个？',
+      '给右边分 ' + n + ' 个，左边还剩几个？',
+    ]) {
+      const path = clipFor(line, false)
+      assert(path && existsSync('public' + path), line)
+      paths.add(path)
+    }
+  }
+  assert.equal(paths.size, 27)
+})
