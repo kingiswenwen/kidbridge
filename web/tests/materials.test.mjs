@@ -95,3 +95,39 @@ test('recent activities deduplicate, exclude private data and never touch earlie
   clearRecent()
   assert.deepEqual([...data], [['legacy', 'preserve']])
 })
+
+test('second listening hint gives the beginning of the heard word, never the full answer', async () => {
+  const { listeningCue } = await import('../src/materials.js')
+  for (const word of words) {
+    assert(word.pinyin.startsWith(listeningCue(word, true)))
+    assert(word.en.startsWith(listeningCue(word, false).toLowerCase()))
+    assert(listeningCue(word, false).length < word.en.length)
+  }
+  assert.equal(
+    listeningCue(
+      words.find((w) => w.en === 'egg'),
+      true,
+    ),
+    'j',
+  )
+})
+
+test('mobile covers and first-screen resources are present and smaller than full assets', async () => {
+  const { statSync } = await import('node:fs')
+  const { topicsToTry } = await import('../src/discoveries.js')
+  const size = (key) => statSync('public/static/kb2-art/' + key + '.webp').size
+  for (const key of [
+    'discovery',
+    ...topicsToTry.map((x) => x.image),
+    'boots/0',
+    'luna/0',
+    'moon/0',
+    'mix/0',
+    '0',
+  ]) {
+    assert(size('fast/' + key.replace('/', '-')) < size(key), key)
+  }
+  for (const prefix of ['boots/', ''])
+    for (let i = 1; i <= (prefix ? 6 : 8); i++)
+      assert(size('fast/page-' + prefix.replace('/', '-') + i) < size(prefix + i))
+})

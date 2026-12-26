@@ -1,3 +1,4 @@
+import { BookImage, pageFor, warmImage } from './BookImage'
 import { sampleLesson } from './discoveries'
 import { Experiment } from './Experiments'
 import { recording } from './narration'
@@ -20,7 +21,7 @@ import {
 } from '@phosphor-icons/react'
 import { Picture, Dialog, Favorite, ErrorNote } from './Commons'
 import { title } from './catalog'
-import { speak, stopSpeech } from './speech'
+import { speak, stopSpeech, pauseSpeech, resumeSpeech } from './speech'
 import { useSpeech } from './Voice'
 import { exportBook, downloadFile } from './export'
 import { imageSource, publicLink } from './library'
@@ -57,9 +58,40 @@ export function Reader({ book, ctx, published }) {
   useEffect(() => {
     if (published) visit('stories/' + book.id)
   }, [published, book.id])
-  const { t, go } = ctx
-  const [en, lang] = useState(ctx.en && !!book.pages[0].en)
-  const [index, show] = useState(0)
+  const { go } = ctx
+  const languageKey = 'kb-reader-language-v1'
+  const positionKey = 'kb-reader-page-v1-' + book.id
+  const [en, lang] = useState(() => {
+    if (!book.pages[0].en) return false
+    try {
+      const saved = localStorage.getItem(languageKey)
+      return saved ? saved === 'en' : ctx.en
+    } catch {
+      return ctx.en
+    }
+  })
+  const t = (zh, english) => (en ? english : zh)
+  const [index, show] = useState(() => {
+    if (ctx.readOnOpen) return 0
+    try {
+      const page =
+        history.state?.reader?.id === book.id
+          ? history.state.reader.page
+          : Number((published ? localStorage : sessionStorage).getItem(positionKey))
+      return Number.isInteger(page) && page >= 0 && page < book.pages.length ? page : 0
+    } catch {
+      return 0
+    }
+  })
+  useEffect(() => {
+    try {
+      ;(published ? localStorage : sessionStorage).setItem(positionKey, String(index))
+      if (location.hash.endsWith('/' + book.id))
+        history.replaceState({ ...history.state, reader: { id: book.id, page: index } }, '', location.href)
+    } catch {
+      /* read-only browser */
+    }
+  }, [book.id, index, published])
   const [trying, investigate] = useState(false)
   const invitation = {
     luna: [3, 'moon', '月亮会变小吗？', 'Does the Moon shrink?'],
@@ -90,7 +122,39 @@ export function Reader({ book, ctx, published }) {
   const last = index === pages.length - 1
   const name = title(book, en)
   const line = en ? page.en : page.zh
-  const audible = speech.line === line && speech.en === en && ['playing', 'starting'].includes(speech.status)
+  const audible =
+    speech.line === line && speech.en === en && ['playing', 'paused', 'starting'].includes(speech.status)
+  const lastTap = useRef(-Infinity)
+  const [tapTip, note] = useState('')
+  useEffect(() => {
+    note('')
+    lastTap.current = -Infinity
+  }, [index, en])
+  useEffect(() => {
+    if (speech.status === 'idle') note('')
+  }, [speech.status])
+  function toggleRead(cycle) {
+    const now = performance.now()
+    if (audible && auto === cycle) {
+      if (speech.status === 'starting' || now - lastTap.current < 400) {
+        note(t('已收到，请稍等，轻点一次就好。', 'Already requested. One tap is enough.'))
+        return
+      }
+      lastTap.current = now
+      note('')
+      if (speech.status === 'paused') resumeSpeech()
+      else if (!pauseSpeech()) stop()
+      return
+    }
+    note('')
+    lastTap.current = now
+    read(index, cycle)
+  }
+  function readLabel(cycle) {
+    if (!audible || auto !== cycle) return cycle ? t('连续听', 'Read aloud') : t('朗读本页', 'Read page')
+    if (speech.status === 'starting') return t('准备中…', 'Loading…')
+    return speech.status === 'paused' ? t('继续朗读', 'Resume') : t('暂停', 'Pause')
+  }
   const back = () => go('stories', published ? undefined : 'mine')
   function stop() {
     continuous(false)
@@ -139,10 +203,9 @@ export function Reader({ book, ctx, published }) {
   }, [index, print])
   useEffect(() => {
     if (!last) {
-      const next = new Image()
-      next.src = imageSource(pages[index + 1])
+      warmImage(pageFor(book, index + 1))
     }
-  }, [index, book.id, last])
+  }, [index, book.id, last, pages[index + 1]?.version])
   useEffect(() => {
     if (!print) return
     let canceled = false
@@ -247,7 +310,7 @@ export function Reader({ book, ctx, published }) {
       </main>
     )
   return (
-    <main className="reader">
+    <main className="reader" lang={en ? 'en' : 'zh-CN'}>
       {trying && activity && (
         <Dialog
           title={t('和团团一起试', 'Try it with Tuantuan')}
@@ -276,7 +339,7 @@ export function Reader({ book, ctx, published }) {
           <HouseLine />
           {t('回首页', 'Home')}
         </button>
-        {published && <Favorite name={name} slug={'stories/' + book.id} ctx={ctx} />}
+        {published && <Favorite name={name} slug={'stories/' + book.id} ctx={{ ...ctx, en, t }} />}
         {page.en && (
           <div className="segments" role="group" aria-label={t('阅读语言', 'Reading language')}>
             {['中文', 'English'].map((label, i) => (
@@ -286,6 +349,9 @@ export function Reader({ book, ctx, published }) {
                   stop()
                   showSilent(false)
                   lang(!!i)
+                  try {
+                    localStorage.setItem(languageKey, i ? 'en' : 'zh')
+                  } catch {}
                 }}
                 aria-pressed={en === !!i}
               >
@@ -309,12 +375,13 @@ export function Reader({ book, ctx, published }) {
         }}
       >
         <div className="readerArt">
-          <Picture
+          <BookImage
             priority
+            english={en}
             key={imageSource(page)}
             width={768}
             height={768}
-            src={imageSource(page)}
+            src={pageFor(book, index)}
             alt={name + ' · ' + (index + 1)}
           />
         </div>
@@ -362,23 +429,29 @@ export function Reader({ book, ctx, published }) {
             </button>
           )}
           <div className="actions narrate">
-            <button
-              className="secondary"
-              aria-pressed={audible && !auto}
-              onClick={() => (audible && !auto ? stop() : read(index, false))}
-            >
-              {audible && !auto ? <StopCircle /> : <BookOpen />}
-              {audible && !auto ? t('停止', 'Stop') : t('朗读本页', 'Read page')}
+            <button className="secondary" aria-pressed={audible && !auto} onClick={() => toggleRead(false)}>
+              <BookOpen />
+              {readLabel(false)}
             </button>
-            <button
-              className="secondary"
-              aria-pressed={auto && audible}
-              onClick={() => (auto && audible ? stop() : read(index, true))}
-            >
-              {auto && audible ? <StopCircle /> : <Play weight="fill" />}
-              {auto && audible ? t('停止连读', 'Stop reading') : t('连续听', 'Read aloud')}
+            <button className="secondary" aria-pressed={auto && audible} onClick={() => toggleRead(true)}>
+              <Play weight="fill" />
+              {readLabel(true)}
             </button>
           </div>
+          {audible && (
+            <div role="status" className="readState">
+              {tapTip ||
+                (speech.status === 'paused'
+                  ? t('已暂停', 'Paused')
+                  : speech.status === 'starting'
+                    ? t('正在准备朗读', 'Preparing audio')
+                    : t('正在朗读', 'Playing'))}
+              <button className="link" onClick={stop}>
+                <StopCircle />
+                {t('停止', 'Stop')}
+              </button>
+            </div>
+          )}
           <div className="turnPage">
             <button className="secondary" disabled={!index} onClick={() => move(index - 1)}>
               <CaretLeft />
@@ -437,7 +510,12 @@ export function Reader({ book, ctx, published }) {
           <button
             className="link"
             onClick={() =>
-              ctx.startTopic(name, t(experiment[2], experiment[3]), ctx.age ? ctx.age >= 5 : book.age >= 5)
+              ctx.startTopic(
+                name,
+                t(experiment[2], experiment[3]),
+                ctx.age ? ctx.age >= 5 : book.age >= 5,
+                en,
+              )
             }
           >
             {t('用这本书备课', 'Plan a lesson')}

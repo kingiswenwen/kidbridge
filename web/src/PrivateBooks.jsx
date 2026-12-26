@@ -1,3 +1,4 @@
+import { forgetImages } from './BookImage'
 import React, { useState, useEffect } from 'react'
 import { Trash } from '@phosphor-icons/react'
 import { title, request, problemText } from './catalog'
@@ -17,6 +18,7 @@ export function DeleteBook({ ctx, book, close, onDone, remoteOnly = false }) {
         const result = await request('erase', { storyId: book.id, confirm: true }, 18000)
         if (!result?.erased) throw Error('erase')
       }
+      forgetImages(book.id)
       if (!remoteOnly) writeBook(book, { remove: true })
       if (remote) owner.refresh()
       onDone()

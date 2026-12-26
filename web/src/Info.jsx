@@ -300,8 +300,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '本站生成调用明细保留不超过 30 天。角色卡等绘本元数据保留约 90 天。私人插图受登录保护，本机删除不会自动删掉服务器文件。可在“本机数据”单独删除服务器草稿和插画。超出管理期的图片可联系运营方申请删除。',
-              'Request records are kept up to 30 days, story metadata around 90 days. Generated illustrations require sign-in. Removing a local copy does not delete server files. Erase server files separately under Device data. Contact the operator for older files.',
+              'AI 输入草稿和进行中的任务标识暂存在当前标签页。为了在刷新后恢复，服务器暂存文字结果，本机确认保存后清除，最迟约一小时过期。生成调用明细保留不超过 30 天。角色卡等绘本元数据保留约 90 天。私人插图受登录保护，本机删除不会自动删掉服务器文件。可在“本机数据”单独删除服务器草稿和插画。超出管理期的图片可联系运营方申请删除。',
+              'This tab keeps draft inputs and job IDs. The server buffers generated text until the browser confirms saving or for about an hour. Request records are kept up to 30 days, story metadata around 90 days. Generated illustrations require sign-in. Removing a local copy does not delete server files. Erase server files separately under Device data. Contact the operator for older files.',
             )}
           </p>
           <p>

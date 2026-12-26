@@ -1,3 +1,4 @@
+import { BookImage, coverFor } from './BookImage'
 import React from 'react'
 import {
   ArrowRight,
@@ -40,7 +41,7 @@ function QuestionDesk({ ctx }) {
     <section className="wonderHero">
       <div className="storybook">
         <Picture
-          src={artPath('small/discovery')}
+          src={artPath('fast/discovery')}
           alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
           width={1402}
           height={1122}
@@ -175,6 +176,14 @@ function QuestionDesk({ ctx }) {
             </button>
           )}
         </div>
+        {!live && ctx.aiCapable && (
+          <button className="link" onClick={() => go('plan')}>
+            {t(
+              'AI 创作内测中 · 了解分支备课和双语绘本',
+              'AI beta · Explore adaptive lessons and bilingual stories',
+            )}
+          </button>
+        )}
         {needCounts && <ShareSetup key={value} ctx={ctx} />}
       </div>
     </section>
@@ -207,7 +216,7 @@ export function Home({ ctx }) {
               key={o.id}
               onClick={() => go('inquiry', matchQuestion(t(...o.name)))}
             >
-              <Picture src={artPath(o.image)} width={460} height={460} />
+              <Picture src={artPath('fast/' + o.image.replace('/', '-'))} width={460} height={460} />
               <span className="shelfCopy">
                 <small>{labels[i]}</small>
                 <strong>
@@ -248,7 +257,7 @@ export function Home({ ctx }) {
               return (
                 <article key={id}>
                   <button aria-label={title(book, en)} onClick={() => go('stories', id)}>
-                    <Picture src={book.cover} alt="" width={225} height={225} />
+                    <BookImage src={coverFor(book)} alt="" width={225} height={225} />
                   </button>
                   <div>
                     <h3>{title(book, en)}</h3>

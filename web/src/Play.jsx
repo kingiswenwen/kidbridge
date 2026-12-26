@@ -96,7 +96,9 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
       ? t('逐个点着数，再和要求比一比。', 'Count one at a time. Compare with the goal.')
       : level === 2
         ? task.hint
-        : explanation
+        : building
+          ? explanation
+          : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
   const copy = won ? task.feedback : attempt !== null ? cue(misses) : hint ? task.hint : ''
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
   function verify(n) {
@@ -267,13 +269,13 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
           }[task.kind] || t('再听一次问题，找找关键的词。', 'Listen again. Which words matter?')
         : level === 2
           ? task.hint
-          : task.clues?.[option] ||
+          : (task.clues?.[option] && task.clues[option] !== task.hint ? task.clues[option] + ' ' : '') +
             t('看这一步：', 'Try this step: ') +
-              (task.kind === 'order'
-                ? task.options[done.length]
-                : task.kind === 'pair' && selected !== null
-                  ? task.matches[selected]
-                  : solution(task))
+            (task.kind === 'order'
+              ? task.options[done.length]
+              : task.kind === 'pair' && selected !== null
+                ? task.matches[selected]
+                : solution(task))
     setTip(clue)
     speak(clue, en)
   }

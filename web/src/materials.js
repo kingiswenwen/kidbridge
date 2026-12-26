@@ -45,6 +45,9 @@ export const words = [
   id,
   pic: '/static/kb2-art/words/' + id + '.webp',
 }))
+// The character used for spelling practice is not always the first in a word.
+export const listeningCue = (word, mandarin) =>
+  mandarin ? word.pinyin.match(/^(zh|ch|sh|.)/u)[0] : word.en[0].toUpperCase()
 export const groups = [
   ['果园野餐', 'Fruit picnic', [0, 1, 2, 3]],
   ['动物朋友', 'Animal friends', [4, 5, 6, 7]],

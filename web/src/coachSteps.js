@@ -80,29 +80,12 @@ export function nextMove(task, value, t) {
     const i = value.indexOf(take ? max : min)
     const name = friendName(i, t)
     const observation =
-      max === min
-        ? t(
-            '每个盘子里有 ' + min + ' 个，还能再分一轮。',
-            'Each plate has ' + min + '. There is enough for another round.',
-          )
-        : t(
-            friendName(value.indexOf(max), t) +
-              '有 ' +
-              max +
-              ' 个，' +
-              friendName(value.indexOf(min), t) +
-              '有 ' +
-              min +
-              ' 个。',
-            friendName(value.indexOf(max), t) +
-              ' has ' +
-              max +
-              ' and ' +
-              friendName(value.indexOf(min), t) +
-              ' has ' +
-              min +
-              '.',
-          )
+      value.map((n, j) => friendName(j, t) + t('有 ' + n + ' 个', ' has ' + n)).join(t('，', ', ')) +
+      t('。', '. ') +
+      t(
+        '盘外还有 ' + (target - value.reduce(sum, 0)) + ' 个。',
+        target - value.reduce(sum, 0) + ' left outside.',
+      )
     const label = take
       ? t('从' + name + '的盘子里拿回一个。', 'Take one back from ' + name + '.')
       : t('给' + name + '放一个。', 'Give one to ' + name + '.')

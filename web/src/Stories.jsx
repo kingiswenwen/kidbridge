@@ -1,3 +1,4 @@
+import { BookImage, coverFor, warmImage } from './BookImage'
 import React, { useState } from 'react'
 import { ArrowRight, BookOpen, Sparkle, Cloud, SpeakerHigh } from '@phosphor-icons/react'
 import { featured, title } from './catalog'
@@ -16,7 +17,7 @@ function FeaturedRead({ ctx, book }) {
   return (
     <article className="shelfFeature">
       <button className="featureArt" onClick={() => go('stories', book.id)} aria-label={name}>
-        <Picture priority src={book.cover} alt="" width={440} height={440} />
+        <BookImage priority src={coverFor(book)} alt="" width={440} height={440} />
       </button>
       <div className="featureText">
         <span className="eyebrow">
@@ -47,6 +48,9 @@ function FeaturedRead({ ctx, book }) {
 function StoriesHome({ ctx, mine }) {
   const { go, en, t, age, owner, live } = ctx
   const [selected, select] = useState(null)
+  React.useEffect(() => {
+    if (!mine) featured.forEach((b) => warmImage(coverFor(b)))
+  }, [mine])
   const privateBooks = owner.session ? shelf() : []
   const lead = featured.find((b) => b.id === 'boots')
   const recommended = featured.filter((b) => b !== lead && (!age || b.age <= age))
@@ -145,7 +149,7 @@ function StoriesHome({ ctx, mine }) {
 export function Stories({ ctx, id, edit }) {
   const { owner, t, go, live } = ctx
   const publicBook = featured.find((b) => b.id === id)
-  if (publicBook && !edit) return <Reader ctx={ctx} published book={publicBook} />
+  if (publicBook && !edit) return <Reader key={publicBook.id} ctx={ctx} published book={publicBook} />
   if (!id) return <StoriesHome ctx={ctx} />
   if (owner.pending)
     return (
@@ -159,7 +163,7 @@ export function Stories({ ctx, id, edit }) {
     const saved = shelf().find((b) => b.id === id)
     if (saved)
       return !edit && isComplete(saved) ? (
-        <Reader ctx={ctx} book={saved} />
+        <Reader key={saved.id} ctx={ctx} book={saved} />
       ) : (
         <StoryEditor ctx={ctx} saved={saved} />
       )

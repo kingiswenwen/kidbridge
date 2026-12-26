@@ -1,3 +1,4 @@
+import { BookImage, coverFor } from './BookImage'
 import { SpeakerHigh } from '@phosphor-icons/react'
 import { recording } from './narration'
 import React from 'react'
@@ -10,12 +11,7 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
   const { t, en, go } = ctx
   const complete = isComplete(b)
   const name = title(b, en)
-  const cover =
-    b.id === 'tree'
-      ? fileBase + '/small/0.webp'
-      : b.id === 'moon'
-        ? fileBase + '/small/moon-0.webp'
-        : b.cover || imageSource(b.pages[0])
+  const cover = published ? coverFor(b) : imageSource(b.pages[0])
   return (
     <article className="bookTile">
       <button
@@ -24,7 +20,7 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
         disabled={!published && !ctx.owner.session}
       >
         {cover ? (
-          <Picture src={cover} alt="" />
+          <BookImage src={cover} alt="" />
         ) : (
           <span className="waitingBook">
             <BookOpen weight="duotone" />

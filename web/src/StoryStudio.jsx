@@ -1,3 +1,4 @@
+import { BookImage } from './BookImage'
 import React, { useState, useRef, useEffect } from 'react'
 import {
   ArrowRight,
@@ -10,9 +11,10 @@ import {
   BookOpen,
   ImageSquare,
 } from '@phosphor-icons/react'
-import { title, request, problemText, reasonText } from './catalog'
+import { title, request, problemText } from './catalog'
 import { shelf, finished, isComplete, writeBook, mergeImages } from './library'
 import { Back, CreationLinks, Picture, ErrorNote, Dialog } from './Commons'
+import { remember, draft, trackImages, finishImages } from './Generation'
 import { Quota } from './Quota'
 import { olderBand } from './guide'
 import { imageSource } from './library'
@@ -63,8 +65,8 @@ function Adult({ t, checked, onChange, art = false }) {
       <span>
         {art
           ? t(
-              '我已逐页审核，同意把故事、角色设定和参考插画发给 OpenAI。开始绘制后文字将锁定。',
-              'I reviewed each page. Send the story, character and reference art to OpenAI. Text locks once illustration begins.',
+              '我已逐页审核，同意把故事、逐页画面要求、角色设定和参考插画发给 OpenAI。开始绘制后文字将锁定。',
+              'I reviewed each page. Send the story, page directions, character and reference art to OpenAI. Text locks once illustration begins.',
             )
           : t(
               '我是成人，确认只提交虚构素材给 OpenAI，不含孩子的真实姓名或其他个人信息。',
@@ -78,8 +80,8 @@ function Retention({ t }) {
   return (
     <p className="note">
       {t(
-        '文字仅存本机。本站服务器保留约 90 天角色设定，私人插画需另行删除。',
-        'Text stays in this browser. This site keeps character details for about 90 days. Private illustrations can be deleted separately.',
+        '输入草稿暂存本标签页。生成结果在服务端暂存最多约一小时，本机保存后即清除服务端暂存。本站服务器保留约 90 天角色设定，私人插画需另行删除。',
+        'This tab keeps your input. Results are buffered on the server until saved locally or for about an hour. This site keeps character details for about 90 days. Private illustrations can be deleted separately.',
       )}{' '}
       <a href="#privacy" target="_blank" rel="noreferrer">
         {t('隐私说明', 'Privacy details')}
@@ -99,29 +101,14 @@ export function NewStory({ ctx }) {
     color: 'yellow',
     pronoun: 'neutral',
     science: false,
-    ...ctx.storySeed,
+    ...(ctx.storySeed || draft('story')),
   }))
-  const [busy, work] = useState(false)
+  const busy = ctx.generation.busy('story')
   const [adult, agree] = useState(false)
   const [problem, warn] = useState('')
-  const [unsaved, retain] = useState(null)
-  const lock = useRef(false)
-  const alive = useRef(true)
   useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
-  useEffect(() => {
-    if (!(busy || unsaved)) return
-    const block = (e) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', block)
-    return () => window.removeEventListener('beforeunload', block)
-  }, [busy, unsaved])
+    if (!remember('story', form)) warn(t('无法暂存输入，请检查存储权限。', 'Draft storage unavailable.'))
+  }, [form])
   const quota = owner.session.quota
   const ideaSize = [...form.idea.trim().normalize('NFKC')].length
   const missing =
@@ -132,7 +119,7 @@ export function NewStory({ ctx }) {
         : !form.idea.trim()
           ? t('写下一个故事想法。', 'Describe a story idea.')
           : !adult
-            ? t('请先确认下方的隐私说明。', 'Confirm the privacy statement.')
+            ? t('请勾选上方的成人确认框。', 'Check the adult confirmation box above.')
             : null
   const blocked =
     !quota ||
@@ -140,75 +127,29 @@ export function NewStory({ ctx }) {
     (!quota.textOnly && (quota.requestRemaining ?? quota.imageRemaining) < form.pages) ||
     owner.unreachable
   const change = (key, v) => {
-    if (key !== 'age') agree(false)
+    if (!['age', 'pages'].includes(key)) agree(false)
     warn('')
     set((old) => ({ ...old, [key]: v }))
   }
-  function save(draft) {
-    try {
-      writeBook(draft, { create: true })
-    } catch (e) {
-      if (alive.current) {
-        retain(draft)
-        warn(
-          t(
-            '故事已写好，本机存储不足。请保留页面，腾出空间后重试保存。',
-            'Story ready. Keep this page open, free up browser storage and retry saving.',
-          ),
-        )
-      }
-      return
-    }
-    if (alive.current) {
-      ctx.clearStorySeed()
-      go('studio', draft.id)
-    }
-  }
-  async function create(e) {
+  function create(e) {
     e.preventDefault()
-    if (lock.current || missing || blocked || unsaved) return
-    lock.current = true
-    work(true)
-    warn('')
+    if (busy || missing || blocked) return
     try {
-      const fresh = await request('quota', undefined, 15000)
-      if (!alive.current || !ctx.stillSigned()) return
-      if (
-        fresh.reason ||
-        (!fresh.textOnly && (fresh.requestRemaining ?? fresh.imageRemaining) < form.pages)
-      ) {
-        warn(reasonText(fresh.reason || '插画名额', t))
-        return
-      }
-      const input = {
-        ...form,
-        name: form.name.trim(),
-        idea: form.idea.trim(),
-        bilingual: true,
-        ageGroup: olderBand(form.age) ? '5-6' : '3-4',
-      }
-      const data = await request('story', input, 195000)
-      if (!ctx.stillSigned()) return
-      const book = {
-        id: data.storyId,
-        title: data.title,
-        english: data.english,
-        name: input.name,
-        style: form.style,
-        settings: form,
-        bilingual: true,
-        ageGroup: input.ageGroup,
-        createdAt: Date.now(),
-        started: false,
-        pages: data.scenes.map((p) => ({ ...p, imageUrl: '' })),
-      }
-      save(book)
+      warn('')
+      ctx.generation.start(
+        'story',
+        {
+          ...form,
+          name: form.name.trim(),
+          idea: form.idea.trim(),
+          bilingual: true,
+          ageGroup: olderBand(form.age) ? '5-6' : '3-4',
+        },
+        form,
+      )
+      ctx.clearStorySeed()
     } catch (e) {
-      if (alive.current) warn(problemText(e, t))
-    } finally {
-      lock.current = false
-      if (alive.current) work(false)
-      owner.refresh()
+      warn(problemText(e, t))
     }
   }
   return (
@@ -230,7 +171,7 @@ export function NewStory({ ctx }) {
         <span>3　{t('画插图', 'Illustrate')}</span>
       </div>
       <form onSubmit={create}>
-        <fieldset disabled={busy || !!unsaved}>
+        <fieldset disabled={busy}>
           <label>
             {t('虚构主角昵称', 'Made-up name')}
             <input
@@ -340,32 +281,127 @@ export function NewStory({ ctx }) {
           </button>
         )}
         <ErrorNote>{problem}</ErrorNote>
-        {unsaved ? (
-          <button type="button" className="primary wide" onClick={() => save(unsaved)}>
-            {t('重试保存，不重新生成', 'Retry saving without generating again')}
-          </button>
-        ) : (
-          <>
-            <button className="primary wide" disabled={!!missing || busy || blocked}>
-              <Sparkle />
-              {busy
-                ? t('正在写故事，请稍候…', 'Writing your story…')
-                : t('生成双语文字草稿', 'Create a bilingual draft')}
-            </button>
-            <p className="note" role="status">
-              {busy
-                ? t(
-                    '请保持页面打开，完成后自动保存到我的创作。',
-                    'Keep this page open. Your draft will be saved to My books.',
-                  )
-                : !blocked
-                  ? missing
-                  : null}
-            </p>
-          </>
-        )}
+        <button className="primary wide" disabled={!!missing || busy || blocked}>
+          <Sparkle />
+          {busy
+            ? t('正在写故事，请稍候…', 'Writing your story…')
+            : t('生成双语文字草稿', 'Create a bilingual draft')}
+        </button>
+        <p className="note" role="status">
+          {busy
+            ? t(
+                '本标签页刷新会自动续查，结果存入我的内容。',
+                'Refresh this tab to resume. Results go to My content.',
+              )
+            : !blocked
+              ? missing
+              : null}
+        </p>
       </form>
     </main>
+  )
+}
+
+function PageReview({ book, i, t, flag, approve, approved, disabled }) {
+  const lead = book.settings?.animal
+    ? t(...(inUse(book.settings.animal, species) || species[0]).slice(1))
+    : ''
+  const main = [lead, book.name].filter(Boolean).join(' ')
+  const p = book.pages[i]
+  const issues = [
+    [
+      t('角色缺席', 'Missing character'),
+      t(
+        '补全本页已登场的角色，主角' + main + '和在场伙伴都要清晰可见。',
+        'Show ' + main + ' and all companions present on this page clearly.',
+      ),
+    ],
+    [
+      t('提前登场', 'Appeared early'),
+      t(
+        '移除尚未登场的角色，不画预告或背景剪影。',
+        'Remove characters who have not appeared yet, including silhouettes.',
+      ),
+    ],
+    [
+      t('数目不符', 'Wrong count'),
+      t(
+        '核对所有位置的总数。一双鞋共两只，不重复画合计。',
+        'Match the total across all locations. A pair has two shoes. Do not draw extras.',
+      ),
+    ],
+    [
+      t('物品或印迹不符', 'Objects or tracks'),
+      t(
+        '按文字修正物品颜色、位置和印迹，鞋印应是鞋底形状。',
+        'Match object colors and placement. Boot prints should have sole patterns.',
+      ),
+    ],
+  ]
+  const [selected, select] = useState([])
+  const detail = Array.from(
+    new Set(
+      p.zh.match(
+        /(?:[一二两三四五六七八九十0-9]+[双只枚个串对])?[红黄蓝绿白黑色]*(?:雨靴|鞋印|脚印|靴子|鞋子|刺猬|雨伞|小兔|小猫|狐狸|松鼠)/g,
+      ) || [],
+    ),
+  )
+  return (
+    <details className="artReview">
+      <summary>
+        {approved ? t('本版已核对', 'Version checked') : t('核对图文 · 待检查', 'Review this illustration')}
+      </summary>
+      <p>
+        {t(
+          '看清主角和伙伴了吗？有没有提前登场？逐一数清物品，核对颜色和印迹。',
+          'Check who is here, who should still be hidden, object counts, colors and tracks.',
+        )}
+      </p>
+      <p>
+        {t('主角', 'Lead')} · {main}
+      </p>
+      {detail.length > 0 && (
+        <p>
+          {t('对照原文', 'Chinese text cues')} · {detail.join(' · ')}
+        </p>
+      )}
+      <a href={imageSource(p)} target="_blank" rel="noreferrer">
+        {t('放大看图', 'Inspect full image')}
+      </a>
+      <div className="actions">
+        {issues.map(([label], j) => (
+          <button
+            type="button"
+            className="secondary"
+            aria-pressed={selected.includes(j)}
+            key={j}
+            onClick={() => select((prev) => (prev.includes(j) ? prev.filter((x) => x !== j) : [...prev, j]))}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {selected.length ? (
+        <button
+          className="secondary"
+          disabled={disabled}
+          onClick={() =>
+            flag(
+              selected.length === 1
+                ? issues[selected[0]][1]
+                : t('按本页原文修正：', 'Match this page. Fix ') +
+                    selected.map((j) => issues[j][0]).join(' · '),
+            )
+          }
+        >
+          {t('带着问题去重绘', 'Review redraw instructions')}
+        </button>
+      ) : (
+        <button className="link" disabled={disabled} onClick={() => approve(!approved)}>
+          {approved ? t('重新核对', 'Check again') : t('确认图文相符', 'Confirm illustration matches')}
+        </button>
+      )}
+    </details>
   )
 }
 
@@ -376,7 +412,7 @@ export function StoryEditor({ ctx, saved }) {
   const [busy, work] = useState(false)
   // An approval applies only to this exact copy, including edits made in another tab.
   const [reviewed, setReviewed] = useState(null)
-  const reviewKey = JSON.stringify([saved.id, saved.style, saved.pages.map((p) => [p.zh, p.en])])
+  const reviewKey = JSON.stringify([saved.id, saved.style, saved.pages.map((p) => [p.zh, p.en, p.artNote])])
   const agreed = reviewed === reviewKey
   const agree = (ok) => setReviewed(ok ? reviewKey : null)
   const [warning, warn] = useState('')
@@ -394,7 +430,9 @@ export function StoryEditor({ ctx, saved }) {
   const stop = busy || state.checking || state.running
   const canPaint = live && !stop && !blocked && !owner.unreachable && !account.quota?.imageReason && agreed
   const copy = { ...saved, pages: saved.pages.map((p) => ({ zh: p.zh, en: p.en })) }
-  const completeText = saved.pages.every((p) => p.zh.trim() && (!saved.bilingual || p.en?.trim()))
+  const completeText = saved.pages.every(
+    (p) => (p.artNote || '').length <= 120 && p.zh.trim() && (!saved.bilingual || p.en?.trim()),
+  )
   const fallback = t('本机没有这份草稿。请检查其他标签页。', 'This draft was removed in another tab.')
   const index = saved.id
   function fail(e) {
@@ -425,8 +463,10 @@ export function StoryEditor({ ctx, saved }) {
         warn(fallback)
         return
       }
+      owner.applyQuota(info.quota)
       const next = mergeImages(current, info)
       if (JSON.stringify(next) !== JSON.stringify(current)) writeBook(next)
+      finishImages(index, info)
       display({ ...info, checking: false })
       block(false)
       if (info.running) {
@@ -452,6 +492,20 @@ export function StoryEditor({ ctx, saved }) {
       }
     } catch (e) {
       if (revision === flight.current) fail(e)
+    }
+  }
+  function approve(i, ok) {
+    const current = shelf().find((b) => b.id === index)
+    if (!current || imageSource(current.pages[i]) !== imageSource(saved.pages[i])) return warn(fallback)
+    try {
+      writeBook({
+        ...current,
+        pages: current.pages.map((p, j) =>
+          j === i ? { ...p, checkedVersion: ok ? imageSource(p) : null } : p,
+        ),
+      })
+    } catch (e) {
+      warn(problemText(e, t))
     }
   }
   function edit(i, lang, v) {
@@ -488,12 +542,14 @@ export function StoryEditor({ ctx, saved }) {
       return
     }
     try {
+      trackImages(index)
       const info = await request(
         'images',
         {
           storyId: index,
           style: saved.style,
           scenes: copy.pages,
+          notes: current.pages.map((p) => p.artNote?.trim() || ''),
           page,
           ...(replace
             ? { redraw: true, correction: correction.trim(), expectedVersion: current.pages[page].version }
@@ -506,6 +562,7 @@ export function StoryEditor({ ctx, saved }) {
       if (ctx.stillSigned()) owner.refresh()
     } catch (e) {
       if (e.status && e.status < 500 && e.status !== 409) {
+        finishImages(index, { urls: [''], message: 'failed' })
         warn(problemText(e, t))
         owner.refresh()
       } else fail(e)
@@ -604,6 +661,13 @@ export function StoryEditor({ ctx, saved }) {
             </button>
           )}
         </div>
+        {finished(saved) > 0 && (
+          <p>
+            {t('图文核对', 'Illustrations checked')} ·{' '}
+            {saved.pages.filter((p) => p.imageUrl && p.checkedVersion === imageSource(p)).length} /{' '}
+            {saved.pages.length}
+          </p>
+        )}
         <progress value={finished(saved)} max={saved.pages.length} />
         {state.running && (
           <p>
@@ -674,7 +738,12 @@ export function StoryEditor({ ctx, saved }) {
         </button>
       )}
       {live && !completeText && (
-        <p className="notice">{t('请补全每一页的文字。', 'Complete the text on every page.')}</p>
+        <p className="notice">
+          {t(
+            '请补全每页文字并将画面要求控制在 120 字内。',
+            'Complete the text and keep each page direction within 120 characters.',
+          )}
+        </p>
       )}
       {saved.pages.map((p, i) => {
         const drawing = state.running && state.currentPage === i
@@ -682,7 +751,7 @@ export function StoryEditor({ ctx, saved }) {
           <article className="pageEdit" key={i}>
             <div className="pageThumb">
               {p.imageUrl ? (
-                <Picture
+                <BookImage
                   key={imageSource(p)}
                   priority={i < 2}
                   src={imageSource(p)}
@@ -727,6 +796,42 @@ export function StoryEditor({ ctx, saved }) {
                     </label>
                   )}
                 </>
+              )}
+              {!locked && (
+                <label>
+                  {t('本页画面要求（可选）', 'Page directions (optional)')} · {(p.artNote || '').length}/120
+                  <textarea
+                    disabled={stop || blocked}
+                    value={p.artNote || ''}
+                    rows={2}
+                    placeholder={t(
+                      '例如：小刺猬本页还没出现。两只红雨靴，地上两枚鞋印。',
+                      'Example: No hedgehog yet. Two red boots and two boot prints.',
+                    )}
+                    onChange={(e) => edit(i, 'artNote', e.target.value)}
+                    aria-invalid={(p.artNote || '').length > 120}
+                  />
+                </label>
+              )}
+              {locked && p.artNote && (
+                <p>
+                  {t('本页画面要求', 'Page directions')} · {p.artNote}
+                </p>
+              )}
+              {p.imageUrl && (
+                <PageReview
+                  key={imageSource(p)}
+                  book={saved}
+                  i={i}
+                  t={t}
+                  disabled={stop || !live}
+                  approved={p.checkedVersion === imageSource(p)}
+                  approve={(ok) => approve(i, ok)}
+                  flag={(v) => {
+                    correct(v)
+                    ask(i)
+                  }}
+                />
               )}
               {live && (!p.imageUrl || account.features?.redraw) && (
                 <button
@@ -786,6 +891,8 @@ export function StoryEditor({ ctx, saved }) {
           title={t('重绘第 ' + (redraw + 1) + ' 页？', 'Redraw page ' + (redraw + 1) + '?')}
           close={() => ask(null)}
         >
+          <p>{saved.pages[redraw][en ? 'en' : 'zh'] || saved.pages[redraw].zh}</p>
+          <Adult t={t} art checked={agreed} onChange={agree} />
           <label>
             {t(
               '本页纠错（可选，仅填虚构内容，随本页发送给 OpenAI）',
@@ -810,7 +917,7 @@ export function StoryEditor({ ctx, saved }) {
             </button>
             <button
               className="primary"
-              disabled={correction.length > 120}
+              disabled={!canPaint || correction.length > 120}
               onClick={() => paint(redraw, true)}
             >
               {t('确认重绘', 'Redraw')}

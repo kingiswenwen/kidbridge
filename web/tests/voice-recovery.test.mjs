@@ -260,3 +260,42 @@ test('each variable Mandarin arithmetic prompt has a dedicated lesson recording'
   }
   assert.equal(paths.size, 27)
 })
+
+test('recording can pause, resume and clear a missing ended event exactly once', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+  let audio,
+    clock = 0,
+    turns = 0
+  const engine = createSpeaker({
+    performance: { now: () => clock },
+    Audio: class {
+      constructor() {
+        audio = this
+        this.duration = 2
+      }
+      pause() {
+        this.paused = true
+      }
+      play() {
+        this.paused = false
+        this.onplaying()
+        return Promise.resolve()
+      }
+    },
+  })
+  engine.speak('apple', true, { onEnd: () => turns++ })
+  clock = 800
+  assert(engine.pause())
+  assert(audio.paused)
+  assert.equal(engine.snapshot().status, 'paused')
+  t.mock.timers.tick(20000)
+  clock += 20000
+  assert(engine.resume())
+  assert(!audio.paused)
+  clock += 1200
+  audio.currentTime = 2
+  audio.ended = true
+  t.mock.timers.tick(350)
+  assert.equal(engine.snapshot().status, 'idle')
+  assert.equal(turns, 1)
+})
