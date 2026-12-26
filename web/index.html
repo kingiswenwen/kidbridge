@@ -8,6 +8,16 @@
     <meta name="theme-color" content="#fdf9f2" />
     <meta name="description" content="彩虹桥 KidBridge 为 3 至 6 岁孩子和家长提供免费双语绘本、数学、拼音、英语和互动实验。无需注册，无广告。" />
     <script>
+      // These thumbnails otherwise wait for the application bundle before discovery.
+      if (['', '#home'].includes(location.hash)) {
+        for (const id of ['luna-1', 'mix-2']) {
+          const art = document.createElement('link')
+          art.rel = 'preload'
+          art.as = 'image'
+          art.href = '/static/kb2-art/fast/' + id + '.webp'
+          document.head.appendChild(art)
+        }
+      }
       if (location.hash==='#stories') {
         for (const id of ['boots-0','0','mix-0','moon-0','luna-0']) {
           const cover=document.createElement('link')
@@ -25,6 +35,7 @@
         const selected = [new URLSearchParams(location.search).get('lang'), saved]
           .find(value => value === 'en' || value === 'zh')
         const language = selected || (document.documentElement.lang === 'en' ? 'en' : 'zh')
+        if (location.hash !== '#plan') document.documentElement.dataset.opening = language
         const link = document.createElement('link')
         link.rel = 'preload'
         link.as = 'image'
@@ -35,7 +46,37 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <style>
+        .kbOpening { display:none }
+        html[data-opening] .kbOpening {
+          display:grid;
+          grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+          align-items:center;
+          gap:28px;
+          margin:clamp(60px,12vh,128px) auto 0;
+          width:min(1120px,92vw);
+          color:#244438;
+          font:600 clamp(20px,3vw,36px)/1.35 system-ui,sans-serif;
+        }
+        .kbOpening::before {
+          content:'';
+          width:100%;
+          aspect-ratio: 680/544;
+          background:center/contain no-repeat url('/static/kb2-art/fast/discovery.webp');
+        }
+        .kbOpening small { display:block; margin-top:1em; font-size:15px }
+        [data-opening=en] .kbOpening [lang=zh-CN], [data-opening=zh] .kbOpening [lang=en] {display:none}
+        @media(max-width:760px){
+          html[data-opening] .kbOpening { grid-template-columns:1fr;text-align:center;gap:16px }
+          .kbOpening::before {width:min(65vw,300px);justify-self:center}
+        }
+      </style>
+      <div class="kbOpening" role="status">
+        <div lang="zh-CN">孩子今天问了什么？<small>团团正在准备互动课堂…</small></div>
+        <div lang="en">What did your child ask today?<small>Tuantuan is getting ready…</small></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
