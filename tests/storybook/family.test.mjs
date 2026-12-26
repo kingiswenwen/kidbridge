@@ -366,3 +366,37 @@ test('completed result survives a restart, expires without regenerating or relea
   assert.equal(api.submit('owner', args).data, undefined)
   assert.equal(api.totals().text, 1)
 })
+
+test('animal tracks remain visible on page 3 and the apple is visible in the closing scene', async () => {
+  const { pageConstraints } = await import('../../server/provider.mjs')
+  const scenes = [
+    '小兔出门。',
+    '它在寻找苹果。',
+    '泥地上出现一串小脚印。',
+    '前面有个篮子。',
+    '它找到了苹果。',
+    '朋友们围成圈，分享红苹果。',
+  ].map((zh) => ({ zh }))
+  const cue = (i) => pageConstraints(scenes, i, '小兔')
+  assert.match(cue(2), /必须画出.*小爪印.*末端完整.*禁止人类足印和鞋底纹/)
+  assert.doesNotMatch(cue(1), /必须清晰可见的实物：苹果/)
+  assert.match(cue(5), /结尾.*苹果/)
+  assert.match(pageConstraints([{ zh: '雨靴留下两个鞋印。' }], 0, '小兔'), /鞋底纹/)
+})
+
+test('usable quota takes the lower daily or monthly limit, separate from public caps', async (t) => {
+  const { api } = isolated(t, {
+    env: { ...config(), DAILY_PLAN_LIMIT: 10, TEXT_MONTH_LIMIT: 8, IMAGE_MONTH_LIMIT: 13 },
+  })
+  const q = api.quota('owner')
+  assert.equal(api.publicLimits().dailyLessons, 10)
+  assert.equal(q.dailyLessonRemaining, 10)
+  assert.equal(q.planRemaining, 8)
+  assert.equal(q.availableImages, 13)
+  const b = await draft(api)
+  assert.equal(api.quota('owner').planRemaining, 7)
+  assert.equal(api.quota('owner').dailyLessonRemaining, 10)
+  api.start('owner', { ...b, page: 0 })
+  await waiting(api, b.storyId)
+  assert.equal(api.quota('owner').availableImages, 12)
+})

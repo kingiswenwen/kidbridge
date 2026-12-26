@@ -1,3 +1,4 @@
+import { explicitShare, verifiedSharing } from './taskBrief.mjs'
 import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
@@ -145,7 +146,12 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   function cleanup() {
     run('DELETE FROM usageEvents WHERE at <= ?', now() - 29 * dayMs)
     run('DELETE FROM generationJobs WHERE created <= ?', now() - 29 * dayMs)
-    run('DELETE FROM plans WHERE day < ?', day())
+    // Historical daily aggregates back the same 29-day usage window. Only
+    // today's primary key participates in the daily limit.
+    run(
+      'DELETE FROM plans WHERE day < ?',
+      new Date(now() + 8 * 3600000 - 29 * dayMs).toISOString().slice(0, 10),
+    )
     run('DELETE FROM removed WHERE day < ?', month() + '-01')
     run('DELETE FROM calls WHERE time <= ?', now() - 29 * dayMs)
     run('DELETE FROM books WHERE day < ?', new Date(now() - 90 * dayMs).toISOString().slice(0, 10))
@@ -198,6 +204,15 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     }
     if (type === 'image' && reason && planEnabled()) return '插画需要可用的 API，文字可继续保存，恢复后可续画'
     return reason
+  }
+  function publicLimits() {
+    return {
+      dailyLessons: limit(env.DAILY_PLAN_LIMIT ?? 2),
+      dailyBooks: limit(env.DAILY_BOOK_LIMIT ?? 2),
+      monthlyBooks: limit(env.MONTHLY_BOOK_LIMIT ?? 10),
+      monthlyText: limit(env.TEXT_MONTH_LIMIT),
+      monthlyImages: limit(env.IMAGE_MONTH_LIMIT),
+    }
   }
   function quota(device) {
     const count = get(
@@ -265,6 +280,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       reason,
       planReason,
       planRemaining,
+      availableImages: gate() ? 0 : requestRemaining,
+      availableBooks: reason ? 0 : Math.min(daily, monthly, textRemaining),
+      dailyLessonRemaining: Math.max(0, limit(env.DAILY_PLAN_LIMIT ?? 2) - plansToday),
       imageReason: gate(),
       imageRemaining,
       requestRemaining,
@@ -383,20 +401,38 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 throw invalid()
               const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
               if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
+              const requested = explicitShare(input.topic) || explicitShare(input.goal)
+              // Explicit quantities use the same board range as the public setup.
+              // The age band still governs the wording and support route.
               const tasks = data.tasks.map((task) =>
-                validateTask(task, input.ageGroup, input.adaptive, input.guided),
+                validateTask(
+                  task,
+                  requested && task?.lab === 'share' && task.target === requested.target
+                    ? '5-6'
+                    : input.ageGroup,
+                  input.adaptive,
+                  input.guided,
+                ),
               )
+
               if ((input.adaptive || data.tasks[0].kind) && tasks[0].kind === tasks[1].kind) throw invalid()
               const coach = input.adaptive
                 ? validateCoach(data.coach, tasks, input.ageGroup, input.en, input.guided)
                 : null
-              if (coach) validateTeaching(lines, tasks, coach, input.en)
-              return {
-                lines,
-                tasks,
-                ...lessonMeta(data),
-                ...(coach && { coach }),
+              const lesson = { lines, tasks, ...lessonMeta(data), ...(coach && { coach }) }
+              const primary = tasks.find((task) => task.lab === 'share')
+              if (input.adaptive && (primary || requested)) {
+                const spec = requested || primary
+                if (![2, 3, 4].includes(spec.shares) || spec.target < spec.shares || spec.target > 10)
+                  throw invalid()
+                const checked = verifiedSharing(lesson, spec, input.en)
+                validateTeaching(checked.lines, checked.tasks, checked.coach, input.en)
+                return checked
               }
+              // Do not let an unrelated fallback activity insert unchecked sharing advice.
+              if (coach?.support.task.lab === 'share') throw invalid()
+              if (coach) validateTeaching(lines, tasks, coach, input.en)
+              return lesson
             },
             event,
           )
@@ -669,6 +705,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     start,
     progress,
     quota,
+    publicLimits,
     totals,
     async close() {
       clearInterval(timer)

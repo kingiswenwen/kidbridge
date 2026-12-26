@@ -199,6 +199,15 @@ test('HTTP endpoints enforce owner login and do not echo private token or story 
   assert.equal((await login('invalid')).status, 401)
   assert.equal((await login('testing', 'other')).status, 401)
   assert.equal((await fetch(base + 'quota')).status, 401)
+  const caps = await fetch(base + 'limits')
+  assert.equal(caps.status, 200)
+  assert.deepEqual(await caps.json(), {
+    dailyLessons: 2,
+    dailyBooks: 2,
+    monthlyBooks: 10,
+    monthlyText: 100,
+    monthlyImages: 100,
+  })
   const session = await login('testing')
   assert.equal(session.status, 200)
   const cookie = session.headers.get('set-cookie').split(';')[0]

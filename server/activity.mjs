@@ -1,5 +1,5 @@
 import { clean, chinese, ServiceError } from './provider.mjs'
-import { pictures } from './taskBrief.mjs'
+import { pictures, division } from './taskBrief.mjs'
 function phrase(value, n) {
   return typeof value === 'string' && /\p{Script=Han}/u.test(value) ? chinese(value, n) : clean(value, n)
 }
@@ -166,6 +166,27 @@ function spokenNumbers(line) {
 function checkInstruction(line, task) {
   if (task.kind === 'build' && !spokenNumbers(line).includes(task.amount)) invalid()
   if (task.lab === 'share') {
+    const { each, remainder } = division(task.target, task.shares)
+    // A claim about the split is different from stating the total and the group size.
+    for (const claim of [line, task.feedback, task.hint]) {
+      const text = claim
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g, (w) =>
+          String(spokenNumbers(w)[0]),
+        )
+        .replace(/[零一二三四五六七八九十两]/g, (w) => String(spokenNumbers(w + '个')[0]))
+      for (const m of text.matchAll(
+        /(?:每人|每位朋友|每盘|each (?:gets?|has))\s*(?:分到|拿到|有)?\s*(\d+)|(\d+)\s*(?:each|per (?:plate|person|friend))/g,
+      ))
+        if (Number(m[1] ?? m[2]) !== each) invalid()
+      for (const m of text.matchAll(/(?:剩下?|余|remainder)\s*(\d+)|(\d+)\s*(?:left(?: over)?|remaining)/g))
+        if (Number(m[1] ?? m[2]) !== remainder) invalid()
+      for (const [list] of text.matchAll(/\d+(?:\s*[,、·-]\s*\d+)+/g)) {
+        const values = list.match(/\d+/g).map(Number)
+        if (values.length === task.shares && values.some((n) => n !== each)) invalid()
+      }
+    }
     const values = spokenNumbers(line)
     const total = values.indexOf(task.target)
     if (total < 0) invalid()

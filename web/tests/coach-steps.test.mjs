@@ -194,3 +194,29 @@ test('first sharing observation names every friend even with tied stacks', () =>
     assert.notEqual(move.observation, move.label)
   }
 })
+
+test('every sharing preview shows only equal rounds, even after the learner overfills a plate', async () => {
+  const { fairRound } = await import('../src/coachSteps.js')
+  const { division } = await import('../../server/taskBrief.mjs')
+  for (let shares = 2; shares <= 4; shares++)
+    for (let target = shares; target <= 10; target++) {
+      const task = { lab: 'share', object: 'banana', target, shares }
+      const { each, remainder } = division(target, shares)
+      assert.equal(each * shares + remainder, target)
+      assert(remainder >= 0 && remainder < shares)
+      for (const layout of layouts(shares, target)) {
+        let state = Object.freeze(layout)
+        for (let attempts = 0; attempts <= each; attempts++) {
+          const next = fairRound(task, state, t)
+          if (!next) break
+          assert.equal(new Set(next.value).size, 1)
+          assert(next.value[0] <= each)
+          state = next.value
+        }
+        assert(sharesMatch(state, target))
+      }
+    }
+  const task = { lab: 'share', target: 8, shares: 3, object: 'banana' }
+  assert.deepEqual(fairRound(task, [3, 2, 2], t).value, [2, 2, 2])
+  assert.equal(fairRound(task, [2, 2, 2], t), null)
+})

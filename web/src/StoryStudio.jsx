@@ -104,7 +104,7 @@ export function NewStory({ ctx }) {
     ...(ctx.storySeed || draft('story')),
   }))
   const busy = ctx.generation.busy('story')
-  const [adult, agree] = useState(false)
+  const [adult, agree] = useState(() => ctx.generation.busy('story'))
   const [problem, warn] = useState('')
   useEffect(() => {
     if (!remember('story', form)) warn(t('无法暂存输入，请检查存储权限。', 'Draft storage unavailable.'))
@@ -333,8 +333,8 @@ function PageReview({ book, i, t, flag, approve, approved, disabled }) {
     [
       t('物品或印迹不符', 'Objects or tracks'),
       t(
-        '按文字修正物品颜色、位置和印迹，鞋印应是鞋底形状。',
-        'Match object colors and placement. Boot prints should have sole patterns.',
+        '逐一补齐本页实物，句末物品也要可见。动物脚印是小爪印，只有原文明说鞋印才画鞋纹。',
+        'Show every visible object, including the last one. Use small animal paw prints, not human shoe treads.',
       ),
     ],
   ]
@@ -342,7 +342,7 @@ function PageReview({ book, i, t, flag, approve, approved, disabled }) {
   const detail = Array.from(
     new Set(
       p.zh.match(
-        /(?:[一二两三四五六七八九十0-9]+[双只枚个串对])?[红黄蓝绿白黑色]*(?:雨靴|鞋印|脚印|靴子|鞋子|刺猬|雨伞|小兔|小猫|狐狸|松鼠)/g,
+        /(?:[一二两三四五六七八九十0-9]+[双只枚个串对])?[红黄蓝绿白黑色]*(?:苹果|香蕉|草莓|篮子|雨靴|鞋印|靴印|脚印|足迹|爪印|靴子|鞋子|刺猬|雨伞|小兔|小猫|狐狸|松鼠)/g,
       ) || [],
     ),
   )
@@ -411,7 +411,7 @@ export function StoryEditor({ ctx, saved }) {
   const [state, display] = useState({ running: false, checking: live, pausing: false })
   const [busy, work] = useState(false)
   // An approval applies only to this exact copy, including edits made in another tab.
-  const [reviewed, setReviewed] = useState(null)
+  const [reviewed, setReviewed] = useState(() => draft('job-images')?.reviewKey ?? null)
   const reviewKey = JSON.stringify([saved.id, saved.style, saved.pages.map((p) => [p.zh, p.en, p.artNote])])
   const agreed = reviewed === reviewKey
   const agree = (ok) => setReviewed(ok ? reviewKey : null)
@@ -542,7 +542,7 @@ export function StoryEditor({ ctx, saved }) {
       return
     }
     try {
-      trackImages(index)
+      trackImages(index, reviewKey)
       const info = await request(
         'images',
         {
@@ -639,8 +639,8 @@ export function StoryEditor({ ctx, saved }) {
       {live && (
         <p className="note">
           {t(
-            '预计每页 1–3 分钟，失败最多重试一次。取消或失败的页退回站内名额，已发出的请求仍计入 API 上限。',
-            'Allow about 1–3 min per page, with up to one retry. Failed or cancelled pages return site credits. Sent requests still count toward the API cap.',
+            '预计每页 1–3 分钟，失败最多重试一次。取消或失败会释放预占，已发出的插画请求仍计入本月上限。',
+            'Allow about 1–3 min per page, with up to one retry. A failed or cancelled page releases its slot. Sent requests still count toward the monthly limit.',
           )}
         </p>
       )}
@@ -805,8 +805,8 @@ export function StoryEditor({ ctx, saved }) {
                     value={p.artNote || ''}
                     rows={2}
                     placeholder={t(
-                      '例如：小刺猬本页还没出现。两只红雨靴，地上两枚鞋印。',
-                      'Example: No hedgehog yet. Two red boots and two boot prints.',
+                      '例如：小刺猬本页还没出现。地面留下两枚小爪印，苹果在篮子里。',
+                      'Example: No hedgehog yet. Two paw prints on the ground. An apple in the basket.',
                     )}
                     onChange={(e) => edit(i, 'artNote', e.target.value)}
                     aria-invalid={(p.artNote || '').length > 120}

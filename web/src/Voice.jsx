@@ -1,4 +1,4 @@
-import React, { useSyncExternalStore, useEffect } from 'react'
+import React, { useSyncExternalStore, useEffect, useState, useRef } from 'react'
 import { SpeakerHigh, SpeakerSlash, StopCircle, SpinnerGap } from '@phosphor-icons/react'
 import { words } from './materials'
 import { speak, stopSpeech, snapshot, subscribe, clipFor, unlockSpeech, warmVoices } from './speech'
@@ -30,6 +30,22 @@ export function Voice({
   const loading = same && speech.status === 'starting'
   const failed = same && speech.status === 'unavailable'
   const active = loading || playing
+  const lastTap = useRef(-Infinity)
+  const [rapid, notify] = useState(false)
+  useEffect(() => {
+    if (!active) notify(false)
+  }, [active])
+  function tap() {
+    const now = performance.now()
+    if (active && now - lastTap.current < 600) {
+      notify(true)
+      return
+    }
+    lastTap.current = now
+    if (active) stopSpeech()
+    else if (failed) speech.retry()
+    else speak(line, en, { clip, onError })
+  }
   useEffect(() => {
     if (!auto) return
     speakStep(line, en, prelude, clip)
@@ -50,13 +66,19 @@ export function Voice({
   return (
     <button
       type="button"
-      className={className + ' voiceBtn'}
+      className={className + ' voiceBtn' + (compact ? ' compactVoice' : '')}
       aria-label={compact ? copy + ' · ' + line : undefined}
       aria-pressed={!!active}
-      onClick={() => (active ? stopSpeech() : failed ? speech.retry() : speak(line, en, { clip, onError }))}
+      onClick={tap}
     >
       <Icon weight="duotone" className={loading ? 'spinning' : ''} />
-      {!compact && copy}
+      {rapid && active ? (
+        <span role="status" className="rapidTap">
+          {t('正在播放，点一次即可', 'One tap is enough')}
+        </span>
+      ) : (
+        !compact && copy
+      )}
     </button>
   )
 }

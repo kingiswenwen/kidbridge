@@ -180,6 +180,8 @@ export function createApp(options) {
           }),
         )
       }
+      // Public caps only. No balance, personal route, account, job or history.
+      if (route === 'GET /api/storybook/limits') return res.end(JSON.stringify(api.publicLimits()))
       if (!token) throw new ServiceError(401, '请先登录站长账号')
       const image = url.pathname.match(/^\/storybook-images\/([a-f0-9-]{36})\/([0-9])\.png$/)
       if (req.method === 'GET' && image) {

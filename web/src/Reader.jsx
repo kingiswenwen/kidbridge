@@ -9,6 +9,8 @@ import {
   CaretLeft,
   CaretRight,
   Play,
+  Pause,
+  SpinnerGap,
   StopCircle,
   HouseLine,
   PaintBrush,
@@ -135,8 +137,12 @@ export function Reader({ book, ctx, published }) {
   }, [speech.status])
   function toggleRead(cycle) {
     const now = performance.now()
+    if (audible && now - lastTap.current < 600) {
+      note(t('已经收到，轻点一次即可。', 'One tap is enough. The player is responding.'))
+      return
+    }
     if (audible && auto === cycle) {
-      if (speech.status === 'starting' || now - lastTap.current < 400) {
+      if (speech.status === 'starting') {
         note(t('已收到，请稍等，轻点一次就好。', 'Already requested. One tap is enough.'))
         return
       }
@@ -149,6 +155,11 @@ export function Reader({ book, ctx, published }) {
     note('')
     lastTap.current = now
     read(index, cycle)
+  }
+  function readIcon(cycle) {
+    if (!audible || auto !== cycle) return cycle ? <Play weight="fill" /> : <BookOpen />
+    if (speech.status === 'starting') return <SpinnerGap className="spinning" />
+    return speech.status === 'paused' ? <Play weight="fill" /> : <Pause weight="fill" />
   }
   function readLabel(cycle) {
     if (!audible || auto !== cycle) return cycle ? t('连续听', 'Read aloud') : t('朗读本页', 'Read page')
@@ -203,9 +214,18 @@ export function Reader({ book, ctx, published }) {
   }, [index, print])
   useEffect(() => {
     if (!last) {
-      warmImage(pageFor(book, index + 1))
+      // Prioritize the very next page and let a second public page follow
+      // once decoded. Never preload a different private book.
+      let active = true
+      warmImage(pageFor(book, index + 1), 'high').then(() => {
+        if (active && published && index + 2 < pages.length && !navigator.connection?.saveData)
+          warmImage(pageFor(book, index + 2))
+      })
+      return () => {
+        active = false
+      }
     }
-  }, [index, book.id, last, pages[index + 1]?.version])
+  }, [index, book.id, last, published, pages[index + 1]?.version])
   useEffect(() => {
     if (!print) return
     let canceled = false
@@ -430,11 +450,11 @@ export function Reader({ book, ctx, published }) {
           )}
           <div className="actions narrate">
             <button className="secondary" aria-pressed={audible && !auto} onClick={() => toggleRead(false)}>
-              <BookOpen />
+              {readIcon(false)}
               {readLabel(false)}
             </button>
             <button className="secondary" aria-pressed={auto && audible} onClick={() => toggleRead(true)}>
-              <Play weight="fill" />
+              {readIcon(true)}
               {readLabel(true)}
             </button>
           </div>
@@ -530,10 +550,16 @@ export function Reader({ book, ctx, published }) {
         )}
       </div>
       <p className="note">
-        {label}{' '}
-        {track(index)
-          ? t('本页含 AI 朗读。', 'Includes AI narration.')
-          : t('优先使用设备语音，必要时由浏览器本地合成。', 'Uses your device voice with a local backup.')}
+        <span>
+          {label +
+            ' ' +
+            (track(index)
+              ? t('本页含 AI 朗读。', 'Includes AI narration.')
+              : t(
+                  '优先使用设备语音，必要时由浏览器本地合成。',
+                  'Uses your device voice with a local backup.',
+                ))}
+        </span>
       </p>
       <ErrorNote>{status}</ErrorNote>
       {file && (
