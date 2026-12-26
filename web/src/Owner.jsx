@@ -36,7 +36,14 @@ export function useOwner() {
     } catch {
       /* optional */
     }
-    setStatus({ pending: false, session, unreachable: false })
+    setStatus((old) => ({
+      pending: false,
+      unreachable: false,
+      session:
+        session && old.session?.quota?.asOf > session.quota?.asOf
+          ? { ...session, quota: old.session.quota }
+          : session,
+    }))
   }
   function clear() {
     set(null)
@@ -89,6 +96,14 @@ export function useOwner() {
   }, [])
   return {
     ...status,
+    applyQuota(quota) {
+      if (!quota || epoch.current !== currentEpoch) return
+      setStatus((old) =>
+        old.session && !(old.session.quota?.asOf > quota.asOf)
+          ? { ...old, session: { ...old.session, quota } }
+          : old,
+      )
+    },
     remembered: lastOwner(),
     login,
     showLogin,

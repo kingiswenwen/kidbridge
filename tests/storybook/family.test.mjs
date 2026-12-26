@@ -253,3 +253,116 @@ test('illustrations bind the current page, exclude unrelated moons and accept co
     assert(prompts[0].includes(word))
   assert(!prompts[1].includes('不要出现月亮'))
 })
+
+test('page-specific illustration rules exclude spoilers and preserve totals and tracks', async () => {
+  const { pageConstraints } = await import('../../server/provider.mjs')
+  const scenes = [
+    '小兔找到一只红雨靴。',
+    '小兔看到两枚鞋印。',
+    '两只红雨靴合成一双。',
+    '它听到响声。',
+    '小刺猬跑来和小兔玩。',
+  ].map((zh) => ({ zh }))
+  assert.match(pageConstraints(scenes, 0, '小兔'), /禁止提前出现.*刺猬/)
+  assert.match(pageConstraints(scenes, 1, '小兔'), /两枚鞋印.*|鞋底纹/)
+  assert.match(pageConstraints(scenes, 2, '小兔'), /两只红雨靴/)
+  assert.match(pageConstraints(scenes, 2, '小兔'), /不能多画第三只/)
+  assert.match(pageConstraints(scenes, 4, '小兔'), /画全.*刺猬/)
+  assert.doesNotMatch(pageConstraints(scenes, 0, '小刺猬，黄围巾'), /禁止提前出现.*刺猬/)
+})
+
+test('job id survives refresh, deduplicates, scopes results and clears payload on save', async (t) => {
+  const { api } = isolated(t)
+  const args = { id: 'b'.repeat(36), kind: 'story', input }
+  assert.equal(api.submit('owner', args).state, 'running')
+  assert.equal(api.submit('owner', args).state, 'running')
+  assert.throws(() => api.submit('owner', { ...args, input: { ...input, idea: '别的故事' } }), {
+    status: 409,
+  })
+  assert.throws(() => api.jobStatus('other', args.id), { status: 404 })
+  await sleep(30)
+  const done = api.jobStatus('owner', args.id)
+  assert.equal(done.state, 'done')
+  assert.equal(done.data.scenes.length, 8)
+  assert.equal(api.submit('owner', args).data.storyId, done.data.storyId)
+  assert.equal(api.totals().text, 1)
+  assert.equal(api.jobStatus('owner', args.id, true).state, 'saved')
+  assert.equal(api.jobStatus('owner', args.id).data, undefined)
+  assert.equal(api.submit('owner', args).state, 'saved')
+  assert.equal(api.totals().text, 1)
+})
+
+test('six illustrations settle six credits, a failed redraw releases one, history has no story text', async (t) => {
+  let fail = false
+  const { api } = isolated(t, {
+    provider: {
+      ...fixture,
+      async generateImage() {
+        if (fail) throw new ServiceError(429, '稍后再试')
+        return png
+      },
+    },
+  })
+  const book = { ...(await api.story('owner', { ...input, pages: 6 })), style: input.style }
+  const before = api.quota('owner')
+  api.start('owner', book)
+  const result = await waiting(api, book.storyId)
+  assert.equal(result.urls.filter(Boolean).length, 6)
+  const after = api.quota('owner')
+  assert.equal(before.imageRemaining - after.imageRemaining, 6)
+  assert.equal(after.accounting.netImages, 6)
+  assert.deepEqual(
+    after.ledger.filter((x) => x.kind === 'image' && x.state === 'spent').map((x) => x.page),
+    [6, 5, 4, 3, 2, 1],
+  )
+  fail = true
+  api.start('owner', { ...book, page: 4, redraw: true, expectedVersion: result.versions[4] })
+  await waiting(api, book.storyId)
+  const final = api.quota('owner')
+  assert.equal(final.imageRemaining, after.imageRemaining)
+  assert.equal(final.accounting.returned, 1)
+  assert.equal(final.ledger[0].kind, 'redraw')
+  assert.equal(final.ledger[0].state, 'returned')
+  assert(!JSON.stringify(final.ledger).includes(book.title))
+  assert.deepEqual(api.quota('other').ledger, [])
+})
+
+test('page directions are validated and bound to the requested page only', async (t) => {
+  const calls = []
+  const { api } = isolated(t, {
+    provider: {
+      ...fixture,
+      async generateImage(params) {
+        calls.push(params)
+        return png
+      },
+    },
+  })
+  const b = await draft(api)
+  const notes = Array(8).fill('')
+  notes[4] = '小刺猬必须出现，红雨靴一共两只。'
+  assert.throws(() => api.start('owner', { ...b, notes: ['长度不符'] }), { status: 400 })
+  assert.throws(() => api.start('owner', { ...b, notes: notes.map(() => '<bad>') }), { status: 400 })
+  assert.equal(api.progress('owner', b.storyId).started, false)
+  api.start('owner', { ...b, notes })
+  await waiting(api, b.storyId)
+  assert.equal(calls.length, 8)
+  for (const item of calls) assert.equal(item.correction, notes[item.page - 1].normalize('NFKC'))
+})
+
+test('completed result survives a restart, expires without regenerating or releasing a successful book', async (t) => {
+  let time = Date.now()
+  const root = temp(t)
+  const opts = { root, env: config(time), provider: fixture, now: () => time }
+  let api = service(opts)
+  const args = { id: 'c'.repeat(36), kind: 'story', input }
+  api.submit('owner', args)
+  await api.close()
+  api = service(opts)
+  t.after(() => api.close())
+  assert.equal(api.jobStatus('owner', args.id).state, 'done')
+  time += 3600001
+  assert.equal(api.jobStatus('owner', args.id).state, 'expired')
+  assert.equal(api.submit('owner', args).data, undefined)
+  assert.equal(api.totals().text, 1)
+})

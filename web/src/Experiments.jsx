@@ -313,7 +313,9 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
           ? move.observation || t('再看看，哪里和目标不一样？', 'Look again. What differs from the goal?')
           : misses === 1
             ? task.hint
-            : move.label,
+            : t('只做一步：', 'One move: ') +
+              move.label +
+              (task.lab === 'share' ? ' ' + value.join(' · ') + ' → ' + move.value.join(' · ') : ''),
       )
     } else {
       win(true)

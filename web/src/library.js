@@ -51,6 +51,9 @@ export function clearLocal(owner) {
   } else localStorage.setItem(courseKey, JSON.stringify(list.filter((b) => b?.tasks)))
   localStorage.removeItem(favoriteKey)
   localStorage.removeItem(preferenceKey)
+  localStorage.removeItem('kb-reader-language-v1')
+  for (const id of ['tree', 'boots', 'luna', 'mix', 'moon'])
+    localStorage.removeItem('kb-reader-page-v1-' + id)
   window.dispatchEvent(new Event('kb-library'))
 }
 export function publicLink(route) {

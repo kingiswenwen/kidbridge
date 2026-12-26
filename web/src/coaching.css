@@ -651,3 +651,53 @@
     font-size: 14px;
   }
 }
+
+.lines .scene > div,
+.coachNotes .paths > article,
+.preview.media > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lines .scene :is(.lessonSymbol, .lessonPic, img) {
+  max-width: 100%;
+  height: auto;
+  align-self: start;
+}
+.lines .scene > strong,
+.lines .scene > div > strong {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  line-height: 1.4;
+}
+.sceneNumber {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+  min-width: 1.7em;
+  text-align: center;
+  background: #e4eed7;
+  border-radius: 50%;
+  line-height: 1.7;
+}
+.lines .scene .taskSummary,
+.coachNotes .taskSummary {
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+  .lines .scene {
+    grid-template-columns: 44px minmax(0, 1fr) 42px;
+    gap: 10px;
+    align-items: start;
+  }
+  .lines .scene .editable {
+    grid-column: 1/-1;
+  }
+  .coachNotes .paths {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lines .scene .ico {
+    width: 40px;
+    min-width: 0;
+  }
+}

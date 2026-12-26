@@ -64,7 +64,7 @@ export function createSpeaker(host) {
     if (event?.type === 'WeixinJSBridgeReady' && !activated) return
     activated = true
     const Context = host.AudioContext || host.webkitAudioContext
-    if (!Context) return
+    if (!Context || current?.paused) return
     try {
       if (!context || context.state === 'closed') context = new Context()
       if (context.state !== 'running') {
@@ -84,10 +84,19 @@ export function createSpeaker(host) {
     if (!old) return
     clearTimeout(old.timer)
     old.dispose?.()
+    if (old.paused && context?.state === 'suspended') context.resume()?.catch(() => {})
   }
   function stop() {
     release()
     if (state.status !== 'idle') publish({ status: 'idle' })
+  }
+  function pause() {
+    if (state.status !== 'playing' || !current?.pause) return false
+    return current.pause()
+  }
+  function resume() {
+    if (state.status !== 'paused' || !current?.resume) return false
+    return current.resume()
   }
   function speak(line, en, options = {}) {
     if (!line?.trim()) return false
@@ -120,10 +129,12 @@ export function createSpeaker(host) {
       if (current !== token) return
       const number = ++token.attempt
       const active = () => current === token && token.attempt === number
-      let started
+      let started, pausedAt, limitMs
       const fail = (reason = 'unavailable') => {
         if (!active()) return
         token.attempt++
+        token.paused = false
+        token.pause = token.resume = null
         clearTimeout(token.timer)
         token.dispose?.()
         token.dispose = null
@@ -132,6 +143,7 @@ export function createSpeaker(host) {
       }
       const watchdog = (ms) => {
         clearTimeout(token.timer)
+        limitMs = ms
         token.timer = setTimeout(() => fail('timeout'), ms)
       }
       const playing = (duration) => {
@@ -145,11 +157,42 @@ export function createSpeaker(host) {
         if (started === undefined || now() - started < minimum) fail('silent')
         else end(true)
       }
+      function control(onPause, onResume) {
+        token.pause = () => {
+          if (!active() || started === undefined || token.paused) return false
+          try {
+            token.paused = true
+            pausedAt = now()
+            clearTimeout(token.timer)
+            change('paused', method)
+            onPause()?.catch(() => fail('interrupted'))
+            return true
+          } catch {
+            fail('interrupted')
+            return false
+          }
+        }
+        token.resume = () => {
+          if (!active() || !token.paused) return false
+          token.paused = false
+          started += now() - pausedAt
+          watchdog(limitMs)
+          change('playing', method)
+          try {
+            onResume()?.catch(() => fail('blocked'))
+            return true
+          } catch {
+            fail('blocked')
+            return false
+          }
+        }
+      }
       change('starting', method)
       watchdog(limit)
       try {
         const job = start({
           active,
+          control,
           fail,
           playing,
           finish,
@@ -167,9 +210,13 @@ export function createSpeaker(host) {
         isBlob ? 'local-wav' : 'recording',
         6500,
         next,
-        ({ active, fail, playing, finish, dispose }) => {
+        ({ active, fail, playing, finish, dispose, control }) => {
           const audio = (player ??= new host.Audio())
+          const monitor = setInterval(() => {
+            if (active() && !token.paused && audio.ended) audio.onended?.()
+          }, 300)
           const detach = () => {
+            clearInterval(monitor)
             audio.onplaying = audio.onended = audio.onerror = null
             audio.pause()
             if (isBlob) host.URL.revokeObjectURL(url)
@@ -180,6 +227,10 @@ export function createSpeaker(host) {
           audio.preload = 'auto'
           audio.muted = false
           audio.src = url
+          control(
+            () => audio.pause(),
+            () => audio.play(),
+          )
           audio.onplaying = () => playing(audio.duration)
           audio.onerror = () => fail()
           audio.onended = () => {
@@ -228,6 +279,10 @@ export function createSpeaker(host) {
         if (context.currentTime - at + 0.06 < buffer.duration) return fail('silent')
         finish(buffer.duration * 600)
       }
+      controls.control(
+        () => context.suspend(),
+        () => context.resume(),
+      )
       node.start(0)
       playing(buffer.duration)
     }
@@ -271,7 +326,7 @@ export function createSpeaker(host) {
           if (why === 'silent' || why === 'timeout') unreliable.add(lang)
           offline(why)
         },
-        ({ fail, playing, finish, dispose }) => {
+        ({ fail, playing, finish, dispose, control }) => {
           const synth = host.speechSynthesis
           const voice = new host.SpeechSynthesisUtterance(line)
           // Keep the utterance alive until its final callback.
@@ -281,6 +336,11 @@ export function createSpeaker(host) {
               synth.cancel()
             } catch {}
           })
+          if (synth.pause && synth.resume)
+            control(
+              () => synth.pause(),
+              () => synth.resume(),
+            )
           voice.lang = lang
           const choices = (synth.getVoices?.() || []).filter(
             (v) => v.localService && v.lang.replace('_', '-').toLowerCase() === lang.toLowerCase(),
@@ -324,6 +384,8 @@ export function createSpeaker(host) {
   }
   return {
     speak,
+    pause,
+    resume,
     stop,
     unlock,
     warmVoices,
@@ -335,4 +397,13 @@ export function createSpeaker(host) {
   }
 }
 const engine = createSpeaker(globalThis)
-export const { speak, stop: stopSpeech, unlock: unlockSpeech, warmVoices, snapshot, subscribe } = engine
+export const {
+  speak,
+  pause: pauseSpeech,
+  resume: resumeSpeech,
+  stop: stopSpeech,
+  unlock: unlockSpeech,
+  warmVoices,
+  snapshot,
+  subscribe,
+} = engine

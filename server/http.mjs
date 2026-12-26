@@ -85,6 +85,7 @@ export function createApp(options) {
   const api = service(options)
   const sessions = ownerSessions(options)
   const device = 'owner'
+  const snapshotQuota = () => ({ ...api.quota(device), asOf: Date.now() })
   let checkUntil = 0,
     checking
   // Never send topics, story text or credentials to the browser for the check.
@@ -102,7 +103,7 @@ export function createApp(options) {
       authenticated: result.authenticated === true,
       text: result.text === true,
       image: result.image === true,
-      ...(options.provider?.planStatus?.() && { ownerPlan: api.quota(device).ownerPlan }),
+      ...(options.provider?.planStatus?.() && { ownerPlan: snapshotQuota().ownerPlan }),
     }
   }
   const server = createServer(async (req, res) => {
@@ -142,6 +143,7 @@ export function createApp(options) {
           'GET /api/storybook/session',
           'POST /api/storybook/login',
           'GET /api/storybook/quota',
+          'POST /api/storybook/jobs',
           'POST /api/storybook/plan',
           'POST /api/storybook/story',
           'POST /api/storybook/connection',
@@ -157,6 +159,7 @@ export function createApp(options) {
             authenticated: true,
             username: options.owner.username,
             features: {
+              jobs: true,
               password: true,
               erase: true,
               redraw: true,
@@ -173,7 +176,7 @@ export function createApp(options) {
                   image: options.env.IMAGE_MODEL,
                 }
               : undefined,
-            quota: api.quota(device),
+            quota: snapshotQuota(),
           }),
         )
       }
@@ -208,7 +211,16 @@ export function createApp(options) {
           result = api.pause(device, await json(req))
           break
         case 'GET /api/storybook/quota':
-          result = api.quota(device)
+          result = snapshotQuota()
+          break
+        case 'POST /api/storybook/jobs':
+          result = api.submit(device, await json(req))
+          break
+        case 'GET /api/storybook/jobs':
+          result = api.jobStatus(device, url.searchParams.get('id'))
+          break
+        case 'POST /api/storybook/ack':
+          result = api.jobStatus(device, (await json(req)).id, true)
           break
         case 'POST /api/storybook/plan':
           result = await api.plan(device, await json(req))
@@ -225,6 +237,16 @@ export function createApp(options) {
         default:
           throw new ServiceError(404, '接口不存在')
       }
+      if (
+        [
+          'GET /api/storybook/images',
+          'GET /api/storybook/jobs',
+          'POST /api/storybook/jobs',
+          'POST /api/storybook/images',
+          'POST /api/storybook/pause',
+        ].includes(route)
+      )
+        result.quota = snapshotQuota()
       res.end(JSON.stringify(result))
     } catch (error) {
       const known = error instanceof ServiceError

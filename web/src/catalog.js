@@ -10,6 +10,9 @@ export async function request(path, body, timeout = 110000) {
   try {
     const response = await fetch('/api/storybook/' + path, {
       cache: 'no-store',
+      // Small job envelopes can finish reaching the server during reload.
+      // Restoration itself performs GET only.
+      keepalive: body !== undefined && ['jobs', 'images', 'ack'].includes(path),
       credentials: 'same-origin',
       redirect: 'error',
       signal: controller.signal,

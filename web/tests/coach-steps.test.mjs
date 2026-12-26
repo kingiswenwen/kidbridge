@@ -181,3 +181,16 @@ test('gesture retry replays a blocked local recording without advancing a stale 
   assert.equal(speaker.snapshot().status, 'playing')
   speaker.stop()
 })
+
+test('first sharing observation names every friend even with tied stacks', () => {
+  for (const [n, board] of [
+    [9, [3, 3, 2]],
+    [10, [1, 1, 1, 1]],
+  ]) {
+    const move = nextMove({ lab: 'share', target: n }, board, t)
+    board.forEach((amount, i) =>
+      assert(move.observation.includes(['团团', '小猫', '小鸭', '小牛'][i] + '有 ' + amount + ' 个')),
+    )
+    assert.notEqual(move.observation, move.label)
+  }
+})

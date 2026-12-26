@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState } from 'react'
 import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice, SpeechNotice } from './Voice'
 
 import { Quota } from './Quota'
 import { discussionArt, topicGoal } from './discussions'
-import { validLesson } from './guide'
-import { problemText, reasonText, request } from './catalog'
+import { problemText } from './catalog'
 
 import { CoachNotes } from './Discovery'
 import { matchQuestion, sampleLesson, lessonPicture } from './discoveries'
@@ -50,13 +49,14 @@ export function Plan({ ctx, form, setForm }) {
   const size = (text) => [...text.trim().normalize('NFKC')].length
   const topic = topics[form.index]
   const change = (patch) => {
-    if (!pending.current) {
+    if (!waiting) {
       warn('')
       setForm({ ...form, ...patch })
     }
   }
+  const preservedGoal = () => form.custom || (!form.topic && form.goalPicked ? goalOf(form) : '')
   const selectTopic = (index) => {
-    change({ index, topic: '', custom: '', mode: 0, remix: false })
+    change({ index, topic: '', custom: preservedGoal(), mode: 0, remix: false })
     setModal('')
   }
   function apply(e) {
@@ -65,7 +65,7 @@ export function Plan({ ctx, form, setForm }) {
     if (modal === 'topic') {
       const index = topics.findIndex((item) => item.name.includes(draft.trim()))
       if (index >= 0) return selectTopic(index)
-      change({ topic: draft.trim(), custom: '', mode: 0, remix: false })
+      change({ topic: draft.trim(), custom: preservedGoal(), mode: 0, remix: false })
     }
     setModal('')
   }
@@ -93,106 +93,57 @@ export function Plan({ ctx, form, setForm }) {
   const [approvedForm, consent] = useState(null)
   const scope = JSON.stringify({ ...form, older: undefined })
   const allow = approvedForm === scope && live
-  const [waiting, wait] = useState(false)
+  const waiting = ctx.generation.busy('plan')
   const [problem, warn] = useState('')
-  const pending = useRef(false)
-  const mounted = useRef(true)
-  const latestForm = useRef(form)
-  latestForm.current = form
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
-  useEffect(() => {
-    if (!waiting) return
-    const block = (e) => {
-      e.preventDefault()
-      e.returnValue = ''
-    }
-    window.addEventListener('beforeunload', block)
-    return () => window.removeEventListener('beforeunload', block)
-  }, [waiting])
-  async function generate(useModel = false) {
+  function generate(useModel = false) {
     if (
       waiting ||
-      pending.current ||
       noGoal ||
       (useModel && (!live || !allow || unavailable || planBlock || ctx.owner.unreachable))
     )
       return
     const b = createLesson({ ...form, custom: form.custom.trim() })
-    if (useModel) {
-      pending.current = true
-      wait(true)
-      warn('')
-      try {
-        const quota = await request('quota')
-        if (quota.guidedLessons !== true) throw new Error('incompatible')
-        if (quota.planReason) {
-          warn(reasonText(quota.planReason, t))
-          return
-        }
-        if (!mounted.current || !ctx.stillSigned() || latestForm.current !== form) return
-        const data = await request(
-          'plan',
-          {
-            adaptive: true,
-            guided: true,
-            topic: topicOf(b),
-            goal: goalOf(b),
-            ageGroup: b.older ? '5-6' : '3-4',
-            en: b.en,
-          },
-          125000,
-        )
-        if (!ctx.stillSigned()) return
-        if (
-          !data.coach?.paths ||
-          !validLesson({
-            ...b,
-            coach: data.coach,
-            lines: data.lines,
-            tasks: data.tasks,
-            title: data.title,
-            illustration: data.illustration,
-          })
-        )
-          throw new Error('incompatible')
-        b.coach = data.coach
-        b.lines = data.lines
-        b.tasks = data.tasks
-        b.title = data.title
-        b.illustration = data.illustration
-      } catch (e) {
-        warn(
-          e.message === 'incompatible'
-            ? t('本站还未启用分支课程，请更新服务后再试。', 'This site needs an updated lesson service.')
-            : problemText(e, t),
-        )
-        return
-      } finally {
-        ctx.owner.refresh()
-        pending.current = false
-        if (mounted.current) wait(false)
-      }
+    warn('')
+    if (!useModel) {
+      if (storeLesson(b)) go('outline', b.id)
+      return
     }
-    if (!mounted.current && (!useModel || !ctx.stillSigned())) return
-    if (storeLesson(b) && mounted.current) {
-      if (latestForm.current !== form)
-        warn(
-          t(
-            '原来的大纲已存入「我的内容」，当前修改保留。',
-            'The previous draft is in My content. Your changes are still here.',
-          ),
-        )
-      else go('outline', b.id)
+    try {
+      ctx.generation.start(
+        'plan',
+        {
+          adaptive: true,
+          guided: true,
+          topic: topicOf(b),
+          goal: goalOf(b),
+          ageGroup: b.older ? '5-6' : '3-4',
+          en: b.en,
+        },
+        b,
+      )
+    } catch (e) {
+      warn(problemText(e, t))
     }
   }
   return (
     <main className="planPage">
       <CreationLinks ctx={ctx} at="plan" />
+      {!live && ctx.aiCapable && (
+        <aside className="aiAccess">
+          <strong>{t('AI 创作内测中', 'AI Studio · private beta')}</strong>
+          <p>
+            {t(
+              '站长登录后，可根据孩子的问题生成两条教学路线，也能创作双语绘本、逐页审核插画。家长无需登录即可用下方模板备课和体验互动样课。',
+              'Signed-in site owners can create two learning paths from a question and review bilingual books page by page. Families can use templates and interactive samples without signing in.',
+            )}
+          </p>
+          {!ctx.owner.session && (
+            <button className="link" disabled={ctx.owner.pending} onClick={() => ctx.owner.showLogin(true)}>
+              {t('站长登录', 'Owner sign-in')}
+            </button>
+          )}
+        </aside>
+      )}
       <div className="plan">
         <div className="book" inert={waiting}>
           {form.index === 0 && !form.topic ? (
@@ -277,7 +228,9 @@ export function Plan({ ctx, form, setForm }) {
                     type="radio"
                     name="goal"
                     checked={form.topic ? form.custom === choice : !form.custom && form.mode === i}
-                    onChange={() => change(form.topic ? { custom: choice } : { mode: i, custom: '' })}
+                    onChange={() =>
+                      change(form.topic ? { custom: choice } : { mode: i, custom: '', goalPicked: true })
+                    }
                   />
                   <Icon className={'symbol c' + i} weight={i === 1 ? 'bold' : 'duotone'} />
                   <span>{choice}</span>
@@ -293,7 +246,7 @@ export function Plan({ ctx, form, setForm }) {
               placeholder={t('也可以自己写一个目标', 'Or write a goal')}
               aria-invalid={size(form.custom) > 110}
               value={form.topic && goalChoices.includes(form.custom) ? '' : form.custom}
-              onChange={(e) => change({ custom: e.target.value })}
+              onChange={(e) => change({ custom: e.target.value, goalPicked: false })}
             />
           </label>
           <small className="inputCount">
@@ -352,8 +305,8 @@ export function Plan({ ctx, form, setForm }) {
                   </label>
                   <p className="note">
                     {t(
-                      '文字大纲通常需几十秒，完成后占 1 次。生成内容需家长核对。',
-                      'Allow up to a minute. One successful outline uses one lesson. Review all AI output.',
+                      '结果暂存服务器约一小时，保存到本机后清除暂存。生成内容需家长核对。',
+                      'The server buffers the result until saved locally or for about an hour. Review all AI output.',
                     )}
                   </p>
                 </>
@@ -384,7 +337,10 @@ export function Plan({ ctx, form, setForm }) {
                   </button>
                   {waiting && (
                     <p role="status">
-                      {t('请留在本页，避免丢失这份大纲。', 'Stay on this page until the draft is saved.')}
+                      {t(
+                        '本标签页刷新后会自动续查，完成后存入我的内容。',
+                        'Refresh this tab to resume. Your draft goes to My content.',
+                      )}
                     </p>
                   )}
                   {(ctx.owner.unreachable || unavailable) && (
@@ -395,7 +351,10 @@ export function Plan({ ctx, form, setForm }) {
                 </div>
               ) : (
                 <p className="note planNote">
-                  {t('保存在本机，可逐步改写，不调用 AI。', 'Saved on this device. Editable, no AI call.')}
+                  {t(
+                    '本机模板可免费编辑，AI 创作限站长内测。',
+                    'Free local template. AI creation is in a private owner beta.',
+                  )}
                 </p>
               )}
               {sampleId && !waiting && (
@@ -494,7 +453,8 @@ function Heading({ ctx, back, label, title, children }) {
   )
 }
 export function Outline({ ctx, b }) {
-  const { t, go, storeLesson } = ctx
+  const { go, storeLesson } = ctx
+  const t = (zh, en) => (b.en ? en : zh)
   const [lines, setLines] = useState(b.lines)
   const [edit, setEdit] = useState(-1)
   const [draft, setDraft] = useState('')
@@ -517,7 +477,7 @@ export function Outline({ ctx, b }) {
         title={t('课程大纲', 'Lesson outline')}
       />
       <p className="subtitle">
-        {topicOf(b)} · {b.older ? '5–6' : '3–4'} {t('岁', 'yrs')} · {b.en ? 'English' : '中文'}
+        {topicOf(b)} · {b.older ? '5–6' : '3–4'} {t('岁', 'yrs')} · {t('中文', 'English')}
       </p>
       {b.tasks && titleOf(b) !== topicOf(b) && <h2>{titleOf(b)}</h2>}
       <p className="objective">
@@ -541,7 +501,7 @@ export function Outline({ ctx, b }) {
               )}
       </p>
       {b.coach && <CoachNotes b={b} t={t} />}
-      <div className="lines">
+      <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
         {lines.map((line, i) => (
           <div className="scene" key={i}>
             {b.tasks ? (
@@ -560,7 +520,7 @@ export function Outline({ ctx, b }) {
             )}
             <div>
               <strong>
-                {i + 1} · {say(ctx.en, sceneNames[i])}
+                <span className="sceneNumber">{i + 1}</span> {say(b.en, sceneNames[i])}
               </strong>
               {edit === i ? (
                 <div className="editable">
@@ -619,7 +579,9 @@ export function Outline({ ctx, b }) {
   )
 }
 export function Preview({ ctx, b }) {
-  const { go, t, en, storeLesson } = ctx
+  const { go, storeLesson } = ctx
+  const en = b.en
+  const t = (zh, english) => (en ? english : zh)
   const [i, set] = useState(0)
   return (
     <main className="sheet">

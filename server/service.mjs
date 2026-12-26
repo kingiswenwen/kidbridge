@@ -8,6 +8,7 @@ import {
   clean,
   chinese,
   characterCard,
+  pageConstraints,
   exhausted,
   validateInput,
   validateScenes,
@@ -44,6 +45,14 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     CREATE TABLE IF NOT EXISTS removed (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
     CREATE TABLE IF NOT EXISTS plans (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
     CREATE TABLE IF NOT EXISTS imageReturns (month TEXT PRIMARY KEY, credits INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS usageEvents (
+      eventId INTEGER PRIMARY KEY, device TEXT, at INTEGER, kind TEXT, page INTEGER,
+      state TEXT, requests INTEGER DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS generationJobs (
+      id TEXT PRIMARY KEY, device TEXT, kind TEXT, fingerprint TEXT, created INTEGER,
+      state TEXT, result TEXT
+    );
     CREATE TABLE IF NOT EXISTS calls (time INTEGER, type TEXT, pages INTEGER, success INTEGER DEFAULT 0);
     DELETE FROM books WHERE character IS NULL;
   `)
@@ -51,12 +60,91 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   const get = (sql, ...args) => db.prepare(sql).get(...args)
   const day = () => new Date(now() + 8 * 3600000).toISOString().slice(0, 10)
   const month = () => day().slice(0, 7)
+  // Events contain no submitted material, generated content or credentials.
+  const reserve = (device, kind, page = null) =>
+    run(
+      "INSERT INTO usageEvents(device,at,kind,page,state) VALUES(?,?,?,?,'reserved')",
+      device,
+      now(),
+      kind,
+      page,
+    ).lastInsertRowid
+  const settle = (id, state) => run('UPDATE usageEvents SET state=? WHERE eventId=?', state, id)
+  run("UPDATE usageEvents SET state='interrupted' WHERE state='reserved'")
+  const textJobs = new Set()
+  // Restart cannot safely replay an upstream call. Preserve its ID and expose the interruption.
+  run("UPDATE generationJobs SET state='interrupted' WHERE state='running'")
+  function expireJobs() {
+    run(
+      "UPDATE generationJobs SET result=NULL, state='expired' WHERE created<? AND result IS NOT NULL",
+      now() - 3600000,
+    )
+  }
+  expireJobs()
+  const expiry = setInterval(expireJobs, 60000)
+  expiry.unref()
+  function jobStatus(device, id, ack = false) {
+    const row = get(
+      'SELECT kind,state,result,created FROM generationJobs WHERE device=? AND id=?',
+      device,
+      id,
+    )
+    if (!row) throw new ServiceError(404, '未找到这次生成任务')
+    if (row.result && (ack || row.created < now() - 3600000)) {
+      row.state = ack ? 'saved' : 'expired'
+      run('UPDATE generationJobs SET result=NULL,state=? WHERE id=?', row.state, id)
+      row.result = null
+    }
+    return { id, kind: row.kind, state: row.state, ...(row.result ? JSON.parse(row.result) : {}) }
+  }
+  function submit(device, { id, kind, input }) {
+    if (
+      typeof id !== 'string' ||
+      !/^[a-f0-9-]{36}$/.test(id) ||
+      !['plan', 'story'].includes(kind) ||
+      !input ||
+      typeof input !== 'object'
+    )
+      throw new ServiceError(400, '无效的生成任务')
+    const fingerprint = digest(JSON.stringify(input))
+    const old = get('SELECT device,kind,fingerprint FROM generationJobs WHERE id=?', id)
+    if (old) {
+      if (old.device !== device || old.kind !== kind || old.fingerprint !== fingerprint)
+        throw new ServiceError(409, '任务内容已改变')
+      return jobStatus(device, id)
+    }
+    if (writing >= 4) throw new ServiceError(429, '生成繁忙，请稍后再试')
+    run("INSERT INTO generationJobs VALUES(?,?,?,?,?,'running',NULL)", id, device, kind, fingerprint, now())
+    const complete = (state, payload) => {
+      try {
+        run('UPDATE generationJobs SET state=?,result=? WHERE id=?', state, JSON.stringify(payload), id)
+      } catch {
+        alert('任务结果暂存失败', kind)
+      }
+    }
+    const task = (kind === 'plan' ? plan : story)(device, input)
+      .then(
+        (data) => complete('done', { data }),
+        (error) =>
+          complete('failed', {
+            error: {
+              status: error.status || 503,
+              message: error instanceof ServiceError ? error.message : '生成服务中断',
+            },
+          }),
+      )
+      .finally(() => textJobs.delete(task))
+    textJobs.add(task)
+    return jobStatus(device, id)
+  }
   const active = new Map()
   const controllers = new Map()
   const paused = new Set()
   const currentPages = new Map()
   let writing = 0
   function cleanup() {
+    run('DELETE FROM usageEvents WHERE at <= ?', now() - 29 * dayMs)
+    run('DELETE FROM generationJobs WHERE created <= ?', now() - 29 * dayMs)
     run('DELETE FROM plans WHERE day < ?', day())
     run('DELETE FROM removed WHERE day < ?', month() + '-01')
     run('DELETE FROM calls WHERE time <= ?', now() - 29 * dayMs)
@@ -157,6 +245,21 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       adaptiveLessons: true,
       guidedLessons: true,
       ...(personal && { ownerPlan: { ...personal, active: usePlan(apiReason) }, textOnly }),
+      ledger: db
+        .prepare(
+          'SELECT eventId,at,kind,page,state,requests FROM usageEvents WHERE device=? ORDER BY eventId DESC LIMIT 30',
+        )
+        .all(device),
+      accounting: {
+        period: usage.month,
+        day: day(),
+        imageLimit: limit(env.IMAGE_MONTH_LIMIT),
+        imageRequests: usage.image,
+        returned,
+        netImages: usage.image - returned,
+        planLimit: limit(env.DAILY_PLAN_LIMIT ?? 2),
+        plansToday,
+      },
       daily,
       monthly,
       reason,
@@ -195,9 +298,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       probing = false
     }
   }
-  async function call(type, pages, send) {
+  async function call(type, pages, send, event) {
     check(gate(type))
     const period = month()
+    run('UPDATE usageEvents SET requests=requests+1 WHERE eventId=?', event)
     run('UPDATE totals SET ' + type + '=' + type + '+1 WHERE month=?', period)
     const id = run('INSERT INTO calls(time,type,pages) VALUES(?,?,?)', now(), type, pages).lastInsertRowid
     if (gate(type)) alert('绘本月度调用触顶', period, type)
@@ -259,42 +363,51 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     }
     if (writing >= 4) throw new ServiceError(429, '请稍后再试')
     const today = day()
+    const event = reserve(device, 'plan')
     run('INSERT INTO plans VALUES(?,?,1) ON CONFLICT(device,day) DO UPDATE SET count=count+1', device, today)
     writing++
     try {
       for (const rewrite of [false, true]) {
         try {
-          return await call('text', 4, async (viaPlan) => {
-            const data = await provider.generatePlan(input, rewrite, viaPlan)
-            if (
-              !Array.isArray(data?.lines) ||
-              data.lines.length !== 4 ||
-              !Array.isArray(data.tasks) ||
-              data.tasks.length !== 2
-            )
-              throw invalid()
-            const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
-            if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
-            const tasks = data.tasks.map((task) =>
-              validateTask(task, input.ageGroup, input.adaptive, input.guided),
-            )
-            if ((input.adaptive || data.tasks[0].kind) && tasks[0].kind === tasks[1].kind) throw invalid()
-            const coach = input.adaptive
-              ? validateCoach(data.coach, tasks, input.ageGroup, input.en, input.guided)
-              : null
-            if (coach) validateTeaching(lines, tasks, coach, input.en)
-            return {
-              lines,
-              tasks,
-              ...lessonMeta(data),
-              ...(coach && { coach }),
-            }
-          })
+          const planResult = await call(
+            'text',
+            4,
+            async (viaPlan) => {
+              const data = await provider.generatePlan(input, rewrite, viaPlan)
+              if (
+                !Array.isArray(data?.lines) ||
+                data.lines.length !== 4 ||
+                !Array.isArray(data.tasks) ||
+                data.tasks.length !== 2
+              )
+                throw invalid()
+              const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
+              if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
+              const tasks = data.tasks.map((task) =>
+                validateTask(task, input.ageGroup, input.adaptive, input.guided),
+              )
+              if ((input.adaptive || data.tasks[0].kind) && tasks[0].kind === tasks[1].kind) throw invalid()
+              const coach = input.adaptive
+                ? validateCoach(data.coach, tasks, input.ageGroup, input.en, input.guided)
+                : null
+              if (coach) validateTeaching(lines, tasks, coach, input.en)
+              return {
+                lines,
+                tasks,
+                ...lessonMeta(data),
+                ...(coach && { coach }),
+              }
+            },
+            event,
+          )
+          settle(event, 'spent')
+          return planResult
         } catch (error) {
           if (rewrite || error.status !== 400) throw error
         }
       }
     } catch (error) {
+      settle(event, 'returned')
       run('UPDATE plans SET count=count-1 WHERE device=? AND day=?', device, today)
       throw error
     } finally {
@@ -308,6 +421,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (!remaining.textOnly && input.pages > remaining.requestRemaining) check(exhausted)
     if (writing >= 4) throw new ServiceError(429, '故事生成繁忙，请稍后再试')
     const id = randomUUID()
+    const event = reserve(device, 'story')
     run(
       'INSERT INTO books(id,device,day,pages,ageGroup,style,bilingual) VALUES(?,?,?,?,?,?,?)',
       id,
@@ -322,16 +436,22 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     try {
       for (const rewrite of [false, true]) {
         try {
-          const result = await call('text', input.pages, async (viaPlan) => {
-            const raw = await provider.generateStory(input, rewrite, viaPlan)
-            return {
-              title: chinese(raw?.title, 24),
-              english: raw?.english ? clean(raw.english, 80) : undefined,
-              character: characterCard(raw?.character, input),
-              scenes: validateScenes(raw?.scenes, input),
-            }
-          })
+          const result = await call(
+            'text',
+            input.pages,
+            async (viaPlan) => {
+              const raw = await provider.generateStory(input, rewrite, viaPlan)
+              return {
+                title: chinese(raw?.title, 24),
+                english: raw?.english ? clean(raw.english, 80) : undefined,
+                character: characterCard(raw?.character, input),
+                scenes: validateScenes(raw?.scenes, input),
+              }
+            },
+            event,
+          )
           run('UPDATE books SET character=? WHERE id=?', result.character, id)
+          settle(event, 'spent')
           return { storyId: id, title: result.title, english: result.english, scenes: result.scenes }
         } catch (error) {
           if (error.status !== 400) throw error
@@ -339,6 +459,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         }
       }
     } catch (error) {
+      settle(event, 'returned')
       run('DELETE FROM books WHERE id=?', id)
       throw error
     } finally {
@@ -411,7 +532,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ),
     }
   }
-  async function illustrate(book, scenes, indices, signal, correction) {
+  async function illustrate(book, scenes, indices, signal, correction, notes) {
     mkdirSync(join(images, book.id), { recursive: true })
     let useReference = true
     for (const index of indices) {
@@ -422,25 +543,43 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         try {
           const first = file(book.id, 0)
           const reference = useReference && existsSync(first) ? readFileSync(first) : undefined
-          await call('image', 1, async () => {
-            const bytes = await provider.generateImage({
-              signal,
-              correction,
-              page: index + 1,
-              style: book.style,
-              character: book.character,
-              scene: scenes[index],
-              reference,
-            })
-            signal.throwIfAborted()
-            const path = file(book.id, index)
-            try {
-              writeFileSync(path + '.part', bytes)
-              renameSync(path + '.part', path)
-            } catch {
-              throw new ServiceError(507, '图片保存失败，请稍后继续')
-            }
-          })
+          check(gate())
+          const event = reserve(
+            book.device,
+            correction || existsSync(file(book.id, index)) ? 'redraw' : 'image',
+            index + 1,
+          )
+          await call(
+            'image',
+            1,
+            async () => {
+              const bytes = await provider.generateImage({
+                signal,
+                correction: correction || notes[index],
+                page: index + 1,
+                constraints: pageConstraints(scenes, index, book.character),
+                style: book.style,
+                character: book.character,
+                scene: scenes[index],
+                reference,
+              })
+              signal.throwIfAborted()
+              const path = file(book.id, index)
+              try {
+                writeFileSync(path + '.part', bytes)
+                renameSync(path + '.part', path)
+              } catch {
+                throw new ServiceError(507, '图片保存失败，请稍后继续')
+              }
+            },
+            event,
+          ).then(
+            () => settle(event, 'spent'),
+            (error) => {
+              settle(event, signal.aborted ? 'cancelled' : 'returned')
+              throw error
+            },
+          )
           break
         } catch (error) {
           if (signal.aborted) throw new ServiceError(409, '已取消，已完成的插画仍保留')
@@ -455,7 +594,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       }
     }
   }
-  function start(device, { storyId, scenes, style, page, redraw = false, expectedVersion, correction }) {
+  function start(
+    device,
+    { storyId, scenes, style, page, redraw = false, expectedVersion, correction, notes },
+  ) {
     const book = owned(device, storyId)
     if (
       style !== book.style ||
@@ -465,6 +607,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     )
       throw new ServiceError(400, '画风或页码无效')
     const safe = validateScenes(scenes, book)
+    if (notes !== undefined && (!Array.isArray(notes) || notes.length !== book.pages))
+      throw new ServiceError(400, '逐页画面要求与页数不符')
+    const directions = (notes || []).map((note) => (note ? clean(note, 120) : ''))
     // Prior releases hashed the NFKC version of the text, including punctuation.
     // Check both representations to keep partially illustrated old drafts resumable.
     const hash = digest(JSON.stringify(safe))
@@ -486,7 +631,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const direction = redraw && correction ? clean(correction, 120) : ''
     const controller = new AbortController()
     controllers.set(storyId, controller)
-    const job = illustrate(book, safe, missing, controller.signal, direction)
+    const job = illustrate(book, safe, missing, controller.signal, direction, directions)
       .catch((error) => {
         notices.set(storyId, error instanceof ServiceError ? error.message : '图片保存失败，请稍后继续')
       })
@@ -502,6 +647,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   return {
     // Local Unix socket only. No identifiers or credentials in maintenance checks.
     runProbe,
+    submit,
+    jobStatus,
     health() {
       return {
         configured: env.STORYBOOK_ENABLED === 'yes' && (!!env.OPENAI_API_KEY || planEnabled()),
@@ -525,7 +672,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     totals,
     async close() {
       clearInterval(timer)
-      await Promise.all(active.values())
+      clearInterval(expiry)
+      await Promise.all([...active.values(), ...textJobs])
       db.close()
     },
   }

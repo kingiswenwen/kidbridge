@@ -8,6 +8,16 @@
     <meta name="theme-color" content="#fdf9f2" />
     <meta name="description" content="彩虹桥 KidBridge 为 3 至 6 岁孩子和家长提供免费双语绘本、数学、拼音、英语和互动实验。无需注册，无广告。" />
     <script>
+      if (location.hash==='#stories') {
+        for (const id of ['boots-0','0','mix-0','moon-0','luna-0']) {
+          const cover=document.createElement('link')
+          cover.rel='preload'
+          cover.as='fetch'
+          cover.crossOrigin='anonymous'
+          cover.href='/static/kb2-art/fast/'+id+'.webp'
+          document.head.appendChild(cover)
+        }
+      }
       // Only the home and builder need a cover. Respect the same language order as the app.
       if (['', '#home', '#plan'].includes(location.hash)) {
         let saved
@@ -19,7 +29,7 @@
         link.rel = 'preload'
         link.as = 'image'
         link.fetchPriority = 'high'
-        link.href = location.hash !== '#plan' ? '/static/kb2-art/small/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
+        link.href = location.hash !== '#plan' ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
         document.head.appendChild(link)
       }
     </script>

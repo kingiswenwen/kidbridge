@@ -12,6 +12,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
         {t('正在核对可用名额…', 'Checking availability…')}
       </p>
     )
+  const usage = data.accounting
   const date =
     data.deadline &&
     new Date(Date.parse(data.deadline) + 28800000).toISOString().slice(0, 16).replace('T', ' ')
@@ -34,19 +35,26 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                 )
               : kind === 'story'
                 ? t(
-                    '本次成功生成占 1 本，文字请求 1–2 次。插画另确认，画完需 ' + pages + ' 张。',
-                    'One book on success, 1–2 text requests. The ' +
+                    '全书合计 1 本 + ' +
                       pages +
-                      ' illustrations need separate approval.',
+                      ' 张插画。现在只生成文字，成功占 1 本，文字请求 1–2 次。审核后另确认插画，每页 1 张。',
+                    'Total for this book: 1 book + ' +
+                      pages +
+                      ' illustrations. Text first (1–2 requests). Approve illustrations separately, one per page.',
                   )
-                : t(
-                    '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页占 1 张。',
-                    'Complete with ' +
-                      pages +
-                      ' images, up to ' +
-                      pages * 2 +
-                      ' requests. A single page uses one image.',
-                  )}
+                : pages === 0
+                  ? t(
+                      '插画已齐。仅在确认重绘某页后使用 1 张名额。',
+                      'All pages illustrated. Confirming a redraw uses one image credit.',
+                    )
+                  : t(
+                      '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页占 1 张。',
+                      'Complete with ' +
+                        pages +
+                        (pages === 1 ? ' image, up to ' : ' images, up to ') +
+                        pages * 2 +
+                        ' requests. A single page uses one image.',
+                    )}
           </strong>
         </p>
       )}
@@ -85,12 +93,24 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
             <ChalkboardTeacher />
             {t('AI 备课', 'AI lessons')}
           </strong>
+          {usage && (
+            <small>
+              {t(
+                '今日已用或预占 ' + usage.plansToday + ' / ' + usage.planLimit + ' 节，失败释放。',
+                'Used or reserved today ' +
+                  usage.plansToday +
+                  ' / ' +
+                  usage.planLimit +
+                  '. Failures release the slot.',
+              )}
+            </small>
+          )}
           <span>
             {Number.isInteger(data.planRemaining)
               ? t('今天还可做 ' + data.planRemaining + ' 节', data.planRemaining + ' left today')
               : data.planReason
                 ? t('暂不可用', 'Unavailable')
-                : t('每日上限 10 节', 'Up to 10 daily')}
+                : t('请刷新核对', 'Refresh to check')}
           </span>
           {data.planReason && (
             <small>
@@ -125,6 +145,78 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           )}
         </div>
       )}
+      {books && usage && (
+        <p>
+          {t(
+            '本月插画上限 ' +
+              usage.imageLimit +
+              ' 张，已请求 ' +
+              usage.imageRequests +
+              ' 次，退回 ' +
+              usage.returned +
+              ' 张，净占 ' +
+              usage.netImages +
+              ' 张。实际还可请求 ' +
+              data.requestRemaining +
+              ' 次。',
+            'Monthly image limit ' +
+              usage.imageLimit +
+              '. Requests ' +
+              usage.imageRequests +
+              ', credits returned ' +
+              usage.returned +
+              ', net used ' +
+              usage.netImages +
+              '. Remaining requests ' +
+              data.requestRemaining +
+              '.',
+          )}
+        </p>
+      )}
+      {data.ledger && (
+        <details className="usageHistory">
+          <summary>{t('消耗流水 · 北京时间', 'Usage history · UTC+8')}</summary>
+          <p>
+            {t(
+              '本次更新起最近 30 笔。预占不重复扣除，退回站内名额不恢复请求次数。',
+              'Last 30 entries since this update. Reservations settle once. Returned credits do not restore request limits.',
+            )}
+          </p>
+          <button className="link" type="button" onClick={() => owner.refresh()}>
+            {t('刷新余额', 'Refresh balance')}
+          </button>
+          {data.ledger.map((row) => (
+            <p key={row.eventId}>
+              {new Date(row.at + 28800000).toISOString().slice(5, 19).replace('T', ' ')}
+              {' · '}
+              {
+                {
+                  plan: t('备课', 'Lesson'),
+                  story: t('绘本文字', 'Book'),
+                  image: t('插画', 'Image'),
+                  redraw: t('重绘', 'Redraw'),
+                }[row.kind]
+              }
+              {row.page ? t('第 ' + row.page + ' 页', ' p. ' + row.page) : ''}
+              {' · '}
+              {
+                {
+                  reserved: t('预占 1', '1 reserved'),
+                  spent: t('扣 1', '1 spent'),
+                  cancelled: t('取消已退', 'Cancelled, returned'),
+                  returned: t('失败已退', 'Failed, returned'),
+                  interrupted: t('中断待核对', 'Interrupted, check balance'),
+                }[row.state]
+              }
+              {' · '}
+              {t(
+                '请求 ' + row.requests + ' 次',
+                row.requests + (row.requests === 1 ? ' request' : ' requests'),
+              )}
+            </p>
+          ))}
+        </details>
+      )}
       <details>
         <summary>{t('查看名额和请求上限', 'Limits and request details')}</summary>
         {Number.isInteger(data.requestRemaining) && (
@@ -157,7 +249,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           <p>
             {t('本轮 API 授权截止于北京时间 ', 'Current API window ends at ') +
               date +
-              t('。', ' Beijing time.')}
+              t('。', ' Beijing time. ')}
             {data.ownerPlan?.active &&
               t(
                 '此日期影响插画和 API 请求，不代表个人订阅到期。',

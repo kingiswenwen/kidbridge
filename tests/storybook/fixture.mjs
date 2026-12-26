@@ -107,6 +107,14 @@ if (process.argv.includes('--serve')) {
     },
     provider: {
       ...fixture,
+      async generateStory(input) {
+        await delay(Number(process.env.FIXTURE_DELAY_MS) || 0)
+        return fixture.generateStory(input)
+      },
+      async generatePlan(input) {
+        await delay(Number(process.env.FIXTURE_DELAY_MS) || 0)
+        return fixture.generatePlan(input)
+      },
       async generateImage() {
         await delay(500)
         return png

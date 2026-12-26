@@ -532,9 +532,13 @@ export function Subjects({ ctx, view, id }) {
       )}
       {current ? (
         <div className="levelBar">
-          <SpeechNotice t={t}>
+          {view === 'math' ? (
             <Meta en={ctx.en} min={description[0]} minutes={description[1]} />
-          </SpeechNotice>
+          ) : (
+            <SpeechNotice t={t}>
+              <Meta en={ctx.en} min={description[0]} minutes={description[1]} />
+            </SpeechNotice>
+          )}
           {view === 'math' && (
             <div className="switches">
               {[false, true].map((v) => (

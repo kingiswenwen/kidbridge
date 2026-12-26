@@ -1,4 +1,6 @@
+import { forgetImages } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
 import { Home } from './Home'
 import { Account, useOwner } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
@@ -82,6 +84,27 @@ export function App() {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
   const [view, id, readOnOpen] = route
+  const generation = useGeneration(owner, go, view, id)
+  const restored = useRef(false)
+  useEffect(() => {
+    if (!owner.session) return
+    if (!restored.current) {
+      restored.current = true
+      const saved = draft('plan')
+      if (
+        view === 'plan' &&
+        form === seed &&
+        saved &&
+        [0, 1, 2].includes(saved.index) &&
+        typeof saved.custom === 'string' &&
+        typeof saved.topic === 'string'
+      ) {
+        setForm(saved)
+        return
+      }
+    }
+    if (view === 'plan') remember('plan', form)
+  }, [!!owner.session, form, view])
   const readNext = useRef(null)
   const [storySeed, prepare] = useState(null)
   const lastURL = useRef(location.href)
@@ -150,6 +173,8 @@ export function App() {
   }, [])
   useEffect(() => {
     if (wasOwner.current && !owner.session) {
+      forgetImages()
+      clearForms()
       prepare(null)
       setQuestions({})
       setForm({ ...seed, en, older: olderBand(age) })
@@ -203,6 +228,7 @@ export function App() {
       setBand({ id, older })
     },
     owner,
+    generation,
     books,
     live,
     readOnOpen,
@@ -237,6 +263,8 @@ export function App() {
       go('stories', 'new')
     },
     resetDevice() {
+      forgetImages()
+      clearForms()
       prepare(null)
       setQuestions({})
       ageState(0)
@@ -280,7 +308,7 @@ export function App() {
     },
   }
   const nav = [
-    ['plan', t('家长备课', 'Plan a lesson')],
+    ['plan', aiEnabled ? t('备课 · AI', 'Plan · AI') : t('家长备课', 'Plan a lesson')],
     ['subjects', t('学科乐园', 'Subjects')],
     ['activities', t('探索课堂', 'Explore')],
     ['stories', t('绘本馆', 'Stories')],
@@ -389,6 +417,7 @@ export function App() {
           </button>
         </header>
       )}
+      {!immersed && owner.session && <JobNotice ctx={ctx} />}
       {error && (
         <div className="saveError">
           <ErrorNote>{error}</ErrorNote>

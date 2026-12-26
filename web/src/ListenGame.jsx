@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { SpeakerHigh, Lightbulb, CheckCircle, ArrowRight } from '@phosphor-icons/react'
 import { Voice } from './Voice'
 import { speak, stopSpeech } from './speech'
-import { words, groups } from './materials'
+import { words, groups, listeningCue } from './materials'
 import { shuffled, freshDeck } from './gameRules'
 import { Picture } from './Commons'
 
@@ -106,7 +106,11 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
         )}
       </div>
       <p className="matchClue" aria-live="polite">
-        {(show || correct || needsText || misses >= 2) && translation}
+        {show || correct || needsText || misses >= 3
+          ? translation
+          : misses === 2
+            ? t('开头提示：', 'Starts with ') + listeningCue(w, cn) + '…'
+            : ''}
       </p>
       <div className="matches">
         {options.map((id) => (
@@ -147,7 +151,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
           {misses >= 3
             ? t('找找高亮的图。', 'Try the highlighted picture.')
             : misses === 2
-              ? t('读一读上面的词，再看图。', 'Read the clue and look again.')
+              ? t('再听一次，找找哪个图的名字这样开头。', 'Listen again. Which picture starts that way?')
               : t('再听一遍，换张图试试。', 'Listen again and try another picture.')}
         </p>
       ) : null}
