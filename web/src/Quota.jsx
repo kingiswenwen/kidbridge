@@ -42,14 +42,19 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                       pages +
                       ' illustrations. Text first (1–2 requests). Approve illustrations separately, one per page.',
                   )
-                : t(
-                    '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页占 1 张。',
-                    'Complete with ' +
-                      pages +
-                      ' images, up to ' +
-                      pages * 2 +
-                      ' requests. A single page uses one image.',
-                  )}
+                : pages === 0
+                  ? t(
+                      '插画已齐。仅在确认重绘某页后使用 1 张名额。',
+                      'All pages illustrated. Confirming a redraw uses one image credit.',
+                    )
+                  : t(
+                      '补齐需 ' + pages + ' 张，最多 ' + pages * 2 + ' 次请求。单页占 1 张。',
+                      'Complete with ' +
+                        pages +
+                        (pages === 1 ? ' image, up to ' : ' images, up to ') +
+                        pages * 2 +
+                        ' requests. A single page uses one image.',
+                    )}
           </strong>
         </p>
       )}
@@ -182,7 +187,8 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           </button>
           {data.ledger.map((row) => (
             <p key={row.eventId}>
-              {new Date(row.at + 28800000).toISOString().slice(5, 19).replace('T', ' ')} ·
+              {new Date(row.at + 28800000).toISOString().slice(5, 19).replace('T', ' ')}
+              {' · '}
               {
                 {
                   plan: t('备课', 'Lesson'),
@@ -191,7 +197,8 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                   redraw: t('重绘', 'Redraw'),
                 }[row.kind]
               }
-              {row.page ? t('第 ' + row.page + ' 页', ' p. ' + row.page) : ''} ·
+              {row.page ? t('第 ' + row.page + ' 页', ' p. ' + row.page) : ''}
+              {' · '}
               {
                 {
                   reserved: t('预占 1', '1 reserved'),
@@ -202,7 +209,10 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                 }[row.state]
               }
               {' · '}
-              {t('请求 ' + row.requests + ' 次', row.requests + ' requests')}
+              {t(
+                '请求 ' + row.requests + ' 次',
+                row.requests + (row.requests === 1 ? ' request' : ' requests'),
+              )}
             </p>
           ))}
         </details>
