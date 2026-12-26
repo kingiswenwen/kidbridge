@@ -37,3 +37,8 @@ Personal plan continuity, 2026-12-25
 - Both installations keep the API as primary. The authenticated site owner may authorize a separate private ChatGPT plan fallback for lessons and story text on each self-hosted installation.
 - Never use the owner's plan for anonymous content or other accounts. Keep daily and monthly limits, saved text drafts and unfinished pages. Illustration generation still requires its own API availability.
 - Indicate the active text route and link to ChatGPT usage settings only in the authenticated owner experience. Do not include tokens or expose the private authorization page.
+
+2026-12-26 · Parent and child discovery
+- Start with a child's question and the parent's goal. Give Tuantuan something to do with a prediction, an experiment, help and the child's explanation. An AI button alone does not make a teaching experience.
+- Show how the next activity responds to a need for help. Keep answers on the device for this session only. Expose both possible paths before handoff. Label public samples explicitly and never claim to hear a child.
+- Both family sites now use the site owner's private subscription first for eligible text. Only an explicit subscription usage limit enables an API fallback. Keep illustration API use separate.

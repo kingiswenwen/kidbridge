@@ -1,4 +1,4 @@
-import { validateTask, lessonMeta } from './activity.mjs'
+import { validateTask, lessonMeta, validateCoach } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -241,6 +241,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const input = {
       topic: clean(body.topic, 110),
       goal: clean(body.goal, 110),
+      ...(body.adaptive === true && { adaptive: true }),
       ageGroup: body.ageGroup,
       en: body.en,
     }
@@ -262,9 +263,14 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
               throw invalid()
             const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
             if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
-            const tasks = data.tasks.map((task) => validateTask(task, input.ageGroup))
+            const tasks = data.tasks.map((task) => validateTask(task, input.ageGroup, input.adaptive))
             if (data.tasks[0].kind && tasks[0].kind === tasks[1].kind) throw invalid()
-            return { lines, tasks, ...lessonMeta(data) }
+            return {
+              lines,
+              tasks,
+              ...lessonMeta(data),
+              ...(input.adaptive && { coach: validateCoach(data.coach, tasks, input.ageGroup, input.en) }),
+            }
           })
         } catch (error) {
           if (rewrite || error.status !== 400) throw error

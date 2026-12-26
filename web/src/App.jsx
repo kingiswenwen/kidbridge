@@ -30,6 +30,8 @@ const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories
 const Plan = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Plan })))
 const Outline = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Outline })))
 const Preview = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Preview })))
+const Sample = lazy(() => import('./Discovery').then((m) => ({ default: m.Sample })))
+const CoachLesson = lazy(() => import('./Discovery').then((m) => ({ default: m.CoachLesson })))
 const Lesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.Lesson })))
 
 class RouteBoundary extends React.Component {
@@ -93,7 +95,7 @@ export function App() {
   const reader =
     view === 'stories' &&
     (publicStory || (owner.session && shelf().some((b) => b.id === id && isComplete(b))))
-  const immersed = !!(child || reader)
+  const immersed = !!(child || reader || view === 'discover')
   function go(page, ref) {
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
@@ -173,8 +175,14 @@ export function App() {
     },
     isInternational: region === 'international',
     aiCapable: aiEnabled,
-    startTopic(topic, goal, older = olderBand(age)) {
-      setForm({ ...seed, en, older, topic: topic.trim().slice(0, 110), custom: goal.trim().slice(0, 110) })
+    startTopic(topic, goal, older = olderBand(age), lessonEnglish = en) {
+      setForm({
+        ...seed,
+        en: lessonEnglish,
+        older,
+        topic: topic.trim().slice(0, 110),
+        custom: goal.trim().slice(0, 110),
+      })
       go('plan')
     },
     storySeed,
@@ -233,10 +241,10 @@ export function App() {
     },
   }
   const nav = [
+    live ? ['create', t('AI 创作', 'AI Studio')] : ['plan', t('AI 备课', 'AI planner')],
     ['subjects', t('学科乐园', 'Subjects')],
     ['activities', t('探索课堂', 'Explore')],
     ['stories', t('绘本馆', 'Stories')],
-    live ? ['create', t('AI 创作', 'AI Studio')] : ['plan', t('家长备课', 'Plan')],
     ['library', t('我的内容', 'My content')],
   ]
   const selected = ['math', 'pinyin', 'english'].includes(view)
@@ -265,6 +273,8 @@ export function App() {
         </main>
       )
     if (view === 'home') return <Home ctx={ctx} />
+    if (view === 'inquiry' || view === 'discover')
+      return <Sample ctx={ctx} id={id} playing={view === 'discover'} />
     if (quick)
       return <Lesson ctx={ctx} b={{ ...demo, ...outline(demo), id: 'today', ready: true, quick: true }} />
     if (view === 'library') return <Library ctx={ctx} id={id} />
@@ -279,6 +289,7 @@ export function App() {
       if (view === 'outline') return <Outline ctx={ctx} b={active} />
       if (view === 'preview' || !child) return <Preview ctx={ctx} b={active} />
       if (view === 'read' && !active.tasks && !active.index) return <Stories ctx={ctx} id="tree" />
+      if (active.coach) return <CoachLesson ctx={ctx} b={active} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={active} trial={view === 'trial'} />
     }
     if (review && owner.pending)

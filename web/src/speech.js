@@ -1,3 +1,4 @@
+import { teacherClip } from './teacherAudio.js'
 // One active sound for the entire site. Do not let an old completion callback
 // move the reader forward after a page turn, language change or manual stop.
 import { words } from './materials.js'
@@ -9,7 +10,7 @@ const clips = new Set([
 ])
 const digits = 'zero one two three four five six seven eight nine ten'.split(' ')
 export function clipFor(line, en) {
-  if (!en) return /^([1-9]|10)$/.test(line) ? '/static/kb-voice/num-' + line + '.mp3' : null
+  if (!en) return /^([1-9]|10)$/.test(line) ? '/static/kb-voice/num-' + line + '.mp3' : teacherClip(line)
   const key = /^([1-9]|10)$/.test(line) ? digits[Number(line)] : line.trim().toLowerCase()
   return clips.has(key) ? '/static/kb-voice/' + key + '.mp3' : null
 }

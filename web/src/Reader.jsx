@@ -1,3 +1,5 @@
+import { sampleLesson } from './discoveries'
+import { Experiment } from './Experiments'
 import { recording } from './narration'
 import React, { useState, useEffect, useRef } from 'react'
 import {
@@ -28,6 +30,18 @@ export function Reader({ book, ctx, published }) {
   const { t, go } = ctx
   const [en, lang] = useState(ctx.en && !!book.pages[0].en)
   const [index, show] = useState(0)
+  const [trying, investigate] = useState(false)
+  const invitation = {
+    luna: [3, 'moon', '月亮会变小吗？', 'Does the Moon shrink?'],
+    mix: [1, 'paint', '没有绿色怎么办？', 'No green paint?'],
+    tree: [1, 'seed', '给一颗豆子浇水', 'Water one bean'],
+  }[book.id]
+  const pauseHere = published && invitation && invitation[0] === index
+  const activity = pauseHere ? sampleLesson(invitation[1], en, ctx.age >= 5) : null
+  function returnToPage() {
+    stopSpeech()
+    investigate(false)
+  }
   const [auto, continuous] = useState(false)
   const [silent, showSilent] = useState(false)
   const track = (i) => (published ? recording(book.id, i, en) : null)
@@ -203,6 +217,27 @@ export function Reader({ book, ctx, published }) {
     )
   return (
     <main className="reader">
+      {trying && activity && (
+        <Dialog
+          title={t('和团团一起试', 'Try it with Tuantuan')}
+          t={t}
+          close={returnToPage}
+          className="bookTry"
+        >
+          <div className="inquiry">
+            <Experiment
+              task={activity.tasks[0]}
+              line={activity.lines[1]}
+              en={en}
+              t={(a, b) => (en ? b : a)}
+              next={returnToPage}
+            />
+          </div>
+          <button className="link" onClick={returnToPage}>
+            {t('回到第 ' + (index + 1) + ' 页', 'Back to page ' + (index + 1))}
+          </button>
+        </Dialog>
+      )}
       <div className="readerBar">
         <button className="back" onClick={back}>
           <ArrowLeft />
@@ -306,6 +341,20 @@ export function Reader({ book, ctx, published }) {
               <CaretRight />
             </button>
           </div>
+          {activity && (
+            <button
+              className="pageDiscovery"
+              onClick={() => {
+                stop()
+                investigate(true)
+              }}
+            >
+              <Compass weight="duotone" />
+              {t('动手试 · ', 'Try it · ')}
+              {en ? invitation[3] : invitation[2]}
+              <ArrowRight />
+            </button>
+          )}
           {last && experiment && (
             <button className="more nextLab" onClick={() => go(book.subject || 'activities', book.lab)}>
               <Compass />

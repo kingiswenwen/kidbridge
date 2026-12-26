@@ -1,3 +1,4 @@
+import { validExperiment } from './experimentRules.js'
 // Approximate time for one activity, not a timer or an activity history.
 // [recommended age, minutes, Chinese, English, icon or illustration]
 export const descriptions = {
@@ -112,6 +113,8 @@ export function parseRoute(hash) {
   return [page || 'home', id]
 }
 export function validTask(t) {
+  if (t?.kind === 'experiment')
+    return validExperiment(t) && [t.hint, t.feedback].every((s) => typeof s === 'string' && s.trim())
   if (
     !t ||
     typeof t !== 'object' ||
@@ -145,6 +148,17 @@ export function validTask(t) {
   if (t.options.length !== 3) return false
   return t.kind !== 'pair' || (labels(t.matches) && t.matches.length === 3)
 }
+function validCoach(c) {
+  const phrase = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 400
+  return (
+    !!c &&
+    [c.question, c.home, c.next, c.support?.line].every(phrase) &&
+    Array.isArray(c.ideas) &&
+    c.ideas.length === 2 &&
+    c.ideas.every((i) => phrase(i?.label) && phrase(i?.reply)) &&
+    validTask(c.support?.task)
+  )
+}
 export function validLesson(item) {
   return !!(
     item &&
@@ -162,6 +176,7 @@ export function validLesson(item) {
     ['topic', 'custom', 'title', 'localTitle', 'illustration'].every(
       (k) => item[k] == null || typeof item[k] === 'string',
     ) &&
+    (!item.coach || (item.tasks && validCoach(item.coach))) &&
     (!item.tasks || (Array.isArray(item.tasks) && item.tasks.length === 2 && item.tasks.every(validTask)))
   )
 }

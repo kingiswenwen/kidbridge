@@ -122,7 +122,7 @@ export function OwnerMenu({ ctx }) {
       const data = await request('login', body, 15000)
       form.reset()
       owner.accept(data)
-      go(ctx.aiCapable && data.ai ? 'create' : 'account')
+      if (location.hash !== '#plan') go(ctx.aiCapable && data.ai ? 'create' : 'account')
     } catch (e) {
       show(
         e.status === 401
@@ -142,6 +142,8 @@ export function OwnerMenu({ ctx }) {
       work(false)
     }
   }
+  if (!ctx.aiCapable && owner.unreachable && !current)
+    return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
   if (owner.pending)
     return (
       <span

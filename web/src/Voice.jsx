@@ -5,11 +5,18 @@ import { speak, stopSpeech, snapshot, subscribe } from './speech'
 export function useSpeech() {
   return useSyncExternalStore(subscribe, snapshot)
 }
+// A touch or navigation cancels the whole cue. Only a completed line can start the next one.
+export function speakStep(line, en, prelude, clip) {
+  if (!prelude) return speak(line, en, { clip })
+  const next = () => speak(line, en, { clip })
+  return speak(prelude, en, { onEnd: next, onError: next })
+}
 export function Voice({
   line,
   en,
   t,
   auto = false,
+  prelude,
   label,
   compact = false,
   clip,
@@ -24,9 +31,9 @@ export function Voice({
   const active = loading || playing
   useEffect(() => {
     if (!auto) return
-    speak(line, en, { clip })
+    speakStep(line, en, prelude, clip)
     return stopSpeech
-  }, [line, en, auto, clip])
+  }, [line, en, auto, clip, prelude])
   const copy = loading
     ? t('准备中', 'Loading')
     : playing

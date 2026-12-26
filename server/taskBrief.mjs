@@ -50,3 +50,20 @@ export const taskBrief = [
   'Never claim to see or hear a child, never ask for personal data. Use the exact items supported by the interface. For young children keep the prompt to one action. Connect feedback to the concept, not the position of a button.',
   'Keep labels under 24 characters, hint and feedback under 80. Do not include markup or URLs.',
 ].join('\n')
+
+// The parent sees every route before a handoff. Never stream raw output into the child's lesson.
+export const coachingBrief = [
+  'Plan a conversation, an experiment and a chance to teach a grown-up. Use the parent question and goal to choose a specific observation, not generic encouragement.',
+  'In addition to title, illustration, lines and tasks, return a coach object with these exact keys:',
+  'question: one short concrete prediction question about the opening story. Let the child have an idea before demonstrating. Do not give away the answer in lines[0].',
+  'ideas: exactly two objects {label,reply}. Each label is a distinct plausible child guess (under 24 characters). Each reply responds specifically to that guess and suggests what to look for in the first activity. No judgment or praise, do not assert a misconception as fact. Use words in both labels rather than bare digits. Keep each reply under 90 characters.',
+  'support: {line,task}. If help was needed on the first task, try a simpler representation of the SAME idea instead of the second task. Use one concrete instruction, one new task in the supported formats, lighter vocabulary, smaller numbers or a two-way contrast. Do not repeat the first or second exercise.',
+  'Keep tasks[1] and lines[2] as a real transfer to a new situation for an independent learner. lines[3] invites a child to explain the idea to the bunny. It must work after either route.',
+  'home: a short, specific parent-child activity away from the screen, requiring no purchases, heat, sharp tools, small loose objects, electrical equipment or outdoor hazards. Ask the adult to do it together.',
+  'next: one new question that follows naturally from this discovery and extends the concept.',
+  'All child speech, prompts, home and next in the selected language. One short sentence per field. Never include personal details, audio, scores or external references.',
+  'For relevant topics you may use a hands-on experiment instead of one game. Use {kind:"experiment",lab,target,hint,feedback}, with EXACTLY these lab and target combinations. Align the spoken prompt with the target.',
+  'moon: target full (find the full moon), half (find half the visible disk lit) or crescent (find a thin crescent). The Moon is always a sphere. Sunlight illuminates one half and the part seen from Earth varies. No eclipse.',
+  'paint: target green, orange or purple. Mix two different paints. Do not name the recipe in the instruction. seed: target left or right. Dampen only the specified towel and watch roots appear. Adequate warmth and air are assumed.',
+  'share: target an integer 2–5, or up to 10 for ages 5–6. Also include object, one of apple, banana, orange, strawberry, leaf or flower. Add shares (2, 3 or 4 friends, no greater than target). Share whole items equally and leave extras aside. State total items, number of friends and rule, never the answer. Respect the parent’s quantities. If unsupported, use a different kind of task.',
+].join('\n')
