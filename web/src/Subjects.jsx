@@ -40,8 +40,8 @@ import {
 } from './materials'
 import { speak } from './lessons'
 
-function Picture({ id }) {
-  return <ArtImage className="pic" src={words[id].pic} priority />
+function Picture({ id, alt = '' }) {
+  return <ArtImage className="pic" src={words[id].pic} alt={alt} priority />
 }
 function Listen({ ctx, line, en = ctx.en }) {
   return <Voice t={ctx.t} line={line} en={en} label={ctx.t('听一听', 'Listen')} />
@@ -79,12 +79,12 @@ function Answer({ ctx, state, restart, next }) {
     </div>
   )
 }
-function MathRound({ ctx, mode, older, turn, next }) {
+function MathRound({ ctx, mode, older, turn, next, start }) {
   const { t, en } = ctx
   const [moved, setMoved] = useState([])
   const [state, set] = useState('')
   const [{ a, b, answer, row, buttons }] = useState(() => {
-    const round = roundFor(mode, turn + Math.floor(Math.random() * 180), older)
+    const round = roundFor(mode, turn + start, older)
     return {
       ...round,
       buttons: shuffled(mode === 'pattern' ? [0, 1] : choices(round.answer, turn, older ? 10 : 5)),
@@ -139,7 +139,7 @@ function MathRound({ ctx, mode, older, turn, next }) {
           {!action && moved.includes(i) && <span className="ordinal">{moved.indexOf(i) + 1}</span>}
         </button>
       ) : (
-        <Picture key={i} id={icon} />
+        <Picture key={i} id={icon} alt={t(words[icon].zh, words[icon].en)} />
       ),
     )
   return (
@@ -153,7 +153,11 @@ function MathRound({ ctx, mode, older, turn, next }) {
           {[a, b].map((amount, i) => (
             <button
               key={i}
-              aria-label={t(i ? '右边' : '左边', i ? 'Right' : 'Left')}
+              aria-label={
+                t(i ? '右边' : '左边', i ? 'Right' : 'Left') +
+                ' · ' +
+                Array(amount).fill(t(words[icon].zh, words[icon].en)).join(t('、', ', '))
+              }
               className={'tray ' + (picked === i ? (state === true ? 'selected' : 'needsTry') : '')}
               disabled={state === true}
               onClick={() => pick(i)}
@@ -165,9 +169,20 @@ function MathRound({ ctx, mode, older, turn, next }) {
       ) : mode === 'pattern' ? (
         <div className="tray sequence">
           {row.map((x, i) => (
-            <Picture key={i} id={patternIcons[x]} />
+            <Picture
+              key={i}
+              id={patternIcons[x]}
+              alt={t(words[patternIcons[x]].zh, words[patternIcons[x]].en)}
+            />
           ))}
-          {state === true ? <Picture id={patternIcons[answer]} /> : <b>?</b>}
+          {state === true ? (
+            <Picture
+              id={patternIcons[answer]}
+              alt={t(words[patternIcons[answer]].zh, words[patternIcons[answer]].en)}
+            />
+          ) : (
+            <b>?</b>
+          )}
         </div>
       ) : mode === 'neighbor' ? (
         <div className="tray numbers">
@@ -279,7 +294,7 @@ function WordCard({ ctx, w, kind }) {
   const line = spelling ? w.zh : kind === 'sentence' ? w.sentence : w.en
   function read() {
     speak(line, !spelling)
-    toggle(!flip)
+    toggle(true)
   }
   return (
     <div className="wordCard">
@@ -307,7 +322,7 @@ function WordCard({ ctx, w, kind }) {
                 ? kind === 'sentence'
                   ? w.meaning
                   : w.zh
-                : t('再点一次，看看中文意思。', 'Tap to reveal the Chinese meaning.')}
+                : t('点图片，看中文意思。', 'Tap the picture to see the Chinese meaning.')}
             </p>
             {kind !== 'sentence' && (
               <button className="link" onClick={() => speak(w.sentence, true)}>
@@ -329,23 +344,60 @@ function SoundBoard({ ctx, mode }) {
   const items = mode === 'tone' ? tones : mode === 'initials' ? initials : vowels
   const [i, set] = useState(0)
   const [symbol, example, text, zh, en] = items[i]
+  const [showAll, expand] = useState(false)
+  const boundaries = [0, 4, 8, 11, 14, 18, 21, 23]
+  const group = boundaries.findIndex((v, k) => v <= i && i < boundaries[k + 1])
+  const grouped = mode === 'initials' && !showAll
+  function switchGroup(delta) {
+    stopSpeech()
+    set(boundaries[(group + delta + 7) % 7])
+  }
   const spoken = mode === 'tone' ? symbol : mode === 'initials' ? example : text
   const clip = (k) => phoneticClip(mode, items[k][0], k)
   return (
     <div className="soundBoard">
-      <div className="keys">
-        {items.map((v, k) => (
-          <button
-            key={k}
-            aria-pressed={i === k}
-            onClick={() => {
-              set(k)
-              speak(mode === 'tone' ? v[0] : mode === 'initials' ? v[1] : v[2], false, { clip: clip(k) })
-            }}
-          >
-            {mode === 'tone' ? v[1] : v[0]}
+      {mode === 'initials' && (
+        <div className="soundSections">
+          {grouped && (
+            <>
+              <button
+                className="ico"
+                aria-label={t('上一组声母', 'Previous group')}
+                onClick={() => switchGroup(-1)}
+              >
+                <ArrowLeft />
+              </button>
+              <span aria-live="polite">{t('第 ' + (group + 1) + ' 组', 'Group ' + (group + 1))} / 7</span>
+              <button
+                className="ico"
+                aria-label={t('下一组声母', 'Next group')}
+                onClick={() => switchGroup(1)}
+              >
+                <ArrowRight />
+              </button>
+            </>
+          )}
+          <button className="link" aria-expanded={showAll} onClick={() => expand(!showAll)}>
+            {grouped ? t('全部声母', 'All sounds') : t('分组练习', 'Small groups')}
           </button>
-        ))}
+        </div>
+      )}
+      <div className="keys">
+        {items.map(
+          (v, k) =>
+            (!grouped || (k >= boundaries[group] && k < boundaries[group + 1])) && (
+              <button
+                key={k}
+                aria-pressed={i === k}
+                onClick={() => {
+                  set(k)
+                  speak(mode === 'tone' ? v[0] : mode === 'initials' ? v[1] : v[2], false, { clip: clip(k) })
+                }}
+              >
+                {mode === 'tone' ? v[1] : v[0]}
+              </button>
+            ),
+        )}
       </div>
       <div className="soundExample">
         <b>{mode === 'tone' ? example : symbol}</b>
@@ -369,6 +421,7 @@ function SoundBoard({ ctx, mode }) {
 export function Subjects({ ctx, view, id }) {
   const { t, go } = ctx
   const [turn, setTurn] = useState(0)
+  const [roundStart] = useState(() => Math.floor(Math.random() * 180))
   const [older, setOlder] = useState(olderBand(ctx.age))
   const list = view === 'subjects' ? subjects : view === 'activities' ? slides : catalogs[view]
   const current =
@@ -392,22 +445,29 @@ export function Subjects({ ctx, view, id }) {
   useEffect(() => stopSpeech, [view, id])
   const description = current ? descriptions[id] : null
   return (
-    <main className="sheet study">
-      {view !== 'subjects' && (
-        <button
-          className="back"
-          onClick={() =>
-            go(current ? (id === 'sequence' ? 'stories' : view) : view === 'activities' ? 'home' : 'subjects')
-          }
-        >
+    <main className={'sheet study' + (current ? ' inActivity' : '')}>
+      {current && (
+        <div className="practiceHead">
+          <button className="back" onClick={() => go(id === 'sequence' ? 'stories' : view)}>
+            <ArrowLeft />
+            {t('返回', 'Back')}
+          </button>
+          <h1>{title}</h1>
+          <Favorite ctx={ctx} slug={view + '/' + id} name={title} />
+        </div>
+      )}
+      {!current && view !== 'subjects' && (
+        <button className="back" onClick={() => go(view === 'activities' ? 'home' : 'subjects')}>
           <ArrowLeft />
           {t('返回', 'Back')}
         </button>
       )}
-      <div className="sectionBar">
-        <h1>{title}</h1>
-        {current ? <Favorite ctx={ctx} slug={view + '/' + id} name={title} /> : <AgePick ctx={ctx} />}
-      </div>
+      {!current && (
+        <div className="sectionBar">
+          <h1>{title}</h1>
+          <AgePick ctx={ctx} />
+        </div>
+      )}
       {current ? (
         <div className="levelBar">
           <SpeechNotice t={t}>
@@ -458,7 +518,15 @@ export function Subjects({ ctx, view, id }) {
           <MotionLab ctx={ctx} orbit={id === 'sun'} />
         </Lab>
       ) : view === 'math' ? (
-        <MathRound key={turn + String(older)} ctx={ctx} mode={id} older={older} turn={turn} next={next} />
+        <MathRound
+          start={roundStart}
+          key={turn + String(older)}
+          ctx={ctx}
+          mode={id}
+          older={older}
+          turn={turn}
+          next={next}
+        />
       ) : ['tone', 'initials', 'vowels'].includes(id) ? (
         <SoundBoard mode={id} ctx={ctx} />
       ) : id === 'match' || id === 'listen' ? (
@@ -687,10 +755,12 @@ function MotionLab({ ctx, orbit }) {
             {t('换方向', 'Reverse')}
           </button>
         )}
-        <label>
-          {t('调速度', 'Speed')}{' '}
+        <label className="speedField">
+          {t('调速度', 'Speed')} · {speed}×{' '}
           <input
             type="range"
+            aria-label={t('调速度', 'Speed')}
+            aria-valuetext={t(speed + ' 倍速度', speed + '× speed')}
             min=".25"
             max="2"
             step=".25"
@@ -742,6 +812,8 @@ function Balance({ ctx, older, next }) {
           <div
             key={i}
             className="tray"
+            role="img"
+            aria-label={t(i ? '右边' : '左边', i ? 'Right' : 'Left') + ' · ' + n}
             style={{ transform: 'translateY(' + (i ? 1 : -1) * Math.sign(count - target) * 14 + 'px)' }}
           >
             {Array.from({ length: n }, (_, j) => (

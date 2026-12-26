@@ -21,6 +21,9 @@ import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './
 import { topicOf, goalOf, titleOf } from './lessons'
 import { nextScene } from './experimentRules'
 import { featured, title } from './catalog'
+import { topicGoal } from './discussions'
+import { ShareSetup } from './ShareSetup'
+import { Evidence } from './Experiments'
 import { olderBand } from './guide'
 
 function Character() {
@@ -77,8 +80,9 @@ export function CoachNotes({ b, t }) {
   )
 }
 export function Sample({ id, ctx, playing }) {
-  const { t, en, age, setAge, go } = ctx
-  const b = sampleLesson(id, en, olderBand(age))
+  const { t, en, age, go } = ctx
+  const selected = ctx.sampleBand?.id === id
+  const b = sampleLesson(id, en, selected ? ctx.sampleBand.older : olderBand(age))
   if (!b)
     return (
       <main className="sheet">
@@ -106,11 +110,24 @@ export function Sample({ id, ctx, playing }) {
               [3, '3–4'],
               [5, '5–6'],
             ].map(([year, range]) => (
-              <button key={year} aria-pressed={b.older === (year === 5)} onClick={() => setAge(year)}>
+              <button
+                key={year}
+                aria-pressed={b.older === (year === 5)}
+                onClick={() => ctx.chooseBand(id, year === 5)}
+              >
                 {range} {t('岁', 'yrs')}
               </button>
             ))}
           </div>
+          {!age && !selected && (
+            <p className="note">
+              {t(
+                '未选年龄时，先按 3–4 岁体验。',
+                'Without an age selected, this preview starts at ages 3–4.',
+              )}
+            </p>
+          )}
+          {b.tasks[0].lab === 'share' && <ShareSetup initial={b.tasks[0]} initialId={id} ctx={ctx} />}
           <p className="planStep">
             <HandPointing weight="duotone" />
             {b.lines[1]}
@@ -133,7 +150,7 @@ export function Sample({ id, ctx, playing }) {
           'This prepared sample adapts to this session. No AI call or answer history.',
         )}
       </p>
-      <button className="link" onClick={() => ctx.startTopic(b.topic, b.goal)}>
+      <button className="link" onClick={() => ctx.startTopic(b.topic, b.goal, b.older, b.en)}>
         <Sparkle />
         {t('用这个主题重新备课', 'Plan your own version')}
       </button>
@@ -155,6 +172,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const [reflection, reflect] = useState(null)
   const [retell, expand] = useState(false)
   const [follow, change] = useState(coach.next)
+  const [evidence, remember] = useState(null)
   const stage = useRef(null)
   const guess = coach.ideas[prediction]
   const didHelp = assisted || skipped
@@ -171,11 +189,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
   ]
   const reply =
     guess?.reply || t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
-  const theme = t('用一个新例子回答这个问题', 'Explain it using a new example')
+  const theme = topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =
     related && related !== b.id && related.startsWith('share-') && related !== matchQuestion(topicOf(b))
-  const talk = retell ? task.task.feedback : b.lines[3]
+  const talk = retell
+    ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
+    : b.lines[3]
   const home = () => (trial ? go('preview', b.id) : b.sample ? go('home') : go('library'))
   function advance(n) {
     stopSpeech()
@@ -187,6 +207,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     return stopSpeech
   }, [page])
   function reset() {
+    remember(null)
     pick(null)
     help(false)
     skip(false)
@@ -214,11 +235,26 @@ export function CoachLesson({ ctx, b, trial = false }) {
         <span className="lessonSource">
           {b.sample ? t('互动样课', 'Sample') : t('AI 定制课', 'AI lesson')}
         </span>
-        <SpeechNotice t={t} compact />
         <span className="progressText">
-          {page === 4 ? t('亲子时间', 'Family time') : names[page] + '  ' + (page + 1) + '/4'}
+          {page === 4 ? (
+            t('亲子时间', 'Family time')
+          ) : (
+            <>
+              <span className="stageLabel">{names[page]} </span>
+              {page + 1}/4
+            </>
+          )}
         </span>
+        <div className="lessonVoice">
+          <SpeechNotice t={t} compact />
+        </div>
       </div>
+      {page === 1 && (
+        <button type="button" className="link rethink" onClick={reset}>
+          <ArrowCounterClockwise />
+          {t('重选猜想', 'Change guess')}
+        </button>
+      )}
       {page < 4 && (
         <div aria-hidden className="stepsDots">
           {names.map((name, i) => (
@@ -307,6 +343,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             line={task.line}
             opening={page === 1 && b.sample ? prediction : null}
             prelude={page === 1 ? reply : undefined}
+            onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
             onHelp={() => (page === 1 ? help(true) : second(true))}
             next={(didSkip) => {
               if (page === 1) {
@@ -323,8 +360,10 @@ export function CoachLesson({ ctx, b, trial = false }) {
               className="link changeWay"
               onClick={() => {
                 stopSpeech()
-                second(true)
+                second(false)
                 swap(!task.support)
+                stage.current?.focus({ preventScroll: true })
+                window.scrollTo(0, 0)
               }}
             >
               <ArrowCounterClockwise />
@@ -335,7 +374,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {page === 3 && (
         <section className="askScene retellScene">
-          <img src={artPath('discovery')} alt="" />
+          {evidence ? <Evidence {...evidence} t={t} /> : <SceneImage b={b} />}
           <div className="conversation">
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
             {guess && (
@@ -428,6 +467,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
                       )}
               </p>
               <p>
+                {alt !== null && (
+                  <>
+                    {task.support
+                      ? t('你们选了分步练习。', 'You chose smaller steps. ')
+                      : t('你们选了挑战题。', 'You chose the challenge. ')}
+                  </>
+                )}
                 {!finished
                   ? t(
                       '最后一步没有做完。可以先把问题留到生活里。',

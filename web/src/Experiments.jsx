@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   ArrowRight,
   ArrowCounterClockwise,
@@ -15,8 +15,8 @@ import { MoonGlobe } from './Labs'
 import { Voice } from './Voice'
 import { speak } from './speech'
 import { words } from './materials'
-import { blend, phaseType, place, sharesMatch } from './experimentRules'
-import { artPath } from './discoveries'
+import { blend, phaseType, place, sharesMatch, changePaint } from './experimentRules'
+import { artPath, portion, classifiers } from './discoveries'
 
 const colors = {
   yellow: ['黄', 'Yellow', '#ffce39'],
@@ -39,11 +39,15 @@ function Palette({ value, change, t, task, help, locked }) {
         {['red', 'yellow', 'blue'].map((id) => (
           <button
             key={id}
-            disabled={locked}
-            className={help && goalPaint(task.target).includes(id) ? 'nudge' : ''}
-            onClick={() =>
-              change(value.includes(id) ? value.filter((v) => v !== id) : [...value.slice(-1), id])
+            disabled={locked || (task.fixedBlue && id === 'blue')}
+            className={
+              task.fixedBlue && id === 'blue'
+                ? 'keptPaint'
+                : help && goalPaint(task.target).includes(id)
+                  ? 'nudge'
+                  : ''
             }
+            onClick={() => change(changePaint(value, id, task, help))}
             aria-pressed={value.includes(id)}
           >
             <span style={{ background: colors[id][2] }}>{value.includes(id) && <Check weight="bold" />}</span>
@@ -52,9 +56,11 @@ function Palette({ value, change, t, task, help, locked }) {
         ))}
       </div>
       <p>
-        {value.length === 2
-          ? t('点一下选过的颜色，可以把它拿走。', 'Tap a chosen color to remove it.')
-          : t('选两种颜料，看看会变成什么颜色。', 'Pick two paints to mix them.')}
+        {task.fixedBlue
+          ? t('蓝色留在盘里，点红色或黄色试一试。', 'Blue stays in the tray. Try red or yellow.')
+          : value.length === 2
+            ? t('点一下选过的颜色，可以把它拿走。', 'Tap a chosen color to remove it.')
+            : t('选两种颜料，看看会变成什么颜色。', 'Pick two paints to mix them.')}
       </p>
     </div>
   )
@@ -161,7 +167,7 @@ function Share({ value, change, t, task, help, locked }) {
     <div className="shareLab">
       <div className="looseFruit">
         {pieces(left)}
-        <strong>{t('剩 ' + left + ' 个', left + ' left')}</strong>
+        <strong>{t('剩 ' + left + ' ' + (classifiers[task.object] || '个'), left + ' left')}</strong>
       </div>
       <div className={'plates plates' + value.length}>
         {value.map((n, i) => {
@@ -199,7 +205,7 @@ function Share({ value, change, t, task, help, locked }) {
           )
         })}
       </div>
-      <p>{t('点盘子分给朋友。每次放一个。', 'Tap either plate to give one at a time.')}</p>
+      <p>{t('点盘子分给朋友。每次放一个。', 'Tap a plate to give one at a time.')}</p>
     </div>
   )
 }
@@ -218,7 +224,8 @@ function check(task, v, t) {
     case 'paint': {
       const color = blend(v)
       if (color === target) return ''
-      if (v.length < 2) return t('还要选两种不同的颜料哦。', 'Choose two different paints.')
+      if (v.length === 1) return t('再选一种不同的颜料。', 'Add one more color.')
+      if (!v.length) return t('选两种不同的颜料。', 'Choose two different paints.')
       const keep = goalPaint(target).find((id) => v.includes(id))
       return t(
         '调出了' + colors[color][0] + '色。留住' + colors[keep][0] + '色，换掉另一种试试。',
@@ -271,13 +278,20 @@ function check(task, v, t) {
     }
   }
 }
-export function Experiment({ task, line, t, en, next, onHelp, opening, prelude }) {
+export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, onEvidence, returnLabel }) {
   const [value, set] = useState(
     () =>
       ({
         moon: task.target === 'full' ? 1 : 4,
-        paint:
-          opening === 0 ? ['yellow'] : opening === 1 ? ['red'] : task.target === 'purple' ? ['blue'] : [],
+        paint: task.fixedBlue
+          ? ['blue']
+          : opening === 0
+            ? ['yellow']
+            : opening === 1
+              ? ['red']
+              : task.target === 'purple'
+                ? ['blue']
+                : [],
         seed: { day: 0, wet: [false, false] },
         share: Array(task.shares || 2).fill(0),
       })[task.lab],
@@ -286,6 +300,10 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude }
   const [help, nudge] = useState(false)
   const [won, win] = useState(false)
   const Scene = labs[task.lab]
+  const controls = useRef(null)
+  useEffect(() => {
+    if (response) controls.current?.scrollIntoView({ block: 'nearest' })
+  }, [response])
   function speakLine(s) {
     reply(s)
     speak(s, en)
@@ -297,13 +315,14 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude }
       nudge(true)
       speakLine(notice)
     } else {
+      onEvidence?.({ task, value })
       win(true)
       nudge(false)
       speakLine(task.feedback)
     }
   }
   return (
-    <section className="fieldGame">
+    <section className={won ? 'fieldGame solved' : 'fieldGame'}>
       <div className="question">
         <h2>{line}</h2>
         <Voice compact className="speakSmall" en={en} t={t} line={line} prelude={prelude} auto />
@@ -323,10 +342,10 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude }
       <p className="labFeedback" role="status">
         {response}
       </p>
-      <div className="actions">
+      <div className="actions" ref={controls}>
         {won ? (
           <button className="primary" onClick={() => next(false)}>
-            {t('继续', 'Continue')}
+            {returnLabel || t('继续', 'Continue')}
             <ArrowRight />
           </button>
         ) : (
@@ -347,11 +366,126 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude }
               <Check weight="bold" />
             </button>
             <button className="link" onClick={() => next(true)}>
-              {t('先跳过', 'Skip for now')}
+              {returnLabel || t('先跳过', 'Skip for now')}
             </button>
           </>
         )}
       </div>
     </section>
+  )
+}
+
+export function Swatches({ paints }) {
+  if (
+    !Array.isArray(paints) ||
+    paints.length !== 2 ||
+    !paints.every((id) => typeof id === 'string' && Object.hasOwn(colors, id))
+  )
+    return null
+  return (
+    <span className="paintDrops" aria-hidden>
+      {paints.map((id, i) => (
+        <i key={i} style={{ backgroundColor: colors[id][2] }} />
+      ))}
+    </span>
+  )
+}
+
+// Render only the completed observation. No control or answer log is carried out of the lesson.
+export function Evidence({ task, value, t, second }) {
+  const { lab, target, object } = task
+  const caption = t('看看刚才的发现', 'What we saw')
+  if (lab === 'moon') {
+    const other =
+      second?.task.lab === 'moon' && second.task.target !== target ? second.value : target === 'full' ? 1 : 4
+    return (
+      <div className="evidence nightLab phasePair">
+        {[value, other].map((v) => {
+          const phase = phaseType(v)
+          const label = t(
+            { half: '半月', full: '满月', crescent: '弯月' }[phase],
+            { half: 'Half moon', full: 'Full moon', crescent: 'Crescent' }[phase],
+          )
+          return (
+            <figure key={v}>
+              <div className="lunarDisc rim">
+                <MoonGlobe phase={v} label={label} />
+              </div>
+              <figcaption>{label}</figcaption>
+            </figure>
+          )
+        })}
+      </div>
+    )
+  }
+  if (lab === 'paint')
+    return (
+      <figure className="evidence inkLab">
+        <div className="mixRecipe">
+          <Swatches paints={value} />
+          <ArrowRight />
+          <i style={{ backgroundColor: colors[target][2] }} />
+        </div>
+        <figcaption>
+          {[...value, target].map((id, i) => (
+            <React.Fragment key={id}>
+              {i === 2 ? ' = ' : i ? ' + ' : ''}
+              {t(colors[id][0] + '色', colors[id][1])}
+            </React.Fragment>
+          ))}
+        </figcaption>
+      </figure>
+    )
+  if (lab === 'seed')
+    return (
+      <figure className="evidence beanLab">
+        <div className="beanTray">
+          {value.wet.map((wet, i) => (
+            <div key={i}>
+              <img
+                src={artPath('growth/' + (wet ? value.day : 0))}
+                alt={wet ? t('发芽了', 'Sprouted') : t('没发芽', 'No sprout')}
+              />
+              {wet ? t('湿', 'Damp') : t('干', 'Dry')}
+            </div>
+          ))}
+        </div>
+        <figcaption>{caption}</figcaption>
+      </figure>
+    )
+  const src = words.find((w) => w.en === object).pic
+  const left = target % value.length
+  return (
+    <figure className="evidence shareLab">
+      <div className="resultPlates">
+        {value.map((n, i) => (
+          <div key={i}>
+            {Array.from({ length: n }, (_, j) => (
+              <img key={j} src={src} alt="" />
+            ))}
+          </div>
+        ))}
+      </div>
+      {left > 0 && (
+        <div className="remainder">
+          {Array.from({ length: left }, (_, i) => (
+            <img key={i} src={src} alt="" />
+          ))}
+        </div>
+      )}
+      <figcaption>
+        {t(
+          value.length +
+            ' 个盘子，每盘 ' +
+            portion(value[0], object, false) +
+            '，剩 ' +
+            left +
+            ' ' +
+            (classifiers[object] || '个') +
+            '。',
+          value.length + ' plates, ' + portion(value[0], object, true) + ' each, ' + left + ' left.',
+        )}
+      </figcaption>
+    </figure>
   )
 }

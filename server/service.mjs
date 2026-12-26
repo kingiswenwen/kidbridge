@@ -1,4 +1,4 @@
-import { validateTask, lessonMeta, validateCoach } from './activity.mjs'
+import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -148,6 +148,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         ? new Date(env.FREE_UNTIL).toISOString()
         : null
     return {
+      // New clients check this on the authenticated quota endpoint before
+      // starting a paid adaptive request during a staggered upgrade.
+      adaptiveLessons: true,
       ...(personal && { ownerPlan: { ...personal, active: usePlan(apiReason) }, textOnly }),
       daily,
       monthly,
@@ -264,12 +267,14 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
             if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
             const tasks = data.tasks.map((task) => validateTask(task, input.ageGroup, input.adaptive))
-            if (data.tasks[0].kind && tasks[0].kind === tasks[1].kind) throw invalid()
+            if ((input.adaptive || data.tasks[0].kind) && tasks[0].kind === tasks[1].kind) throw invalid()
+            const coach = input.adaptive ? validateCoach(data.coach, tasks, input.ageGroup, input.en) : null
+            if (coach) validateTeaching(lines, tasks, coach, input.en)
             return {
               lines,
               tasks,
               ...lessonMeta(data),
-              ...(input.adaptive && { coach: validateCoach(data.coach, tasks, input.ageGroup, input.en) }),
+              ...(coach && { coach }),
             }
           })
         } catch (error) {

@@ -69,3 +69,14 @@ export function nextScene(lesson, stage, helped, skipped) {
     line: support ? lesson.coach.support.line : lesson.lines[stage + 1],
   }
 }
+
+// After a hint, keep the useful drop even if it was selected first.
+export function changePaint(value, id, task, help = false) {
+  if (task.fixedBlue) return id === 'blue' ? value : value.includes(id) ? ['blue'] : ['blue', id]
+  if (value.includes(id)) return value.filter((v) => v !== id)
+  if (help && value.length === 2) {
+    const keep = value.find((v) => blend([v, id]) === task.target)
+    if (keep) return [keep, id]
+  }
+  return [...value.slice(-1), id]
+}

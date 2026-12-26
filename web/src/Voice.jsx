@@ -83,13 +83,13 @@ export function SpeechNotice({ t, children = null, compact = false }) {
   if (status === 'idle') return children
   if (status === 'unavailable') {
     const explanation = t(
-      '暂时无法朗读，可以看文字和图片。',
-      'Audio unavailable. Use the words and pictures.',
+      '暂时无法朗读，可以和大人看着图文一起读。',
+      'Audio unavailable. Read the words together with a grown-up.',
     )
     return (
       <span className="speechInline failed" role="status" aria-label={explanation} title={explanation}>
         <SpeakerSlash />
-        {compact ? t('无声音', 'No audio') : t('暂时无法朗读', 'Audio unavailable')}
+        {compact ? t('一起读', 'Read together') : t('未能播放，请看文字', 'Read together for now')}
       </span>
     )
   }

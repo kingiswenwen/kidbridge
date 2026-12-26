@@ -30,7 +30,36 @@ const lines = new Map([
   [key('月亮绕着地球转，我们看到的亮面就有多有少。'), 'books/luna/zh-7'],
   [key('台灯像太阳，照亮小球的一半。月亮也是这样。'), 'books/luna/zh-6'],
 ])
-export function teacherClip(text) {
-  const path = lines.get(key(text))
+const english = new Map([
+  ['Hi, I’m Tuantuan! Make a guess, then let’s find out together.', 'discover/en/hello'],
+  [
+    'Pip draws the Moon. On one night it looked like a coin. Later it looked like a little banana. Did the Moon actually shrink?',
+    'discover/en/moon-intro',
+  ],
+  [
+    'Dot needs a green leaf. There’s no green paint! Which paint would you try first?',
+    'discover/en/paint-intro',
+  ],
+  [
+    'Two beans are resting in the same warm place. If just one bean gets water, which sprouts first?',
+    'discover/en/seed-intro',
+  ],
+  [
+    'Two friends have two plates. They want the same amount on each. Can we use every whole one and still share equally?',
+    'discover/en/share-intro',
+  ],
+  ['A bite is missing', 'discover/en/moon-guess-0'],
+  ['Let’s look for bite marks! Watch the outside edge of the Moon.', 'discover/en/moon-reply-0'],
+  ['Part of it is dark', 'discover/en/moon-guess-1'],
+  ['Follow the light. Which way does the line between light and dark move?', 'discover/en/moon-reply-1'],
+  ['Slide through the nights to find a full moon.', 'discover/en/moon-turn'],
+  ['Slide through the nights. Can you find a half-lit circle?', 'discover/en/moon-half'],
+  ['Look for light all the way across the circle.', 'discover/en/moon-light'],
+  ['Imagine a ball by a lamp. Walk around the ball. What changes?', 'discover/en/moon-ball'],
+  ['Back to the sky. Can you find a thin crescent?', 'discover/en/moon-support'],
+  ['When the Moon looks thin, where is the rest of it? Can you tell Pip?', 'discover/en/moon-retell'],
+])
+export function teacherClip(text, en = false) {
+  const path = en ? english.get(text) : lines.get(key(text))
   return path ? '/static/kb-voice/' + path + '.mp3' : null
 }

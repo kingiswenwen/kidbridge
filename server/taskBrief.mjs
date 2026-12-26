@@ -61,6 +61,7 @@ export const coachingBrief = [
   'Keep tasks[1] and lines[2] as a real transfer to a new situation for an independent learner. lines[3] invites a child to explain the idea to the bunny. It must work after either route.',
   'home: a short, specific parent-child activity away from the screen, requiring no purchases, heat, sharp tools, small loose objects, electrical equipment or outdoor hazards. Ask the adult to do it together.',
   'next: one new question that follows naturally from this discovery and extends the concept.',
+  'For build and share, state the exact amount with digits in the spoken line, including the number of friends in share. For compare, check that more/fewer matches the direction field. Use the same rules for the support line. Recheck every hint and feedback against the goal.',
   'All child speech, prompts, home and next in the selected language. One short sentence per field. Never include personal details, audio, scores or external references.',
   'For relevant topics you may use a hands-on experiment instead of one game. Use {kind:"experiment",lab,target,hint,feedback}, with EXACTLY these lab and target combinations. Align the spoken prompt with the target.',
   'moon: target full (find the full moon), half (find half the visible disk lit) or crescent (find a thin crescent). The Moon is always a sphere. Sunlight illuminates one half and the part seen from Earth varies. No eclipse.',

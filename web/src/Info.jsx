@@ -46,7 +46,9 @@ export function Footer({ ctx }) {
         </a>
       </div>
       <div className="footerRow">
-        <span>© {new Date().getFullYear()} 沙河口区之言百货商贸行</span>
+        <span>
+          © {new Date().getFullYear()} <span lang="zh-CN">沙河口区之言百货商贸行</span>
+        </span>
         <Contact />
       </div>
       {cn && (

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,14 +12,23 @@ import {
 import { Picture, SubjectCards } from './Commons'
 import { Voice } from './Voice'
 import { olderBand } from './guide'
-import { topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
+import { ShareSetup } from './ShareSetup'
+import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
 import { featured, title } from './catalog'
+import { recording } from './narration'
 
 function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
-  const [question, set] = useState(t(...topicsToTry[0].name))
+  const question = ctx.question ?? t(...topicsToTry[0].name)
+  const set = ctx.setQuestion
   const value = question.trim()
   const ref = matchQuestion(value)
+  const needCounts =
+    !ref &&
+    shareQuestion(value) &&
+    /[0-9０-９零一二三四五六七八九十两]|苹果|草莓|香蕉|花朵|橙子|树叶|分盘|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|apples?|oranges?|strawberr(?:y|ies)|bananas?|flowers?|leaves|leaf)\b/i.test(
+      value,
+    )
   const sample = ref && sampleLesson(ref, en, olderBand(age))
   const active = topicsToTry.findIndex((o) => o.name.includes(value))
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
@@ -49,13 +58,20 @@ function QuestionDesk({ ctx }) {
       </div>
       <div className="askDesk">
         <div className="littleLabel">
-          <Sparkle weight="fill" /> {t('团团的 AI 亲子课堂', 'AI lessons with Tuantuan')}
+          <Sparkle weight="fill" />{' '}
+          {live
+            ? t('团团的 AI 亲子课堂', 'AI lessons with Tuantuan')
+            : t('团团陪你做实验', 'Explore with Tuantuan')}
         </div>
         <h1>{prompt}</h1>
         <p>
           {t(
-            '先猜一猜，再动手试一试。最后，换孩子当小老师。',
-            'Start with a “why.” Make a guess, try it out, then let your child teach you.',
+            live
+              ? '你选目标，AI 设计两种教法。孩子先猜，再动手，最后当小老师。'
+              : '先猜一猜，再动手试一试。最后，换孩子当小老师。',
+            live
+              ? 'Choose a goal. AI prepares two paths for your review. Your child can guess, try and explain.'
+              : 'Make a guess, try it out, then let your child teach you.',
           )}
         </p>
         <form
@@ -78,7 +94,10 @@ function QuestionDesk({ ctx }) {
               }}
               maxLength={110}
               aria-label={t('孩子的提问', 'Child’s question')}
-              placeholder={t('比如，7 个草莓，两个人怎么分？', 'How could we share seven strawberries?')}
+              placeholder={t(
+                '比如，7 个草莓，两个人怎么分？',
+                'How can two friends share seven strawberries?',
+              )}
             />
             <button
               type="button"
@@ -94,9 +113,10 @@ function QuestionDesk({ ctx }) {
             <label className="kidAge">
               <select
                 aria-label={t('孩子的年龄', 'Child’s age')}
-                value={age || 4}
+                value={age}
                 onChange={(e) => ctx.setAge(+e.target.value)}
               >
+                <option value={0}>{t('全部年龄', 'All ages')}</option>
                 {[3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
                     {t(n + ' 岁', 'Age ' + n)}
@@ -109,7 +129,7 @@ function QuestionDesk({ ctx }) {
               {direct ? (
                 <>
                   <Play weight="fill" />
-                  {t('开始亲子课', 'Play a lesson')}
+                  {t('预览互动样课', 'Preview sample')}
                 </>
               ) : (
                 <>
@@ -129,20 +149,33 @@ function QuestionDesk({ ctx }) {
                 ? t('家长预览后再开始', 'Review before play')
                 : sample
                   ? active >= 0
-                    ? t('互动样课 · 本机体验', 'Interactive sample · On device')
+                    ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
                     : tailored
                       ? t('本机匹配 · ', 'Local match · ') + sample.title
                       : t('相关样课 · ', 'Related lesson · ') + sample.title
-                  : t('请勿填写孩子的个人信息。', 'Leave out personal details.')}
+                  : needCounts
+                    ? t(
+                        '分盘需要确认物品、总数和人数。',
+                        'Choose the item, total and number of friends below.',
+                      )
+                    : t(
+                        '可做亲子提问卡。请勿填写个人信息。',
+                        'Make a family discussion card. Leave out personal details.',
+                      )}
           </span>
           {sample && (
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
               {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
-              {!direct ? t('先看互动样课', 'See a sample') : t('家长 AI 备课', 'AI lesson planner')}
+              {!direct
+                ? t('先看互动样课', 'See a sample')
+                : ctx.aiCapable
+                  ? t('站长 AI 备课', 'Owner AI planner')
+                  : t('家长备课', 'Plan a lesson')}
               <ArrowUpRight />
             </button>
           )}
         </div>
+        {needCounts && <ShareSetup key={value} ctx={ctx} />}
       </div>
     </section>
   )
@@ -193,7 +226,7 @@ export function Home({ ctx }) {
         </div>
         <SubjectCards ctx={ctx} />
       </section>
-      <section className="storyShelf">
+      <section className="homeStories">
         <div className="sectionBar">
           <h2>{t('和故事里的朋友一起读', 'Read with a friend')}</h2>
           <button className="more" onClick={() => go('stories')}>
@@ -202,23 +235,30 @@ export function Home({ ctx }) {
           </button>
         </div>
         <div className="booksQuick">
-          {['tree', 'boots', 'moon'].map((id) => {
-            const book = featured.find((b) => b.id === id)
-            return (
-              <article key={id}>
-                <button aria-label={title(book, en)} onClick={() => go('stories', id)}>
-                  <Picture src={book.cover} alt="" width={225} height={225} />
-                </button>
-                <div>
-                  <h3>{title(book, en)}</h3>
-                  <button className="link" onClick={() => ctx.listenBook(id)}>
-                    <BookOpen />
-                    {t('听绘本', 'Listen')}
+          {featured
+            .filter((b) => recording(b.id, 0, en))
+            .slice(0, 3)
+            .map((book) => {
+              const { id } = book
+              return (
+                <article key={id}>
+                  <button aria-label={title(book, en)} onClick={() => go('stories', id)}>
+                    <Picture src={book.cover} alt="" width={225} height={225} />
                   </button>
-                </div>
-              </article>
-            )
-          })}
+                  <div>
+                    <h3>{title(book, en)}</h3>
+                    <button
+                      className="link"
+                      aria-label={t('听绘本', 'Listen') + ' · ' + title(book, en)}
+                      onClick={() => ctx.listenBook(id)}
+                    >
+                      <BookOpen />
+                      {t('听绘本', 'Listen')}
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
         </div>
       </section>
     </main>

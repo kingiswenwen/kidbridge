@@ -103,3 +103,79 @@ export function validateCoach(coach, tasks, ageGroup, en) {
     next: line(coach.next, 110),
   }
 }
+
+// Reject explicit contradictions before a parent is asked to review a new
+// lesson. These checks cover the machine-readable mechanics, not factual review.
+function spokenNumbers(line) {
+  const english = 'zero one two three four five six seven eight nine ten'.split(' ')
+  return [
+    ...line
+      .toLowerCase()
+      .matchAll(
+        /\d+|[零一二三四五六七八九十两]+(?=\s*[颗根片个只朵位枚张人本])|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
+      ),
+  ].map(([n]) =>
+    /^\d+$/.test(n)
+      ? Number(n)
+      : n.length === 1
+        ? '零一二三四五六七八九十'.indexOf(n.replace('两', '二'))
+        : english.indexOf(n),
+  )
+}
+function checkInstruction(line, task) {
+  if (task.kind === 'build' && !spokenNumbers(line).includes(task.amount)) invalid()
+  if (task.lab === 'share') {
+    const values = spokenNumbers(line)
+    const total = values.indexOf(task.target)
+    if (total < 0) invalid()
+    values.splice(total, 1)
+    if (!values.includes(task.shares)) invalid()
+    const recipient = line.match(
+      /(\d+|[一二三四五六七八九十两]+)\s*(?:个|位|只)?\s*(?:人|小朋友|同学|朋友|伙伴|盘子|小兔)|\b(\d+|two|three|four|five|six|seven|eight|nine|ten)\s+(?:friends|children|people|plates|rabbits)\b/i,
+    )
+    if (recipient && spokenNumbers((recipient[1] || recipient[2]) + '个')[0] !== task.shares) invalid()
+  }
+  if (task.kind === 'compare') {
+    const fewer = /更少|少一些|比较少|哪(?:个|一|边|组|堆|篮|盘|里){1,4}少|\b(?:fewer|less|fewest)\b/i.test(
+      line,
+    )
+    const more = /更多|多一些|比较多|哪(?:个|一|边|组|堆|篮|盘|里){1,4}多|\b(?:more|most)\b/i.test(line)
+    if (fewer !== more && fewer !== (task.direction === 'fewer')) invalid()
+  }
+  if (task.lab === 'paint' || task.lab === 'moon') {
+    const names =
+      task.lab === 'paint'
+        ? { green: /绿|\bgreen\b/i, orange: /橙|\borange\b/i, purple: /紫|\bpurple\b/i }
+        : {
+            full: /满月|圆月|\bfull(?: moon)?\b/i,
+            half: /半月|一半亮|\bhalf[- ](?:lit|moon)/i,
+            crescent: /弯月|月牙|\bcrescent\b/i,
+          }
+    const mentioned = Object.keys(names).filter((target) => names[target].test(line))
+    if (mentioned.length === 1 && mentioned[0] !== task.target) invalid()
+  }
+}
+export function validateTeaching(lines, tasks, coach, en) {
+  const all = [...tasks, coach.support.task]
+  const speech = [
+    ...lines,
+    coach.question,
+    coach.home,
+    coach.next,
+    coach.support.line,
+    ...coach.ideas.flatMap((i) => [i.label, i.reply]),
+    ...all.flatMap((t) => [t.hint, t.feedback]),
+  ]
+  for (const line of speech) {
+    if (en ? !/[a-z]/i.test(line) : !/\p{Script=Han}/u.test(line)) invalid()
+    if (
+      /(?:我|团团)(?:已经|刚刚?|能|可以)?(?:听到|听见|看到|看见)(?:了)?你(?:说|读|唱|的声音|的脸)|\bi\s+(?:(?:can|just)\s+)?(?:hear|heard|saw|see) (?:your (?:voice|face)|you (?:say|speak|sing|read))\b/i.test(
+        line,
+      )
+    )
+      invalid()
+  }
+  checkInstruction(lines[1], tasks[0])
+  checkInstruction(lines[2], tasks[1])
+  checkInstruction(coach.support.line, coach.support.task)
+}

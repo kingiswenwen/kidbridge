@@ -148,7 +148,7 @@ export function validTask(t) {
   if (t.options.length !== 3) return false
   return t.kind !== 'pair' || (labels(t.matches) && t.matches.length === 3)
 }
-function validCoach(c) {
+function validCoach(c, tasks) {
   const phrase = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 400
   return (
     !!c &&
@@ -156,7 +156,10 @@ function validCoach(c) {
     Array.isArray(c.ideas) &&
     c.ideas.length === 2 &&
     c.ideas.every((i) => phrase(i?.label) && phrase(i?.reply)) &&
-    validTask(c.support?.task)
+    c.ideas[0].label.trim() !== c.ideas[1].label.trim() &&
+    c.ideas[0].reply.trim() !== c.ideas[1].reply.trim() &&
+    Array.isArray(tasks) &&
+    [c.support?.task, ...tasks].every((task) => validTask(task) && phrase(task.hint) && phrase(task.feedback))
   )
 }
 export function validLesson(item) {
@@ -176,7 +179,7 @@ export function validLesson(item) {
     ['topic', 'custom', 'title', 'localTitle', 'illustration'].every(
       (k) => item[k] == null || typeof item[k] === 'string',
     ) &&
-    (!item.coach || (item.tasks && validCoach(item.coach))) &&
+    (!item.coach || (item.lines.every((line) => line.trim()) && validCoach(item.coach, item.tasks))) &&
     (!item.tasks || (Array.isArray(item.tasks) && item.tasks.length === 2 && item.tasks.every(validTask)))
   )
 }

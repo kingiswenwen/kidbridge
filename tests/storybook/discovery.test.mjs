@@ -97,3 +97,68 @@ test('only supported experiments can reach the approved child UI', () => {
   }
   assert.equal(validateTask({ ...base, target: 9 }, '5-6', true).target, 9)
 })
+
+test('a mixed release tells an owner whether the service handles branching lessons before generation', async (t) => {
+  const api = make(t, fixture)
+  assert.equal(api.quota('owner').adaptiveLessons, true)
+  assert.equal(api.totals().text, 0)
+})
+test('reject contradictory instructions, a mismatched support route and invented listening claims', async (t) => {
+  const { validateTeaching } = await import('../../server/activity.mjs')
+  for (const en of [false, true]) {
+    const b = sampleLesson('moon', en, false)
+    assert.doesNotThrow(() => validateTeaching(b.lines, b.tasks, b.coach, en))
+    const wrong = en ? 'Find a crescent.' : '找一轮弯月。'
+    const spy = en ? 'I heard you say it.' : '我听见你说的了。'
+    for (const patch of [
+      { ...b.coach, home: spy },
+      { ...b.coach, support: { ...b.coach.support, line: en ? 'Find a full moon.' : '找一轮满月。' } },
+    ])
+      assert.throws(() => validateTeaching(b.lines, b.tasks, patch, en), { status: 400 })
+    assert.throws(() => validateTeaching([b.lines[0], wrong, ...b.lines.slice(2)], b.tasks, b.coach, en), {
+      status: 400,
+    })
+    for (const id of ['paint', 'seed', 'share-7-strawberry-3']) {
+      const sample = sampleLesson(id, en, false)
+      assert.doesNotThrow(() => validateTeaching(sample.lines, sample.tasks, sample.coach, en))
+    }
+    const check = (task, line) =>
+      validateTeaching(
+        [b.lines[0], line, ...b.lines.slice(2)],
+        [{ ...b.tasks[0], lab: undefined, ...task }, b.tasks[1]],
+        b.coach,
+        en,
+      )
+    assert.throws(
+      () => check({ kind: 'build', amount: 3 }, en ? 'Put five apples in a basket.' : '摆出五个苹果。'),
+      { status: 400 },
+    )
+    assert.doesNotThrow(() =>
+      check({ kind: 'build', amount: 3 }, en ? 'Put three apples in a basket.' : '摆出三个苹果。'),
+    )
+    assert.throws(
+      () => check({ kind: 'compare', direction: 'more' }, en ? 'Which group has fewer?' : '哪一篮更少？'),
+      { status: 400 },
+    )
+    assert.throws(
+      () =>
+        check(
+          { kind: 'experiment', lab: 'share', target: 9, shares: 3 },
+          en ? 'Share 3 apples among 9 friends.' : '把 3 个苹果分给 9 位朋友。',
+        ),
+      { status: 400 },
+    )
+  }
+  const lesson = sampleLesson('moon', false, false)
+  let count = 0
+  const api = make(t, {
+    generatePlan: async () => {
+      count++
+      return { ...lesson, lines: lesson.lines.map((v, i) => (i === 1 ? '找一轮弯月。' : v)) }
+    },
+  })
+  const before = api.quota('owner')
+  await assert.rejects(() => api.plan('owner', request), { status: 400 })
+  assert.equal(count, 2)
+  assert.equal(before.planRemaining, api.quota('owner').planRemaining)
+})

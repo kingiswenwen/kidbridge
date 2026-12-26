@@ -1,3 +1,4 @@
+import { discussionSteps } from './discussions.js'
 import story from './story.json' with { type: 'json' }
 
 export const topics = [
@@ -95,26 +96,14 @@ export function outline(b) {
       ? t('用“先、再、最后”讲给家人听。', 'Tell it in your own words. What came first, next and last?')
       : t('指着画，讲给家人听吧。', 'Point to the pictures and tell the story.'),
   ]
-  const custom = b.custom || b.topic
-  const prompts = custom
-    ? [
-        t('一起找找和“' + topicOf(b) + '”有关的东西。', 'Find something related to “' + topicOf(b) + '”.'),
-        t('换一个例子，一起试试“' + goalOf(b) + '”。', 'Try “' + goalOf(b) + '” with a new example.'),
-        t('告诉家人，今天有什么新发现？', 'Tell your family one thing you discovered.'),
-      ]
-    : [science, counts, retell][b.mode]
-  const start = custom
-    ? t(
-        '今天和团团一起探索“' + topicOf(b) + '”。',
-        'Today, let’s explore “' + topicOf(b) + '” with Tuantuan.',
-      )
-    : intro
-  if (!custom && b.older && b.mode === 0 && !i)
+  if (b.custom || b.topic) return { art, lines: discussionSteps(topicOf(b), b.en, b.older, goalOf(b)) }
+  const prompts = [science, counts, retell][b.mode]
+  if (b.older && b.mode === 0 && !i)
     prompts[2] = t(
       '为什么湿纸巾上的种子更可能发芽？',
       'Why is the bean on the damp towel more likely to sprout?',
     )
-  const lines = [start, ...prompts]
+  const lines = [intro, ...prompts]
   return { art, lines }
 }
 

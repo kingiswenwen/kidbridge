@@ -133,6 +133,7 @@ export function NewStory({ ctx }) {
   const blocked =
     !quota || !!quota.reason || (!quota.textOnly && quota.imageRemaining < form.pages) || owner.unreachable
   const change = (key, v) => {
+    agree(false)
     warn('')
     set((old) => ({ ...old, [key]: v }))
   }
@@ -164,7 +165,7 @@ export function NewStory({ ctx }) {
     warn('')
     try {
       const fresh = await request('quota', undefined, 15000)
-      if (!alive.current) return
+      if (!alive.current || !ctx.stillSigned()) return
       if (fresh.reason || (!fresh.textOnly && fresh.imageRemaining < form.pages)) {
         warn(reasonText(fresh.reason || '插画名额', t))
         return
@@ -363,11 +364,16 @@ export function StoryEditor({ ctx, saved }) {
   const live = ctx.live && !saved.erased
   const [state, display] = useState({ running: false, checking: live, pausing: false })
   const [busy, work] = useState(false)
-  const [agreed, agree] = useState(false)
+  // An approval applies only to this exact copy, including edits made in another tab.
+  const [reviewed, setReviewed] = useState(null)
+  const reviewKey = JSON.stringify([saved.id, saved.style, saved.pages.map((p) => [p.zh, p.en])])
+  const agreed = reviewed === reviewKey
+  const agree = (ok) => setReviewed(ok ? reviewKey : null)
   const [warning, warn] = useState('')
   const [blocked, block] = useState(false)
   const [redraw, ask] = useState(null)
-  const [highlight, show] = useState('')
+  const [pauseRequested, setPauseRequested] = useState(false)
+  const reviewZone = useRef(null)
   const mounted = useRef(false)
   const flight = useRef(0)
   const timer = useRef()
@@ -427,11 +433,13 @@ export function StoryEditor({ ctx, saved }) {
   function edit(i, lang, v) {
     if (locked || stop || blocked) return
     const current = shelf().find((b) => b.id === index)
-    if (!current || current.started) {
-      warn(fallback)
+    if (!current || current.started || JSON.stringify(current.pages) !== JSON.stringify(saved.pages)) {
+      agree(false)
+      warn(current ? t('草稿已更新，请重新核对。', 'Review the updated draft first.') : fallback)
       return
     }
     try {
+      agree(false)
       writeBook({ ...current, pages: current.pages.map((p, n) => (n === i ? { ...p, [lang]: v } : p)) })
       warn('')
     } catch (e) {
@@ -443,9 +451,14 @@ export function StoryEditor({ ctx, saved }) {
     work(true)
     ask(null)
     warn('')
-    show('')
+    setPauseRequested(false)
     const current = shelf().find((b) => b.id === index)
-    if (!current || JSON.stringify(current.pages) !== JSON.stringify(saved.pages)) {
+    if (
+      !current ||
+      current.style !== saved.style ||
+      JSON.stringify(current.pages) !== JSON.stringify(saved.pages)
+    ) {
+      agree(false)
       work(false)
       warn(t('草稿已更新，请重新核对。', 'Review the updated draft first.'))
       return
@@ -464,7 +477,7 @@ export function StoryEditor({ ctx, saved }) {
       )
       if (!mounted.current) return
       await sync(info)
-      owner.refresh()
+      if (ctx.stillSigned()) owner.refresh()
     } catch (e) {
       if (e.status && e.status < 500 && e.status !== 409) {
         warn(problemText(e, t))
@@ -481,12 +494,7 @@ export function StoryEditor({ ctx, saved }) {
       const info = await request('pause', { storyId: index }, 18000)
       if (!mounted.current) return
       await sync(info)
-      show(
-        t(
-          '已请求暂停。当前页完成后停止，之后可从草稿继续。',
-          'Pausing after the current picture. Resume from this draft later.',
-        ),
-      )
+      setPauseRequested(true)
     } catch (e) {
       fail(e)
     } finally {
@@ -508,13 +516,23 @@ export function StoryEditor({ ctx, saved }) {
         )}
       </div>
       <p className="subtitle">
-        {t('AI 生成 · 本机草稿', 'AI-generated · Local draft')} ·{' '}
-        {locked
-          ? t('文字已锁定，插画可分次绘制', 'Text locked. Illustrations can be resumed.')
-          : t(
-              '可逐页改写，文字自动保存在本机。',
-              'Edit each page. Text saves automatically in this browser.',
-            )}
+        {all ? (
+          t(
+            'AI 生成 · 所有页面已完成。仅自己可见。',
+            'AI-generated · All pages ready. Your book stays private.',
+          )
+        ) : (
+          <>
+            {' '}
+            {t('AI 生成 · 本机草稿', 'AI-generated · Local draft')} ·{' '}
+            {locked
+              ? t('文字已锁定，插画可分次绘制', 'Text locked. Illustrations can be resumed.')
+              : t(
+                  '可逐页改写，文字自动保存在本机。',
+                  'Edit each page. Text saves automatically in this browser.',
+                )}
+          </>
+        )}
       </p>
       <div className="workflow">
         <span>
@@ -556,18 +574,29 @@ export function StoryEditor({ ctx, saved }) {
                   'Drawing page ' + (state.currentPage + 1) + '. ',
                 )
               : null}
-            {t(
-              '可以离开，服务器会继续。回到“我的创作”查看最新进度。',
-              'You can leave. The server keeps working. Reopen My books to check progress.',
-            )}
+            {state.pausing || pauseRequested
+              ? t('画完这页就暂停。', 'Pausing after this page.')
+              : t(
+                  '可以离开，服务器会继续。回到“我的创作”查看最新进度。',
+                  'You can leave. The server keeps working. Reopen My books to check progress.',
+                )}
           </p>
         )}
         {state.checking && <p>{t('正在核对服务器进度…', 'Checking server progress…')}</p>}
-        {highlight && <p>{highlight}</p>}
+        {pauseRequested && !state.running && !all && !warning && (
+          <p>
+            {t(
+              '已暂停。已完成的插画会保留，可以继续画空白页。',
+              'Paused. Finished pictures are saved. You can resume the missing pages.',
+            )}
+          </p>
+        )}
       </div>
       {saved.erased ? null : live ? (
         <>
-          <Adult t={t} art checked={agreed} onChange={agree} />
+          <div ref={reviewZone}>
+            <Adult t={t} art checked={agreed} onChange={agree} />
+          </div>
           <Retention t={t} />
           <p className="note">
             {t(
@@ -674,6 +703,18 @@ export function StoryEditor({ ctx, saved }) {
           </article>
         )
       })}
+      {live && !agreed && !stop && completeText && !all && (
+        <button
+          className="link"
+          onClick={() => {
+            reviewZone.current?.scrollIntoView({ block: 'center' })
+            reviewZone.current?.querySelector('input')?.focus({ preventScroll: true })
+          }}
+        >
+          {t('绘制前请核对最新文字，回到审核处', 'Review your latest text before illustrating')}
+          <ArrowRight />
+        </button>
+      )}
       <div className="actions tailTools">
         {all ? (
           <button className="primary" onClick={() => go('stories', index)}>

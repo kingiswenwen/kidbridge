@@ -1,5 +1,5 @@
 import { goalName } from './experimentRules'
-import { Experiment } from './Experiments'
+import { Experiment, Swatches } from './Experiments'
 import { Voice, speakStep } from './Voice'
 import { stopSpeech } from './speech'
 import { Picture } from './Commons'
@@ -428,6 +428,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
                   i === task.answer ? finish() : help()
                 }}
               >
+                {task.swatches && <Swatches paints={task.swatches[i]} />}
                 {task.options[i]}
               </button>
             </div>

@@ -231,11 +231,9 @@ export function Reader({ book, ctx, published }) {
               en={en}
               t={(a, b) => (en ? b : a)}
               next={returnToPage}
+              returnLabel={t('回到第 ' + (index + 1) + ' 页', 'Back to page ' + (index + 1))}
             />
           </div>
-          <button className="link" onClick={returnToPage}>
-            {t('回到第 ' + (index + 1) + ' 页', 'Back to page ' + (index + 1))}
-          </button>
         </Dialog>
       )}
       <div className="readerBar">

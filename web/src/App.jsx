@@ -19,6 +19,7 @@ import {
   validLesson,
   updateItem,
 } from './guide'
+import { catalogs, slides } from './materials'
 import { featured, aiEnabled } from './catalog'
 import { shelf, isComplete } from './library'
 import { Globe } from '@phosphor-icons/react'
@@ -74,15 +75,15 @@ export function App() {
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
+  const [sampleBand, setBand] = useState(null)
   const [form, setForm] = useState(seed)
+  const [questions, setQuestions] = useState({})
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
   const [view, id, readOnOpen] = route
   const readNext = useRef(null)
   const [storySeed, prepare] = useState(null)
-  const signed = useRef(false)
-  signed.current = !!owner.session
   const wasOwner = useRef(false)
   const stage = useRef(null)
   const t = (zh, eng) => (en ? eng : zh)
@@ -95,7 +96,11 @@ export function App() {
   const reader =
     view === 'stories' &&
     (publicStory || (owner.session && shelf().some((b) => b.id === id && isComplete(b))))
-  const immersed = !!(child || reader || view === 'discover')
+  const practice =
+    view === 'activities'
+      ? id === 'sequence' || slides.some(([key]) => key === id)
+      : Object.hasOwn(catalogs, view) && catalogs[view].some(([key]) => key === id)
+  const immersed = !!(child || reader || practice || view === 'discover')
   function go(page, ref) {
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
@@ -126,6 +131,7 @@ export function App() {
   useEffect(() => {
     if (wasOwner.current && !owner.session) {
       prepare(null)
+      setQuestions({})
       setForm({ ...seed, en, older: olderBand(age) })
       stopSpeech()
     }
@@ -146,6 +152,7 @@ export function App() {
   }
   function setAge(value) {
     ageState(value)
+    setBand(null)
     savePref({ age: value })
     setForm((prev) => ({ ...prev, older: olderBand(value) }))
   }
@@ -165,6 +172,14 @@ export function App() {
     go,
     age,
     setAge,
+    question: questions[en ? 'en' : 'zh'],
+    setQuestion(value) {
+      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
+    },
+    sampleBand,
+    chooseBand(id, older) {
+      setBand({ id, older })
+    },
     owner,
     books,
     live,
@@ -187,7 +202,7 @@ export function App() {
     },
     storySeed,
     clearStorySeed: () => prepare(null),
-    stillSigned: () => signed.current,
+    stillSigned: owner.isCurrent,
     remake(book) {
       prepare(
         book.settings || {
@@ -201,7 +216,9 @@ export function App() {
     },
     resetDevice() {
       prepare(null)
+      setQuestions({})
       ageState(0)
+      setBand(null)
       setForm({ ...seed, en, older: false })
       show('')
       refresh(loadLibrary())
@@ -288,7 +305,8 @@ export function App() {
     if (review && active) {
       if (view === 'outline') return <Outline ctx={ctx} b={active} />
       if (view === 'preview' || !child) return <Preview ctx={ctx} b={active} />
-      if (view === 'read' && !active.tasks && !active.index) return <Stories ctx={ctx} id="tree" />
+      if (view === 'read' && !active.tasks && !active.index && !active.custom && !active.topic)
+        return <Stories ctx={ctx} id="tree" />
       if (active.coach) return <CoachLesson ctx={ctx} b={active} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={active} trial={view === 'trial'} />
     }

@@ -39,51 +39,83 @@ const numerals = ['零', '一', '二', '三', '四', '五', '六', '七', '八',
 const englishNums = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
 // Only encode supported public parameters. Never put a family's raw text into a URL.
+export function shareQuestion(q) {
+  return /分给|分一分|平分|公平|一样多|怎么分|分成|平均分|分享|分配|人分|\b(shar(?:e|es|ed|ing)|divide|split|fair\w*|equal\w*)\b/i.test(
+    q,
+  )
+}
+export function shareId(n, item, shares) {
+  return 'share-' + n + '-' + item + (shares === 2 ? '' : '-' + shares)
+}
 export function matchQuestion(input) {
   const q = input.normalize('NFKC').toLowerCase().trim()
   if (!q) return null
-  const example = topicsToTry.find((o) => o.name.some((v) => v.toLowerCase() === q))
+  const example = topicsToTry.find((o) => o.name.some((v) => v.normalize('NFKC').toLowerCase() === q))
   if (example) return example.id === 'share' ? 'share-5-apple' : example.id
-  if (/月亮|月相|月球|弯月|满月|\bmoon\b/.test(q)) return 'moon'
-  if (/颜料|调色|混色|绿色|紫色|橙色|\b(paints?|mix|green|purple|orange colou?r)\b/.test(q)) return 'paint'
-  if (/种子|发芽|豆子|豆芽|\b(seeds?|sprout|germin\w*|beans?)\b/.test(q)) return 'seed'
+  if (!shareQuestion(q)) {
+    if (/月亮|月相|月球|弯月|满月|\bmoon\b/.test(q)) return 'moon'
+    if (/颜料|调色|混色|绿色|紫色|橙色|\b(paints?|mix|green|purple|orange colou?r)\b/.test(q)) return 'paint'
+    if (/种子|发芽|豆子|豆芽|\b(seeds?|sprout|germin\w*|beans?)\b/.test(q)) return 'seed'
+    return null
+  }
+  // Never infer an omitted divisor. A speaker may mention a count, a group size,
+  // a second kind of fruit, or someone's age. Only accept a single unambiguous pair.
   if (
-    !/分给|分一分|平分|公平|一样多|怎么分|分成|平均分|分享|分配|人分|\b(shar\w*|divide|split|fair\w*|equal\w*)\b/.test(
+    /\d[.,/]\d|[-−]\s*\d|[负点]\s*[一二三四五六七八九十\d]|每人\s*\d|各有|每人有\s*[一二三四五六七八九十\d]|each gets|half an? |\b(?:minus|negative|dozen)\b/i.test(
       q,
     )
   )
     return null
-  const people =
-    q.match(
-      /([0-9]+|[一二三四五六七八九十两]+)\s*(?:个|位|只)?\s*(?:小朋友|人|朋友|宝宝|孩子|小兔|小动物|盘子)/,
-    ) ||
-    q.match(
-      /\b([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:kids?|friends?|children|people|plates?|rabbits?)\b/,
-    )
-  const shares = people
-    ? Number(people[1]) ||
-      Math.max(numerals.indexOf(people[1].replace('两', '二')), englishNums.indexOf(people[1]))
-    : 2
-  if (shares < 2 || shares > 4 || /\d[.,]\d/.test(q)) return null
+  const number = (raw) =>
+    /^\d+$/.test(raw)
+      ? Number(raw)
+      : Math.max(numerals.indexOf(raw.replace('两', '二')), englishNums.indexOf(raw))
+  const people = [
+    ...q.matchAll(
+      /(\d+|[零一二三四五六七八九十百千万两]+)\s*(?:个|位|只)?\s*(?:小朋友|小伙伴|同学|小学生|学生|兄弟|姐妹|哥哥|姐姐|弟弟|妹妹|家长|老师|小孩|人|朋友|宝宝|孩子|小兔|小动物|盘子)/g,
+    ),
+    ...q.matchAll(
+      /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:kids?|friends?|children|people|plates?|rabbits?|sisters?|brothers?|siblings?|classmates?|students?|pupils?|boys?|girls?|teachers?|parents?)\b/g,
+    ),
+  ]
+  if (people.length !== 1) return null
+  const shares = number(people[0][1])
+  if (shares < 2 || shares > 4) return null
+  const rest = q.replace(people[0][0], ' ')
+  const hits = []
   for (const item of items) {
-    const name = names.get(item)
-    const cn = q.match(new RegExp('([0-9]+|[一二三四五六七八九十两]+)\\s*[个颗片朵根只枚]?\\s*' + name.zh))
-    const en = q.match(
-      new RegExp(
-        '\\b([0-9]+|' +
-          englishNums.join('|') +
-          ')\\s+' +
-          ({ strawberry: 'strawberr(?:y|ies)', leaf: 'lea(?:f|ves)' }[item] || item + 's?') +
-          '\\b',
-      ),
+    const cnName = item === 'flower' ? '花(?:朵)?' : item === 'leaf' ? '(?:树叶|叶子)' : names.get(item).zh
+    const cn = new RegExp('(\\d+|[零一二三四五六七八九十百千万两]+)\\s*[个颗片朵根只枚]?\\s*' + cnName, 'g')
+    const en = new RegExp(
+      '\\b(\\d+|' +
+        englishNums.join('|') +
+        ')\\s+' +
+        ({ strawberry: 'strawberr(?:y|ies)', leaf: 'lea(?:f|ves)' }[item] || item + 's?') +
+        '\\b',
+      'g',
     )
-    if (!cn && !en) continue
-    const raw = (cn || en)[1]
-    const n = Number(raw) || (cn ? numerals.indexOf(raw.replace('两', '二')) : englishNums.indexOf(raw))
-    if (n < shares || n > 10) return null
-    return 'share-' + n + '-' + item + (shares !== 2 ? '-' + shares : '')
+    for (const match of [...rest.matchAll(cn), ...rest.matchAll(en)])
+      hits.push({ item, n: number(match[1]), match })
   }
-  return null
+  if (hits.length !== 1) return null
+  const { item, n, match } = hits[0]
+  const remainder = rest.replace(match[0], ' ')
+  // An uncounted second pile or recipient also makes a direct match ambiguous.
+  if (
+    /(?:和|加上|还有|与|、)\s*(?:苹果|橙子|花朵|树叶|香蕉|草莓|一[个位只])|\b(?:and|plus)\s+(?:apples?|oranges?|bananas?|flowers?|leaves|strawberries)\b/.test(
+      remainder,
+    )
+  )
+    return null
+  if (
+    n < shares ||
+    n > 10 ||
+    /\d|[零二三四五六七八九十百千万两]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
+      remainder,
+    )
+  )
+    return null
+  return shareId(n, item, shares)
 }
 export function sampleRef(id) {
   if (topicsToTry.some((o) => o.id === id)) return { kind: id }
@@ -226,12 +258,18 @@ function paint(t, older) {
             t('留下蓝色，换掉另一种。', 'Keep blue and change the other paint.'),
             t('这回是红色和蓝色，调出了紫色。', 'Red and blue made purple.'),
           )
-        : choice(
-            [a + ' + ' + b, a + ' + ' + c],
-            0,
-            t('想想天空的颜色。', 'Which pair has the color of the sky?'),
-            t('绿叶里有黄和蓝。', 'There’s yellow and blue in the green.'),
-          ),
+        : {
+            ...choice(
+              [a + ' + ' + b, a + ' + ' + c],
+              0,
+              t('想想天空的颜色。', 'Which pair has the color of the sky?'),
+              t('绿叶里有黄和蓝。', 'There’s yellow and blue in the green.'),
+            ),
+            swatches: [
+              ['yellow', 'blue'],
+              ['yellow', 'red'],
+            ],
+          },
     ],
     coach: {
       question: t('先试试哪一种？', 'Which paint would you try first?'),
@@ -246,13 +284,16 @@ function paint(t, older) {
         ),
       ],
       support: {
-        line: t('我留好了蓝色，你来选它的伙伴。', 'I kept the blue. Can you find its friend?'),
-        task: choice(
-          [a, c],
-          0,
-          t('想想太阳的颜色。', 'Think of sunshine.'),
-          t('黄和蓝，调成绿！', 'Yellow and blue made green!'),
-        ),
+        line: t('我留好了蓝色。再加哪一种能调出绿色？', 'I kept the blue. Which paint will turn it green?'),
+        task: {
+          ...experiment(
+            'paint',
+            'green',
+            t('想想太阳的颜色。', 'Think of sunshine.'),
+            t('黄和蓝，调成绿！', 'Yellow and blue made green!'),
+          ),
+          fixedBlue: true,
+        },
       },
       home: t(
         '和家人找两样不同深浅的绿色。哪一种更像小芽？',
@@ -314,7 +355,15 @@ function seed(t, older) {
         ),
       ],
       support: {
-        line: t('换一边浇水，这回只打湿另一张。', 'Switch sides. Dampen just the other towel.'),
+        line: left
+          ? t(
+              '只打湿右边，等一等。哪颗豆子先长根？',
+              'Dampen just the right towel. Let time pass. Which bean grows a root first?',
+            )
+          : t(
+              '只打湿左边，等一等。哪颗豆子先长根？',
+              'Dampen just the left towel. Let time pass. Which bean grows a root first?',
+            ),
         task: experiment(
           'seed',
           left ? 'right' : 'left',
@@ -369,8 +418,9 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
       Math.floor(m / k) + ' each, ' + (m % k ? 'with ' + (m % k) + ' left over.' : 'with none left over.'),
     )
   const assignment = (m, k) => ({ ...experiment('share', m, hint, fact(m, k)), object, shares: k })
-  const smaller = shares > 2 ? 2 : shares
-  const extra = n === 2 && shares === 2 ? 3 : 2
+  const smaller = 2
+  const extra = 2
+  const more = n === 2 ? 3 : n
   const start =
     n === 5 && shares === 2 && object === 'apple'
       ? t(
@@ -420,8 +470,8 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
         'Take socks from a pile with a grown-up, one at a time. Do you end up with the same number?',
       ),
       next: t(
-        portion(n, object, false) + '，换成 ' + (shares === 2 && n >= 3 ? 3 : 2) + ' 个人怎么分？',
-        'How can ' + (shares === 2 && n >= 3 ? 3 : 2) + ' friends share ' + portion(n, object, true) + '?',
+        '换成 ' + portion(more, object, false) + '，' + (shares === 2 && n >= 3 ? 3 : 2) + ' 个人怎么分？',
+        'How can ' + (shares === 2 && n >= 3 ? 3 : 2) + ' friends share ' + portion(more, object, true) + '?',
       ),
     },
   }
