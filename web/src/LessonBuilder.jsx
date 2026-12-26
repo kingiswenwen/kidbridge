@@ -88,7 +88,7 @@ export function Plan({ ctx, form, setForm }) {
     : topic.goals.map((pair) => say(en, pair))
   const noGoal = !!form.topic && !form.custom.trim()
   const planBlock = ctx.owner.session?.quota?.planReason
-  const unavailable = live && ctx.owner.session?.quota?.adaptiveLessons !== true
+  const unavailable = live && ctx.owner.session?.quota?.guidedLessons !== true
   const [approvedForm, consent] = useState(null)
   const allow = approvedForm === form && live
   const [waiting, wait] = useState(false)
@@ -127,7 +127,7 @@ export function Plan({ ctx, form, setForm }) {
       warn('')
       try {
         const quota = await request('quota')
-        if (quota.adaptiveLessons !== true) throw new Error('incompatible')
+        if (quota.guidedLessons !== true) throw new Error('incompatible')
         if (quota.planReason) {
           warn(reasonText(quota.planReason, t))
           return
@@ -137,6 +137,7 @@ export function Plan({ ctx, form, setForm }) {
           'plan',
           {
             adaptive: true,
+            guided: true,
             topic: topicOf(b),
             goal: goalOf(b),
             ageGroup: b.older ? '5-6' : '3-4',
@@ -146,7 +147,7 @@ export function Plan({ ctx, form, setForm }) {
         )
         if (!ctx.stillSigned()) return
         if (
-          !data.coach ||
+          !data.coach?.paths ||
           !validLesson({
             ...b,
             coach: data.coach,
@@ -410,8 +411,8 @@ export function Plan({ ctx, form, setForm }) {
               <summary>{t('团团会怎样教？', 'How the AI lesson adapts')}</summary>
               <p>
                 {t(
-                  '先回应孩子的猜想。需要帮助时把任务拆小，独立完成后尝试新情境。家长先审核两种路径。',
-                  'The lesson responds to a guess with a hint or a new challenge. Review both paths before play.',
+                  'GPT 备好两种教法和各自的追问，家长都能预览。团团只在本机根据操作换路，不上传作答。',
+                  'GPT prepares two paths and follow-up questions for you to review. The device chooses a path without uploading your child’s answers.',
                 )}
               </p>
             </details>

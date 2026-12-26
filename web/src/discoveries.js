@@ -1,4 +1,5 @@
 // Authored public investigations. They work before login and never masquerade as a model response.
+import { publicPaths } from './publicPaths.js'
 import { fileBase } from './guide.js'
 import { words } from './materials.js'
 
@@ -31,6 +32,12 @@ export const topicsToTry = [
 
     book: 'tree',
   },
+  {
+    id: 'shadow',
+    image: 'moon/3',
+    name: ['小车没变，影子怎么变大了？', 'Why did the little car’s shadow grow?'],
+    book: 'moon',
+  },
 ]
 export const artPath = (key) => fileBase + '/' + key + '.webp'
 export const items = ['apple', 'orange', 'strawberry', 'banana', 'flower', 'leaf']
@@ -53,6 +60,7 @@ export function matchQuestion(input) {
   const example = topicsToTry.find((o) => o.name.some((v) => v.normalize('NFKC').toLowerCase() === q))
   if (example) return example.id === 'share' ? 'share-5-apple' : example.id
   if (!shareQuestion(q)) {
+    if (/影子|车影|手影|影戏|灯影|影剧|\bshadows?\b/.test(q)) return 'shadow'
     if (/月亮|月相|月球|弯月|满月|\bmoon\b/.test(q)) return 'moon'
     if (/颜料|调色|混色|绿色|紫色|橙色|\b(paints?|mix|green|purple|orange colou?r)\b/.test(q)) return 'paint'
     if (/种子|发芽|豆子|豆芽|\b(seeds?|sprout|germin\w*|beans?)\b/.test(q)) return 'seed'
@@ -124,7 +132,7 @@ export function sampleRef(id) {
     ? { kind: 'share', count: Number(parts[1]), object: parts[2], shares: Number(parts[3] || 2) }
     : null
 }
-export const labBook = { moon: 'luna', seed: 'tree', paint: 'mix', share: 'boots' }
+export const labBook = { moon: 'luna', seed: 'tree', paint: 'mix', share: 'boots', shadow: 'moon' }
 export function lessonPicture(b) {
   if (b.coverArt) return artPath(b.coverArt)
   const lab = b.tasks?.[0]?.lab
@@ -476,12 +484,86 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
     },
   }
 }
+function shadow(t, older) {
+  const findBig = experiment(
+    'shadow',
+    'big',
+    t(
+      '看幕布上的车影，试着让它再大一点。',
+      'Watch the shadow on the screen. Try to make it a little bigger.',
+    ),
+    t(
+      '小车靠近灯，挡住了更多照向幕布的光。',
+      'Near the lamp, the car blocks more of the light going to the screen.',
+    ),
+  )
+  return {
+    illustration: 'car',
+    goal: t('观察小车和灯的距离怎样改变影子的大小', 'Discover how the distance from a lamp changes a shadow'),
+    lines: [
+      t('米米打开小剧场，小红车有了一个影子。', 'Mimi opens her little theater. Her red car casts a shadow.'),
+      t('移动小车，把影子变到最大。', 'Move the car to make the biggest shadow.'),
+      older
+        ? t('小车还是那一辆，试着把影子变到最小。', 'Now make the smallest shadow with the same car.')
+        : t('影子最大时，小车离谁更近？', 'When the shadow was biggest, what was the car closest to?'),
+      t(
+        '小车没有长大，影子为什么变大了？教教米米吧。',
+        'The car stayed the same. Tell Mimi how you made its shadow grow.',
+      ),
+    ],
+    tasks: [
+      findBig,
+      older
+        ? experiment(
+            'shadow',
+            'small',
+            t('这一次，试试相反的方向。', 'Try the other direction.'),
+            t('小车靠近幕布，车影就变小了。', 'The shadow shrinks as the car nears the screen.'),
+          )
+        : {
+            ...choice(
+              [t('小灯', 'The lamp'), t('幕布', 'The screen')],
+              0,
+              t('想想小车停在了哪一头。', 'Remember where you parked the car.'),
+              t('小车离灯近，车影就变大。', 'The car made its biggest shadow near the lamp.'),
+            ),
+            symbols: ['lamp', 'screen'],
+          },
+    ],
+    coach: {
+      question: t(
+        '小车往灯那边开，影子会怎样？',
+        'What happens to the shadow as the car moves toward the lamp?',
+      ),
+      ideas: [
+        idea(
+          t('变大', 'It grows'),
+          t('我们盯住车影的边，看看它能伸多远。', 'Follow the edge of the shadow. How far can it reach?'),
+        ),
+        idea(
+          t('变小', 'It shrinks'),
+          t('我们慢慢开。车轮的影子也会变小吗？', 'Move slowly. Will the shadows of the wheels shrink too?'),
+        ),
+      ],
+      support: {
+        line: t('只差一格。再把影子变到最大。', 'One step left. Make the biggest shadow again.'),
+        task: { ...findBig, oneAway: true },
+      },
+      home: t(
+        '和大人玩手势游戏。一人扮小车，另一人用双手比出影子的大小，再交换。',
+        'Play with a grown-up. One person moves like the car. The other shows the shadow size with their hands. Switch roles.',
+      ),
+      next: t('手影也能变大变小吗？', 'Can a hand shadow grow and shrink too?'),
+    },
+  }
+}
 export function sampleLesson(slug, en, older) {
   const ref = sampleRef(slug)
   if (!ref) return null
   const meta = topicsToTry.find((o) => o.id === ref.kind)
   const t = (zh, eng) => (en ? eng : zh)
-  const data = { moon, paint, seed, share }[ref.kind](t, older, en, ref)
+  const data = { moon, paint, seed, share, shadow }[ref.kind](t, older, en, ref)
+  data.coach.paths = publicPaths(ref.kind, data, t, older, portion)
   const topic = data.question || t(...meta.name)
   return {
     ...data,

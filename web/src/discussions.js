@@ -12,6 +12,7 @@ export function discussionKind(topic) {
 }
 export function topicGoal(topic, en) {
   const goal = {
+    shadow: ['看看小车的位置怎样改变影子的大小', 'Explore how position changes a shadow'],
     dayMoon: ['在白天和夜晚的天空里找月亮', 'Spot the Moon in daylight and at night'],
     roots: ['比较两天里根尖生长的方向', 'Compare the direction of a root tip over two days'],
     orange: ['试着调出像橙子一样的颜色', 'Mix a color that looks like an orange'],
@@ -22,6 +23,7 @@ export function topicGoal(topic, en) {
 export function discussionArt(b, step = 0) {
   const kind = discussionKind(b.topic || '')
   const scenes = {
+    shadow: ['moon/2', 'moon/3', 'moon/4', 'moon/6'],
     moon: ['luna/1', 'luna/2', 'luna/6', 'luna/7'],
     dayMoon: ['luna/1', 'luna/2', 'luna/6', 'luna/7'],
     orange: ['mix/2', 'mix/3', 'mix/4', 'mix/5'],
@@ -44,6 +46,16 @@ export function discussionSteps(topic, en, older, goal = '') {
   const first = t('团团也想知道：“' + topic + '” 你先猜一猜。', 'What’s your guess about “' + topic + '”?')
   let steps
   switch (kind) {
+    case 'shadow':
+      steps = [
+        t('在图里找一找灯、小车和墙上的影子。', 'Point to the lamp, the car and the shadow in the picture.'),
+        t(
+          '小车开向灯，还是开向墙？用手比一比车影的大小。',
+          'Which way did the car move? Use your hands to show how big the shadow looks.',
+        ),
+        t('换成小手挡光，你猜怎样会有一个更大的手影？', 'What could make a hand shadow grow bigger?'),
+      ]
+      break
     case 'dayMoon':
       steps = [
         t(

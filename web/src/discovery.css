@@ -768,7 +768,7 @@
 .nightLab input:focus-visible {
   outline-color: #ffdd86;
 }
-.moonTrack i.nudge {
+.moonTrack i.guideTick {
   outline: 2px solid #ffe7a3;
   outline-offset: 3px;
   background: #ffeeae;
@@ -1706,10 +1706,7 @@ dialog.bookTry {
     order: 3;
     font-size: 13px;
   }
-  .inquiry .rethink {
-    font-size: 14px;
-    margin: -10px 0 -3px auto;
-  }
+
   .bookTry .inquiry .fieldGame .actions {
     display: flex;
     flex-direction: row;

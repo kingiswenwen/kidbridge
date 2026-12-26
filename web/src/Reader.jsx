@@ -35,6 +35,7 @@ export function Reader({ book, ctx, published }) {
     luna: [3, 'moon', '月亮会变小吗？', 'Does the Moon shrink?'],
     mix: [1, 'paint', '没有绿色怎么办？', 'No green paint?'],
     tree: [1, 'seed', '给一颗豆子浇水', 'Water one bean'],
+    moon: [1, 'shadow', '移动小车看影子', 'Move the little car'],
   }[book.id]
   const pauseHere = published && invitation && invitation[0] === index
   const activity = pauseHere ? sampleLesson(invitation[1], en, ctx.age >= 5) : null

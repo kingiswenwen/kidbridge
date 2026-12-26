@@ -7,6 +7,8 @@ import React, { useState, useEffect } from 'react'
 import {
   ArrowRight,
   Lightbulb,
+  Lamp,
+  ProjectorScreen,
   Check,
   Star,
   Planet,
@@ -45,12 +47,25 @@ export function TaskSummary({ task, t }) {
       {name} · {t('答案', 'Answer')} {task.kind === 'experiment' ? goalName(task, t) : solution(task)}
       <br />
       {t('提示', 'Hint')} · {task.hint}
+      {task.feedback && (
+        <span className="previewFeedback">
+          {t('完成后', 'After success')} · {task.feedback}
+        </span>
+      )}
+      {task.clues?.map(
+        (entry, i) =>
+          entry && (
+            <span className="reviewClue" key={i}>
+              <b>{task.options[i]}</b> → {entry}
+            </span>
+          ),
+      )}
     </small>
   )
 }
 // Keep the answer independent of the random left/right placement. All interaction
 // state lives only in this scene. The network sees neither taps nor mistakes.
-function QuantityTask({ task, line, en, t, next, onHelp, prelude }) {
+function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) {
   const [values] = useState(() => shuffled([task.a, task.b]))
   const [count, put] = useState(0)
   const [attempt, check] = useState(null)
@@ -81,7 +96,12 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude }) {
     if (won) return
     check(n)
     if (n !== target) {
-      onHelp?.()
+      onHelp?.({
+        type: 'retry',
+        observation: building
+          ? t('第一次检查时，篮子里有 ' + n + ' 个。', 'The first check showed ' + n + ' in the basket.')
+          : '',
+      })
       guide(true)
     }
     speak(n === target ? task.feedback : explanation, en)
@@ -150,7 +170,13 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude }) {
       </p>
       <div className="actions">
         {won ? (
-          <button className="primary" onClick={() => next(false)}>
+          <button
+            className="primary"
+            onClick={() => {
+              onEvidence?.({ task, value: building ? count : values })
+              next(false)
+            }}
+          >
             {t('继续', 'Continue')}
             <ArrowRight />
           </button>
@@ -159,7 +185,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude }) {
             <button
               className="secondary"
               onClick={() => {
-                onHelp?.()
+                onHelp?.({ type: 'hint' })
                 guide(true)
                 check(null)
                 speak(task.hint, en)
@@ -187,7 +213,7 @@ export function Play(props) {
   )
 }
 
-function StandardTask({ task, line, en, next, onHelp, standalone = false, prelude }) {
+function StandardTask({ task, line, en, next, onHelp, standalone = false, prelude, onEvidence }) {
   const t = (zh, eng) => (en ? eng : zh)
   const [listenFirst, showSequence] = useState(task.kind === 'order')
   const spoken =
@@ -212,11 +238,12 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
     speakStep(spoken, en, prelude)
     return stopSpeech
   }, [spoken, en, prelude])
-  function help() {
-    onHelp?.()
-    if (onHelp && ++attempts.current >= 2) highlight(true)
-    setTip(task.hint)
-    speak(task.hint, en)
+  function help(option = null, requested = false) {
+    onHelp?.({ type: requested ? 'hint' : 'retry' })
+    if (onHelp && !requested && ++attempts.current >= 2) highlight(true)
+    const clue = (task.kind === 'choice' && option !== null && task.clues?.[option]) || task.hint
+    setTip(clue)
+    speak(clue, en)
   }
   function finish() {
     wrongPick(null)
@@ -229,6 +256,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
     stopSpeech()
     if (task.kind === 'order') showSequence(true)
     record([])
+    attempts.current = 0
     highlight(false)
     pick(null)
     setTip('')
@@ -425,10 +453,14 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
                 onClick={() => {
                   pick(i === task.answer ? i : null)
                   wrongPick(i)
-                  i === task.answer ? finish() : help()
+                  i === task.answer ? finish() : help(i)
                 }}
               >
                 {task.swatches && <Swatches paints={task.swatches[i]} />}
+                {task.symbols?.[i] === 'lamp' && <Lamp className="storySymbol" weight="duotone" />}
+                {task.symbols?.[i] === 'screen' && (
+                  <ProjectorScreen className="storySymbol" weight="duotone" />
+                )}
                 {task.options[i]}
               </button>
             </div>
@@ -445,7 +477,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
             onClick={() => {
               highlight(true)
               wrongPick(null)
-              help()
+              help(null, true)
             }}
           >
             <Lightbulb />
@@ -459,7 +491,16 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
           </button>
         )}
         {won ? (
-          <button className="primary" onClick={() => next(false)}>
+          <button
+            className="primary"
+            onClick={() => {
+              onEvidence?.({
+                task,
+                value: task.kind === 'count' ? marked.length : task.kind === 'choice' ? task.answer : done,
+              })
+              next(false)
+            }}
+          >
             {standalone ? t('下一组', 'Next round') : t('继续', 'Continue')}
             <ArrowRight />
           </button>

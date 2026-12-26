@@ -141,6 +141,12 @@ export function validTask(t) {
   if (t.kind === 'choice')
     return (
       [2, 3].includes(t.options.length) &&
+      (t.clues == null ||
+        (Array.isArray(t.clues) &&
+          t.clues.length === t.options.length &&
+          t.clues.every((v, i) =>
+            i === t.answer ? v === '' : typeof v === 'string' && v.trim() && v.length <= 115,
+          ))) &&
       Number.isInteger(t.answer) &&
       t.answer >= 0 &&
       t.answer < t.options.length
@@ -152,10 +158,16 @@ function validCoach(c, tasks) {
   const phrase = (v) => typeof v === 'string' && v.trim().length > 0 && v.length <= 400
   return (
     !!c &&
+    (!c.paths ||
+      (['practice', 'challenge'].every((k) =>
+        [c.paths[k]?.intro, c.paths[k]?.question, c.paths[k]?.goal].every(phrase),
+      ) &&
+        c.paths.practice.question !== c.paths.challenge.question &&
+        c.paths.challenge.question === c.next)) &&
     [c.question, c.home, c.next, c.support?.line].every(phrase) &&
     Array.isArray(c.ideas) &&
     c.ideas.length === 2 &&
-    c.ideas.every((i) => phrase(i?.label) && phrase(i?.reply)) &&
+    c.ideas.every((i) => phrase(i?.label) && phrase(i?.reply) && (i?.revisit == null || phrase(i.revisit))) &&
     c.ideas[0].label.trim() !== c.ideas[1].label.trim() &&
     c.ideas[0].reply.trim() !== c.ideas[1].reply.trim() &&
     Array.isArray(tasks) &&

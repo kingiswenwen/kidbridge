@@ -1,0 +1,653 @@
+/* Local teacher prompts always point to one available action. */
+.inquiry .fieldGame button.nudge:not(:disabled) {
+  outline: 3px dashed #a5571d;
+  outline-offset: 3px;
+}
+.inquiry .fieldGame .nightLab button.nudge:not(:disabled) {
+  outline-color: #ffdc85;
+}
+.inquiry .fieldGame button.nudge:focus-visible {
+  outline-style: solid;
+}
+.inquiry .fieldGame .showMove {
+  background: #fff2d1;
+  border-color: #b7833a;
+  color: #6d441d;
+}
+.demoTitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  background: #fcdf99;
+  color: #563e1d;
+  border-radius: 18px 18px 0 0;
+  width: fit-content;
+  padding: 7px 20px;
+  font-weight: 720;
+  font-size: 16px;
+}
+.inquiry .demoScene :is(.nightLab, .shareLab, .beanLab, .inkLab, .shadowStage) {
+  outline: 3px solid #ecbb5c;
+}
+.inquiry .demoScene :is(.inkLab, .shareLab, .beanLab, .nightLab) > p {
+  display: none;
+}
+.inquiry .demoScene button:disabled {
+  opacity: 1;
+}
+.inquiry .demoScene .takeFruit,
+.inquiry .demoScene .timeJump {
+  display: none;
+}
+.inquiry .fieldGame .labFeedback {
+  text-wrap: pretty;
+  max-width: 38em;
+  line-height: 1.5;
+}
+.inquiry .fieldGame .labFeedback:not(:empty) {
+  margin-block: 12px;
+}
+.coachNotes .paths article .beforeTask {
+  font-weight: 620;
+  color: #365d42;
+}
+.pathAdvice {
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid #60664638;
+}
+.pathAdvice small,
+.taskSummary .reviewClue,
+.taskSummary .previewFeedback {
+  display: block;
+  font-size: 15px;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+.taskSummary .reviewClue {
+  color: var(--pine);
+}
+.inquiry .recapNote .observed {
+  margin-block: 12px;
+  font-weight: 520;
+  color: #16472b;
+}
+.inquiry .recapNote .firstAttempt {
+  color: #435844;
+}
+.inquiry .nextQuestion h2 {
+  font-size: clamp(20px, 2vw, 24px);
+  margin-bottom: 15px;
+}
+.inquiry .followRoutes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.inquiry .followRoutes button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  padding: 14px 18px;
+  gap: 6px 10px;
+  min-width: 0;
+  border: 1px solid #c8cdbd;
+  background: var(--paper);
+  border-radius: 18px;
+}
+.inquiry .followRoutes strong {
+  font-size: 17px;
+  line-height: 1.35;
+}
+.inquiry .followRoutes button + button {
+  margin: 0;
+}
+.inquiry .followRoutes button svg {
+  font-size: 25px;
+  color: #386e46;
+}
+.inquiry .followRoutes button small {
+  background: #dbebd1;
+  color: #30553a;
+  font-size: 13px;
+  border-radius: 8px;
+  padding: 3px 6px;
+}
+.inquiry .followRoutes button[aria-pressed='true'] {
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
+  background: #f2f7e9;
+}
+.inquiry .followRoutes button span {
+  grid-column: 1/-1;
+  color: #465849;
+  font-size: 16px;
+  font-weight: 420;
+  line-height: 1.45;
+}
+.inquiry .nextQuestion label {
+  font-size: 18px;
+}
+.inquiry .evidence.lessonProof {
+  background: #f4e9cc;
+  padding: 26px 20px;
+  border-radius: 28px;
+  min-width: 0;
+}
+.inquiry .lessonProof strong {
+  font-size: clamp(21px, 2.3vw, 36px);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.proofGroups {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.proofGroups > div {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  background: #fffbf1;
+  border-radius: 18px;
+  padding: 10px;
+  gap: 3px;
+}
+.proofGroups > div span {
+  width: 100%;
+  font-size: 22px;
+  font-weight: 700;
+}
+.proofGroups .lessonPic,
+.proofGroups .lessonSymbol {
+  width: clamp(25px, 8vw, 60px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+@media (max-width: 640px) {
+  .inquiry .followRoutes {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .inquiry .followRoutes button {
+    padding: 12px 15px;
+  }
+  .inquiry .followRoutes button span {
+    font-size: 15px;
+  }
+  .inquiry .recapNote,
+  .inquiry .offscreen {
+    gap: 10px;
+    padding: 16px 14px;
+  }
+  .inquiry .familyRecap {
+    margin: 18px auto;
+  }
+  .inquiry .recapNote p {
+    font-size: 16px;
+    line-height: 1.58;
+  }
+  .inquiry .teacher.cue {
+    margin-bottom: 13px;
+  }
+  .inquiry .teacher.cue p {
+    font-size: 16px;
+  }
+  .inquiry .teacher.cue strong {
+    line-height: 1.35;
+  }
+  .inquiry .fieldGame > .actions {
+    gap: 8px;
+  }
+  .inquiry .fieldGame > .actions .showMove {
+    padding: 8px 12px;
+  }
+  .demoTitle {
+    font-size: 15px;
+    padding: 6px 14px;
+  }
+}
+@media (max-width: 370px) {
+  .inquiry .fieldGame > .actions button {
+    font-size: 15px;
+    padding-inline: 10px;
+  }
+  .inquiry .fieldGame > .actions .link {
+    padding-inline: 2px;
+  }
+  .inquiry .fieldGame > .actions .primary svg,
+  .inquiry .fieldGame > .actions .showMove svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .inquiry .fieldGame .nudge:not(:disabled) {
+    animation: guide-ring 0.75s ease-in-out 2 alternate;
+  }
+  @keyframes guide-ring {
+    from {
+      outline-offset: 1px;
+    }
+    to {
+      outline-offset: 5px;
+    }
+  }
+}
+
+.inquiry .fieldGame .takeFruit {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 3px 5px;
+  border-radius: 13px;
+}
+.inquiry .fieldGame .takeFruit.nudge {
+  background: #ffe4a5;
+  color: #623915;
+}
+.inquiry .shareLab .plates {
+  align-items: flex-start;
+}
+.inquiry .shareLab .animal {
+  min-height: 46px;
+}
+.inquiry .shareLab .nudge:focus-visible {
+  outline-offset: 1px;
+}
+.inquiry .shareLab .fruitPlate img {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 540px) {
+  .inquiry .shareLab .looseFruit {
+    min-height: 51px;
+  }
+  .inquiry .shareLab .plates4 .fruitPlate {
+    padding: 4px;
+    gap: 2px;
+  }
+  .inquiry .shareLab .plates4 .fruitPlate img {
+    width: clamp(16px, 5.5vw, 24px);
+  }
+  .inquiry .shareLab .plates3 .fruitPlate {
+    padding: 5px;
+    gap: 3px;
+  }
+  .inquiry .shareLab .plates3 .fruitPlate img {
+    width: clamp(19px, 6.2vw, 29px);
+  }
+}
+
+/* A fixed lamp, a car that can be dragged, and the screen it lights. */
+.shadowTheater {
+  position: relative;
+  margin: auto;
+  width: 100%;
+  isolation: isolate;
+  line-height: 0;
+}
+.shadowSet {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.shadowSet .castShadow,
+.shadowSet .movingCar {
+  transform-origin: 0 0;
+  transition: transform 0.32s cubic-bezier(0.16, 0.78, 0.34, 1);
+}
+.shadowStage {
+  max-width: min(660px, 83svh);
+  margin-inline: auto;
+  background: #fff3dc;
+  border: 1px solid #e1c9a6;
+  border-radius: 24px;
+  text-align: center;
+  padding: 10px;
+}
+.shadowStage p {
+  margin: 5px auto 1px;
+  color: #5c432e;
+  font-size: 16px;
+  font-weight: 630;
+  line-height: 1.5;
+}
+.lab .shadowRoom {
+  display: block;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  min-height: 0;
+}
+.shadowLaunch {
+  margin: 12px auto;
+  display: flex;
+}
+.shadowTheater input.carSlider[type='range'] {
+  position: absolute;
+  left: calc(36% - 25px);
+  width: calc(40% + 50px);
+  max-width: none;
+  top: 65%;
+  height: 34%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+  appearance: none;
+  cursor: grab;
+  background: transparent;
+  touch-action: pan-y;
+}
+.shadowTheater input.carSlider:active {
+  cursor: grabbing;
+}
+.shadowTheater input.carSlider:focus-visible {
+  outline: 3px dashed #ffce63;
+  outline-offset: -2px;
+}
+.carSlider::-webkit-slider-runnable-track {
+  background: transparent;
+  border: none;
+  height: 48px;
+}
+.carSlider::-webkit-slider-thumb {
+  appearance: none;
+  width: 50px;
+  height: 48px;
+  background: transparent;
+  border: none;
+}
+.carSlider::-moz-range-track {
+  background: transparent;
+  border: none;
+}
+.carSlider::-moz-range-thumb {
+  width: 50px;
+  height: 48px;
+  background: transparent;
+  border: none;
+}
+.carControls {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 14px;
+  margin: 12px 0 7px;
+}
+.carControls button {
+  border: 1px solid #d0b48f;
+  background: #fffdf8;
+  color: #5a3c27;
+  min-height: 48px;
+  font-weight: 680;
+  border-radius: 16px;
+  font-size: 17px;
+  gap: 7px;
+  flex: 1;
+  padding: 7px;
+  max-width: 220px;
+}
+.carControls button svg {
+  font-size: 23px;
+}
+.carControls button:disabled {
+  opacity: 0.55;
+}
+.inquiry .shadowProof {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: center;
+  padding: 0;
+  min-height: 0;
+}
+.shadowProof figure {
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+}
+.shadowProof figcaption {
+  margin-top: 9px;
+  line-height: 1.36;
+  font-size: 16px;
+}
+.inquiry .tile:has(.storySymbol) {
+  flex-direction: column;
+}
+.inquiry .tile svg.storySymbol {
+  width: 44px;
+  height: 44px;
+  color: #865017;
+}
+.topic-shadow {
+  background: #f4dfdc;
+}
+.questionCard.topic-shadow > img {
+  object-position: 50% 53%;
+}
+@media (min-width: 1001px) {
+  .questionGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(12px, 1.35vw, 20px);
+  }
+  .questionGrid .shelfCopy {
+    padding: 13px 15px 17px;
+  }
+  .questionCard img {
+    aspect-ratio: 1.36;
+  }
+  .questionCard > svg {
+    display: none;
+  }
+  .questionCard .shelfCopy strong {
+    font-size: clamp(16px, 1.3vw, 19px);
+  }
+}
+@media (max-width: 1000px) {
+  .questionGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .questionCard.topic-shadow {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 34% 1fr;
+    align-items: center;
+  }
+  .questionCard.topic-shadow > img {
+    aspect-ratio: 1.5;
+    min-height: 118px;
+    height: 100%;
+    max-height: 180px;
+  }
+  .questionCard.topic-shadow > .shelfCopy {
+    text-align: left;
+  }
+}
+@media (max-width: 650px) {
+  .shadowStage {
+    padding: 7px;
+    border-radius: 19px;
+  }
+  .carControls {
+    gap: 9px;
+  }
+  .carControls button {
+    font-size: 15px;
+    padding: 6px 5px;
+    gap: 3px;
+    line-height: 1.32;
+  }
+  .carControls button svg {
+    font-size: 18px;
+    flex: none;
+  }
+  .shadowSet {
+    border-radius: 13px;
+  }
+  .inquiry .shadowProof figcaption {
+    font-size: 14px;
+  }
+}
+@media (max-width: 380px) {
+  .carControls button svg:nth-of-type(2) {
+    display: none;
+  }
+  .carControls button + button svg:first-of-type {
+    display: none;
+  }
+  .carControls button + button svg:nth-of-type(2) {
+    display: block;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shadowSet .castShadow,
+  .shadowSet .movingCar {
+    transition: none;
+  }
+}
+
+.shadowTheater input.carSlider[type='range'] {
+  border: 0;
+  box-shadow: none;
+}
+.shadowTheater input.carSlider[type='range']:disabled {
+  cursor: default;
+}
+.inquiry .familyRecap .guessRecap {
+  line-height: 1.5;
+}
+.inquiry .familyRecap .pathTrace {
+  font-size: 15px;
+  color: #506254;
+}
+.inquiry .familyRecap .observed span {
+  display: block;
+  font-weight: 420;
+  margin-bottom: 4px;
+}
+.inquiry .familyRecap .observed svg {
+  vertical-align: middle;
+}
+.inquiry .askAgain {
+  border-top: 1px solid #b9c9ab;
+  margin-top: 12px;
+  padding-top: 11px;
+}
+.inquiry .askAgain b {
+  color: #356347;
+  font-size: 14px;
+}
+.inquiry .askAgain p {
+  font-weight: 570;
+  margin: 2px 0 0;
+}
+.guessLine .revisitNote {
+  display: block;
+  margin-top: 4px;
+  color: #506556;
+  font-size: 15px;
+}
+.inquiry .retellScene .reflectionCue:not(:empty) {
+  padding: 10px 15px;
+  border-left: 4px solid #49805d;
+  background: #edf2e5;
+  border-radius: 0 14px 14px 0;
+  text-align: left;
+}
+@media (max-width: 570px) {
+  .inquiry .familyRecap .recapNote {
+    display: block;
+  }
+  .inquiry .recapNote .mentorFace {
+    float: left;
+    margin-right: 10px;
+    width: 36px;
+    height: 36px;
+  }
+  .inquiry .recapNote h2 {
+    font-size: 19px;
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+  }
+  .inquiry .familyRecap .pathTrace {
+    font-size: 14px;
+  }
+  .inquiry .familyRecap .observed span {
+    display: inline;
+  }
+  .inquiry .familyRecap .observed {
+    margin: 7px 0;
+  }
+  .inquiry .familyRecap .nextQuestion {
+    margin-top: 19px;
+  }
+  .inquiry .familyRecap .followRoutes {
+    margin-bottom: 15px;
+  }
+}
+
+.shelfCopy strong {
+  text-wrap: balance;
+}
+.shelfCopy strong > span {
+  display: inline-block;
+  max-width: 100%;
+}
+.inquiry .workbench > .rethink {
+  margin: 10px auto 0;
+  color: #47604d;
+  font-weight: 530;
+  font-size: 15px;
+}
+.inquiry .fieldGame .labFeedback:empty {
+  min-height: 0;
+  margin-block: 14px;
+}
+.inquiry .fieldGame .actions {
+  scroll-margin-bottom: 12px;
+}
+.inquiry .fieldGame .shadowStage {
+  max-width: min(620px, max(380px, 150svh - 660px));
+}
+@media (max-height: 790px) {
+  .inquiry .stepsDots {
+    margin-bottom: 14px;
+  }
+  .inquiry .teacher.cue {
+    margin-bottom: 10px;
+  }
+  .inquiry .fieldGame .question {
+    margin-bottom: 10px;
+  }
+}
+@media (max-width: 370px) and (max-height: 660px) {
+  .inquiry .fieldGame .question h2 {
+    font-size: 18px;
+  }
+  .inquiry .fieldGame .actions button {
+    min-height: 46px;
+  }
+  .inquiry .fieldGame .labFeedback:empty {
+    margin: 9px auto;
+  }
+  .inquiry .teacher.cue .mentorFace {
+    width: 32px;
+    height: 32px;
+  }
+  .inquiry .teacher.cue p {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .inquiry .fieldGame .shadowStage p {
+    font-size: 14px;
+  }
+}

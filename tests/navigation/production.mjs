@@ -12,6 +12,8 @@ const routes = [
   ['home', '预览互动样课', 'Preview sample'],
   ['inquiry/share-9-apple-3', '9 个苹果', '9 apples'],
   ['discover/paint', '先试试哪一种', 'Which paint would you try first'],
+  ['inquiry/shadow', '小车没变', 'Why did the little car'],
+  ['discover/shadow', '小车往灯那边开', 'What happens to the shadow'],
   ['today', '下一步', 'Next'],
   ['plan', '用模板备课', 'Use lesson template'],
   ['subjects', '学科乐园', 'Subjects'],

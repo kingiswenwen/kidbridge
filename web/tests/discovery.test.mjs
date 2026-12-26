@@ -83,12 +83,22 @@ test('the request for help, not the prediction, selects the second scene', () =>
           assert.ok(validTask(task))
           if (task.kind === 'experiment') assert.ok(goalName(task, (a, c) => (en ? c : a)))
         }
-        if (!en) {
-          const url = clipFor(b.lines[0] + ' ' + b.coach.question, false)
-          assert.ok(url?.startsWith('/static/kb-voice/discover/'))
-          assert.ok(readFileSync(new URL('../public' + url, import.meta.url)).length > 9000)
-        }
+        assert.ok(b.coach.ideas.every((idea) => idea.revisit?.trim()))
+        assert.notEqual(b.coach.ideas[0].revisit, b.coach.ideas[1].revisit)
       }
+})
+test('all four original Mandarin recordings still match their public introductions', () => {
+  const ids = ['moon', 'paint', 'share', 'seed']
+  for (const id of ids) {
+    const item = topicsToTry.find((row) => row.id === id)
+    assert.ok(item)
+    for (const older of [true, false]) {
+      const b = sampleLesson(matchQuestion(item.name[0]), false, older)
+      const url = clipFor(b.lines[0] + ' ' + b.coach.question, false)
+      assert.equal(url, '/static/kb-voice/discover/' + id + '-intro.mp3')
+      assert.ok(readFileSync(new URL('../public' + url, import.meta.url)).length > 9000)
+    }
+  }
 })
 test('blends, phases and changing activity targets keep their meaning', () => {
   assert.equal(blend(['red', 'yellow']), 'orange')

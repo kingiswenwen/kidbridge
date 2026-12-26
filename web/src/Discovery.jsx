@@ -15,11 +15,21 @@ import {
 } from '@phosphor-icons/react'
 import { Dialog, Picture } from './Commons'
 import { Voice, SpeechNotice } from './Voice'
-import { stopSpeech } from './speech'
+import { stopSpeech, speak, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
-import { topicOf, goalOf, titleOf } from './lessons'
+import { topicOf, titleOf } from './lessons'
 import { nextScene } from './experimentRules'
+import {
+  newAttempt,
+  markAttempt,
+  pathReason,
+  needsSupport,
+  pathMessage,
+  describeFirst,
+  describeResult,
+} from './coachSteps'
+import { solution } from './gameRules'
 import { featured, title } from './catalog'
 import { topicGoal } from './discussions'
 import { ShareSetup } from './ShareSetup'
@@ -39,6 +49,44 @@ function SceneImage({ b }) {
     </div>
   )
 }
+function PathNotes({ path, t }) {
+  if (!path) return null
+  return (
+    <div className="pathAdvice">
+      <b>{t('课后再问', 'Ask later')}</b>
+      <p>{path.question}</p>
+      <small>{path.goal}</small>
+    </div>
+  )
+}
+
+function ResultScene({ evidence, b, t }) {
+  if (!evidence) return <SceneImage b={b} />
+  const { task, value } = evidence
+  if (task.kind === 'experiment') return <Evidence {...evidence} t={t} />
+  const rows =
+    task.kind === 'compare' ? value : task.kind === 'count' || task.kind === 'build' ? [task.amount] : []
+  return (
+    <figure className="evidence lessonProof">
+      {rows.length ? (
+        <div className="proofGroups">
+          {rows.map((n, i) => (
+            <div key={i}>
+              {Array.from({ length: n }, (_, j) => (
+                <Art key={j} name={task.object} />
+              ))}
+              <span>{n}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <strong>{solution(task)}</strong>
+      )}
+      <figcaption>{task.feedback}</figcaption>
+    </figure>
+  )
+}
+
 export function CoachNotes({ b, t }) {
   const { coach } = b
   return (
@@ -49,7 +97,14 @@ export function CoachNotes({ b, t }) {
         <div className="guessLine" key={i}>
           <strong>{guess.label}</strong>
           <ArrowRight aria-hidden />
-          <span>{guess.reply}</span>
+          <span>
+            {guess.reply}
+            {guess.revisit && (
+              <small className="revisitNote">
+                {t('实验后再问', 'After the activity')} · {guess.revisit}
+              </small>
+            )}
+          </span>
         </div>
       ))}
       <div className="paths">
@@ -58,23 +113,35 @@ export function CoachNotes({ b, t }) {
             <Lightbulb weight="duotone" />
             {t('如果需要帮忙', 'With a little help')}
           </h3>
+          {coach.paths && <p className="beforeTask">{coach.paths.practice.intro}</p>}
           <p>{coach.support.line}</p>
           <TaskSummary task={coach.support.task} t={t} />
+          <PathNotes path={coach.paths?.practice} t={t} />
         </article>
         <article>
           <h3>
             <Compass weight="duotone" />
             {t('如果独立完成', 'After an independent try')}
           </h3>
+          {coach.paths && <p className="beforeTask">{coach.paths.challenge.intro}</p>}
           <p>{b.lines[2]}</p>
           <TaskSummary task={b.tasks[1]} t={t} />
+          <PathNotes path={coach.paths?.challenge} t={t} />
         </article>
       </div>
       <p>
         <b>{t('生活里试一试', 'Try at home')}</b>　{coach.home}
       </p>
-      <p>
-        <b>{t('延伸问题', 'A follow-up')}</b>　{coach.next}
+      {!coach.paths && (
+        <p>
+          <b>{t('延伸问题', 'A follow-up')}</b>　{coach.next}
+        </p>
+      )}
+      <p className="routingNote">
+        {t(
+          '猜想没有对错。第一次没对上，调整后完成，仍可挑战。要过提示、看过示范、多次尝试或跳过，就先分步练习。',
+          'Guesses are open. A first try or a single correction leads to a challenge. Hints, demonstrations, repeated attempts or a skip lead to smaller steps.',
+        )}
       </p>
     </div>
   )
@@ -93,6 +160,7 @@ export function Sample({ id, ctx, playing }) {
       </main>
     )
   if (playing) return <CoachLesson b={b} ctx={ctx} />
+  const deviceVoice = !clipFor(b.lines[0] + ' ' + b.coach.question, en)
   return (
     <main className="sheet inquiryBrief">
       <button className="back" onClick={() => go('home')}>
@@ -132,6 +200,14 @@ export function Sample({ id, ctx, playing }) {
             <HandPointing weight="duotone" />
             {b.lines[1]}
           </p>
+          {deviceVoice && (
+            <p className="note audioInfo">
+              {t(
+                '使用设备朗读。没有声音时，可以一起看图读题。',
+                'Uses device speech. You can read the words and pictures together.',
+              )}
+            </p>
+          )}
           <button className="primary" onClick={() => go('discover', id)}>
             <Start weight="fill" />
             {t('和孩子一起开始', 'Start together')}
@@ -164,18 +240,20 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const [page, turn] = useState(0)
   const [prediction, pick] = useState(null)
   const [leave, ask] = useState(false)
-  const [assisted, help] = useState(false)
+  const [firstTry, updateFirst] = useState(newAttempt)
   const [skipped, skip] = useState(false)
-  const [secondHelp, second] = useState(false)
+  const [secondTry, updateSecond] = useState(newAttempt)
   const [alt, swap] = useState(null)
   const [finished, finish] = useState(false)
   const [reflection, reflect] = useState(null)
   const [retell, expand] = useState(false)
-  const [follow, change] = useState(coach.next)
+  const [selectedPath, choosePath] = useState(null)
+  const [edits, editQuestions] = useState({})
   const [evidence, remember] = useState(null)
   const stage = useRef(null)
   const guess = coach.ideas[prediction]
-  const didHelp = assisted || skipped
+  const reason = pathReason(firstTry, skipped)
+  const didHelp = needsSupport(reason)
   const task = nextScene(b, page >= 2 ? 1 : 0, alt ?? didHelp, false)
   const source = b.book || labBook[b.tasks[0].lab]
   const book = featured.find((x) => x.id === source)
@@ -189,14 +267,27 @@ export function CoachLesson({ ctx, b, trial = false }) {
   ]
   const reply =
     guess?.reply || t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
-  const theme = topicGoal(follow, b.en)
+  const activeKey = task.support ? 'practice' : 'challenge'
+  const secondReason = pathReason(secondTry, !finished)
+  const suggested = needsSupport(secondReason) || retell ? 'practice' : activeKey
+  const nextPath = selectedPath || suggested
+  const chosen = coach.paths?.[nextPath]
+  const follow = edits[nextPath] ?? chosen?.question ?? coach.next
+  const bridge = coach.paths?.[activeKey]?.intro
+  const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =
     related && related !== b.id && related.startsWith('share-') && related !== matchQuestion(topicOf(b))
+  const revisit = guess?.revisit && evidence ? guess.revisit : null
+  const observation = evidence && describeResult(evidence.task, evidence.value, t)
   const talk = retell
     ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
     : b.lines[3]
   const home = () => (trial ? go('preview', b.id) : b.sample ? go('home') : go('library'))
+  function reflectNow(choice) {
+    reflect(choice)
+    if (revisit) speak(revisit, en)
+  }
   function advance(n) {
     stopSpeech()
     turn(n)
@@ -209,14 +300,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
   function reset() {
     remember(null)
     pick(null)
-    help(false)
+    updateFirst(newAttempt())
     skip(false)
-    second(false)
+    updateSecond(newAttempt())
     swap(null)
     reflect(null)
     expand(false)
     finish(false)
-    change(coach.next)
+    choosePath(null)
+    editQuestions({})
     advance(0)
   }
   return (
@@ -249,12 +341,6 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <SpeechNotice t={t} compact />
         </div>
       </div>
-      {page === 1 && (
-        <button type="button" className="link rethink" onClick={reset}>
-          <ArrowCounterClockwise />
-          {t('重选猜想', 'Change guess')}
-        </button>
-      )}
       {page < 4 && (
         <div aria-hidden className="stepsDots">
           {names.map((name, i) => (
@@ -320,13 +406,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
                   ? guess
                     ? t('你选了「' + guess.label + '」', 'You chose “' + guess.label + '”')
                     : t('和团团一起找证据', 'Look for clues with me')
-                  : task.support
-                    ? t('我们换个更简单的办法', 'Let’s break it down')
-                    : t('换个地方也能用吗？', 'Can you use it somewhere new?')}
+                  : alt !== null
+                    ? task.support
+                      ? t('一起拆成小步骤', 'Let’s try smaller steps')
+                      : t('来试试挑战', 'Let’s try a challenge')
+                    : pathMessage(reason, t)}
               </strong>
-              {page === 1 && <p>{reply}</p>}
+              {(page === 1 || bridge) && <p>{page === 1 ? reply : bridge}</p>}
             </div>
-            {page === 1 && <Voice line={reply} en={en} t={t} compact className="speakSmall" />}
+            {(page === 1 || bridge) && (
+              <Voice line={page === 1 ? reply : bridge} en={en} t={t} compact className="speakSmall" />
+            )}
           </div>
           {page === 2 && b.sample && b.id === 'moon' && !task.support && (
             <Picture
@@ -342,9 +432,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
             en={en}
             line={task.line}
             opening={page === 1 && b.sample ? prediction : null}
-            prelude={page === 1 ? reply : undefined}
+            prelude={page === 1 ? reply : bridge}
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
-            onHelp={() => (page === 1 ? help(true) : second(true))}
+            onHelp={(event) =>
+              (page === 1 ? updateFirst : updateSecond)((previous) => markAttempt(previous, event))
+            }
             next={(didSkip) => {
               if (page === 1) {
                 skip(didSkip === true)
@@ -355,12 +447,18 @@ export function CoachLesson({ ctx, b, trial = false }) {
               }
             }}
           />
+          {page === 1 && (
+            <button type="button" className="link rethink" onClick={reset}>
+              <ArrowCounterClockwise />
+              {t('重选猜想', 'Change guess')}
+            </button>
+          )}
           {page === 2 && (
             <button
               className="link changeWay"
               onClick={() => {
                 stopSpeech()
-                second(false)
+                updateSecond(newAttempt())
                 swap(!task.support)
                 stage.current?.focus({ preventScroll: true })
                 window.scrollTo(0, 0)
@@ -374,7 +472,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {page === 3 && (
         <section className="askScene retellScene">
-          {evidence ? <Evidence {...evidence} t={t} /> : <SceneImage b={b} />}
+          <ResultScene evidence={evidence} b={b} t={t} />
           <div className="conversation">
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
             {guess && (
@@ -385,12 +483,21 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 )}
               </p>
             )}
-            <h1>{b.lines[3]}</h1>
+            <h1>
+              {evidence
+                ? b.lines[3]
+                : t('先观察一下，你想回去试试吗？', 'Want to look again and try an activity?')}
+            </h1>
             <p>
               {t('说给身边的大人听，或者用手比一比。', 'Tell your grown-up or show them with your hands.')}
             </p>
-            <Voice t={t} en={en} line={talk} auto />
-            {retell ? (
+            {evidence && <Voice t={t} en={en} line={talk} auto />}
+            {!evidence ? (
+              <button className="secondary" onClick={reset}>
+                <ArrowCounterClockwise />
+                {t('回去试试', 'Try again')}
+              </button>
+            ) : retell ? (
               <p className="quoteClue">{talk}</p>
             ) : (
               <button className="link clue" onClick={() => expand(true)}>
@@ -398,22 +505,24 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 {t('给我一点线索', 'Give me a clue')}
               </button>
             )}
-            {guess && (
+            {guess && evidence && (
               <div className="reflection" role="group" aria-label={t('现在的想法', 'What do you think now?')}>
-                <button aria-pressed={reflection === 'change'} onClick={() => reflect('change')}>
+                <button aria-pressed={reflection === 'change'} onClick={() => reflectNow('change')}>
                   {t('我改主意了', 'I changed my mind')}
                 </button>
-                <button aria-pressed={reflection === 'same'} onClick={() => reflect('same')}>
+                <button aria-pressed={reflection === 'same'} onClick={() => reflectNow('same')}>
                   {t('我还这么想', 'I still think so')}
                 </button>
               </div>
             )}
             <p className="reflectionCue" role="status">
-              {reflection === 'change'
-                ? t('哪一步让你改主意了？指给我看吧。', 'What changed your mind? Show me.')
-                : reflection === 'same'
-                  ? t('你看到了什么，让你更确定了？', 'What did you see that made you sure?')
-                  : null}
+              {reflection && revisit
+                ? revisit
+                : reflection === 'change'
+                  ? t('哪一步让你改主意了？指给我看吧。', 'What changed your mind? Show me.')
+                  : reflection === 'same'
+                    ? t('把你看到的地方指给我看看吧。', 'Can you point to what you saw?')
+                    : null}
             </p>
             <div className="actions">
               <button className="primary" onClick={() => advance(4)}>
@@ -426,94 +535,100 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {page === 4 && (
         <section className="familyRecap">
-          <p className="littleLabel">{t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}</p>
+          <p className="littleLabel">
+            {trial
+              ? t('家长试播 · 本次为模拟体验', 'Parent preview · Trial only')
+              : t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}
+          </p>
           <h1>{t('把刚才的发现带回家', 'Take the discovery home')}</h1>
           <div className="recapNote">
             <Character />
             <div>
               <h2>{titleOf(b)}</h2>
-              <p>
+              <p className="guessRecap">
                 {guess
-                  ? t(
-                      '孩子一开始选了「' + guess.label + '」。',
-                      'Your child first chose “' + guess.label + '”. ',
-                    )
-                  : t('孩子先选择了观察。', 'Your child chose to observe first. ')}
+                  ? t('先猜「' + guess.label + '」', 'First chose “' + guess.label + '”')
+                  : t('先观察，再判断。', 'Started by watching.')}
+                {reflection === 'change'
+                  ? t('，后来改了主意。', ', then changed their mind.')
+                  : reflection === 'same'
+                    ? t('，仍保留原来的想法。', ', and kept that idea.')
+                    : guess
+                      ? t('。', '.')
+                      : ''}
               </p>
-              {reflection && (
-                <p>
-                  {reflection === 'change'
-                    ? t(
-                        '孩子后来改了主意。可以问问「哪一步让你这样想？」',
-                        'Your child changed their mind. Ask what made the difference.',
-                      )
-                    : t(
-                        '孩子保留了最初的想法。请他指一指支持这个想法的线索。',
-                        'Your child kept the original idea. Invite them to show what supports it.',
-                      )}
-                </p>
-              )}
-              <p>
-                {skipped
-                  ? t('第一步跳过了，建议一起再试一次。', 'The first activity was skipped. Try it together.')
-                  : assisted
-                    ? t(
-                        '第一步用过提示，接下来安排了更小的步骤。',
-                        'The first activity used a hint, so we offered a smaller step.',
-                      )
-                    : t(
-                        '第一步独立完成，接下来安排了新情境。',
-                        'The first activity was completed without a hint, so we offered a new situation.',
-                      )}
-              </p>
-              <p>
-                {alt !== null && (
-                  <>
-                    {task.support
-                      ? t('你们选了分步练习。', 'You chose smaller steps. ')
-                      : t('你们选了挑战题。', 'You chose the challenge. ')}
-                  </>
-                )}
-                {!finished
-                  ? t(
-                      '最后一步没有做完。可以先把问题留到生活里。',
-                      'The last activity was left open. Take the question into everyday life.',
-                    )
-                  : t('可以接着问「' + task.line + '」', 'Try asking again. ' + task.line)}
-              </p>
-              {(secondHelp || retell) && (
-                <p>
-                  {t(
-                    '可以先做给孩子看，再让孩子教回来。',
-                    'Show it once, then invite your child to teach it back.',
+              {observation && (
+                <p className="observed">
+                  {!skipped && firstTry.observation && firstTry.observation !== observation && (
+                    <span>
+                      {firstTry.observation} <ArrowRight aria-hidden />{' '}
+                    </span>
                   )}
+                  <b>{observation}</b>
                 </p>
               )}
-            </div>
-          </div>
-          <div className="offscreen">
-            <Sun weight="duotone" />
-            <div>
-              <h2>{t('离开屏幕试一试', 'Try this away from the screen')}</h2>
-              <p>{coach.home}</p>
+              <p className="pathTrace">
+                {trial ? t('按试播操作演示。', 'Based on the trial.') : describeFirst(reason, t)}{' '}
+                {task.support ? t('分步练习', 'Small steps') : t('新挑战', 'Challenge')}
+                {!finished
+                  ? t('留到下次。', ' left for later.')
+                  : needsSupport(secondReason)
+                    ? t('在引导下完成。', ' completed with help.')
+                    : t('已完成。', ' completed.')}
+              </p>
+              {revisit && (
+                <div className="askAgain">
+                  <b>{t('可以追问', 'Ask together')}</b>
+                  <p>{revisit}</p>
+                </div>
+              )}
             </div>
           </div>
           <div className="nextQuestion">
+            {coach.paths && (
+              <>
+                <h2>{t('下一步，怎么接着教？', 'Where should we go next?')}</h2>
+                <div
+                  className="followRoutes"
+                  role="group"
+                  aria-label={t('选择下一个目标', 'Choose the next goal')}
+                >
+                  {['practice', 'challenge'].map((key) => (
+                    <button key={key} aria-pressed={key === nextPath} onClick={() => choosePath(key)}>
+                      {key === 'practice' ? <Lightbulb weight="duotone" /> : <Compass weight="duotone" />}
+                      <strong>
+                        {key === 'practice'
+                          ? t('再练一小步', 'Try a smaller step')
+                          : t('换个情境挑战', 'Try a new situation')}
+                      </strong>
+                      {key === suggested && <small>{t('建议', 'Suggested')}</small>}
+                      <span>{coach.paths[key].goal}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
             <label htmlFor="nextQuestion">{t('孩子还想知道什么？', 'What’s the next question?')}</label>
             <input
               id="nextQuestion"
               value={follow}
               maxLength={110}
-              onChange={(e) => change(e.target.value)}
+              onChange={(e) => editQuestions({ ...edits, [nextPath]: e.target.value })}
             />
             <p className="note">
               {t(
-                '家长可以改写下一个问题。只带入主题和目标，不附带孩子的选择。',
-                'Edit the next question. Only the topic and goal continue, never the child’s choices.',
+                '备课时只带入问题和目标，可先修改。不附带孩子的作答。',
+                'Edit the question before planning. No answers go with it.',
               )}
             </p>
             {canTry && (
-              <button className="secondary" onClick={() => go('inquiry', related)}>
+              <button
+                className="secondary"
+                onClick={() => {
+                  ctx.chooseBand(related, b.older)
+                  go('inquiry', related)
+                }}
+              >
                 <Start weight="fill" />
                 {t('直接试下一课', 'Try the next sample')}
               </button>
@@ -528,6 +643,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 ? t('用 AI 备下一课', 'Plan the next AI lesson')
                 : t('带着问题去备课', 'Plan the next lesson')}
             </button>
+          </div>
+          <div className="offscreen">
+            <Sun weight="duotone" />
+            <div>
+              <h2>{t('离开屏幕试一试', 'Try this away from the screen')}</h2>
+              <p>{coach.home}</p>
+            </div>
           </div>
           <div className="actions">
             {book && (

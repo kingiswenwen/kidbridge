@@ -1,9 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import {
   ArrowRight,
   ArrowCounterClockwise,
   Drop,
   Lightbulb,
+  HandPointing,
+  Play,
   Check,
   Plus,
   Minus,
@@ -11,11 +13,13 @@ import {
   CaretLeft,
   CaretRight,
 } from '@phosphor-icons/react'
+import { ShadowStage, ShadowEvidence } from './ShadowStage'
 import { MoonGlobe } from './Labs'
 import { Voice } from './Voice'
-import { speak } from './speech'
+import { speak, stopSpeech } from './speech'
+import { nextMove, friendName } from './coachSteps'
 import { words } from './materials'
-import { blend, phaseType, place, sharesMatch, changePaint } from './experimentRules'
+import { blend, phaseType, place, changePaint } from './experimentRules'
 import { artPath, portion, classifiers } from './discoveries'
 
 const colors = {
@@ -26,7 +30,7 @@ const colors = {
   orange: ['橙', 'Orange', '#f08429'],
   green: ['绿', 'Green', '#539859'],
 }
-function Palette({ value, change, t, task, help, locked }) {
+function Palette({ value, change, t, task, move, help, locked }) {
   const mix = blend(value)
   const label = (id) => t(colors[id][0] + '色', colors[id][1])
   return (
@@ -40,13 +44,7 @@ function Palette({ value, change, t, task, help, locked }) {
           <button
             key={id}
             disabled={locked || (task.fixedBlue && id === 'blue')}
-            className={
-              task.fixedBlue && id === 'blue'
-                ? 'keptPaint'
-                : help && goalPaint(task.target).includes(id)
-                  ? 'nudge'
-                  : ''
-            }
+            className={task.fixedBlue && id === 'blue' ? 'keptPaint' : move === id ? 'nudge' : ''}
             onClick={() => change(changePaint(value, id, task, help))}
             aria-pressed={value.includes(id)}
           >
@@ -65,10 +63,7 @@ function Palette({ value, change, t, task, help, locked }) {
     </div>
   )
 }
-function goalPaint(target) {
-  return { green: ['yellow', 'blue'], purple: ['red', 'blue'], orange: ['yellow', 'red'] }[target]
-}
-function Moon({ value, change, t, task, help, locked, opening }) {
+function Moon({ value, change, t, task, move, help, locked, opening }) {
   const phase = phaseType(value)
   const label = {
     new: t('几乎看不见', 'New moon'),
@@ -82,13 +77,23 @@ function Moon({ value, change, t, task, help, locked, opening }) {
   return (
     <div className="nightLab">
       <div className="orbitRow">
-        <button className="moonArrow" disabled={locked} aria-label={t('往前看', 'Earlier')} onClick={older}>
+        <button
+          className={'moonArrow' + (move === 'earlier' ? ' nudge' : '')}
+          disabled={locked}
+          aria-label={t('往前看', 'Earlier')}
+          onClick={older}
+        >
           <CaretLeft weight="bold" />
         </button>
         <div className={'lunarDisc' + (help || opening === 0 ? ' rim' : '')}>
           <MoonGlobe phase={value} label={label} />
         </div>
-        <button className="moonArrow" disabled={locked} aria-label={t('往后看', 'Later')} onClick={later}>
+        <button
+          className={'moonArrow' + (move === 'later' ? ' nudge' : '')}
+          disabled={locked}
+          aria-label={t('往后看', 'Later')}
+          onClick={later}
+        >
           <CaretRight weight="bold" />
         </button>
       </div>
@@ -107,7 +112,7 @@ function Moon({ value, change, t, task, help, locked, opening }) {
         />
         <div aria-hidden>
           {Array.from({ length: 8 }, (_, i) => (
-            <i key={i} className={help && phaseType(i) === task.target ? 'nudge' : ''} />
+            <i key={i} className={help && phaseType(i) === task.target ? 'guideTick' : ''} />
           ))}
         </div>
       </div>
@@ -115,7 +120,7 @@ function Moon({ value, change, t, task, help, locked, opening }) {
     </div>
   )
 }
-function Beans({ value, change, t, task, help, locked }) {
+function Beans({ value, change, t, move, locked }) {
   const { wet, day } = value
   const stages = [
     t('干豆子', 'Dry bean'),
@@ -134,7 +139,7 @@ function Beans({ value, change, t, task, help, locked }) {
               <button
                 disabled={locked}
                 aria-pressed={wet[i]}
-                className={help && wet[i] !== (id === task.target) ? 'nudge' : ''}
+                className={move === 'water-' + i ? 'nudge' : ''}
                 onClick={() => change({ wet: wet.map((v, j) => (i === j ? !v : v)), day: 0 })}
               >
                 <Drop weight={wet[i] ? 'fill' : 'regular'} />
@@ -144,7 +149,11 @@ function Beans({ value, change, t, task, help, locked }) {
           )
         })}
       </div>
-      <button className="timeJump" disabled={locked} onClick={() => change({ wet, day: (day + 1) % 4 })}>
+      <button
+        className={'timeJump' + (move === 'time' ? ' nudge' : '')}
+        disabled={locked}
+        onClick={() => change({ wet, day: (day + 1) % 4 })}
+      >
         {day === 3 ? <ArrowCounterClockwise /> : <ArrowRight />}
         {day === 3 ? t('从头观察', 'Watch again') : t('过一段时间', 'Let time pass')}
       </button>
@@ -159,7 +168,7 @@ function Beans({ value, change, t, task, help, locked }) {
     </div>
   )
 }
-function Share({ value, change, t, task, help, locked }) {
+function Share({ value, change, t, task, move, locked }) {
   const left = task.target - value.reduce((a, b) => a + b, 0)
   const src = words.find((w) => w.en === task.object).pic
   const pieces = (n) => Array.from({ length: n }, (_, i) => <img key={i} alt="" src={src} />)
@@ -171,7 +180,7 @@ function Share({ value, change, t, task, help, locked }) {
       </div>
       <div className={'plates plates' + value.length}>
         {value.map((n, i) => {
-          const name = [t('团团', 'Tuantuan'), t('小猫', 'Kitten'), t('小鸭', 'Duck'), t('小牛', 'Calf')][i]
+          const name = friendName(i, t)
           return (
             <div key={i}>
               <div className="animal">
@@ -181,20 +190,15 @@ function Share({ value, change, t, task, help, locked }) {
               <button
                 disabled={locked || !left}
                 aria-label={t('给' + name + '一个', 'Give one to ' + name)}
-                className={
-                  'fruitPlate' +
-                  (help && n < Math.floor(task.target / value.length) && n === Math.min(...value)
-                    ? ' nudge'
-                    : '')
-                }
+                className={'fruitPlate' + (move === 'give-' + i ? ' nudge' : '')}
                 onClick={() => change(place(value, task.target, i, 1))}
               >
                 {pieces(n)}
-                {left > 0 && <Plus weight="bold" />}
+                {!locked && left > 0 && <Plus weight="bold" />}
               </button>
               <button
                 disabled={locked || !n}
-                className="takeFruit"
+                className={'takeFruit' + (move === 'take-' + i ? ' nudge' : '')}
                 aria-label={t('从' + name + '拿回一个', 'Take one from ' + name)}
                 onClick={() => change(place(value, task.target, i, -1))}
               >
@@ -205,79 +209,18 @@ function Share({ value, change, t, task, help, locked }) {
           )
         })}
       </div>
-      <p>{t('点盘子分给朋友。每次放一个。', 'Tap a plate to give one at a time.')}</p>
+      {!locked && !move && (
+        <p>
+          {left > 0
+            ? t('点盘子分给朋友。每次放一个。', 'Tap a plate to give one at a time.')
+            : t('都分完了。还可以拿回来重分。', 'All shared. You can still take one back.')}
+        </p>
+      )}
     </div>
   )
 }
 
-const labs = { moon: Moon, paint: Palette, seed: Beans, share: Share }
-function check(task, v, t) {
-  const { target } = task
-  switch (task.lab) {
-    case 'moon':
-      return phaseType(v) === target
-        ? ''
-        : t(
-            '亮面的形状还不一样，往旁边再拨一格。',
-            'The light has a different shape. Move one step and look again.',
-          )
-    case 'paint': {
-      const color = blend(v)
-      if (color === target) return ''
-      if (v.length === 1) return t('再选一种不同的颜料。', 'Add one more color.')
-      if (!v.length) return t('选两种不同的颜料。', 'Choose two different paints.')
-      const keep = goalPaint(target).find((id) => v.includes(id))
-      return t(
-        '调出了' + colors[color][0] + '色。留住' + colors[keep][0] + '色，换掉另一种试试。',
-        'You made ' +
-          colors[color][1].toLowerCase() +
-          '. Keep ' +
-          colors[keep][1].toLowerCase() +
-          ' and change the other color.',
-      )
-    }
-    case 'seed':
-      if (v.wet[0] === v.wet[1])
-        return t('两边一样啦！只改变一边，才好比较。', 'Both are the same! Change just one side to compare.')
-      if (v.wet[0] !== (target === 'left')) return t('左右换一换，再看看。', 'Swap the damp and dry sides.')
-      return v.day < 2
-        ? t('小根还没冒出来。让时间再走一走。', 'No root yet. Let a little more time pass.')
-        : ''
-    case 'share': {
-      if (sharesMatch(v, target)) return ''
-      const max = Math.max(...v),
-        min = Math.min(...v)
-      if (v.length > 2) {
-        if (min === max)
-          return t(
-            '大家一样多了，还够再分一轮！',
-            'The plates match. We can still give each friend one more!',
-          )
-        const full = [t('团团', 'Tuantuan'), t('小猫', 'Kitten'), t('小鸭', 'Duck'), t('小牛', 'Calf')][
-          v.indexOf(max)
-        ]
-        const empty = [t('团团', 'Tuantuan'), t('小猫', 'Kitten'), t('小鸭', 'Duck'), t('小牛', 'Calf')][
-          v.indexOf(min)
-        ]
-        return t(
-          full + '有 ' + max + ' 个，' + empty + '有 ' + min + ' 个。怎么让他们一样多？',
-          full + ' has ' + max + ' and ' + empty + ' has ' + min + '. How can we make them equal?',
-        )
-      }
-      const diff = v[0] - v[1]
-      if (!diff)
-        return t(
-          '两边一样多了，还有一对可以分！',
-          'Both plates match. There is at least one more pair to give out!',
-        )
-      const side = diff > 0 ? t('左边', 'left') : t('右边', 'right')
-      return t(
-        side + '多了 ' + Math.abs(diff) + ' 个。怎样让两个盘子一样多？',
-        'The ' + side + ' has ' + Math.abs(diff) + ' more. Can you make the two plates match?',
-      )
-    }
-  }
-}
+const labs = { moon: Moon, paint: Palette, seed: Beans, share: Share, shadow: ShadowStage }
 export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, onEvidence, returnLabel }) {
   const [value, set] = useState(
     () =>
@@ -294,13 +237,51 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
                 : [],
         seed: { day: 0, wet: [false, false] },
         share: Array(task.shares || 2).fill(0),
+        shadow: task.oneAway ? (task.target === 'big' ? 1 : 3) : 2,
       })[task.lab],
   )
+  const [demo, preview] = useState(false)
   const [response, reply] = useState('')
   const [help, nudge] = useState(false)
   const [won, win] = useState(false)
   const Scene = labs[task.lab]
+  const move = nextMove(task, value, t)
   const controls = useRef(null)
+  const back = useRef(null)
+  const demonstrate = useRef(null)
+  const board = useRef(null)
+  const flight = useRef(null)
+  useLayoutEffect(() => {
+    const from = flight.current
+    flight.current = null
+    if (!from || !demo || task.lab !== 'share') return
+    const target = board.current?.querySelector(from.target)
+    if (!target?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const dest = target.getBoundingClientRect()
+    const dx = from.x - dest.left - dest.width / 2,
+      dy = from.y - dest.top - dest.height / 2
+    const animation = target.animate(
+      [
+        { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
+        { transform: 'translate(' + dx * 0.46 + 'px,' + (dy * 0.46 - 26) + 'px) scale(1.15)' },
+        { transform: 'none' },
+      ],
+      { duration: 730, easing: 'ease-in-out' },
+    )
+    return () => animation.cancel()
+  }, [demo, task.lab])
+  // Restore focus in the same commit as the real controls. A delayed callback
+  // could otherwise steal the next arrow key from a slider.
+  const returning = useRef(false)
+  useLayoutEffect(() => {
+    if (demo) back.current?.focus({ preventScroll: true })
+    else if (returning.current) {
+      returning.current = false
+      const target = board.current?.querySelector('button.nudge:not(:disabled)')
+      const control = target || demonstrate.current
+      control?.focus({ preventScroll: true })
+    }
+  }, [demo])
   useEffect(() => {
     if (response) controls.current?.scrollIntoView({ block: 'nearest' })
   }, [response])
@@ -309,58 +290,107 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
     speak(s, en)
   }
   function tryIt() {
-    const notice = check(task, value, t)
-    if (notice) {
-      onHelp?.()
+    if (demo || won) return
+    if (move) {
+      onHelp?.({ type: 'retry', observation: move.observation })
       nudge(true)
-      speakLine(notice)
+      speakLine([move.observation, move.label].filter(Boolean).join(en ? ' ' : ''))
     } else {
-      onEvidence?.({ task, value })
       win(true)
       nudge(false)
       speakLine(task.feedback)
     }
   }
+  function hint() {
+    if (move) {
+      onHelp?.({ type: 'hint' })
+      nudge(true)
+    }
+    speakLine(move ? task.hint : t('已经准备好了，看看结果吧。', 'It looks ready. Check it now.'))
+  }
+  function show() {
+    if (!move) return
+    onHelp?.({ type: 'demo' })
+    if (task.lab === 'share') {
+      const [kind, index] = move.key.split('-')
+      const plate = '.plates > div:nth-child(' + (Number(index) + 1) + ') .fruitPlate img:last-of-type'
+      const loose = '.looseFruit img:last-of-type'
+      const source = board.current?.querySelector(kind === 'take' ? plate : loose)?.getBoundingClientRect()
+      if (source)
+        flight.current = {
+          x: source.left + source.width / 2,
+          y: source.top + source.height / 2,
+          target: kind === 'take' ? loose : plate,
+        }
+    }
+    preview(true)
+    speakLine(move.label)
+  }
+  function handBack() {
+    stopSpeech()
+    returning.current = true
+    preview(false)
+    reply(t('换你来。', 'Your turn. ') + move.label)
+  }
   return (
-    <section className={won ? 'fieldGame solved' : 'fieldGame'}>
+    <section ref={board} className={'fieldGame' + (won ? ' solved' : '') + (demo ? ' demoScene' : '')}>
       <div className="question">
         <h2>{line}</h2>
         <Voice compact className="speakSmall" en={en} t={t} line={line} prelude={prelude} auto />
       </div>
+      {demo && (
+        <div className="demoTitle">
+          <Play weight="fill" />
+          {t('团团演一步 · 只看示范', 'Watch one move · Just a preview')}
+        </div>
+      )}
       <Scene
         t={t}
+        move={help && !demo ? move?.key : null}
         opening={opening}
         task={task}
         help={help}
-        value={value}
+        value={demo ? move.value : value}
         change={(v) => {
           set(v)
           reply('')
+          stopSpeech()
         }}
-        locked={won}
+        locked={won || demo}
       />
       <p className="labFeedback" role="status">
         {response}
       </p>
       <div className="actions" ref={controls}>
-        {won ? (
-          <button className="primary" onClick={() => next(false)}>
+        {demo ? (
+          <button className="primary" ref={back} onClick={handBack}>
+            <HandPointing weight="fill" />
+            {t('我来试试', 'My turn')}
+          </button>
+        ) : won ? (
+          <button
+            className="primary"
+            onClick={() => {
+              onEvidence?.({ task, value })
+              next(false)
+            }}
+          >
             {returnLabel || t('继续', 'Continue')}
             <ArrowRight />
           </button>
         ) : (
           <>
-            <button
-              className="secondary"
-              onClick={() => {
-                onHelp?.()
-                nudge(true)
-                speakLine(task.hint)
-              }}
-            >
-              <Lightbulb />
-              {t('提示', 'Hint')}
-            </button>
+            {help && move ? (
+              <button className="secondary showMove" ref={demonstrate} onClick={show}>
+                <Play weight="fill" />
+                {t('演一步', 'Show me')}
+              </button>
+            ) : (
+              <button className="secondary" onClick={hint}>
+                <Lightbulb />
+                {t('提示', 'Hint')}
+              </button>
+            )}
             <button className="primary" onClick={tryIt}>
               {t('看看结果', 'Check it')}
               <Check weight="bold" />
@@ -395,6 +425,7 @@ export function Swatches({ paints }) {
 export function Evidence({ task, value, t, second }) {
   const { lab, target, object } = task
   const caption = t('看看刚才的发现', 'What we saw')
+  if (lab === 'shadow') return <ShadowEvidence t={t} />
   if (lab === 'moon') {
     const other =
       second?.task.lab === 'moon' && second.task.target !== target ? second.value : target === 'full' ? 1 : 4

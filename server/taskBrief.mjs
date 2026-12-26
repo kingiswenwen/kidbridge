@@ -68,3 +68,14 @@ export const coachingBrief = [
   'paint: target green, orange or purple. Mix two different paints. Do not name the recipe in the instruction. seed: target left or right. Dampen only the specified towel and watch roots appear. Adequate warmth and air are assumed.',
   'share: target an integer 2–5, or up to 10 for ages 5–6. Also include object, one of apple, banana, orange, strawberry, leaf or flower. Add shares (2, 3 or 4 friends, no greater than target). Share whole items equally and leave extras aside. State total items, number of friends and rule, never the answer. Respect the parent’s quantities. If unsupported, use a different kind of task.',
 ].join('\n')
+
+export const guidedBrief = [
+  'For each idea add revisit, a short, concrete question to ask AFTER either route. Tie it to that specific guess and a visible observation. Keep it open, never praise a wrong prediction or assume the child changed their mind. The two revisit questions must differ.',
+  'Also include coach.paths with exactly two teaching routes. Return {"practice":{"intro":"…","question":"…","goal":"…"},"challenge":{"intro":"…","goal":"…"}}.',
+  'practice.intro invites a smaller observation immediately BEFORE coach.support.line. challenge.intro connects game one to lines[2]. Never assume the first game was completed. Avoid generic praise. Keep each intro under 65 characters.',
+  'practice.question is a concrete new question to revisit the hard idea with a different everyday example. challenge uses coach.next for an extension. These two questions must differ. Each goal is one observable follow-up goal specific to its question, under 85 characters. It must not describe a child or the prior session.',
+  'For EVERY choice task, including the support task, add clues, an array of strings in the SAME order as options. Put an empty string at the correct answer index. For every incorrect option give a brief, distinct clue about that misconception, never the answer or the position of a button. Avoid reading the options in display order.',
+  'For a paint experiment whose target is green or purple only, a simpler support task may include fixedBlue:true. Blue will stay in the tray. The learner then chooses a second paint.',
+  'For light and shadow questions the experiment lab "shadow" is available. A red toy car moves between a fixed lamp and screen. target "big" means the largest shadow by the lamp. "small" means the smallest shadow by the screen. The car stays the same size. Ask for an extreme, without telling which direction to move. A simpler support task can include oneAway:true to start one step from the target.',
+  'Use only the selected lesson language for all spoken text and goals. Do not mention recordings, names, grades, scores, personal traits or private child data. Do not claim to observe or listen to a child.',
+].join('\n')

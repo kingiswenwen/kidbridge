@@ -12,11 +12,11 @@ function labels(values, n, max = 50) {
   if (new Set(out.map((v) => v.toLowerCase().replace(/[\s\p{P}]/gu, ''))).size !== out.length) invalid()
   return out
 }
-export function validateTask(item, ageGroup = '3-4', adaptive = false) {
+export function validateTask(item, ageGroup = '3-4', adaptive = false, guided = false) {
   const kind = item?.kind ?? 'choice'
   const base = { kind, hint: phrase(item?.hint, 130), feedback: phrase(item?.feedback, 130) }
   const max = ageGroup === '5-6' ? 10 : 5
-  if (adaptive && kind === 'experiment') return experiment(item, base, max)
+  if (adaptive && kind === 'experiment') return experiment(item, base, max, guided)
   if (kind === 'compare') {
     const { object, a, b, direction } = item
     if (
@@ -43,6 +43,17 @@ export function validateTask(item, ageGroup = '3-4', adaptive = false) {
   if (kind === 'pair') return { ...base, options, matches: labels(item.matches, [3]) }
   if (kind !== 'choice' || !Number.isInteger(item.answer) || item.answer < 0 || item.answer >= options.length)
     invalid()
+  if (guided) {
+    if (!Array.isArray(item.clues) || item.clues.length !== options.length || item.clues[item.answer] !== '')
+      invalid()
+    const clues = labels(
+      item.clues.filter((_, i) => i !== item.answer),
+      [1, 2],
+      115,
+    )
+    clues.splice(item.answer, 0, '')
+    return { ...base, options, answer: item.answer, clues }
+  }
   return { ...base, options, answer: item.answer }
 }
 export function lessonMeta(data) {
@@ -52,7 +63,7 @@ export function lessonMeta(data) {
   }
 }
 
-function experiment(item, base, max) {
+function experiment(item, base, max, guided) {
   const { lab, target, object } = item
   if (lab === 'share') {
     const shares = item.shares ?? 2
@@ -70,37 +81,67 @@ function experiment(item, base, max) {
     moon: ['full', 'half', 'crescent'],
     paint: ['green', 'orange', 'purple'],
     seed: ['left', 'right'],
+    ...(guided && { shadow: ['big', 'small'] }),
   }
   if (typeof lab !== 'string' || !Object.hasOwn(allowed, lab) || !allowed[lab].includes(target)) invalid()
+  if (guided && lab === 'shadow' && item.oneAway === true) return { ...base, lab, target, oneAway: true }
+  if (guided && item.fixedBlue === true) {
+    if (lab !== 'paint' || !['green', 'purple'].includes(target)) invalid()
+    return { ...base, lab, target, fixedBlue: true }
+  }
   return { ...base, lab, target }
 }
 
-export function validateCoach(coach, tasks, ageGroup, en) {
+export function validateCoach(coach, tasks, ageGroup, en, guided = false) {
   const line = (v, n = 135) => {
     const s = phrase(v, n)
     if (en ? !/[a-z]/i.test(s) : !/\p{Script=Han}/u.test(s)) invalid()
     return s
   }
   if (!Array.isArray(coach?.ideas) || coach.ideas.length !== 2 || !coach.support?.task) invalid()
-  const ideas = coach.ideas.map((i) => ({ label: line(i?.label, 40), reply: line(i?.reply) }))
+  const ideas = coach.ideas.map((i) => ({
+    label: line(i?.label, 40),
+    reply: line(i?.reply),
+    ...(guided && { revisit: line(i?.revisit, 120) }),
+  }))
+  if (guided)
+    labels(
+      ideas.map((i) => i.revisit),
+      [2],
+      120,
+    )
   for (const key of ['label', 'reply'])
     labels(
       ideas.map((i) => i[key]),
       [2],
       key === 'reply' ? 135 : 40,
     )
-  const task = validateTask(coach.support.task, ageGroup, true)
+  const task = validateTask(coach.support.task, ageGroup, true, guided)
   const content = (t) => {
-    const { hint, feedback, ...rest } = t
+    const { hint, feedback, clues, ...rest } = t
     return JSON.stringify(rest)
   }
   if (tasks.some((t) => content(t) === content(task))) invalid()
+  const question = line(coach.question)
+  const next = line(coach.next, 110)
+  let paths
+  if (guided) {
+    const { practice, challenge } = coach.paths || {}
+    const guidedPath = (p, q) => ({ intro: line(p?.intro, 95), question: q, goal: line(p?.goal, 110) })
+    paths = {
+      practice: guidedPath(practice, line(practice?.question, 110)),
+      challenge: guidedPath(challenge, next),
+    }
+    for (const key of ['intro', 'question', 'goal'])
+      labels([paths.practice[key], paths.challenge[key]], [2], 110)
+  }
   return {
-    question: line(coach.question),
+    question,
+    ...(paths && { paths }),
     ideas,
     support: { line: line(coach.support.line), task },
     home: line(coach.home, 180),
-    next: line(coach.next, 110),
+    next,
   }
 }
 
@@ -142,6 +183,11 @@ function checkInstruction(line, task) {
     const more = /更多|多一些|比较多|哪(?:个|一|边|组|堆|篮|盘|里){1,4}多|\b(?:more|most)\b/i.test(line)
     if (fewer !== more && fewer !== (task.direction === 'fewer')) invalid()
   }
+  if (task.lab === 'shadow') {
+    const big = /最大|变大|更大|\b(biggest|larger|largest|bigger)\b/i.test(line)
+    const small = /最小|变小|更小|\b(smaller|smallest|tiniest)\b/i.test(line)
+    if (big !== small && big !== (task.target === 'big')) invalid()
+  }
   if (task.lab === 'paint' || task.lab === 'moon') {
     const names =
       task.lab === 'paint'
@@ -163,8 +209,9 @@ export function validateTeaching(lines, tasks, coach, en) {
     coach.home,
     coach.next,
     coach.support.line,
-    ...coach.ideas.flatMap((i) => [i.label, i.reply]),
-    ...all.flatMap((t) => [t.hint, t.feedback]),
+    ...coach.ideas.flatMap((i) => [i.label, i.reply, ...(i.revisit ? [i.revisit] : [])]),
+    ...all.flatMap((t) => [t.hint, t.feedback, ...(t.clues || []).filter(Boolean)]),
+    ...Object.values(coach.paths || {}).flatMap((p) => [p.intro, p.question, p.goal]),
   ]
   for (const line of speech) {
     if (en ? !/[a-z]/i.test(line) : !/\p{Script=Han}/u.test(line)) invalid()

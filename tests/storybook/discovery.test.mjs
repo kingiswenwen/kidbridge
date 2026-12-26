@@ -162,3 +162,95 @@ test('reject contradictory instructions, a mismatched support route and invented
   assert.equal(count, 2)
   assert.equal(before.planRemaining, api.quota('owner').planRemaining)
 })
+
+test('guided owner lesson requests ask GPT for both routes and item-level clues in one private request', async (t) => {
+  const sent = []
+  const output = sampleLesson('shadow', true, false)
+  const api = make(
+    t,
+    openAI(config(), async (url, opts) => {
+      const body = JSON.parse(opts.body)
+      sent.push(body)
+      return Response.json({ choices: [{ message: { content: JSON.stringify(output) } }] })
+    }),
+  )
+  assert.equal(api.quota('owner').guidedLessons, true)
+  const goal = output.goal
+  const data = await api.plan('owner', {
+    ...request,
+    guided: true,
+    topic: output.topic,
+    goal,
+    en: true,
+    childName: 'never share this',
+    answers: ['private'],
+    guess: 'not forwarded',
+    metrics: { mistakes: 2 },
+  })
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].store, false)
+  assert.match(sent[0].messages[0].content, /coach\.paths/)
+  assert.match(sent[0].messages[0].content, /clues/)
+  assert.deepEqual(JSON.parse(sent[0].messages[1].content), { topic: output.topic, goal })
+  assert.equal(data.tasks[0].lab, 'shadow')
+  assert.equal(data.coach.support.task.oneAway, true)
+  assert.equal(data.tasks[1].clues[0], '')
+  assert.equal(data.tasks[1].clues[1], output.tasks[1].clues[1])
+  assert.equal(data.coach.paths.challenge.question, data.coach.next)
+  assert.notEqual(data.coach.paths.challenge.goal, data.coach.paths.practice.goal)
+  assert(validLesson({ ...stub, ...data }))
+  assert.equal(api.totals().text, 1)
+})
+test('new AI feedback is checked before approval and older adaptive clients still work', async (t) => {
+  const b = sampleLesson('moon', false, false)
+  const api = make(t, fixture)
+  const old = await api.plan('owner', request)
+  assert(!old.coach.paths)
+  assert(!old.tasks[1].clues)
+  assert(validLesson({ ...stub, ...old }))
+  const guided = await api.plan('owner', { ...request, guided: true })
+  assert.equal(guided.coach.ideas[1].revisit, b.coach.ideas[1].revisit.replaceAll('?', '？'))
+  assert.ok(guided.coach.paths)
+  assert(validLesson({ ...stub, ...guided }))
+  const check = (c) => validateCoach(c, b.tasks, '3-4', false, true)
+  const paths = b.coach.paths
+  for (const patch of [
+    { paths: null },
+    { paths: { practice: paths.practice } },
+    { paths: { ...paths, practice: { ...paths.practice, question: b.coach.next } } },
+    { paths: { ...paths, challenge: { ...paths.challenge, goal: paths.practice.goal } } },
+    { paths: { ...paths, challenge: { ...paths.challenge, intro: 'http://example.test' } } },
+    { ideas: b.coach.ideas.map((item) => ({ ...item, revisit: '同一句话' })) },
+  ])
+    assert.throws(() => check({ ...b.coach, ...patch }), { status: 400 })
+  for (const clues of [null, ['', ''], ['响一声'], ['', '位置错误'], ['告诉我真实姓名', '']])
+    assert.throws(() => validateTask({ ...b.tasks[1], clues }, '3-4', true, true), { status: 400 })
+  const three = {
+    kind: 'choice',
+    answer: 1,
+    options: ['石头', '树叶', '玻璃'],
+    clues: ['有叶脉吗？', '', '透光的物品有叶脉吗？'],
+    feedback: '这是树叶。',
+    hint: '先摸一摸。',
+  }
+  assert.deepEqual(validateTask(three, '3-4', true, true).clues, three.clues)
+  assert.throws(() => validateTask({ ...three, clues: ['一样', '', '一样'] }, '3-4', true, true), {
+    status: 400,
+  })
+})
+test('invalid guidance can neither silently downgrade a lesson nor consume its daily lesson slot', async (t) => {
+  let requests = 0
+  const broken = sampleLesson('shadow', false, false)
+  broken.coach.ideas[0].revisit = '我听到你说话了。'
+  const api = make(t, {
+    generatePlan: async () => {
+      requests++
+      return broken
+    },
+  })
+  const slots = api.quota('owner').planRemaining
+  await assert.rejects(() => api.plan('owner', { ...request, guided: true }), { status: 400 })
+  assert.equal(requests, 2)
+  assert.equal(api.quota('owner').planRemaining, slots)
+  assert.equal(api.totals().text, 2)
+})

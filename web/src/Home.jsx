@@ -187,6 +187,7 @@ export function Home({ ctx }) {
     t('混合颜料', 'Mix paints'),
     t('公平分配', 'Share equally'),
     t('对比实验', 'Compare seeds'),
+    t('光影剧场', 'Shadow theater'),
   ]
   return (
     <main className="landing curiosityHome">
@@ -209,7 +210,11 @@ export function Home({ ctx }) {
               <Picture src={artPath(o.image)} width={460} height={460} priority />
               <span className="shelfCopy">
                 <small>{labels[i]}</small>
-                <strong>{t(...o.name)}</strong>
+                <strong>
+                  {en
+                    ? o.name[1]
+                    : o.name[0].split(/(?<=，)/u).map((part, index) => <span key={index}>{part}</span>)}
+                </strong>
               </span>
               <ArrowUpRight />
             </button>

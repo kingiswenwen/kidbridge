@@ -2,8 +2,10 @@ const targets = {
   moon: ['full', 'half', 'crescent'],
   paint: ['green', 'orange', 'purple'],
   seed: ['left', 'right'],
+  shadow: ['big', 'small'],
 }
 export function validExperiment(task) {
+  if (task.fixedBlue && (task.lab !== 'paint' || !['green', 'purple'].includes(task.target))) return false
   if (task.lab === 'share')
     return (
       ['apple', 'banana', 'orange', 'strawberry', 'leaf', 'flower'].includes(task.object) &&
@@ -26,6 +28,8 @@ export function goalName(task, t) {
       (task.target % (task.shares ?? 2))
     )
   const label = {
+    big: ['最靠近灯', 'Nearest the lamp'],
+    small: ['最靠近幕布', 'Nearest the screen'],
     left: ['左湿右干', 'Left damp, right dry'],
     right: ['左干右湿', 'Right damp, left dry'],
     full: ['满月', 'Full moon'],
