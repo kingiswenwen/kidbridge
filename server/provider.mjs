@@ -1,7 +1,7 @@
 import { inflateSync, crc32 } from 'node:zlib'
 import { randomInt, randomUUID } from 'node:crypto'
 import { request as localRequest } from 'node:http'
-import { taskBrief } from './taskBrief.mjs'
+import { taskBrief, coachingBrief, guidedBrief } from './taskBrief.mjs'
 export class ServiceError extends Error {
   constructor(status, message) {
     super(message)
@@ -626,6 +626,8 @@ export function openAI(env, request = fetch) {
           (input.en ? 90 : 32) +
           ' characters). In order: a concrete opening story, a short instruction for game one, a different instruction for game two that tests the same goal, and an invitation to tell a parent.',
         taskBrief,
+        input.adaptive ? coachingBrief : '',
+        input.guided ? guidedBrief : '',
         rewrite ? 'Rewrite the whole response and strictly check safety and the requested JSON schema.' : '',
       ].join('\n')
       const messages = [

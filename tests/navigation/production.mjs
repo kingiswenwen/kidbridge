@@ -9,12 +9,17 @@ assert.match(expected, /^[a-f0-9]{40}$/)
 const output = process.env.PRODUCTION_SMOKE_ARTIFACTS || 'artifacts/production-smoke'
 const international = process.env.KIDBRIDGE_REGION === 'international'
 const routes = [
-  ['home', '开始亲子课', 'Play a lesson'],
+  ['home', '预览互动样课', 'Preview sample'],
+  ['inquiry/share-9-apple-3', '9 个苹果', '9 apples'],
+  ['discover/paint', '先试试哪一种', 'Which paint would you try first'],
+  ['inquiry/shadow', '小车没变', 'Why did the little car'],
+  ['discover/shadow', '小车往灯那边开', 'What happens to the shadow'],
   ['today', '下一步', 'Next'],
   ['plan', '用模板备课', 'Use lesson template'],
   ['subjects', '学科乐园', 'Subjects'],
   ['math/count', '数一数', 'How many'],
   ['pinyin/spell', '看图拼读', 'Blend sounds'],
+  ['pinyin/initials', '全部声母', 'All sounds'],
   ['english/animals', '动物朋友', 'Animal friends'],
   ['stories/boots', '另一只雨靴呢', 'Where’s the Other Boot'],
   ['math/boots', '雨靴找朋友', 'Pair the boots'],

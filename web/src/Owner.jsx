@@ -17,8 +17,11 @@ export function useOwner() {
   const [status, setStatus] = useState({ pending: true, session: null, unreachable: false })
   const [login, showLogin] = useState(false)
   const counter = useRef(0)
+  const epoch = useRef(0)
+  const currentEpoch = epoch.current
   const channel = useRef(null)
   function set(session) {
+    if (!session) epoch.current++
     counter.current++
     setStatus({ pending: false, session, unreachable: false })
   }
@@ -27,6 +30,7 @@ export function useOwner() {
     showLogin(false)
   }
   function accept(data) {
+    epoch.current++
     set(data?.authenticated ? data : null)
     showLogin(false)
     channel.current?.postMessage(data?.authenticated ? 'login' : 'logout')
@@ -70,7 +74,14 @@ export function useOwner() {
       channel.current?.close()
     }
   }, [])
-  return { ...status, login, showLogin, accept, refresh }
+  return {
+    ...status,
+    login,
+    showLogin,
+    accept,
+    refresh,
+    isCurrent: () => !!status.session && epoch.current === currentEpoch,
+  }
 }
 function SecretInput({ t, id, label, autoComplete = 'current-password', inputRef, change }) {
   const [shown, toggle] = useState(false)
@@ -122,7 +133,7 @@ export function OwnerMenu({ ctx }) {
       const data = await request('login', body, 15000)
       form.reset()
       owner.accept(data)
-      go(ctx.aiCapable && data.ai ? 'create' : 'account')
+      if (location.hash !== '#plan') go(ctx.aiCapable && data.ai ? 'create' : 'account')
     } catch (e) {
       show(
         e.status === 401
@@ -142,6 +153,8 @@ export function OwnerMenu({ ctx }) {
       work(false)
     }
   }
+  if (!ctx.aiCapable && owner.unreachable && !current)
+    return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
   if (owner.pending)
     return (
       <span
@@ -243,7 +256,11 @@ function ModelStatus({ ctx }) {
     wait(true)
     update(null)
     try {
-      update(await request('connection', {}, 19000))
+      const result = await request('connection', {}, 19000)
+      if (ctx.stillSigned()) {
+        update(result)
+        owner.refresh()
+      }
     } catch {
       update({ reachable: false })
     } finally {
@@ -252,22 +269,32 @@ function ModelStatus({ ctx }) {
   }
   const personal = state?.ownerPlan ?? session.quota?.ownerPlan
   const textOnly = !!session.quota?.textOnly
-  const success = state?.text && state.image && state.authenticated
+  const blockedPlan =
+    personal &&
+    !personal.ready &&
+    (personal.mode === 'plan' ||
+      (personal.mode === 'plan_first' && !(personal.connected && personal.reason === 'plan_limit')))
+  const success = state?.text && state.image && state.authenticated && !blockedPlan
   const status =
     state && (!success || textOnly)
-      ? textOnly
+      ? blockedPlan
         ? t(
-            '已使用个人套餐继续备课和故事创作，插画暂不可用。',
-            'Using your plan for lessons and stories. Illustration generation is paused.',
+            '订阅当前不可用。请在项目模型中检查授权，备课与故事文字暂不可用。',
+            'Plan unavailable. Check access in Project Models before creating lessons or stories.',
           )
-        : !state.reachable
-          ? t('连接失败，请检查本站服务和网络。', 'Connection failed. Check the site service and network.')
-          : !state.authenticated
-            ? t(
-                '未完成模型鉴权，请检查服务端授权。',
-                'The service could not authenticate. Check server access.',
-              )
-            : t('部分模型不可用，请检查模型配置。', 'A model is unavailable. Check configuration.')
+        : textOnly
+          ? t(
+              '已使用个人套餐继续备课和故事创作，插画暂不可用。',
+              'Using your plan for lessons and stories. Illustration generation is paused.',
+            )
+          : !state.reachable
+            ? t('连接失败，请检查本站服务和网络。', 'Connection failed. Check the site service and network.')
+            : !state.authenticated
+              ? t(
+                  '未完成模型鉴权，请检查服务端授权。',
+                  'The service could not authenticate. Check server access.',
+                )
+              : t('部分模型不可用，请检查模型配置。', 'A model is unavailable. Check configuration.')
       : ''
   return (
     <section className="modelStatus">
@@ -331,15 +358,18 @@ function ModelStatus({ ctx }) {
             </button>
             <span role="status">
               {success && !textOnly
-                ? t('已连接，文字和插画模型均可访问。', 'Connected. Both models are accessible.')
+                ? t(
+                    'API 已认证，模型已列出。未测试生成。',
+                    'API verified. Models listed. Generation was not tested.',
+                  )
                 : null}
             </span>
           </div>
           <ErrorNote>{status}</ErrorNote>
           <small>
             {t(
-              '检查 API 和套餐连接，不生成内容，也不查询剩余余额。',
-              'Checks API and plan access without generating content or checking the remaining balance.',
+              '这里只查 API 模型列表和订阅状态。实际生成测试请在管理后台的「项目模型」中操作。',
+              'Only checks the API model list and plan status. Test generation in Project Models in the admin dashboard.',
             )}
           </small>
         </>

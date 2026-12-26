@@ -1,0 +1,150 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  newAttempt,
+  markAttempt,
+  pathReason,
+  needsSupport,
+  nextMove,
+  shadowSize,
+  shadowStops,
+} from '../src/coachSteps.js'
+import { sampleLesson, matchQuestion, items, shareId } from '../src/discoveries.js'
+import { validLesson, validTask } from '../src/guide.js'
+import { phaseType, blend, sharesMatch } from '../src/experimentRules.js'
+import { createSpeaker } from '../src/speech.js'
+
+const t = (a) => a
+test('a self-correction, requested help, a demonstration, repeated tries and a skip have different consequences', () => {
+  const fresh = newAttempt()
+  const retry = markAttempt(fresh, { type: 'retry', observation: 'orange' })
+  const changed = markAttempt(retry, { type: 'retry', observation: 'purple' })
+  assert.equal(pathReason(fresh), 'independent')
+  assert.equal(pathReason(retry), 'revised')
+  assert.equal(needsSupport(pathReason(retry)), false)
+  assert.equal(pathReason(changed), 'practice')
+  assert.equal(changed.observation, 'orange')
+  assert.equal(pathReason(markAttempt(fresh, { type: 'hint' })), 'hint')
+  assert.equal(pathReason(markAttempt(retry, { type: 'demo' })), 'demo')
+  assert.equal(pathReason(changed, true), 'skip')
+  assert.equal(markAttempt(changed, { type: 'retry' }).misses, 2)
+  for (const reason of ['hint', 'practice', 'skip', 'demo']) assert(needsSupport(reason))
+  assert.deepEqual(fresh, newAttempt())
+})
+
+function* layouts(n, left, prefix = []) {
+  if (!n) {
+    yield prefix
+    return
+  }
+  for (let i = 0; i <= left; i++) yield* layouts(n - 1, left - i, [...prefix, i])
+}
+test('one suggested plate move is always enabled, reversible and closer to a maximal fair share', () => {
+  for (const k of [2, 3, 4])
+    for (let n = k; n <= 10; n++) {
+      const task = sampleLesson(shareId(n, items[n % items.length], k), false, true).tasks[0]
+      const distance = (v) => v.reduce((total, p) => total + Math.abs(p - Math.floor(n / k)), 0)
+      for (const plates of layouts(k, n)) {
+        const sum = plates.reduce((a, b) => a + b, 0)
+        const move = nextMove(task, Object.freeze(plates), t)
+        if (sharesMatch(plates, n)) {
+          assert.equal(move, null)
+          continue
+        }
+        const [action, idx] = move.key.split('-')
+        if (action === 'give') assert(sum < n)
+        else {
+          assert.equal(action, 'take')
+          assert(plates[idx] > 0)
+        }
+        assert.equal(distance(move.value), distance(plates) - 1)
+        assert.equal(move.value[idx] - plates[idx], action === 'take' ? -1 : 1)
+        assert.equal(move.value.filter((v, i) => plates[i] !== v).length, 1)
+      }
+    }
+  const task = sampleLesson('share-7-strawberry-3', false, false).tasks[0]
+  assert.equal(nextMove(task, [7, 0, 0], t).key, 'take-0')
+  assert.equal(nextMove(task, [6, 0, 0], t).key, 'give-1')
+})
+
+test('all light, lunar, seed and pigment states converge one legal move at a time', () => {
+  const solve = (task, start, valid) => {
+    let v = start
+    for (let i = 0; i < 9; i++) {
+      const before = JSON.stringify(v)
+      const move = nextMove(task, v, t)
+      assert.equal(JSON.stringify(v), before)
+      if (!move) {
+        assert(valid(v))
+        return
+      }
+      assert(move.label.trim())
+      v = move.value
+    }
+    assert.fail(JSON.stringify([task, start]))
+  }
+  for (const target of ['full', 'half', 'crescent'])
+    for (let i = 0; i < 8; i++) solve({ lab: 'moon', target }, i, (v) => phaseType(v) === target)
+  for (const target of ['big', 'small'])
+    for (const [i, x] of shadowStops.entries()) {
+      if (i) assert(shadowSize(i) < shadowSize(i - 1))
+      assert.equal(shadowSize(i) * x, 8200)
+      solve({ lab: 'shadow', target }, i, (v) => v === (target === 'big' ? 0 : 4))
+    }
+  for (const target of ['left', 'right'])
+    for (const a of [false, true])
+      for (const b of [false, true])
+        for (let day = 0; day < 4; day++)
+          solve(
+            { lab: 'seed', target },
+            { wet: [a, b], day },
+            (r) => r.day >= 2 && r.wet[0] !== r.wet[1] && r.wet[0] === (target === 'left'),
+          )
+  const colors = ['red', 'yellow', 'blue']
+  for (const target of ['green', 'purple', 'orange'])
+    for (const pair of [
+      [],
+      ...colors.map((id) => [id]),
+      ...colors.flatMap((a) => colors.filter((b) => b !== a).map((b) => [a, b])),
+    ])
+      solve({ lab: 'paint', target }, pair, (r) => blend(r) === target)
+  for (const target of ['green', 'purple']) {
+    const step = nextMove({ lab: 'paint', target, fixedBlue: true }, ['blue'], t)
+    assert.notEqual(step.key, 'blue')
+    assert.equal(blend(step.value), target)
+  }
+})
+test('the shadow scene offers a visible question, a reversible support step, and fallback when speech is unavailable', () => {
+  for (const en of [true, false])
+    for (const older of [true, false]) {
+      const b = sampleLesson('shadow', en, older)
+      assert.equal(matchQuestion(b.topic), 'shadow')
+      assert.ok(b.coach.question.length > 4)
+      assert.equal(b.coach.support.task.oneAway, true)
+      assert.equal(b.tasks[0].target, 'big')
+      assert.equal(b.book, 'moon')
+      assert.equal(b.tasks[1].kind, older ? 'experiment' : 'choice')
+      assert.notEqual(b.coach.paths.practice.goal, b.coach.paths.challenge.goal)
+      let errors = 0
+      assert.equal(
+        createSpeaker({}).speak(b.lines[0] + ' ' + b.coach.question, en, { onError: () => errors++ }),
+        false,
+      )
+      assert.equal(errors, 1)
+      assert(validLesson({ ...b, mode: 0, index: 0, art: [1, 2, 3, 4] }))
+    }
+  assert.equal(
+    validTask({ kind: 'experiment', lab: 'shadow', target: 'wrong', hint: 'a', feedback: 'b' }),
+    false,
+  )
+})
+test('old lessons remain usable but corrupt routes, empty hints and mixed-up answer slots are rejected', () => {
+  const b = { ...sampleLesson('shadow', false, false), mode: 0, index: 0, art: [1, 2, 3, 4] }
+  const { paths, ...old } = b.coach
+  assert(validLesson({ ...b, coach: old }))
+  assert(!validLesson({ ...b, coach: { ...b.coach, paths: { practice: paths.practice } } }))
+  assert(!validTask({ ...b.tasks[1], clues: ['选这个', ''] }))
+  assert(!validTask({ ...b.tasks[1], clues: [''] }))
+  assert(!validTask({ ...b.tasks[1], clues: ['', ''] }))
+  assert(!validTask({ ...b.tasks[1], clues: ['', {}] }))
+})

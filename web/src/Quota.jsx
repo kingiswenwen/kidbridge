@@ -38,7 +38,10 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
       )}
       {showPlanStatus && data.ownerPlan?.reason === 'plan_limit' && (
         <p>
-          {data.ownerPlan.mode === 'plan_first' && !data.reason && kind !== 'images'
+          {data.ownerPlan.mode === 'plan_first' &&
+          data.ownerPlan.connected &&
+          !(kind === 'plan' ? data.planReason : data.reason) &&
+          kind !== 'images'
             ? t(
                 '订阅已达用量上限，文字暂用 API。用量恢复后，请在项目模型中重测订阅。',
                 'Plan limit reached. Text now uses the API. After your allowance resets, retest your plan in Project Models.',
@@ -113,11 +116,16 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           ? t('插画按实际请求次数计。', 'Each image request counts.')
           : t('每日名额按北京时间零点更新。', 'Daily limits reset at midnight in Beijing (UTC+8).')}
       </p>
-      {date && !data.ownerPlan?.active && (
+      {date && (
         <p>
-          {t('本轮 API 额度窗口截止于北京时间 ', 'Current API window ends at ') +
+          {t('本轮 API 授权截止于北京时间 ', 'Current API window ends at ') +
             date +
             t('。', ' Beijing time.')}
+          {data.ownerPlan?.active &&
+            t(
+              '此日期影响插画和 API 请求，不代表个人订阅到期。',
+              'This affects illustrations and API requests. Your plan has its own dates.',
+            )}
         </p>
       )}
     </div>

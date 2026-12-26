@@ -20,7 +20,7 @@ import {
 } from '@phosphor-icons/react'
 import { Picture, Meta, Favorite } from './Commons'
 import { descriptions, spot, ageOrder } from './guide'
-import { words, catalogs, slides, sequences } from './materials'
+import { words, catalogs, slides, sequences, groups } from './materials'
 const icons = {
   Scales,
   NumberCircleOne,
@@ -87,9 +87,25 @@ export function GuideGroup({ view, ctx, list }) {
       ))}
     </div>
   )
+  const wordSets = new Set(catalogs.english.slice(0, groups.length).map((row) => row[0]))
+  const play = main.filter(([id]) => !wordSets.has(id))
+  const themes = main.filter(([id]) => wordSets.has(id))
   return (
     <>
-      {cards(main)}
+      {view === 'english' ? (
+        <>
+          <section className="englishPath">
+            <h2>{t('听一听，玩一玩', 'Listen and play')}</h2>
+            {cards(play)}
+          </section>
+          <section className="englishPath">
+            <h2>{t('看图学词', 'Picture words')}</h2>
+            {cards(themes)}
+          </section>
+        </>
+      ) : (
+        cards(main)
+      )}
       {more.length > 0 && (
         <details className="later">
           <summary>

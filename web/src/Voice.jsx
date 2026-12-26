@@ -5,11 +5,18 @@ import { speak, stopSpeech, snapshot, subscribe } from './speech'
 export function useSpeech() {
   return useSyncExternalStore(subscribe, snapshot)
 }
+// A touch or navigation cancels the whole cue. Only a completed line can start the next one.
+export function speakStep(line, en, prelude, clip) {
+  if (!prelude) return speak(line, en, { clip })
+  const next = () => speak(line, en, { clip })
+  return speak(prelude, en, { onEnd: next, onError: next })
+}
 export function Voice({
   line,
   en,
   t,
   auto = false,
+  prelude,
   label,
   compact = false,
   clip,
@@ -24,9 +31,9 @@ export function Voice({
   const active = loading || playing
   useEffect(() => {
     if (!auto) return
-    speak(line, en, { clip })
+    speakStep(line, en, prelude, clip)
     return stopSpeech
-  }, [line, en, auto, clip])
+  }, [line, en, auto, clip, prelude])
   const copy = loading
     ? t('准备中', 'Loading')
     : playing
@@ -76,13 +83,13 @@ export function SpeechNotice({ t, children = null, compact = false }) {
   if (status === 'idle') return children
   if (status === 'unavailable') {
     const explanation = t(
-      '暂时无法朗读，可以看文字和图片。',
-      'Audio unavailable. Use the words and pictures.',
+      '暂时无法朗读，可以和大人看着图文一起读。',
+      'Audio unavailable. Read the words together with a grown-up.',
     )
     return (
       <span className="speechInline failed" role="status" aria-label={explanation} title={explanation}>
         <SpeakerSlash />
-        {compact ? t('无声音', 'No audio') : t('暂时无法朗读', 'Audio unavailable')}
+        {compact ? t('一起读', 'Read together') : t('未能播放，请看文字', 'Read together for now')}
       </span>
     )
   }

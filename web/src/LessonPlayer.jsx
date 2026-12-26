@@ -3,7 +3,7 @@ import { Picture, Dialog } from './Commons'
 import { Voice, SpeechNotice } from './Voice'
 import { stopSpeech } from './speech'
 
-import { spot } from './guide'
+import { discussionArt } from './discussions'
 
 import { shuffled } from './gameRules'
 import { Art, Play as PlayTask } from './Play'
@@ -256,7 +256,7 @@ export function Lesson({ ctx, b, trial }) {
       </div>
       {step === 4 ? (
         <section className="center">
-          <img className="end" src={image(8)} alt="" />
+          <img className="end" src={guided ? discussionArt(b, 3) : image(8)} alt="" />
           <h1>{t('谢谢你陪我一起玩！', 'Thanks for playing with me!')}</h1>
           <p className="endGoal">
             {t('今天一起探索了', 'We explored')} · {goalOf(b)}
@@ -291,7 +291,7 @@ export function Lesson({ ctx, b, trial }) {
           ) : (
             <Picture
               priority
-              src={guided ? spot(8) : image(b.art[step])}
+              src={guided ? discussionArt(b, step) : image(b.art[step])}
               alt={guided ? topicOf(b) : caption(b.art[step], b.en)}
             />
           )}

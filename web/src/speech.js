@@ -1,3 +1,4 @@
+import { teacherClip } from './teacherAudio.js'
 // One active sound for the entire site. Do not let an old completion callback
 // move the reader forward after a page turn, language change or manual stop.
 import { words } from './materials.js'
@@ -7,11 +8,21 @@ const clips = new Set([
     ' ',
   ),
 ])
+// Fixed, reviewed recordings only. Never build a resource URL from family input.
+const mandarin = new Map(
+  words.flatMap((w) => [
+    [w.zh, '/static/kb-voice/mandarin/word-' + w.en + '.mp3'],
+    [w.meaning, '/static/kb-voice/mandarin/example-' + w.en + '.mp3'],
+  ]),
+)
 const digits = 'zero one two three four five six seven eight nine ten'.split(' ')
 export function clipFor(line, en) {
-  if (!en) return /^([1-9]|10)$/.test(line) ? '/static/kb-voice/num-' + line + '.mp3' : null
+  if (!en)
+    return /^([1-9]|10)$/.test(line)
+      ? '/static/kb-voice/num-' + line + '.mp3'
+      : mandarin.get(line) || teacherClip(line)
   const key = /^([1-9]|10)$/.test(line) ? digits[Number(line)] : line.trim().toLowerCase()
-  return clips.has(key) ? '/static/kb-voice/' + key + '.mp3' : null
+  return clips.has(key) ? '/static/kb-voice/' + key + '.mp3' : teacherClip(line, true)
 }
 
 // Play Mandarin example characters. A bare Latin letter can be pronounced as
@@ -112,7 +123,16 @@ export function createSpeaker(host) {
         const choices = (synth.getVoices?.() || []).filter(
           (v) => v.lang.replace('_', '-').toLowerCase() === voice.lang.toLowerCase(),
         )
-        if (choices.length) voice.voice = choices.find((v) => v.localService) || choices[0]
+        // Some systems sort novelty voices first. Prefer an installed default,
+        // then a familiar reading voice. Otherwise let the OS choose by locale.
+        const local = choices.filter((v) => v.localService)
+        const narrator =
+          local.find((v) => v.default) ||
+          local.find((v) =>
+            /^(Samantha|Tingting|婷婷|Ava|Alex|Microsoft (?:Huihui|Zira))\b/iu.test(v.name || ''),
+          ) ||
+          (local.length === 1 ? local[0] : null)
+        if (narrator) voice.voice = narrator
         voice.rate = 0.88
         voice.onstart = playing
         voice.onerror = fail

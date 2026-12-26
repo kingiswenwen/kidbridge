@@ -1,4 +1,4 @@
-import { validateTask, lessonMeta } from './activity.mjs'
+import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -148,6 +148,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         ? new Date(env.FREE_UNTIL).toISOString()
         : null
     return {
+      // New clients check this on the authenticated quota endpoint before
+      // starting a paid adaptive request during a staggered upgrade.
+      adaptiveLessons: true,
+      guidedLessons: true,
       ...(personal && { ownerPlan: { ...personal, active: usePlan(apiReason) }, textOnly }),
       daily,
       monthly,
@@ -241,6 +245,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const input = {
       topic: clean(body.topic, 110),
       goal: clean(body.goal, 110),
+      ...(body.adaptive === true && { adaptive: true }),
+      ...(body.adaptive === true && body.guided === true && { guided: true }),
       ageGroup: body.ageGroup,
       en: body.en,
     }
@@ -262,9 +268,20 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
               throw invalid()
             const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
             if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
-            const tasks = data.tasks.map((task) => validateTask(task, input.ageGroup))
-            if (data.tasks[0].kind && tasks[0].kind === tasks[1].kind) throw invalid()
-            return { lines, tasks, ...lessonMeta(data) }
+            const tasks = data.tasks.map((task) =>
+              validateTask(task, input.ageGroup, input.adaptive, input.guided),
+            )
+            if ((input.adaptive || data.tasks[0].kind) && tasks[0].kind === tasks[1].kind) throw invalid()
+            const coach = input.adaptive
+              ? validateCoach(data.coach, tasks, input.ageGroup, input.en, input.guided)
+              : null
+            if (coach) validateTeaching(lines, tasks, coach, input.en)
+            return {
+              lines,
+              tasks,
+              ...lessonMeta(data),
+              ...(coach && { coach }),
+            }
           })
         } catch (error) {
           if (rewrite || error.status !== 400) throw error

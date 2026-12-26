@@ -1,96 +1,269 @@
 import React from 'react'
-import { BookOpen, Play, ArrowRight, Compass, NotePencil, Sparkle } from '@phosphor-icons/react'
-import { Picture, SubjectCards, AgePick } from './Commons'
-import { fileBase } from './guide'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  CaretDown,
+  Play,
+  Sparkle,
+  Shuffle,
+  PencilSimple,
+} from '@phosphor-icons/react'
+import { Picture, SubjectCards } from './Commons'
+import { Voice } from './Voice'
+import { olderBand } from './guide'
+import { ShareSetup } from './ShareSetup'
+import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
 import { featured, title } from './catalog'
+import { recording } from './narration'
 
-export function Home({ ctx }) {
+function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
-  const starter = t('小种子，怎么醒来？', 'What wakes a seed?')
-  const cover = fileBase + '/small/cover-' + (en ? 'en' : 'zh') + '.webp'
+  const question = ctx.question ?? t(...topicsToTry[0].name)
+  const set = ctx.setQuestion
+  const value = question.trim()
+  const ref = matchQuestion(value)
+  const needCounts =
+    !ref &&
+    shareQuestion(value) &&
+    /[0-9０-９零一二三四五六七八九十两]|苹果|草莓|香蕉|花朵|橙子|树叶|分盘|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|apples?|oranges?|strawberr(?:y|ies)|bananas?|flowers?|leaves|leaf)\b/i.test(
+      value,
+    )
+  const sample = ref && sampleLesson(ref, en, olderBand(age))
+  const active = topicsToTry.findIndex((o) => o.name.includes(value))
+  const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
+  const direct = tailored && !live
+  const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
+  const open = () => ctx.startTopic(value, tailored ? sample.goal : '', olderBand(age), en)
   return (
-    <main className="landing">
-      <section className="garden">
-        <button
-          className="gardenCover"
-          onClick={() => go('stories', 'tree')}
-          aria-label={t('打开绘本《团团的小树》', 'Read Tuantuan’s Little Tree')}
+    <section className="wonderHero">
+      <div className="storybook">
+        <Picture
+          src={artPath('discovery')}
+          alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
+          width={1402}
+          height={1122}
+          priority
+        />
+        <Voice
+          t={t}
+          en={en}
+          label={t('听团团说', 'Meet Tuantuan')}
+          line={t(
+            '你好呀，我是团团！你先猜一猜，我们再一起动手找答案。',
+            'Hi, I’m Tuantuan! Make a guess, then let’s find out together.',
+          )}
+          className="meetBunny"
+        />
+      </div>
+      <div className="askDesk">
+        <div className="littleLabel">
+          <Sparkle weight="fill" />{' '}
+          {live
+            ? t('团团的 AI 亲子课堂', 'AI lessons with Tuantuan')
+            : t('团团陪你做实验', 'Explore with Tuantuan')}
+        </div>
+        <h1>{prompt}</h1>
+        <p>
+          {t(
+            live
+              ? '你选目标，AI 设计两种教法。孩子先猜，再动手，最后当小老师。'
+              : '先猜一猜，再动手试一试。最后，换孩子当小老师。',
+            live
+              ? 'Choose a goal. AI prepares two paths for your review. Your child can guess, try and explain.'
+              : 'Make a guess, try it out, then let your child teach you.',
+          )}
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!value) return
+            if (direct) go('inquiry', ref)
+            else open()
+          }}
+          className="askPaper"
         >
-          <Picture
-            src={cover}
-            width={448}
-            height={520}
-            alt={t('团团的小树', 'Tuantuan’s Little Tree')}
-            className="bookArt"
-            priority
-          />
-        </button>
-        <div className="welcome">
-          <p className="promise">
-            {t('3–6 岁亲子共学 · 免费 · 无广告 · 免登录', 'Ages 3–6 · Free · No ads · No sign-up')}
-          </p>
-          <h1>{starter}</h1>
-          <p className="storyLead">
-            {t(
-              '跟团团做个实验，看看水能帮种子什么忙。',
-              'Try an experiment with Tuantuan. Can a seed sprout without water?',
-            )}
-          </p>
-          <div className="welcomeActions">
-            <button className="primary" onClick={() => go('today')}>
-              <Play weight="fill" />
-              {t('开始亲子课', 'Play a lesson')} <span>{t('约 5 分钟', '5 min')}</span>
-            </button>
-            <button className="secondary" onClick={() => ctx.listenBook('boots')}>
-              <BookOpen />
-              {t('听新绘本', 'Listen')}
+          <div className="questInput">
+            <PencilSimple aria-hidden className="editQuestion" />
+            <textarea
+              rows="2"
+              value={question}
+              onChange={(e) => set(e.target.value)}
+              onFocus={(e) => {
+                if (active >= 0) e.currentTarget.select()
+              }}
+              maxLength={110}
+              aria-label={t('孩子的提问', 'Child’s question')}
+              placeholder={t(
+                '比如，7 个草莓，两个人怎么分？',
+                'How can two friends share seven strawberries?',
+              )}
+            />
+            <button
+              type="button"
+              aria-label={t('换个问题', 'Another question')}
+              className="shuffleQuestion"
+              onClick={() => set(t(...topicsToTry[(active + 1) % topicsToTry.length].name))}
+            >
+              <Shuffle weight="bold" />
+              {t('换一个', 'Shuffle')}
             </button>
           </div>
-          <button className="forParents" onClick={() => go('plan')}>
-            {live ? <Sparkle /> : <NotePencil />}
-            {live
-              ? t('用 AI 为孩子定制一节课', 'Create a lesson with AI')
-              : t('家长选主题，定制一节课', 'Plan a lesson for your child')}{' '}
+          <div className="questActions">
+            <label className="kidAge">
+              <select
+                aria-label={t('孩子的年龄', 'Child’s age')}
+                value={age}
+                onChange={(e) => ctx.setAge(+e.target.value)}
+              >
+                <option value={0}>{t('全部年龄', 'All ages')}</option>
+                {[3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {t(n + ' 岁', 'Age ' + n)}
+                  </option>
+                ))}
+              </select>
+              <CaretDown />
+            </label>
+            <button type="submit" className="primary" disabled={!value}>
+              {direct ? (
+                <>
+                  <Play weight="fill" />
+                  {t('预览互动样课', 'Preview sample')}
+                </>
+              ) : (
+                <>
+                  <Sparkle weight="fill" />
+                  {live ? t('用 AI 设计这节课', 'Plan with AI') : t('设置学习目标', 'Set a goal')}
+                </>
+              )}
+              <ArrowRight />
+            </button>
+          </div>
+        </form>
+        <div className="modeHint">
+          <span aria-live="polite">
+            {!value
+              ? t('写下一个想探索的问题。', 'Type a question to begin.')
+              : live
+                ? t('家长预览后再开始', 'Review before play')
+                : sample
+                  ? active >= 0
+                    ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
+                    : tailored
+                      ? t('本机匹配 · ', 'Local match · ') + sample.title
+                      : t('相关样课 · ', 'Related lesson · ') + sample.title
+                  : needCounts
+                    ? t(
+                        '分盘需要确认物品、总数和人数。',
+                        'Choose the item, total and number of friends below.',
+                      )
+                    : t(
+                        '可做亲子提问卡。请勿填写个人信息。',
+                        'Make a family discussion card. Leave out personal details.',
+                      )}
+          </span>
+          {sample && (
+            <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
+              {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
+              {!direct
+                ? t('先看互动样课', 'See a sample')
+                : ctx.aiCapable
+                  ? t('站长 AI 备课', 'Owner AI planner')
+                  : t('家长备课', 'Plan a lesson')}
+              <ArrowUpRight />
+            </button>
+          )}
+        </div>
+        {needCounts && <ShareSetup key={value} ctx={ctx} />}
+      </div>
+    </section>
+  )
+}
+export function Home({ ctx }) {
+  const { t, en, go } = ctx
+  const labels = [
+    t('转动月历', 'Move the Moon'),
+    t('混合颜料', 'Mix paints'),
+    t('公平分配', 'Share equally'),
+    t('对比实验', 'Compare seeds'),
+    t('光影剧场', 'Shadow theater'),
+  ]
+  return (
+    <main className="landing curiosityHome">
+      <QuestionDesk key={String(en)} ctx={ctx} />
+      <section className="questionShelf">
+        <div className="sectionBar">
+          <h2>{t('还想知道什么？', 'More to explore')}</h2>
+          <button className="more" onClick={() => go('activities')}>
+            {t('全部实验', 'All activities')}
             <ArrowRight />
           </button>
+        </div>
+        <div className="questionGrid">
+          {topicsToTry.map((o, i) => (
+            <button
+              className={'questionCard topic-' + o.id}
+              key={o.id}
+              onClick={() => go('inquiry', matchQuestion(t(...o.name)))}
+            >
+              <Picture src={artPath(o.image)} width={460} height={460} priority />
+              <span className="shelfCopy">
+                <small>{labels[i]}</small>
+                <strong>
+                  {en
+                    ? o.name[1]
+                    : o.name[0].split(/(?<=，)/u).map((part, index) => <span key={index}>{part}</span>)}
+                </strong>
+              </span>
+              <ArrowUpRight />
+            </button>
+          ))}
         </div>
       </section>
       <section className="quickStart">
         <div className="sectionBar">
           <h2>{t('选一门，直接玩', 'Pick a subject')}</h2>
-          <AgePick ctx={ctx} small />
-        </div>
-        <SubjectCards ctx={ctx} />
-      </section>
-      <section className="spotlight">
-        <div className="sectionBar">
-          <h2>{t('读完故事，再动手试试', 'From stories to experiments')}</h2>
-          <button className="more" onClick={() => go('activities')}>
-            {t('全部探索', 'All activities')}
+          <button className="more" onClick={() => go('subjects')}>
+            {t('全部学科', 'All subjects')}
             <ArrowRight />
           </button>
         </div>
-        <div className="specials">
-          {['mix', 'luna'].map((id) => {
-            const item = featured.find((b) => b.id === id)
-            return (
-              <article key={id}>
-                <button className="spotCover" onClick={() => go('stories', id)} aria-label={title(item, en)}>
-                  <Picture src={item.cover} alt={title(item, en)} />
-                </button>
-                <div>
-                  <span className="eyebrow">{t('双语绘本', 'Bilingual story')}</span>
-                  <h3>{title(item, en)}</h3>
-                  <button className="more" onClick={() => go('activities', item.lab)}>
-                    <Compass />
-                    {id === 'mix'
-                      ? t('试试调颜色', 'Mix colors')
-                      : t('看看月亮怎么变', 'Explore Moon phases')}
+        <SubjectCards ctx={ctx} />
+      </section>
+      <section className="homeStories">
+        <div className="sectionBar">
+          <h2>{t('和故事里的朋友一起读', 'Read with a friend')}</h2>
+          <button className="more" onClick={() => go('stories')}>
+            {t('绘本馆', 'All stories')}
+            <ArrowRight />
+          </button>
+        </div>
+        <div className="booksQuick">
+          {featured
+            .filter((b) => recording(b.id, 0, en))
+            .slice(0, 3)
+            .map((book) => {
+              const { id } = book
+              return (
+                <article key={id}>
+                  <button aria-label={title(book, en)} onClick={() => go('stories', id)}>
+                    <Picture src={book.cover} alt="" width={225} height={225} />
                   </button>
-                </div>
-              </article>
-            )
-          })}
+                  <div>
+                    <h3>{title(book, en)}</h3>
+                    <button
+                      className="link"
+                      aria-label={t('听绘本', 'Listen') + ' · ' + title(book, en)}
+                      onClick={() => ctx.listenBook(id)}
+                    >
+                      <BookOpen />
+                      {t('听绘本', 'Listen')}
+                    </button>
+                  </div>
+                </article>
+              )
+            })}
         </div>
       </section>
     </main>

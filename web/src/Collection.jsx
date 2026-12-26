@@ -1,3 +1,4 @@
+import { discussionArt } from './discussions'
 import React, { useState } from 'react'
 import { BookOpen, ArrowRight, NotePencil, Trash } from '@phosphor-icons/react'
 import { Art } from './Play'
@@ -111,7 +112,10 @@ export function Library({ ctx, id }) {
                   {b.tasks ? (
                     <Art name={b.illustration} />
                   ) : (
-                    <Picture src={b.topic ? spot(8) : image(topics[b.index].image)} alt="" />
+                    <Picture
+                      src={b.topic || b.custom ? discussionArt(b) : image(topics[b.index].image)}
+                      alt=""
+                    />
                   )}
                   <div>
                     <h3>{titleOf(b)}</h3>

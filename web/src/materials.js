@@ -143,12 +143,22 @@ export const initials = [
 ]
 export function roundFor(mode, index, older) {
   const capacity = older ? 10 : 5
-  const a = 1 + ((index * 5 + 1) % (capacity - 1)),
-    b = 1 + (index % (capacity - a))
+  // Visit every pair of positive addends once before repeating. The previous
+  // modular steps left out most of the sums in the younger age band.
+  const total = (capacity * (capacity - 1)) / 2
+  const offset = (index * 7) % total // 7 is coprime to both deck lengths (10 and 45).
+  const sum = Math.floor((1 + Math.sqrt(1 + 8 * offset)) / 2) + 1
+  const a = offset - ((sum - 1) * (sum - 2)) / 2 + 1
+  const b = sum - a
   if (mode === 'count') return { a, b, answer: 1 + ((index * 3 + 2) % capacity) }
-  if (mode === 'neighbor') return { a, b, answer: a + 1 }
+  if (mode === 'neighbor') {
+    const n = 1 + ((index * 5 + 1) % (capacity - 1))
+    return { a: n, b, answer: n + 1 }
+  }
   if (mode === 'compare')
-    return { a: index % 2 ? a + b : a, b: index % 2 ? a : a + b, answer: index % 2 ? 0 : 1 }
+    return (index + Math.floor(index / total) * (total % 2 === 0 ? 1 : 0)) % 2
+      ? { a: sum, b: a, answer: 0 }
+      : { a, b: sum, answer: 1 }
   if (mode === 'minus') return { a: a + b, b, answer: a }
   if (mode === 'split') return { a: a + b, b, answer: a }
   if (mode === 'plus') return { a, b, answer: a + b }

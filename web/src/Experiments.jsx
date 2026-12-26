@@ -1,0 +1,522 @@
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
+import {
+  ArrowRight,
+  ArrowCounterClockwise,
+  Drop,
+  Lightbulb,
+  HandPointing,
+  Play,
+  Check,
+  Plus,
+  Minus,
+  PaintBrush,
+  CaretLeft,
+  CaretRight,
+} from '@phosphor-icons/react'
+import { ShadowStage, ShadowEvidence } from './ShadowStage'
+import { MoonGlobe } from './Labs'
+import { Voice } from './Voice'
+import { speak, stopSpeech } from './speech'
+import { nextMove, friendName } from './coachSteps'
+import { words } from './materials'
+import { blend, phaseType, place, changePaint } from './experimentRules'
+import { artPath, portion, classifiers } from './discoveries'
+
+const colors = {
+  yellow: ['黄', 'Yellow', '#ffce39'],
+  red: ['红', 'Red', '#e95443'],
+  blue: ['蓝', 'Blue', '#4280c5'],
+  purple: ['紫', 'Purple', '#9057ad'],
+  orange: ['橙', 'Orange', '#f08429'],
+  green: ['绿', 'Green', '#539859'],
+}
+function Palette({ value, change, t, task, move, help, locked }) {
+  const mix = blend(value)
+  const label = (id) => t(colors[id][0] + '色', colors[id][1])
+  return (
+    <div className="inkLab">
+      <div className="pigment" style={{ '--pigment': mix ? colors[mix][2] : '#fff9e7' }}>
+        <PaintBrush weight="duotone" />
+        <span>{mix ? label(mix) : t('调色盘', 'Paint tray')}</span>
+      </div>
+      <div className="colorSet">
+        {['red', 'yellow', 'blue'].map((id) => (
+          <button
+            key={id}
+            disabled={locked || (task.fixedBlue && id === 'blue')}
+            className={task.fixedBlue && id === 'blue' ? 'keptPaint' : move === id ? 'nudge' : ''}
+            onClick={() => change(changePaint(value, id, task, help))}
+            aria-pressed={value.includes(id)}
+          >
+            <span style={{ background: colors[id][2] }}>{value.includes(id) && <Check weight="bold" />}</span>
+            {label(id)}
+          </button>
+        ))}
+      </div>
+      <p>
+        {task.fixedBlue
+          ? t('蓝色留在盘里，点红色或黄色试一试。', 'Blue stays in the tray. Try red or yellow.')
+          : value.length === 2
+            ? t('点一下选过的颜色，可以把它拿走。', 'Tap a chosen color to remove it.')
+            : t('选两种颜料，看看会变成什么颜色。', 'Pick two paints to mix them.')}
+      </p>
+    </div>
+  )
+}
+function Moon({ value, change, t, task, move, help, locked, opening }) {
+  const phase = phaseType(value)
+  const label = {
+    new: t('几乎看不见', 'New moon'),
+    crescent: t('细细的弯月', 'Crescent'),
+    half: t('一半亮', 'Half lit'),
+    gibbous: t('亮了大半', 'Gibbous'),
+    full: t('圆圆的满月', 'Full moon'),
+  }[phase]
+  const older = () => change((value + 7) % 8),
+    later = () => change((value + 1) % 8)
+  return (
+    <div className="nightLab">
+      <div className="orbitRow">
+        <button
+          className={'moonArrow' + (move === 'earlier' ? ' nudge' : '')}
+          disabled={locked}
+          aria-label={t('往前看', 'Earlier')}
+          onClick={older}
+        >
+          <CaretLeft weight="bold" />
+        </button>
+        <div className={'lunarDisc' + (help || opening === 0 ? ' rim' : '')}>
+          <MoonGlobe phase={value} label={label} />
+        </div>
+        <button
+          className={'moonArrow' + (move === 'later' ? ' nudge' : '')}
+          disabled={locked}
+          aria-label={t('往后看', 'Later')}
+          onClick={later}
+        >
+          <CaretRight weight="bold" />
+        </button>
+      </div>
+      <strong>{label}</strong>
+      <div className="moonTrack">
+        <input
+          type="range"
+          min={0}
+          max={7}
+          step={1}
+          disabled={locked}
+          value={value}
+          onChange={(e) => change(Number(e.target.value))}
+          aria-valuetext={label}
+          aria-label={t('转动月历', 'Move through the moon phases')}
+        />
+        <div aria-hidden>
+          {Array.from({ length: 8 }, (_, i) => (
+            <i key={i} className={help && phaseType(i) === task.target ? 'guideTick' : ''} />
+          ))}
+        </div>
+      </div>
+      <p>{t('拖动月历，每一格隔几晚。', 'Slide to move a few nights at a time.')}</p>
+    </div>
+  )
+}
+function Beans({ value, change, t, move, locked }) {
+  const { wet, day } = value
+  const stages = [
+    t('干豆子', 'Dry bean'),
+    t('豆子变胖', 'Bean swells'),
+    t('长出小根', 'Root emerges'),
+    t('长出叶子', 'Leaves open'),
+  ]
+  return (
+    <div className="beanLab">
+      <div className="beanTray">
+        {['left', 'right'].map((id, i) => {
+          const stage = wet[i] ? day : 0
+          return (
+            <div key={id}>
+              <img src={artPath('growth/' + stage)} alt={stages[stage]} />
+              <button
+                disabled={locked}
+                aria-pressed={wet[i]}
+                className={move === 'water-' + i ? 'nudge' : ''}
+                onClick={() => change({ wet: wet.map((v, j) => (i === j ? !v : v)), day: 0 })}
+              >
+                <Drop weight={wet[i] ? 'fill' : 'regular'} />
+                {i ? t('右', 'Right') : t('左', 'Left')} · {wet[i] ? t('湿', 'Damp') : t('干', 'Dry')}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      <button
+        className={'timeJump' + (move === 'time' ? ' nudge' : '')}
+        disabled={locked}
+        onClick={() => change({ wet, day: (day + 1) % 4 })}
+      >
+        {day === 3 ? <ArrowCounterClockwise /> : <ArrowRight />}
+        {day === 3 ? t('从头观察', 'Watch again') : t('过一段时间', 'Let time pass')}
+      </button>
+      <p>
+        {day && wet.some(Boolean)
+          ? stages[day]
+          : t(
+              '点水滴调干湿。空气和温度都合适。',
+              'Tap a drop to change the moisture. Both beans have air and warmth.',
+            )}
+      </p>
+    </div>
+  )
+}
+function Share({ value, change, t, task, move, locked }) {
+  const left = task.target - value.reduce((a, b) => a + b, 0)
+  const src = words.find((w) => w.en === task.object).pic
+  const pieces = (n) => Array.from({ length: n }, (_, i) => <img key={i} alt="" src={src} />)
+  return (
+    <div className="shareLab">
+      <div className="looseFruit">
+        {pieces(left)}
+        <strong>{t('剩 ' + left + ' ' + (classifiers[task.object] || '个'), left + ' left')}</strong>
+      </div>
+      <div className={'plates plates' + value.length}>
+        {value.map((n, i) => {
+          const name = friendName(i, t)
+          return (
+            <div key={i}>
+              <div className="animal">
+                <img alt="" src={words[[6, 4, 15, 30][i]].pic} />
+                {name} · {n}
+              </div>
+              <button
+                disabled={locked || !left}
+                aria-label={t('给' + name + '一个', 'Give one to ' + name)}
+                className={'fruitPlate' + (move === 'give-' + i ? ' nudge' : '')}
+                onClick={() => change(place(value, task.target, i, 1))}
+              >
+                {pieces(n)}
+                {!locked && left > 0 && <Plus weight="bold" />}
+              </button>
+              <button
+                disabled={locked || !n}
+                className={'takeFruit' + (move === 'take-' + i ? ' nudge' : '')}
+                aria-label={t('从' + name + '拿回一个', 'Take one from ' + name)}
+                onClick={() => change(place(value, task.target, i, -1))}
+              >
+                <Minus />
+                {t('拿回一个', 'Take one back')}
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      {!locked && !move && (
+        <p>
+          {left > 0
+            ? t('点盘子分给朋友。每次放一个。', 'Tap a plate to give one at a time.')
+            : t('都分完了。还可以拿回来重分。', 'All shared. You can still take one back.')}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const labs = { moon: Moon, paint: Palette, seed: Beans, share: Share, shadow: ShadowStage }
+export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, onEvidence, returnLabel }) {
+  const [value, set] = useState(
+    () =>
+      ({
+        moon: task.target === 'full' ? 1 : 4,
+        paint: task.fixedBlue
+          ? ['blue']
+          : opening === 0
+            ? ['yellow']
+            : opening === 1
+              ? ['red']
+              : task.target === 'purple'
+                ? ['blue']
+                : [],
+        seed: { day: 0, wet: [false, false] },
+        share: Array(task.shares || 2).fill(0),
+        shadow: task.oneAway ? (task.target === 'big' ? 1 : 3) : 2,
+      })[task.lab],
+  )
+  const [demo, preview] = useState(false)
+  const [response, reply] = useState('')
+  const [help, nudge] = useState(false)
+  const [won, win] = useState(false)
+  const Scene = labs[task.lab]
+  const move = nextMove(task, value, t)
+  const controls = useRef(null)
+  const back = useRef(null)
+  const demonstrate = useRef(null)
+  const board = useRef(null)
+  const flight = useRef(null)
+  useLayoutEffect(() => {
+    const from = flight.current
+    flight.current = null
+    if (!from || !demo || task.lab !== 'share') return
+    const target = board.current?.querySelector(from.target)
+    if (!target?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const dest = target.getBoundingClientRect()
+    const dx = from.x - dest.left - dest.width / 2,
+      dy = from.y - dest.top - dest.height / 2
+    const animation = target.animate(
+      [
+        { transform: 'translate(' + dx + 'px,' + dy + 'px)' },
+        { transform: 'translate(' + dx * 0.46 + 'px,' + (dy * 0.46 - 26) + 'px) scale(1.15)' },
+        { transform: 'none' },
+      ],
+      { duration: 730, easing: 'ease-in-out' },
+    )
+    return () => animation.cancel()
+  }, [demo, task.lab])
+  // Restore focus in the same commit as the real controls. A delayed callback
+  // could otherwise steal the next arrow key from a slider.
+  const returning = useRef(false)
+  useLayoutEffect(() => {
+    if (demo) back.current?.focus({ preventScroll: true })
+    else if (returning.current) {
+      returning.current = false
+      const target = board.current?.querySelector('button.nudge:not(:disabled)')
+      const control = target || demonstrate.current
+      control?.focus({ preventScroll: true })
+    }
+  }, [demo])
+  useEffect(() => {
+    if (response) controls.current?.scrollIntoView({ block: 'nearest' })
+  }, [response])
+  function speakLine(s) {
+    reply(s)
+    speak(s, en)
+  }
+  function tryIt() {
+    if (demo || won) return
+    if (move) {
+      onHelp?.({ type: 'retry', observation: move.observation })
+      nudge(true)
+      speakLine([move.observation, move.label].filter(Boolean).join(en ? ' ' : ''))
+    } else {
+      win(true)
+      nudge(false)
+      speakLine(task.feedback)
+    }
+  }
+  function hint() {
+    if (move) {
+      onHelp?.({ type: 'hint' })
+      nudge(true)
+    }
+    speakLine(move ? task.hint : t('已经准备好了，看看结果吧。', 'It looks ready. Check it now.'))
+  }
+  function show() {
+    if (!move) return
+    onHelp?.({ type: 'demo' })
+    if (task.lab === 'share') {
+      const [kind, index] = move.key.split('-')
+      const plate = '.plates > div:nth-child(' + (Number(index) + 1) + ') .fruitPlate img:last-of-type'
+      const loose = '.looseFruit img:last-of-type'
+      const source = board.current?.querySelector(kind === 'take' ? plate : loose)?.getBoundingClientRect()
+      if (source)
+        flight.current = {
+          x: source.left + source.width / 2,
+          y: source.top + source.height / 2,
+          target: kind === 'take' ? loose : plate,
+        }
+    }
+    preview(true)
+    speakLine(move.label)
+  }
+  function handBack() {
+    stopSpeech()
+    returning.current = true
+    preview(false)
+    reply(t('换你来。', 'Your turn. ') + move.label)
+  }
+  return (
+    <section ref={board} className={'fieldGame' + (won ? ' solved' : '') + (demo ? ' demoScene' : '')}>
+      <div className="question">
+        <h2>{line}</h2>
+        <Voice compact className="speakSmall" en={en} t={t} line={line} prelude={prelude} auto />
+      </div>
+      {demo && (
+        <div className="demoTitle">
+          <Play weight="fill" />
+          {t('团团演一步 · 只看示范', 'Watch one move · Just a preview')}
+        </div>
+      )}
+      <Scene
+        t={t}
+        move={help && !demo ? move?.key : null}
+        opening={opening}
+        task={task}
+        help={help}
+        value={demo ? move.value : value}
+        change={(v) => {
+          set(v)
+          reply('')
+          stopSpeech()
+        }}
+        locked={won || demo}
+      />
+      <p className="labFeedback" role="status">
+        {response}
+      </p>
+      <div className="actions" ref={controls}>
+        {demo ? (
+          <button className="primary" ref={back} onClick={handBack}>
+            <HandPointing weight="fill" />
+            {t('我来试试', 'My turn')}
+          </button>
+        ) : won ? (
+          <button
+            className="primary"
+            onClick={() => {
+              onEvidence?.({ task, value })
+              next(false)
+            }}
+          >
+            {returnLabel || t('继续', 'Continue')}
+            <ArrowRight />
+          </button>
+        ) : (
+          <>
+            {help && move ? (
+              <button className="secondary showMove" ref={demonstrate} onClick={show}>
+                <Play weight="fill" />
+                {t('演一步', 'Show me')}
+              </button>
+            ) : (
+              <button className="secondary" onClick={hint}>
+                <Lightbulb />
+                {t('提示', 'Hint')}
+              </button>
+            )}
+            <button className="primary" onClick={tryIt}>
+              {t('看看结果', 'Check it')}
+              <Check weight="bold" />
+            </button>
+            <button className="link" onClick={() => next(true)}>
+              {returnLabel || t('先跳过', 'Skip for now')}
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
+export function Swatches({ paints }) {
+  if (
+    !Array.isArray(paints) ||
+    paints.length !== 2 ||
+    !paints.every((id) => typeof id === 'string' && Object.hasOwn(colors, id))
+  )
+    return null
+  return (
+    <span className="paintDrops" aria-hidden>
+      {paints.map((id, i) => (
+        <i key={i} style={{ backgroundColor: colors[id][2] }} />
+      ))}
+    </span>
+  )
+}
+
+// Render only the completed observation. No control or answer log is carried out of the lesson.
+export function Evidence({ task, value, t, second }) {
+  const { lab, target, object } = task
+  const caption = t('看看刚才的发现', 'What we saw')
+  if (lab === 'shadow') return <ShadowEvidence t={t} />
+  if (lab === 'moon') {
+    const other =
+      second?.task.lab === 'moon' && second.task.target !== target ? second.value : target === 'full' ? 1 : 4
+    return (
+      <div className="evidence nightLab phasePair">
+        {[value, other].map((v) => {
+          const phase = phaseType(v)
+          const label = t(
+            { half: '半月', full: '满月', crescent: '弯月' }[phase],
+            { half: 'Half moon', full: 'Full moon', crescent: 'Crescent' }[phase],
+          )
+          return (
+            <figure key={v}>
+              <div className="lunarDisc rim">
+                <MoonGlobe phase={v} label={label} />
+              </div>
+              <figcaption>{label}</figcaption>
+            </figure>
+          )
+        })}
+      </div>
+    )
+  }
+  if (lab === 'paint')
+    return (
+      <figure className="evidence inkLab">
+        <div className="mixRecipe">
+          <Swatches paints={value} />
+          <ArrowRight />
+          <i style={{ backgroundColor: colors[target][2] }} />
+        </div>
+        <figcaption>
+          {[...value, target].map((id, i) => (
+            <React.Fragment key={id}>
+              {i === 2 ? ' = ' : i ? ' + ' : ''}
+              {t(colors[id][0] + '色', colors[id][1])}
+            </React.Fragment>
+          ))}
+        </figcaption>
+      </figure>
+    )
+  if (lab === 'seed')
+    return (
+      <figure className="evidence beanLab">
+        <div className="beanTray">
+          {value.wet.map((wet, i) => (
+            <div key={i}>
+              <img
+                src={artPath('growth/' + (wet ? value.day : 0))}
+                alt={wet ? t('发芽了', 'Sprouted') : t('没发芽', 'No sprout')}
+              />
+              {wet ? t('湿', 'Damp') : t('干', 'Dry')}
+            </div>
+          ))}
+        </div>
+        <figcaption>{caption}</figcaption>
+      </figure>
+    )
+  const src = words.find((w) => w.en === object).pic
+  const left = target % value.length
+  return (
+    <figure className="evidence shareLab">
+      <div className="resultPlates">
+        {value.map((n, i) => (
+          <div key={i}>
+            {Array.from({ length: n }, (_, j) => (
+              <img key={j} src={src} alt="" />
+            ))}
+          </div>
+        ))}
+      </div>
+      {left > 0 && (
+        <div className="remainder">
+          {Array.from({ length: left }, (_, i) => (
+            <img key={i} src={src} alt="" />
+          ))}
+        </div>
+      )}
+      <figcaption>
+        {t(
+          value.length +
+            ' 个盘子，每盘 ' +
+            portion(value[0], object, false) +
+            '，剩 ' +
+            left +
+            ' ' +
+            (classifiers[object] || '个') +
+            '。',
+          value.length + ' plates, ' + portion(value[0], object, true) + ' each, ' + left + ' left.',
+        )}
+      </figcaption>
+    </figure>
+  )
+}

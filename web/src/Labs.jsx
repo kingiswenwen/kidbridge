@@ -1,13 +1,6 @@
+import { ShadowStage } from './ShadowStage'
 import React, { useState, useRef, useEffect } from 'react'
-import {
-  ArrowCounterClockwise,
-  CarProfile,
-  Lamp,
-  Drop,
-  Moon,
-  PaintBrush,
-  ArrowRight,
-} from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Drop, Moon, PaintBrush, ArrowRight } from '@phosphor-icons/react'
 import { Picture } from './Commons'
 import { Voice } from './Voice'
 import { featured } from './pictureBooks'
@@ -175,50 +168,41 @@ function Grow({ ctx }) {
 }
 function Shadows({ ctx }) {
   const { t } = ctx
-  const [distance, set] = useState(50)
-  const magnification = 40 / distance
-  const near = distance < 55
-  const line = near
-    ? t('靠近灯，墙上的影子就变大。', 'The shadow grows as the car moves toward the lamp.')
-    : t('靠近墙，影子变小了。', 'The shadow shrinks as the car moves toward the wall.')
+  const [position, setPosition] = useState(2)
+  const line =
+    position < 2
+      ? t('靠近灯，墙上的影子就变大。', 'The shadow grows as the car moves toward the lamp.')
+      : position > 2
+        ? t('靠近幕布，影子变小了。', 'The shadow shrinks as the car moves toward the screen.')
+        : t(
+            '把小车往一边拖，看看幕布上的影子。',
+            'Move the car to either side. Watch the shadow on the screen.',
+          )
   return (
     <>
-      <div className="labScene shadowLab">
-        <div className="shadowWall">
-          <CarProfile weight="fill" style={{ transform: 'scale(' + magnification + ')' }} />
-        </div>
-        <div className="shadowTrack">
-          <Lamp weight="duotone" />
-          <div>
-            <CarProfile weight="fill" style={{ left: distance + '%' }} />
-          </div>
-          <b>{t('墙', 'Wall')}</b>
-        </div>
-        <label>
-          <span>{t('离灯近', 'Near lamp')}</span>
-          <input
-            type="range"
-            min="30"
-            max="90"
-            value={distance}
-            aria-label={t('调节小车和灯的距离', 'Distance from lamp')}
-            onChange={(e) => set(+e.target.value)}
-          />
-          <span>{t('离墙近', 'Near wall')}</span>
-        </label>
+      <div className="labScene shadowRoom">
+        <ShadowStage t={t} value={position} change={setPosition} />
       </div>
       <LessonNote
         ctx={ctx}
         line={line}
         help={t(
-          '拖动小车下面的滑块。灯和墙的位置不变，小车挡住了灯光，就有了影子。',
-          'Move the slider. The lamp and wall stay still. The toy car blocks the light to cast a shadow.',
+          '下面是小车的位置，上面是正对幕布看到的影子。灯和幕布都不动。',
+          'The bottom shows the car from the side. Above it is the view of the screen. The lamp and screen stay still.',
         )}
       />
+      <button
+        className="secondary shadowLaunch"
+        onClick={() => {
+          ctx.go('inquiry', 'shadow')
+        }}
+      >
+        {t('和米米一起猜一猜', 'Try Mimi’s shadow lesson')}
+        <ArrowRight />
+      </button>
     </>
   )
 }
-
 const phases = [
   ['新月', 'New moon'],
   ['蛾眉月', 'Waxing crescent'],

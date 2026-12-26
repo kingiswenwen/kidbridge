@@ -1,0 +1,244 @@
+import { blend, changePaint, phaseType, place, sharesMatch } from './experimentRules.js'
+import { portion } from './discoveries.js'
+
+// Nothing in this state leaves the mounted lesson. A guess is never scored.
+// Counting stops once the route is determined, not a score or a timer.
+export function newAttempt() {
+  return { misses: 0, hint: false, demo: false, observation: '' }
+}
+export function markAttempt(old, { type, observation }) {
+  return {
+    misses: type === 'retry' ? Math.min(2, old.misses + 1) : old.misses,
+    hint: old.hint || type === 'hint',
+    demo: old.demo || type === 'demo',
+    observation: old.observation || (type === 'retry' ? observation || '' : ''),
+  }
+}
+export function pathReason(attempt, skipped = false) {
+  if (skipped) return 'skip'
+  if (attempt.demo) return 'demo'
+  if (attempt.hint) return 'hint'
+  if (attempt.misses > 1) return 'practice'
+  return attempt.misses ? 'revised' : 'independent'
+}
+export const needsSupport = (reason) => !['independent', 'revised'].includes(reason)
+export function pathMessage(reason, t) {
+  return {
+    independent: t('一次就找到了，换个情境试试。', 'You got it on your first try. Try a new situation.'),
+    revised: t('你换了方法，找到了！', 'You tried another way and got it!'),
+    hint: t('刚才用过提示，我们分步来。', 'You asked for a hint. Let’s try smaller steps.'),
+    demo: t('看过示范，这回你来带路。', 'You saw one move. Now you lead.'),
+    practice: t('我们换个简单的办法。', 'Let’s try it in a simpler way.'),
+    skip: t('先放一放，换个小任务。', 'Let’s leave that one for now and try a small step.'),
+  }[reason]
+}
+export function describeFirst(reason, t) {
+  return {
+    independent: t('第一步一次完成。', 'The first activity was completed on the first try.'),
+    revised: t(
+      '第一次没对上，孩子调整后做到了，没有点提示。',
+      'Your child tried a different way and got it without asking for a hint.',
+    ),
+    hint: t('孩子点过提示，随后完成了第一步。', 'Your child used a hint to finish the first activity.'),
+    demo: t(
+      '看过一步示范后，孩子亲手完成了第一步。',
+      'Your child finished the first task after seeing one move.',
+    ),
+    practice: t('孩子试了几次，最后做到了。', 'Your child got there after a few tries.'),
+    skip: t('第一步暂时跳过了。', 'The first activity was skipped.'),
+  }[reason]
+}
+
+export const friendName = (index, t) =>
+  [t('团团', 'Tuantuan'), t('小猫', 'Kitten'), t('小鸭', 'Duck'), t('小牛', 'Calf')][index]
+const colorNames = {
+  blue: ['蓝', 'blue'],
+  yellow: ['黄', 'yellow'],
+  red: ['红', 'red'],
+  orange: ['橙', 'orange'],
+  green: ['绿', 'green'],
+  purple: ['紫', 'purple'],
+}
+const recipes = { green: ['yellow', 'blue'], purple: ['blue', 'red'], orange: ['yellow', 'red'] }
+const sum = (a, b) => a + b
+export const shadowStops = [32, 45, 58, 71, 84]
+export function shadowSize(index) {
+  return (82 * 100) / shadowStops[index]
+}
+export const shadowGoal = (task) => (task.target === 'big' ? 0 : shadowStops.length - 1)
+
+// The cue and the demonstration are computed from the same legal move.
+// A preview never mutates the learner's tray or wins the task for them.
+export function nextMove(task, value, t) {
+  const { lab, target } = task
+  if (lab === 'share') {
+    if (sharesMatch(value, target)) return null
+    const max = Math.max(...value),
+      min = Math.min(...value)
+    const ideal = Math.floor(target / value.length)
+    const take = max > ideal && (value.reduce(sum, 0) === target || min >= ideal)
+    const i = value.indexOf(take ? max : min)
+    const name = friendName(i, t)
+    const observation =
+      max === min
+        ? t(
+            '每个盘子里有 ' + min + ' 个，还能再分一轮。',
+            'Each plate has ' + min + '. There is enough for another round.',
+          )
+        : t(
+            friendName(value.indexOf(max), t) +
+              '有 ' +
+              max +
+              ' 个，' +
+              friendName(value.indexOf(min), t) +
+              '有 ' +
+              min +
+              ' 个。',
+            friendName(value.indexOf(max), t) +
+              ' has ' +
+              max +
+              ' and ' +
+              friendName(value.indexOf(min), t) +
+              ' has ' +
+              min +
+              '.',
+          )
+    const label = take
+      ? t('从' + name + '的盘子里拿回一个。', 'Take one back from ' + name + '.')
+      : t('给' + name + '放一个。', 'Give one to ' + name + '.')
+    return {
+      key: (take ? 'take-' : 'give-') + i,
+      value: place(value, target, i, take ? -1 : 1),
+      label,
+      observation,
+    }
+  }
+  if (lab === 'paint') {
+    const mix = blend(value)
+    if (mix === target) return null
+    const col = (id) => t(...colorNames[id])
+    const keep = recipes[target].find((id) => value.includes(id))
+    const id = recipes[target].find((id) => !value.includes(id))
+    const observation =
+      value.length === 2 ? t('刚才调出了' + col(mix) + '色。', 'That made ' + col(mix) + '.') : ''
+    const label = keep
+      ? t(
+          '留下' + col(keep) + '色，试试加' + col(id) + '色。',
+          'Keep ' + col(keep) + ' and try adding ' + col(id) + '.',
+        )
+      : t('先点一滴' + col(id) + '色。', 'Start with a drop of ' + col(id) + '.')
+    return { key: id, value: changePaint(value, id, task, true), label, observation }
+  }
+  if (lab === 'seed') {
+    const { day, wet } = value
+    const i = target === 'left' ? 0 : 1
+    const side = (k) => (k === 0 ? t('左边', 'left') : t('右边', 'right'))
+    if (wet[i] && !wet[1 - i]) {
+      if (day >= 2) return null
+      return {
+        key: 'time',
+        value: { wet: [...wet], day: day + 1 },
+        label: t('点一次“过一段时间”，再看豆子。', 'Tap “Let time pass” once and look again.'),
+        observation: t('只有一边湿了，还没长出根。', 'One side is damp. There is no root yet.'),
+      }
+    }
+    const index = wet[1 - i] ? 1 - i : i
+    const label = wet[index]
+      ? t(
+          '轻点' + side(index) + '水滴，让这边变干。',
+          'Tap the ' + side(index) + ' drop to make that side dry.',
+        )
+      : t('点' + side(index) + '的水滴，打湿纸巾。', 'Dampen the towel with the ' + side(index) + ' drop.')
+    const observation =
+      wet[0] === wet[1]
+        ? wet[0]
+          ? t('两边都湿了。', 'Both sides are damp.')
+          : t('两边都干着。', 'Both sides are dry.')
+        : t('湿的是另一边。', 'The other side is damp.')
+    return {
+      key: 'water-' + index,
+      value: { wet: wet.map((w, j) => (index === j ? !w : w)), day: 0 },
+      observation,
+      label,
+    }
+  }
+  if (lab === 'moon') {
+    if (phaseType(value) === target) return null
+    const distance = (dir) => {
+      for (let k = 1; k <= 4; k++) if (phaseType((value + dir * k + 8) % 8) === target) return k
+      return Infinity
+    }
+    const dir = distance(1) <= distance(-1) ? 1 : -1
+    const observation = [
+      t('月亮几乎看不见。', 'The Moon is almost dark.'),
+      t('亮面像小月牙。', 'The light forms a crescent.'),
+      t('一半亮了。', 'Half of the disk is lit.'),
+      t('亮了大半。', 'Most of the disk is lit.'),
+      t('看见了满月。', 'There is a full moon.'),
+    ][Math.min(value, 8 - value)]
+    return {
+      key: dir === 1 ? 'later' : 'earlier',
+      value: (value + dir + 8) % 8,
+      observation,
+      label:
+        dir === 1
+          ? t('点右边的箭头，往后看一格。', 'Tap the right arrow to move one step later.')
+          : t('点左边的箭头，往前看一格。', 'Tap the left arrow to go back one step.'),
+    }
+  }
+  if (lab === 'shadow') {
+    const delta = Math.sign(shadowGoal(task) - value)
+    if (!delta) return null
+    const observation =
+      value === 2
+        ? t('小车在中间。', 'The car is in the middle.')
+        : value > 2
+          ? t('靠近幕布，影子更小。', 'The shadow is smaller near the screen.')
+          : t('靠近灯，影子更大。', 'The shadow is bigger near the lamp.')
+    return {
+      key: delta < 0 ? 'near' : 'far',
+      value: value + delta,
+      observation,
+      label:
+        delta < 0
+          ? t('让小车向灯靠近一格。', 'Move the car one step toward the lamp.')
+          : t('让小车向幕布靠近一格。', 'Move the car one step toward the screen.'),
+    }
+  }
+  return null
+}
+export function describeResult(task, value, t) {
+  if (task.kind === 'experiment') {
+    if (task.lab === 'share') {
+      const left = task.target - value.reduce(sum, 0)
+      return t(
+        '每个盘子里有 ' +
+          portion(value[0], task.object, false) +
+          '，' +
+          (left ? '还剩 ' + portion(left, task.object, false) + '。' : '正好分完。'),
+        portion(value[0], task.object, true) + ' per plate, ' + left + ' left.',
+      )
+    }
+    if (task.lab === 'paint') {
+      const c = (id) => t(...colorNames[id])
+      return t(
+        c(value[0]) + '色和' + c(value[1]) + '色调出了' + c(task.target) + '色。',
+        c(value[0]) + ' + ' + c(value[1]) + ' = ' + c(task.target) + '.',
+      )
+    }
+    if (task.lab === 'seed')
+      return task.target === 'left'
+        ? t('左边湿，左边的豆子长了根。', 'The damp bean on the left grew a root.')
+        : t('右边湿，右边的豆子长了根。', 'The damp bean on the right grew a root.')
+    if (task.lab === 'moon')
+      return t(
+        '找到了' + { full: '满月', half: '半月', crescent: '弯月' }[task.target] + '。',
+        'Found a ' + { full: 'full moon', half: 'half moon', crescent: 'crescent' }[task.target] + '.',
+      )
+    if (task.lab === 'shadow')
+      return task.target === 'big'
+        ? t('小车靠近灯，车影变大了。', 'The shadow grew near the lamp.')
+        : t('小车靠近幕布，车影变小了。', 'The shadow shrank near the screen.')
+  }
+  return task.feedback
+}

@@ -19,6 +19,12 @@ export const fixture = {
     return { reachable: true, authenticated: true, text: true, image: true }
   },
   async generatePlan(data) {
+    if (data.adaptive) {
+      // Integration fixture only. No credentials and no network calls.
+      const { sampleLesson } = await import('../../web/src/discoveries.js')
+      const b = sampleLesson('moon', data.en, data.ageGroup === '5-6')
+      return { title: b.title, illustration: b.illustration, lines: b.lines, tasks: b.tasks, coach: b.coach }
+    }
     if (data?.topic === '天平小商店')
       return {
         title: '分苹果',

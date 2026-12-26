@@ -46,7 +46,9 @@ export function Footer({ ctx }) {
         </a>
       </div>
       <div className="footerRow">
-        <span>© {new Date().getFullYear()} 沙河口区之言百货商贸行</span>
+        <span>
+          © {new Date().getFullYear()} <span lang="zh-CN">沙河口区之言百货商贸行</span>
+        </span>
         <Contact />
       </div>
       {cn && (
@@ -338,7 +340,10 @@ export function CreateHub({ ctx }) {
           <GraduationCap weight="duotone" />
           <strong>{live ? t('AI 备课', 'AI lesson') : t('模板备课', 'Use a template')}</strong>
           <span>
-            {t('四个小场景，听故事、做练习、换例子、讲发现。', 'Four scenes. Listen, try, apply and retell.')}
+            {t(
+              '先猜想，动手验证，再按需要拆成小步或挑战新情境。',
+              'Make a prediction and experiment. Try a smaller step or a new challenge.',
+            )}
           </span>
           <ArrowRight />
         </button>

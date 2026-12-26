@@ -1,10 +1,14 @@
-import { Voice } from './Voice'
+import { goalName } from './experimentRules'
+import { Experiment, Swatches } from './Experiments'
+import { Voice, speakStep } from './Voice'
 import { stopSpeech } from './speech'
 import { Picture } from './Commons'
 import React, { useState, useEffect } from 'react'
 import {
   ArrowRight,
   Lightbulb,
+  Lamp,
+  ProjectorScreen,
   Check,
   Star,
   Planet,
@@ -31,6 +35,7 @@ export function Art({ name, alt = '' }) {
 export function TaskSummary({ task, t }) {
   const name =
     {
+      experiment: t('动手实验', 'Experiment'),
       order: t('按序排列', 'Put in order'),
       pair: t('配对', 'Match pairs'),
       count: t('数一数', 'Count'),
@@ -39,15 +44,28 @@ export function TaskSummary({ task, t }) {
     }[task.kind] || t('选择', 'Choose')
   return (
     <small className="taskSummary">
-      {name} · {t('答案', 'Answer')} {solution(task)}
+      {name} · {t('答案', 'Answer')} {task.kind === 'experiment' ? goalName(task, t) : solution(task)}
       <br />
       {t('提示', 'Hint')} · {task.hint}
+      {task.feedback && (
+        <span className="previewFeedback">
+          {t('完成后', 'After success')} · {task.feedback}
+        </span>
+      )}
+      {task.clues?.map(
+        (entry, i) =>
+          entry && (
+            <span className="reviewClue" key={i}>
+              <b>{task.options[i]}</b> → {entry}
+            </span>
+          ),
+      )}
     </small>
   )
 }
 // Keep the answer independent of the random left/right placement. All interaction
 // state lives only in this scene. The network sees neither taps nor mistakes.
-function QuantityTask({ task, line, en, t, next }) {
+function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) {
   const [values] = useState(() => shuffled([task.a, task.b]))
   const [count, put] = useState(0)
   const [attempt, check] = useState(null)
@@ -77,7 +95,15 @@ function QuantityTask({ task, line, en, t, next }) {
   function verify(n) {
     if (won) return
     check(n)
-    if (n !== target) guide(true)
+    if (n !== target) {
+      onHelp?.({
+        type: 'retry',
+        observation: building
+          ? t('第一次检查时，篮子里有 ' + n + ' 个。', 'The first check showed ' + n + ' in the basket.')
+          : '',
+      })
+      guide(true)
+    }
     speak(n === target ? task.feedback : explanation, en)
   }
   function adjust(delta) {
@@ -92,7 +118,7 @@ function QuantityTask({ task, line, en, t, next }) {
     <section className="challenge game quantity">
       <div className="question">
         <h2>{line}</h2>
-        <Voice t={t} line={line} en={en} auto compact className="speakSmall" />
+        <Voice t={t} line={line} en={en} prelude={prelude} auto compact className="speakSmall" />
       </div>
       <p className="mathPrompt">{instruction}</p>
       {building ? (
@@ -144,7 +170,13 @@ function QuantityTask({ task, line, en, t, next }) {
       </p>
       <div className="actions">
         {won ? (
-          <button className="primary" onClick={next}>
+          <button
+            className="primary"
+            onClick={() => {
+              onEvidence?.({ task, value: building ? count : values })
+              next(false)
+            }}
+          >
             {t('继续', 'Continue')}
             <ArrowRight />
           </button>
@@ -153,6 +185,7 @@ function QuantityTask({ task, line, en, t, next }) {
             <button
               className="secondary"
               onClick={() => {
+                onHelp?.({ type: 'hint' })
                 guide(true)
                 check(null)
                 speak(task.hint, en)
@@ -161,7 +194,7 @@ function QuantityTask({ task, line, en, t, next }) {
               <Lightbulb />
               {t('提示', 'Hint')}
             </button>
-            <button className="link" onClick={next}>
+            <button className="link" onClick={() => next(true)}>
               {t('先跳过', 'Skip for now')}
             </button>
           </>
@@ -172,6 +205,7 @@ function QuantityTask({ task, line, en, t, next }) {
 }
 export function Play(props) {
   const t = (zh, en) => (props.en ? en : zh)
+  if (props.task.kind === 'experiment') return <Experiment {...props} t={t} />
   return ['build', 'compare'].includes(props.task.kind) ? (
     <QuantityTask {...props} t={t} />
   ) : (
@@ -179,7 +213,7 @@ export function Play(props) {
   )
 }
 
-function StandardTask({ task, line, en, next, standalone = false }) {
+function StandardTask({ task, line, en, next, onHelp, standalone = false, prelude, onEvidence }) {
   const t = (zh, eng) => (en ? eng : zh)
   const [listenFirst, showSequence] = useState(task.kind === 'order')
   const spoken =
@@ -190,6 +224,7 @@ function StandardTask({ task, line, en, next, standalone = false }) {
   const [done, record] = useState([])
   const [selected, pick] = useState(null)
   const [tip, setTip] = useState('')
+  const attempts = React.useRef(0)
   const [wrong, wrongPick] = useState(null)
   const [guide, highlight] = useState(false)
   const [won, win] = useState(false)
@@ -200,12 +235,15 @@ function StandardTask({ task, line, en, next, standalone = false }) {
   const [numbers] = useState(() => (task.kind === 'count' ? shuffled(choices(task.amount, 0, 6)) : []))
   const [countArt] = useState(() => task.kind === 'count' && Array.from({ length: task.amount }, (_, i) => i))
   useEffect(() => {
-    speak(spoken, en)
+    speakStep(spoken, en, prelude)
     return stopSpeech
-  }, [spoken, en])
-  function help() {
-    setTip(task.hint)
-    speak(task.hint, en)
+  }, [spoken, en, prelude])
+  function help(option = null, requested = false) {
+    onHelp?.({ type: requested ? 'hint' : 'retry' })
+    if (onHelp && !requested && ++attempts.current >= 2) highlight(true)
+    const clue = (task.kind === 'choice' && option !== null && task.clues?.[option]) || task.hint
+    setTip(clue)
+    speak(clue, en)
   }
   function finish() {
     wrongPick(null)
@@ -218,6 +256,7 @@ function StandardTask({ task, line, en, next, standalone = false }) {
     stopSpeech()
     if (task.kind === 'order') showSequence(true)
     record([])
+    attempts.current = 0
     highlight(false)
     pick(null)
     setTip('')
@@ -406,15 +445,22 @@ function StandardTask({ task, line, en, next, standalone = false }) {
             <div key={i}>
               {read(task.options[i])}
               <button
-                className={'tile' + (wrong === i ? ' needsTry' : '')}
+                className={
+                  'tile' + (wrong === i ? ' needsTry' : '') + (guide && i === task.answer ? ' target' : '')
+                }
                 disabled={won}
                 aria-pressed={selected === i}
                 onClick={() => {
                   pick(i === task.answer ? i : null)
                   wrongPick(i)
-                  i === task.answer ? finish() : help()
+                  i === task.answer ? finish() : help(i)
                 }}
               >
+                {task.swatches && <Swatches paints={task.swatches[i]} />}
+                {task.symbols?.[i] === 'lamp' && <Lamp className="storySymbol" weight="duotone" />}
+                {task.symbols?.[i] === 'screen' && (
+                  <ProjectorScreen className="storySymbol" weight="duotone" />
+                )}
                 {task.options[i]}
               </button>
             </div>
@@ -431,7 +477,7 @@ function StandardTask({ task, line, en, next, standalone = false }) {
             onClick={() => {
               highlight(true)
               wrongPick(null)
-              help()
+              help(null, true)
             }}
           >
             <Lightbulb />
@@ -445,13 +491,22 @@ function StandardTask({ task, line, en, next, standalone = false }) {
           </button>
         )}
         {won ? (
-          <button className="primary" onClick={next}>
+          <button
+            className="primary"
+            onClick={() => {
+              onEvidence?.({
+                task,
+                value: task.kind === 'count' ? marked.length : task.kind === 'choice' ? task.answer : done,
+              })
+              next(false)
+            }}
+          >
             {standalone ? t('下一组', 'Next round') : t('继续', 'Continue')}
             <ArrowRight />
           </button>
         ) : (
           !standalone && (
-            <button className="link" onClick={next}>
+            <button className="link" onClick={() => next(true)}>
               {t('跳过', 'Skip')}
             </button>
           )

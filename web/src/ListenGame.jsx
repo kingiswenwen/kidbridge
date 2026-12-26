@@ -66,6 +66,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
   const needsText = unavailable || failed
   const correct = attempt === w.id
   const line = cn ? w.zh : w.en
+  const phrase = cn ? w.meaning : w.sentence
   const revealText = () => {
     reveal(true)
     fail(true)
@@ -75,18 +76,24 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
   function answer(i) {
     if (correct) return
     set(i)
-    if (i === w.id) speak(cn ? w.zh : w.sentence, !cn, { onError: revealText })
+    if (i === w.id) speak(phrase, !cn, { onError: revealText })
     else speak(line, !cn, { onError: revealText })
   }
   return (
     <div className="workbench findGame">
       <h2>{t('听一听，找出对应的图。', 'Listen and find the picture.')}</h2>
       <div className="actions">
+        {correct && (
+          <button className="primary" onClick={next}>
+            {t('下一个词', 'Next word')}
+            <ArrowRight />
+          </button>
+        )}
         <Voice
           line={line}
           en={!cn}
           t={t}
-          className="primary"
+          className={correct ? 'secondary' : 'primary'}
           label={correct ? t('跟读单词', 'Repeat word') : t('再听一次', 'Listen again')}
           onError={revealText}
         />
@@ -115,16 +122,13 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
       </div>
       {correct ? (
         <>
-          <p lang="en" className="phrase">
-            {w.sentence}
+          <p lang={cn ? 'zh-CN' : 'en'} className="phrase">
+            {phrase}
           </p>
-          <p lang="zh-CN">{w.meaning}</p>
+          {!cn && <p lang="zh-CN">{w.meaning}</p>}
+          {cn && ctx.en && <p lang="en">{w.sentence}</p>}
           <div className="actions">
-            <Voice line={w.sentence} t={t} en label={t('跟读句子', 'Repeat sentence')} />
-            <button className="primary" onClick={next}>
-              {t('下一个词', 'Next word')}
-              <ArrowRight />
-            </button>
+            <Voice line={phrase} t={t} en={!cn} label={t('跟读句子', 'Repeat sentence')} />
           </div>
         </>
       ) : attempt !== null ? (
@@ -135,7 +139,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
       ) : null}
       {needsText && !correct && (
         <p className="note">
-          {t('听不到声音也可以看中英文提示选图。', 'Use the text clue if you cannot hear the word.')}
+          {t('听不到声音时，可以看上面的文字选图。', 'Use the text clue if you cannot hear the word.')}
         </p>
       )}
     </div>

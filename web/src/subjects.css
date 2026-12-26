@@ -745,3 +745,157 @@ header nav {
     font-size: 16px;
   }
 }
+
+/* A quiet bar for the activity. Keep the full subject list on the previous screen. */
+.sheet.study.inActivity {
+  padding-top: clamp(12px, 3vh, 30px);
+  padding-bottom: 32px;
+}
+.study .practiceHead {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  gap: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 12px;
+}
+.practiceHead .back,
+.study .practiceHead h1,
+.practiceHead .bookmark {
+  margin: 0;
+}
+.practiceHead .back {
+  justify-self: start;
+}
+.practiceHead .bookmark {
+  justify-self: end;
+}
+.study .practiceHead h1 {
+  text-align: center;
+  font-size: clamp(20px, 2.4vw, 32px);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.study.inActivity .levelBar {
+  margin: 8px auto 12px;
+}
+.study .workbench .actions .speedField {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  white-space: nowrap;
+  flex-wrap: wrap;
+  max-width: 100%;
+  font-size: 16px;
+}
+.study .speedField input {
+  width: min(145px, 100%);
+  min-width: 0;
+  min-height: 44px;
+  accent-color: #296043;
+  margin: 0;
+}
+@media (max-width: 650px) {
+  .study .practiceHead {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 9px;
+    padding-bottom: 5px;
+  }
+  .study .practiceHead .back {
+    font-size: 15px;
+    min-height: 44px;
+    gap: 4px;
+    padding: 4px;
+  }
+  .study .practiceHead .bookmark {
+    width: 44px;
+    height: 44px;
+  }
+  .study.inActivity .levelBar {
+    margin: 4px auto 9px;
+    min-height: 44px;
+  }
+  .study.inActivity .levelBar > .activityMeta,
+  .study.inActivity .levelBar > .speechInline {
+    min-width: 0;
+    font-size: 14px;
+  }
+  .study.inActivity .levelBar:has(.switches) .speechInline {
+    min-height: 44px;
+  }
+  .study.inActivity .findGame .actions {
+    margin: 10px auto;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .study.inActivity .findGame .actions button {
+    width: auto;
+    min-height: 46px;
+    padding: 7px 12px;
+    font-size: 16px;
+  }
+  .study.inActivity .findGame .matchClue {
+    min-height: 28px;
+    margin: 6px 0;
+  }
+  .study.inActivity .findGame .matches .pic {
+    max-height: min(118px, 16svh);
+  }
+  .study.inActivity .findGame .phrase {
+    font-size: 20px;
+    margin-top: 14px;
+  }
+  .study.inActivity .findGame > h2 {
+    font-size: 21px;
+  }
+  .study.inActivity .workbench .actions .speedField {
+    width: 100%;
+    gap: 6px;
+  }
+  .study.inActivity .levelBar .switches button {
+    min-height: 44px;
+  }
+}
+
+.study .englishPath h2 {
+  font-size: clamp(20px, 2vw, 26px);
+  margin: 1.1em 0 0.65em;
+}
+.study .soundBoard .soundSections {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, 2vw, 14px);
+  width: 100%;
+  font-size: 15px;
+  flex-wrap: wrap;
+}
+.soundSections .ico,
+.soundSections .link {
+  min-height: 44px;
+  min-width: 44px;
+}
+.soundSections .link {
+  font-size: 15px;
+  padding-inline: 4px;
+}
+.study .soundBoard .soundSections + .keys {
+  width: 100%;
+}
+@media (max-width: 480px) {
+  .study .soundBoard .soundSections {
+    gap: 5px;
+  }
+  .study .soundBoard .soundSections .link {
+    font-size: 14px;
+  }
+  .study .soundBoard {
+    padding: 12px 10px;
+  }
+}

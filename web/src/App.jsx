@@ -19,6 +19,7 @@ import {
   validLesson,
   updateItem,
 } from './guide'
+import { catalogs, slides } from './materials'
 import { featured, aiEnabled } from './catalog'
 import { shelf, isComplete } from './library'
 import { Globe } from '@phosphor-icons/react'
@@ -30,6 +31,8 @@ const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories
 const Plan = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Plan })))
 const Outline = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Outline })))
 const Preview = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Preview })))
+const Sample = lazy(() => import('./Discovery').then((m) => ({ default: m.Sample })))
+const CoachLesson = lazy(() => import('./Discovery').then((m) => ({ default: m.CoachLesson })))
 const Lesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.Lesson })))
 
 class RouteBoundary extends React.Component {
@@ -72,15 +75,15 @@ export function App() {
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
+  const [sampleBand, setBand] = useState(null)
   const [form, setForm] = useState(seed)
+  const [questions, setQuestions] = useState({})
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
   const [view, id, readOnOpen] = route
   const readNext = useRef(null)
   const [storySeed, prepare] = useState(null)
-  const signed = useRef(false)
-  signed.current = !!owner.session
   const wasOwner = useRef(false)
   const stage = useRef(null)
   const t = (zh, eng) => (en ? eng : zh)
@@ -93,7 +96,11 @@ export function App() {
   const reader =
     view === 'stories' &&
     (publicStory || (owner.session && shelf().some((b) => b.id === id && isComplete(b))))
-  const immersed = !!(child || reader)
+  const practice =
+    view === 'activities'
+      ? id === 'sequence' || slides.some(([key]) => key === id)
+      : Object.hasOwn(catalogs, view) && catalogs[view].some(([key]) => key === id)
+  const immersed = !!(child || reader || practice || view === 'discover')
   function go(page, ref) {
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
@@ -124,6 +131,7 @@ export function App() {
   useEffect(() => {
     if (wasOwner.current && !owner.session) {
       prepare(null)
+      setQuestions({})
       setForm({ ...seed, en, older: olderBand(age) })
       stopSpeech()
     }
@@ -144,6 +152,7 @@ export function App() {
   }
   function setAge(value) {
     ageState(value)
+    setBand(null)
     savePref({ age: value })
     setForm((prev) => ({ ...prev, older: olderBand(value) }))
   }
@@ -163,6 +172,14 @@ export function App() {
     go,
     age,
     setAge,
+    question: questions[en ? 'en' : 'zh'],
+    setQuestion(value) {
+      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
+    },
+    sampleBand,
+    chooseBand(id, older) {
+      setBand({ id, older })
+    },
     owner,
     books,
     live,
@@ -173,13 +190,19 @@ export function App() {
     },
     isInternational: region === 'international',
     aiCapable: aiEnabled,
-    startTopic(topic, goal, older = olderBand(age)) {
-      setForm({ ...seed, en, older, topic: topic.trim().slice(0, 110), custom: goal.trim().slice(0, 110) })
+    startTopic(topic, goal, older = olderBand(age), lessonEnglish = en) {
+      setForm({
+        ...seed,
+        en: lessonEnglish,
+        older,
+        topic: topic.trim().slice(0, 110),
+        custom: goal.trim().slice(0, 110),
+      })
       go('plan')
     },
     storySeed,
     clearStorySeed: () => prepare(null),
-    stillSigned: () => signed.current,
+    stillSigned: owner.isCurrent,
     remake(book) {
       prepare(
         book.settings || {
@@ -193,7 +216,9 @@ export function App() {
     },
     resetDevice() {
       prepare(null)
+      setQuestions({})
       ageState(0)
+      setBand(null)
       setForm({ ...seed, en, older: false })
       show('')
       refresh(loadLibrary())
@@ -233,10 +258,10 @@ export function App() {
     },
   }
   const nav = [
+    live ? ['create', t('AI 创作', 'AI Studio')] : ['plan', t('AI 备课', 'AI planner')],
     ['subjects', t('学科乐园', 'Subjects')],
     ['activities', t('探索课堂', 'Explore')],
     ['stories', t('绘本馆', 'Stories')],
-    live ? ['create', t('AI 创作', 'AI Studio')] : ['plan', t('家长备课', 'Plan')],
     ['library', t('我的内容', 'My content')],
   ]
   const selected = ['math', 'pinyin', 'english'].includes(view)
@@ -265,6 +290,8 @@ export function App() {
         </main>
       )
     if (view === 'home') return <Home ctx={ctx} />
+    if (view === 'inquiry' || view === 'discover')
+      return <Sample ctx={ctx} id={id} playing={view === 'discover'} />
     if (quick)
       return <Lesson ctx={ctx} b={{ ...demo, ...outline(demo), id: 'today', ready: true, quick: true }} />
     if (view === 'library') return <Library ctx={ctx} id={id} />
@@ -278,7 +305,9 @@ export function App() {
     if (review && active) {
       if (view === 'outline') return <Outline ctx={ctx} b={active} />
       if (view === 'preview' || !child) return <Preview ctx={ctx} b={active} />
-      if (view === 'read' && !active.tasks && !active.index) return <Stories ctx={ctx} id="tree" />
+      if (view === 'read' && !active.tasks && !active.index && !active.custom && !active.topic)
+        return <Stories ctx={ctx} id="tree" />
+      if (active.coach) return <CoachLesson ctx={ctx} b={active} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={active} trial={view === 'trial'} />
     }
     if (review && owner.pending)
