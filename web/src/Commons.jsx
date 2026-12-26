@@ -24,12 +24,19 @@ export function Picture({
   height = 400,
   ...props
 }) {
+  return <PictureSource key={src} {...{ src, alt, priority, className, width, height }} {...props} />
+}
+function PictureSource({ src, alt, priority, className, width, height, ...props }) {
   const [loaded, setLoaded] = useState('')
   const [failed, setFailed] = useState('')
   const [retry, again] = useState(0)
   if (!src || failed === src)
     return (
-      <span role="img" aria-label={alt || 'Image unavailable'} className={'artFallback ' + className}>
+      <span
+        role="img"
+        aria-label={alt || (document.documentElement.lang === 'en' ? 'Image unavailable' : '图片暂不可用')}
+        className={'artFallback ' + className}
+      >
         <ImageBroken />
         <span>{alt}</span>
       </span>

@@ -71,7 +71,18 @@ export function BootPairs({ ctx, turn, older, next }) {
     round.left.length + ' 双雨靴，一共有 ' + round.total + ' 只！',
     round.left.length + (round.left.length === 1 ? ' pair makes ' : ' pairs make ') + round.total + ' boots!',
   )
-  const clue = counting
+  const [misses, miss] = useState(0)
+  const clueAt = (level) =>
+    level === 1
+      ? t('从左到右，慢慢看一遍。', 'Look slowly from left to right.')
+      : level === 2
+        ? counting
+          ? '●●  '.repeat(round.left.length)
+          : t('先比颜色，再比图案。', 'Compare colors, then marks.')
+        : counting
+          ? complete
+          : detail
+  const detail = counting
     ? t('每双有两只。把左脚和右脚都数进去。', 'Count both boots in each pair.')
     : t(
         '看看标记，再找一只' + desc(current) + '雨靴。',
@@ -81,10 +92,12 @@ export function BootPairs({ ctx, turn, older, next }) {
     if (counting || won) return
     if (id !== current) {
       mark(id)
-      speak(clue, en)
+      miss(misses + 1)
+      speak(clueAt(misses + 1), en)
       return
     }
     mark(null)
+    miss(0)
     advance(step + 1)
     speak(t('配成一双了！', 'A pair!'), en)
   }
@@ -92,7 +105,8 @@ export function BootPairs({ ctx, turn, older, next }) {
     if (won) return
     if (n !== round.total) {
       mark(n)
-      speak(clue, en)
+      miss(misses + 1)
+      speak(clueAt(misses + 1), en)
       return
     }
     finish(true)
@@ -101,6 +115,7 @@ export function BootPairs({ ctx, turn, older, next }) {
   }
   function reset() {
     stopSpeech()
+    miss(0)
     advance(0)
     mark(null)
     finish(false)
@@ -162,7 +177,7 @@ export function BootPairs({ ctx, turn, older, next }) {
             {complete}
           </>
         ) : attempt !== null ? (
-          clue
+          clueAt(misses)
         ) : counting ? (
           t('一双有左脚和右脚。', 'Every pair has a left and a right boot.')
         ) : (

@@ -123,17 +123,24 @@ export function NewStory({ ctx }) {
     return () => window.removeEventListener('beforeunload', block)
   }, [busy, unsaved])
   const quota = owner.session.quota
-  const missing = !form.name.trim()
-    ? t('请填虚构昵称。', 'Add a made-up name.')
-    : !form.idea.trim()
-      ? t('写下一个故事想法。', 'Describe a story idea.')
-      : !adult
-        ? t('请先确认下方的隐私说明。', 'Confirm the privacy statement.')
-        : null
+  const ideaSize = [...form.idea.trim().normalize('NFKC')].length
+  const missing =
+    ideaSize > 120
+      ? t('请缩短故事想法。', 'Shorten the story idea.')
+      : !form.name.trim()
+        ? t('请填虚构昵称。', 'Add a made-up name.')
+        : !form.idea.trim()
+          ? t('写下一个故事想法。', 'Describe a story idea.')
+          : !adult
+            ? t('请先确认下方的隐私说明。', 'Confirm the privacy statement.')
+            : null
   const blocked =
-    !quota || !!quota.reason || (!quota.textOnly && quota.imageRemaining < form.pages) || owner.unreachable
+    !quota ||
+    !!quota.reason ||
+    (!quota.textOnly && (quota.requestRemaining ?? quota.imageRemaining) < form.pages) ||
+    owner.unreachable
   const change = (key, v) => {
-    agree(false)
+    if (key !== 'age') agree(false)
     warn('')
     set((old) => ({ ...old, [key]: v }))
   }
@@ -166,7 +173,10 @@ export function NewStory({ ctx }) {
     try {
       const fresh = await request('quota', undefined, 15000)
       if (!alive.current || !ctx.stillSigned()) return
-      if (fresh.reason || (!fresh.textOnly && fresh.imageRemaining < form.pages)) {
+      if (
+        fresh.reason ||
+        (!fresh.textOnly && (fresh.requestRemaining ?? fresh.imageRemaining) < form.pages)
+      ) {
         warn(reasonText(fresh.reason || '插画名额', t))
         return
       }
@@ -258,7 +268,7 @@ export function NewStory({ ctx }) {
             {t('故事想法', 'Story idea')}
             <textarea
               value={form.idea}
-              maxLength={120}
+              aria-invalid={ideaSize > 120}
               rows={3}
               required
               onChange={(e) => change('idea', e.target.value)}
@@ -277,7 +287,7 @@ export function NewStory({ ctx }) {
               />
               {t('用简单的话讲清科学原理', 'Include a simple scientific explanation')}
             </label>
-            <span className="note">{form.idea.length} / 120</span>
+            <span className="note">{ideaSize} / 120</span>
           </div>
           <div className="settingRow">
             <Select
@@ -371,6 +381,7 @@ export function StoryEditor({ ctx, saved }) {
   const agree = (ok) => setReviewed(ok ? reviewKey : null)
   const [warning, warn] = useState('')
   const [blocked, block] = useState(false)
+  const [correction, correct] = useState('')
   const [redraw, ask] = useState(null)
   const [pauseRequested, setPauseRequested] = useState(false)
   const reviewZone = useRef(null)
@@ -422,7 +433,20 @@ export function StoryEditor({ ctx, saved }) {
         timer.current = setTimeout(() => sync(), 1600)
       } else {
         if (info.message)
-          warn(t(info.message, 'Illustration stopped. Check the status and available quota before retrying.'))
+          warn(
+            t(
+              info.message,
+              /取消/.test(info.message)
+                ? 'Cancelled. Completed pages are saved.'
+                : /超时|网络/.test(info.message)
+                  ? 'Network error or timeout. Resume missing pages.'
+                  : /保存失败/.test(info.message)
+                    ? 'The image could not be saved. Try again later.'
+                    : /额度|名额|上限/.test(info.message)
+                      ? 'Request limit reached. Check the available quota.'
+                      : 'Illustration failed. Review the page and try again.',
+            ),
+          )
         else warn('')
         if (data || info.started) owner.refresh()
       }
@@ -471,7 +495,9 @@ export function StoryEditor({ ctx, saved }) {
           style: saved.style,
           scenes: copy.pages,
           page,
-          ...(replace ? { redraw: true, expectedVersion: current.pages[page].version } : {}),
+          ...(replace
+            ? { redraw: true, correction: correction.trim(), expectedVersion: current.pages[page].version }
+            : {}),
         },
         20000,
       )
@@ -487,11 +513,11 @@ export function StoryEditor({ ctx, saved }) {
       if (mounted.current) work(false)
     }
   }
-  async function pause() {
+  async function pause(cancel = false) {
     if (!state.running || busy || state.pausing) return
     work(true)
     try {
-      const info = await request('pause', { storyId: index }, 18000)
+      const info = await request('pause', { storyId: index, cancel }, 18000)
       if (!mounted.current) return
       await sync(info)
       setPauseRequested(true)
@@ -552,14 +578,27 @@ export function StoryEditor({ ctx, saved }) {
           )}
         </p>
       )}
-      {live && <Quota ctx={ctx} kind="images" />}
+      {live && <Quota ctx={ctx} kind="images" pages={saved.pages.length - finished(saved)} />}
+      {live && (
+        <p className="note">
+          {t(
+            '预计每页 1–3 分钟，失败最多重试一次。取消或失败的页退回站内名额，已发出的请求仍计入 API 上限。',
+            'Allow about 1–3 min per page, with up to one retry. Failed or cancelled pages return site credits. Sent requests still count toward the API cap.',
+          )}
+        </p>
+      )}
       <div className="bookProgress" role="status">
         <div className="spread">
           <b>
             {t('已完成插图', 'Illustrations')}　{finished(saved)} / {saved.pages.length}
           </b>
+          {state.running && account.features?.cancel && (
+            <button className="secondary" disabled={busy || state.pausing} onClick={() => pause(true)}>
+              {t('取消绘制', 'Cancel drawing')}
+            </button>
+          )}
           {state.running && account.features?.pause && (
-            <button className="secondary" disabled={busy || state.pausing} onClick={pause}>
+            <button className="secondary" disabled={busy || state.pausing} onClick={() => pause()}>
               <Pause />
               {state.pausing ? t('正在暂停', 'Pausing') : t('画完这页暂停', 'Pause after page')}
             </button>
@@ -600,8 +639,8 @@ export function StoryEditor({ ctx, saved }) {
           <Retention t={t} />
           <p className="note">
             {t(
-              '每次请求占用插画名额，失败时可能自动再试一次。确认后再开始。',
-              'Each image request counts toward the limit. A failed request may be retried once.',
+              '请核对每一页的角色、动作和物品数量，再确认绘制。',
+              'Check each page’s characters, actions and number of objects before drawing.',
             )}
           </p>
         </>
@@ -693,7 +732,11 @@ export function StoryEditor({ ctx, saved }) {
                 <button
                   className="link"
                   disabled={!canPaint || !completeText}
-                  onClick={() => (p.imageUrl ? ask(i) : paint(i))}
+                  onClick={() => {
+                    if (!p.imageUrl) return paint(i)
+                    correct('')
+                    ask(i)
+                  }}
                 >
                   <PaintBrush />
                   {p.imageUrl ? t('重绘这一页', 'Redraw page') : t('只画这一页', 'Draw this page')}
@@ -743,17 +786,33 @@ export function StoryEditor({ ctx, saved }) {
           title={t('重绘第 ' + (redraw + 1) + ' 页？', 'Redraw page ' + (redraw + 1) + '?')}
           close={() => ask(null)}
         >
+          <label>
+            {t(
+              '本页纠错（可选，仅填虚构内容，随本页发送给 OpenAI）',
+              'Optional page correction sent to OpenAI. Fictional details only.',
+            )}
+            <textarea
+              value={correction}
+              onChange={(e) => correct(e.target.value)}
+              placeholder={t('例如，保留小刺猬，去掉天空中的月亮', 'Keep the hedgehog. Remove the Moon.')}
+            />
+            <small>{correction.length} / 120</small>
+          </label>
           <p>
             {t(
-              '会使用新的插画请求名额。成功后替换这一页，其他页保持原样。',
-              'Uses image quota. Only this page will be replaced, and only if the new image succeeds.',
+              '本次重绘 1 张，最多 2 次请求。成功后替换这一页，其他页保持原样。',
+              'One illustration, up to two requests. Only this page will be replaced, and only if the new image succeeds.',
             )}
           </p>
           <div className="actions">
             <button className="secondary" onClick={() => ask(null)} data-first>
               {t('取消', 'Cancel')}
             </button>
-            <button className="primary" onClick={() => paint(redraw, true)}>
+            <button
+              className="primary"
+              disabled={correction.length > 120}
+              onClick={() => paint(redraw, true)}
+            >
               {t('确认重绘', 'Redraw')}
             </button>
           </div>

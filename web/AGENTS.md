@@ -42,3 +42,9 @@ Personal plan continuity, 2026-12-25
 - Start with a child's question and the parent's goal. Give Tuantuan something to do with a prediction, an experiment, help and the child's explanation. An AI button alone does not make a teaching experience.
 - Show how the next activity responds to a need for help. Keep answers on the device for this session only. Expose both possible paths before handoff. Label public samples explicitly and never claim to hear a child.
 - Both family sites now use the site owner's private subscription first for eligible text. Only an explicit subscription usage limit enables an API fallback. Keep illustration API use separate.
+
+2026-12-26 · 双站实测整改
+- 公开主导航以家长备课为入口。站长登录和 AI 创作放在页脚，权限仍由服务端核验。
+- 按本次操作逐级给线索，示范和高亮用同一盘面。图片或声音失败时保留可操作的文字线索。
+- 学习记录只在本机展示最近打开的公开内容。不要保存逐题作答、成绩或私有作品信息。
+- 年龄调整保留表单和同意状态。生成前说明本次用量，区分站内插画名额与运营方 API 请求上限。

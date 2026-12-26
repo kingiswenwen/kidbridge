@@ -61,6 +61,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
   const { t } = ctx
   const [options] = useState(() => shuffled(groups.find((g) => g[2].includes(w.id))[2]))
   const [show, reveal] = useState(false)
+  const [misses, miss] = useState(0)
   const [attempt, set] = useState(null)
   const [failed, fail] = useState(false)
   const needsText = unavailable || failed
@@ -76,6 +77,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
   function answer(i) {
     if (correct) return
     set(i)
+    if (i !== w.id) miss(misses + 1)
     if (i === w.id) speak(phrase, !cn, { onError: revealText })
     else speak(line, !cn, { onError: revealText })
   }
@@ -104,18 +106,26 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
         )}
       </div>
       <p className="matchClue" aria-live="polite">
-        {(show || correct || needsText) && translation}
+        {(show || correct || needsText || misses >= 2) && translation}
       </p>
       <div className="matches">
         {options.map((id) => (
           <button
             key={id}
             aria-label={cn ? words[id].zh : words[id].en}
-            className={attempt === id ? (correct ? 'selected' : 'needsTry') : ''}
+            className={
+              misses >= 3 && !correct && id === w.id
+                ? 'target'
+                : attempt === id
+                  ? correct
+                    ? 'selected'
+                    : 'needsTry'
+                  : ''
+            }
             disabled={correct}
             onClick={() => answer(id)}
           >
-            <Picture className="pic" src={words[id].pic} priority />
+            <Picture className="pic" src={words[id].pic} alt={cn ? words[id].zh : words[id].en} priority />
             {correct && id === w.id && <CheckCircle weight="fill" />}
           </button>
         ))}
@@ -134,7 +144,11 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
       ) : attempt !== null ? (
         <p className="tryAgain" role="status">
           <Lightbulb />
-          {t('再听一遍，换张图试试。', 'Listen again and try another picture.')}
+          {misses >= 3
+            ? t('找找高亮的图。', 'Try the highlighted picture.')
+            : misses === 2
+              ? t('读一读上面的词，再看图。', 'Read the clue and look again.')
+              : t('再听一遍，换张图试试。', 'Listen again and try another picture.')}
         </p>
       ) : null}
       {needsText && !correct && (

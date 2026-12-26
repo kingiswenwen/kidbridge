@@ -22,7 +22,8 @@ function QuestionDesk({ ctx }) {
   const question = ctx.question ?? t(...topicsToTry[0].name)
   const set = ctx.setQuestion
   const value = question.trim()
-  const ref = matchQuestion(value)
+  const size = [...value.normalize('NFKC')].length
+  const ref = size <= 110 && matchQuestion(value)
   const needCounts =
     !ref &&
     shareQuestion(value) &&
@@ -39,7 +40,7 @@ function QuestionDesk({ ctx }) {
     <section className="wonderHero">
       <div className="storybook">
         <Picture
-          src={artPath('discovery')}
+          src={artPath('small/discovery')}
           alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
           width={1402}
           height={1122}
@@ -77,7 +78,7 @@ function QuestionDesk({ ctx }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!value) return
+            if (!value || size > 110) return
             if (direct) go('inquiry', ref)
             else open()
           }}
@@ -92,7 +93,7 @@ function QuestionDesk({ ctx }) {
               onFocus={(e) => {
                 if (active >= 0) e.currentTarget.select()
               }}
-              maxLength={110}
+              aria-invalid={size > 110}
               aria-label={t('孩子的提问', 'Child’s question')}
               placeholder={t(
                 '比如，7 个草莓，两个人怎么分？',
@@ -109,6 +110,9 @@ function QuestionDesk({ ctx }) {
               {t('换一个', 'Shuffle')}
             </button>
           </div>
+          <small className="inputCount" aria-live="polite">
+            {size} / 110 {size > 110 && t('请缩短问题', 'Shorten the question')}
+          </small>
           <div className="questActions">
             <label className="kidAge">
               <select
@@ -125,7 +129,7 @@ function QuestionDesk({ ctx }) {
               </select>
               <CaretDown />
             </label>
-            <button type="submit" className="primary" disabled={!value}>
+            <button type="submit" className="primary" disabled={!value || size > 110}>
               {direct ? (
                 <>
                   <Play weight="fill" />
@@ -166,11 +170,7 @@ function QuestionDesk({ ctx }) {
           {sample && (
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
               {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
-              {!direct
-                ? t('先看互动样课', 'See a sample')
-                : ctx.aiCapable
-                  ? t('站长 AI 备课', 'Owner AI planner')
-                  : t('家长备课', 'Plan a lesson')}
+              {!direct ? t('先看互动样课', 'See a sample') : t('家长备课', 'Plan a lesson')}
               <ArrowUpRight />
             </button>
           )}
@@ -207,7 +207,7 @@ export function Home({ ctx }) {
               key={o.id}
               onClick={() => go('inquiry', matchQuestion(t(...o.name)))}
             >
-              <Picture src={artPath(o.image)} width={460} height={460} priority />
+              <Picture src={artPath(o.image)} width={460} height={460} />
               <span className="shelfCopy">
                 <small>{labels[i]}</small>
                 <strong>

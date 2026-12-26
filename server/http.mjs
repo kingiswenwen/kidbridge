@@ -161,6 +161,7 @@ export function createApp(options) {
               erase: true,
               redraw: true,
               pause: true,
+              cancel: true,
               assets: true,
               character: true,
               checkModels: !!options.provider?.checkModels,

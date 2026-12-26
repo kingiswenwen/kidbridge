@@ -19,7 +19,7 @@
         link.rel = 'preload'
         link.as = 'image'
         link.fetchPriority = 'high'
-        link.href = '/static/kb2-art/small/cover-' + language + '.webp'
+        link.href = location.hash !== '#plan' ? '/static/kb2-art/small/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
         document.head.appendChild(link)
       }
     </script>

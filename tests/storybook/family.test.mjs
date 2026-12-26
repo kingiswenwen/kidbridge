@@ -92,10 +92,13 @@ test('pause drains the active page, restart skips it, redraw uses the latest rev
   assert.throws(() => api.start('other', redraw), { status: 404 })
   const path = join(root, 'images', storyId, '0.png')
   const old = readFileSync(path)
+  const beforeFailure = api.quota('owner')
   shouldFail = true
   api.start('owner', redraw)
   const failure = await waiting(api, storyId)
   assert(failure.message)
+  assert.equal(api.quota('owner').imageRemaining, beforeFailure.imageRemaining)
+  assert.equal(api.quota('owner').requestRemaining, beforeFailure.requestRemaining - 1)
   assert.deepEqual(readFileSync(path), old)
   shouldFail = false
   api.start('owner', redraw)
@@ -204,4 +207,49 @@ test('owner password changes survive restart, expire all sessions and preserve o
   const next = await boot()
   assert.equal((await next.login(before)).status, 401)
   assert.equal((await next.login(after)).status, 200)
+})
+
+test('cancellation returns one credit and a refreshed client can resume without duplicate work', async (t) => {
+  let attempts = 0
+  const { api } = isolated(t, {
+    provider: {
+      ...fixture,
+      async generateImage({ signal }) {
+        if (++attempts > 1) return png
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+      },
+    },
+  })
+  const b = await draft(api)
+  const before = api.quota('owner')
+  api.start('owner', b)
+  assert(api.progress('owner', b.storyId).running)
+  api.pause('owner', { storyId: b.storyId, cancel: true })
+  const stopped = await waiting(api, b.storyId)
+  assert.match(stopped.message, /取消/)
+  assert.equal(stopped.urls.filter(Boolean).length, 0)
+  assert.equal(api.quota('owner').imageRemaining, before.imageRemaining)
+  api.start('owner', { ...b, page: 0 })
+  assert((await waiting(api, b.storyId)).urls[0])
+  assert.equal(attempts, 2)
+  assert.equal(api.quota('owner').imageRemaining, before.imageRemaining - 1)
+})
+
+test('illustrations bind the current page, exclude unrelated moons and accept corrections', async () => {
+  const prompts = []
+  const provider = openAI(config(), async (_, opts) => {
+    prompts.push(JSON.parse(opts.body).prompt)
+    return Response.json({ data: [{ b64_json: png.toString('base64') }] })
+  })
+  for (const zh of ['栗栗寻找另一只雨靴。', '栗栗仰头看弯月。'])
+    await provider.generateImage({
+      character: '小刺猬',
+      style: 'cartoon',
+      scene: { zh },
+      page: 2,
+      correction: '保留围巾',
+    })
+  for (const word of ['第2页', '固定主角', '小刺猬', '隐藏目标', '保留围巾', '不要出现月亮'])
+    assert(prompts[0].includes(word))
+  assert(!prompts[1].includes('不要出现月亮'))
 })

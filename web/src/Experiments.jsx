@@ -18,6 +18,7 @@ import { MoonGlobe } from './Labs'
 import { Voice } from './Voice'
 import { speak, stopSpeech } from './speech'
 import { nextMove, friendName } from './coachSteps'
+import { Picture } from './Commons'
 import { words } from './materials'
 import { blend, phaseType, place, changePaint } from './experimentRules'
 import { artPath, portion, classifiers } from './discoveries'
@@ -135,7 +136,7 @@ function Beans({ value, change, t, move, locked }) {
           const stage = wet[i] ? day : 0
           return (
             <div key={id}>
-              <img src={artPath('growth/' + stage)} alt={stages[stage]} />
+              <Picture priority src={artPath('growth/' + stage)} alt={stages[stage]} />
               <button
                 disabled={locked}
                 aria-pressed={wet[i]}
@@ -168,10 +169,21 @@ function Beans({ value, change, t, move, locked }) {
     </div>
   )
 }
+function Piece({ src, object }) {
+  const [ready, loaded] = useState(false)
+  const symbol =
+    { apple: '🍎', orange: '🍊', strawberry: '🍓', banana: '🍌', flower: '🌸', leaf: '🍃' }[object] || '●'
+  return (
+    <span className="sharePiece" aria-hidden="true">
+      {!ready && symbol}
+      <img src={src} alt="" fetchPriority="high" hidden={!ready} onLoad={() => loaded(true)} />
+    </span>
+  )
+}
 function Share({ value, change, t, task, move, locked }) {
   const left = task.target - value.reduce((a, b) => a + b, 0)
   const src = words.find((w) => w.en === task.object).pic
-  const pieces = (n) => Array.from({ length: n }, (_, i) => <img key={i} alt="" src={src} />)
+  const pieces = (n) => Array.from({ length: n }, (_, i) => <Piece key={i} src={src} object={task.object} />)
   return (
     <div className="shareLab">
       <div className="looseFruit">
@@ -184,7 +196,7 @@ function Share({ value, change, t, task, move, locked }) {
           return (
             <div key={i}>
               <div className="animal">
-                <img alt="" src={words[[6, 4, 15, 30][i]].pic} />
+                <Picture priority alt="" src={words[[6, 4, 15, 30][i]].pic} />
                 {name} · {n}
               </div>
               <button
@@ -244,6 +256,7 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
   const [response, reply] = useState('')
   const [help, nudge] = useState(false)
   const [won, win] = useState(false)
+  const [misses, miss] = useState(0)
   const Scene = labs[task.lab]
   const move = nextMove(task, value, t)
   const controls = useRef(null)
@@ -293,8 +306,15 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
     if (demo || won) return
     if (move) {
       onHelp?.({ type: 'retry', observation: move.observation })
-      nudge(true)
-      speakLine([move.observation, move.label].filter(Boolean).join(en ? ' ' : ''))
+      miss(misses + 1)
+      nudge(misses >= 1)
+      speakLine(
+        misses === 0
+          ? move.observation || t('再看看，哪里和目标不一样？', 'Look again. What differs from the goal?')
+          : misses === 1
+            ? task.hint
+            : move.label,
+      )
     } else {
       win(true)
       nudge(false)
@@ -313,8 +333,9 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
     onHelp?.({ type: 'demo' })
     if (task.lab === 'share') {
       const [kind, index] = move.key.split('-')
-      const plate = '.plates > div:nth-child(' + (Number(index) + 1) + ') .fruitPlate img:last-of-type'
-      const loose = '.looseFruit img:last-of-type'
+      const plate =
+        '.plates > div:nth-child(' + (Number(index) + 1) + ') .fruitPlate .sharePiece:last-of-type'
+      const loose = '.looseFruit .sharePiece:last-of-type'
       const source = board.current?.querySelector(kind === 'take' ? plate : loose)?.getBoundingClientRect()
       if (source)
         flight.current = {
@@ -324,7 +345,11 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
         }
     }
     preview(true)
-    speakLine(move.label)
+    speakLine(
+      task.lab === 'share'
+        ? move.label + ' ' + value.join(' · ') + ' → ' + move.value.join(' · ')
+        : move.label,
+    )
   }
   function handBack() {
     stopSpeech()
@@ -358,6 +383,17 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
         }}
         locked={won || demo}
       />
+      {misses >= 2 && !won && move && !demo && (
+        <div className="moveGuide">
+          {task.lab === 'share'
+            ? value.map((n, i) => (
+                <div key={i}>
+                  {friendName(i, t)} · {'●'.repeat(n) || '○'} ({n})
+                </div>
+              ))
+            : move.observation}
+        </div>
+      )}
       <p className="labFeedback" role="status">
         {response}
       </p>
@@ -422,7 +458,7 @@ export function Swatches({ paints }) {
 }
 
 // Render only the completed observation. No control or answer log is carried out of the lesson.
-export function Evidence({ task, value, t, second }) {
+export function Evidence({ task, value, t, second, hideAnswer = false }) {
   const { lab, target, object } = task
   const caption = t('看看刚才的发现', 'What we saw')
   if (lab === 'shadow') return <ShadowEvidence t={t} />
@@ -473,7 +509,8 @@ export function Evidence({ task, value, t, second }) {
         <div className="beanTray">
           {value.wet.map((wet, i) => (
             <div key={i}>
-              <img
+              <Picture
+                priority
                 src={artPath('growth/' + (wet ? value.day : 0))}
                 alt={wet ? t('发芽了', 'Sprouted') : t('没发芽', 'No sprout')}
               />
@@ -492,7 +529,7 @@ export function Evidence({ task, value, t, second }) {
         {value.map((n, i) => (
           <div key={i}>
             {Array.from({ length: n }, (_, j) => (
-              <img key={j} src={src} alt="" />
+              <Piece key={j} src={src} object={object} />
             ))}
           </div>
         ))}
@@ -500,23 +537,25 @@ export function Evidence({ task, value, t, second }) {
       {left > 0 && (
         <div className="remainder">
           {Array.from({ length: left }, (_, i) => (
-            <img key={i} src={src} alt="" />
+            <Piece key={i} src={src} object={object} />
           ))}
         </div>
       )}
-      <figcaption>
-        {t(
-          value.length +
-            ' 个盘子，每盘 ' +
-            portion(value[0], object, false) +
-            '，剩 ' +
-            left +
-            ' ' +
-            (classifiers[object] || '个') +
-            '。',
-          value.length + ' plates, ' + portion(value[0], object, true) + ' each, ' + left + ' left.',
-        )}
-      </figcaption>
+      {!hideAnswer && (
+        <figcaption>
+          {t(
+            value.length +
+              ' 个盘子，每盘 ' +
+              portion(value[0], object, false) +
+              '，剩 ' +
+              left +
+              ' ' +
+              (classifiers[object] || '个') +
+              '。',
+            value.length + ' plates, ' + portion(value[0], object, true) + ' each, ' + left + ' left.',
+          )}
+        </figcaption>
+      )}
     </figure>
   )
 }

@@ -206,6 +206,7 @@ test('an immediate system speech completion is silent and never advances a book'
   assert.equal(turns, 0)
   assert.equal(errors, 1)
   assert.equal(speaker.snapshot().status, 'unavailable')
+  assert.equal(speaker.snapshot().reason, 'silent')
 })
 
 test('narrations only reference published content, preserving the complete text edition', async () => {

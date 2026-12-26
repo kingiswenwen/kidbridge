@@ -1,3 +1,4 @@
+import { visit } from './activityLog'
 import { phoneticClip } from './speech'
 import { Voice, SpeechNotice } from './Voice'
 import { stopSpeech } from './speech'
@@ -42,6 +43,15 @@ import { speak } from './lessons'
 
 function Picture({ id, alt = '' }) {
   return <ArtImage className="pic" src={words[id].pic} alt={alt} priority />
+}
+function PatternItem({ id, t }) {
+  const word = words[id]
+  return (
+    <span className="patternItem">
+      <Picture id={id} />
+      <span>{t(word.zh, word.en)}</span>
+    </span>
+  )
 }
 function Listen({ ctx, line, en = ctx.en }) {
   return <Voice t={ctx.t} line={line} en={en} label={ctx.t('听一听', 'Listen')} />
@@ -94,6 +104,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
     () => shuffled(mode === 'split' ? [0, 1, 2, 3] : [0, 3, 7, 15, 9, 10, 17, 22, 24, 26, 29, 31])[0],
   )
   const [patternIcons] = useState(() => shuffled([0, 1, 5, 8, 10, 11, 21, 22, 23, 25]).slice(0, 2))
+  const [misses, miss] = useState(0)
   const [picked, choose] = useState(null)
   const names = {
     count: t('数一数，一共有几个？', 'How many are there?'),
@@ -109,15 +120,30 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
     if (state === true) return
     choose(n)
     const ok = answer === n
+    if (!ok) miss(misses + 1)
+    const example =
+      mode === 'pattern'
+        ? t(words[patternIcons[answer]].zh, words[patternIcons[answer]].en)
+        : mode === 'compare'
+          ? answer
+            ? t('右边', 'right')
+            : t('左边', 'left')
+          : answer
     const msg = ok
       ? t('做到了！', 'You did it!')
-      : mode === 'pattern'
-        ? t('先找一找重复的小组。', 'Look for a repeating group.')
-        : mode === 'compare'
-          ? t('两边各数一次试试。', 'Count both groups again.')
-          : mode === 'neighbor'
-            ? t('往后数一个数。', 'Count one more.')
-            : t('从左边开始，慢慢数。', 'Start at the left. Count slowly.')
+      : misses >= 2
+        ? t('一起试试选' + example + '，再说说为什么。', 'Try ' + example + '. Can you explain why?')
+        : misses === 1
+          ? mode === 'pattern'
+            ? t('用拍手和跺脚读出规律。', 'Clap for A and stomp for B.')
+            : t('换个办法，用手指比一比。', 'Show the amounts on your fingers.')
+          : mode === 'pattern'
+            ? t('先找一找重复的小组。', 'Look for a repeating group.')
+            : mode === 'compare'
+              ? t('两边各数一次试试。', 'Count both groups again.')
+              : mode === 'neighbor'
+                ? t('往后数一个数。', 'Count one more.')
+                : t('从左边开始，慢慢数。', 'Start at the left. Count slowly.')
     set(ok || msg)
     speak(msg, en)
   }
@@ -148,6 +174,24 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
         <h2>{names[mode]}</h2>
         <Listen ctx={ctx} line={names[mode]} />
       </div>
+      {misses >= 2 && state !== true && (
+        <div className="moveGuide">
+          {mode === 'pattern'
+            ? patternIcons
+                .map((id, i) => (i ? 'B' : 'A') + ' = ' + t(words[id].zh, words[id].en))
+                .join(' · ') +
+              ' / ' +
+              row.map((x) => (x ? 'B' : 'A')).join(' ') +
+              ' ?'
+            : mode === 'neighbor'
+              ? a + ' + 1 = ?'
+              : mode === 'count'
+                ? '● '.repeat(answer)
+                : '●'.repeat(a) +
+                  (mode === 'compare' ? ' | ' : mode === 'plus' ? ' + ' : ' − ') +
+                  '●'.repeat(b)}
+        </div>
+      )}
       {mode === 'compare' ? (
         <div className="trays">
           {[a, b].map((amount, i) => (
@@ -169,11 +213,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
       ) : mode === 'pattern' ? (
         <div className="tray sequence">
           {row.map((x, i) => (
-            <Picture
-              key={i}
-              id={patternIcons[x]}
-              alt={t(words[patternIcons[x]].zh, words[patternIcons[x]].en)}
-            />
+            <PatternItem key={i} id={patternIcons[x]} t={t} />
           ))}
           {state === true ? (
             <Picture
@@ -242,7 +282,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
               }
               onClick={() => pick(v)}
             >
-              {mode === 'pattern' ? <Picture id={patternIcons[v]} /> : v}
+              {mode === 'pattern' ? <PatternItem id={patternIcons[v]} t={t} /> : v}
             </button>
           ))}
         </div>
@@ -256,6 +296,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
             ? () => {
                 setMoved([])
                 choose(null)
+                miss(0)
                 set('')
               }
             : null
@@ -443,6 +484,9 @@ export function Subjects({ ctx, view, id }) {
     setTurn((x) => x + 1)
   }
   useEffect(() => stopSpeech, [view, id])
+  useEffect(() => {
+    if (current) visit(view + '/' + id)
+  }, [view, id, current])
   const description = current ? descriptions[id] : null
   return (
     <main className={'sheet study' + (current ? ' inActivity' : '')}>
@@ -467,6 +511,24 @@ export function Subjects({ ctx, view, id }) {
           <h1>{title}</h1>
           <AgePick ctx={ctx} />
         </div>
+      )}
+      {!current && view === 'pinyin' && (
+        <details className="pageQuestion">
+          <summary>{t('拼音家长指南', 'Pinyin guide for parents')}</summary>
+          <p>
+            {t(
+              '先听例词，再模仿口形。声母是开头的音，韵母是后面的部分。声调会改变意思。',
+              'Pinyin spells Mandarin sounds. Listen first and copy the mouth shape. An initial starts a syllable and a final completes it. Avoid English letter names.',
+            )}
+          </p>
+          <p>
+            {t('用手比画四声，试试', 'Trace the four tones with your hand, then echo each sound.')}{' '}
+            {t(
+              'mā（高平）· má（上扬）· mǎ（降升）· mà（下降）',
+              'mā (high) · má (rising) · mǎ (dip) · mà (falling)',
+            )}
+          </p>
+        </details>
       )}
       {current ? (
         <div className="levelBar">
@@ -782,6 +844,7 @@ function Balance({ ctx, older, next }) {
   const [id] = useState(() => Math.floor(Math.random() * 4))
   const [count, change] = useState(0)
   const [result, set] = useState('')
+  const [errors, addError] = useState(0)
   const won = result === true
   const line = t('让两边的水果一样多。', 'Make both baskets hold the same number of fruits.')
   function adjust(n) {
@@ -793,11 +856,16 @@ function Balance({ ctx, older, next }) {
   function verify() {
     if (won) return
     const ok = count === target
+    if (!ok) addError(errors + 1)
     const msg = ok
       ? t('两边一样多，天平平衡了！', 'Both sides match!')
-      : count < target
-        ? t('右边还少一些。', 'Add some fruit on the right.')
-        : t('右边多了，拿走一些。', 'Take some away on the right.')
+      : !errors
+        ? t('两边一一配对，哪边有剩下？', 'Pair up the fruit. Which side has extras?')
+        : errors >= 2
+          ? t('试试在右边放 ' + target + ' 个。', 'Try putting ' + target + ' on the right.')
+          : count < target
+            ? t('右边还少一些。', 'Add some fruit on the right.')
+            : t('右边多了，拿走一些。', 'Take some away on the right.')
     set(ok || msg)
     speak(msg, en)
   }

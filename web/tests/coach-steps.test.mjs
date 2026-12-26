@@ -148,3 +148,36 @@ test('old lessons remain usable but corrupt routes, empty hints and mixed-up ans
   assert(!validTask({ ...b.tasks[1], clues: ['', ''] }))
   assert(!validTask({ ...b.tasks[1], clues: ['', {}] }))
 })
+
+test('3-3-2 preview names and moves the same friend for each total', () => {
+  for (const [target, key, name, after] of [
+    [8, 'take-0', '团团', [2, 3, 2]],
+    [9, 'give-2', '小鸭', [3, 3, 3]],
+    [10, 'give-2', '小鸭', [3, 3, 3]],
+  ]) {
+    const move = nextMove({ lab: 'share', target }, Object.freeze([3, 3, 2]), t)
+    assert.equal(move.key, key)
+    assert(move.label.includes(name))
+    assert.deepEqual(move.value, after)
+  }
+})
+
+test('gesture retry replays a blocked local recording without advancing a stale page', async () => {
+  let plays = 0
+  const speaker = createSpeaker({
+    Audio: class {
+      pause() {}
+      play() {
+        if (++plays === 1) return Promise.reject({ name: 'NotAllowedError' })
+        this.onplaying()
+        return Promise.resolve()
+      }
+    },
+  })
+  speaker.speak('apple', true)
+  await Promise.resolve()
+  assert.equal(speaker.snapshot().line, 'apple')
+  speaker.snapshot().retry()
+  assert.equal(speaker.snapshot().status, 'playing')
+  speaker.stop()
+})

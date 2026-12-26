@@ -34,6 +34,13 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
         <strong>{name}</strong>
         {published ? (
           <>
+            <small>
+              {b.subject === 'math'
+                ? t('数学', 'Math')
+                : b.id === 'mix'
+                  ? t('美术', 'Art')
+                  : t('科学', 'Science')}
+            </small>
             <span className="bookDesc">{t(...b.about)}</span>
             <span>
               {ageHint(b.age, en)} · {t('双语', 'Bilingual')} · {b.pages.length}

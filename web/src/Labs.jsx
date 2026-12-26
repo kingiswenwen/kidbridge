@@ -102,6 +102,41 @@ function Paint({ ctx }) {
     </>
   )
 }
+function Prediction({ t, question, options, outcome, result, reset }) {
+  const [choice, choose] = useState(null)
+  if (outcome !== null && choice === null) return null
+  return (
+    <div className="moveGuide">
+      <strong>{question}</strong>
+      {outcome === null ? (
+        <div className="actions">
+          {options.map((label, i) => (
+            <button key={i} className="secondary" aria-pressed={choice === i} onClick={() => choose(i)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p role="status">
+          {t('你猜的是', 'Your guess was ')}
+          {options[choice]}
+          {t('。', '. ')}{' '}
+          {choice === outcome ? t('和观察一致！', 'It matches! ') : t('再对照一下。', 'Compare again. ')}
+          {result}
+          <button
+            className="link"
+            onClick={() => {
+              choose(null)
+              reset()
+            }}
+          >
+            {t('再猜一次', 'Guess again')}
+          </button>
+        </p>
+      )}
+    </div>
+  )
+}
 function Grow({ ctx }) {
   const { t } = ctx
   const [day, setDay] = useState(0)
@@ -121,6 +156,15 @@ function Grow({ ctx }) {
   const stages = [t('放种子', 'Start'), t('吸水', 'Swelling'), t('长根', 'Root'), t('发芽长叶', 'Leaves')]
   return (
     <>
+      <Prediction
+        key={wet.join()}
+        t={t}
+        question={t('猜猜哪颗会长根？', 'Which bean will grow a root?')}
+        options={[t('左边', 'Left'), t('右边', 'Right'), t('两颗', 'Both'), t('都不会', 'Neither')]}
+        outcome={day < 2 ? null : wet[0] ? (wet[1] ? 2 : 0) : wet[1] ? 1 : 3}
+        result={t('看看湿纸巾和干纸巾上的变化。', 'Check the moisture under each bean.')}
+        reset={() => setDay(0)}
+      />
       <div className="labScene seedLab">
         <div className="seedPair">
           {[0, 1].map((i) => {
@@ -260,6 +304,14 @@ function Phases({ ctx }) {
             : t('每天看到的亮面越来越少。', 'We see a little less of the lit side each day.')
   return (
     <>
+      <Prediction
+        t={t}
+        question={t('到满月时，月球本身会变大吗？', 'Will the Moon itself grow at full moon?')}
+        options={[t('会变大', 'Yes'), t('一样大', 'Same size')]}
+        outcome={phase === 4 ? 1 : null}
+        result={t('外圈没变，能看到的亮面变多了。', 'The rim stayed the same. We see more of the lit half.')}
+        reset={() => set(1)}
+      />
       <div className="labScene phaseLab">
         <MoonGlobe phase={phase} label={label} />
         <h2>{label}</h2>

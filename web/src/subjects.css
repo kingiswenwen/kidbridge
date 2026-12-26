@@ -899,3 +899,14 @@ header nav {
     padding: 12px 10px;
   }
 }
+
+.patternItem {
+  display: inline-grid;
+  justify-items: center;
+  font-size: clamp(12px, 2.8vw, 16px);
+  line-height: 1.35;
+}
+.patternItem .artFallback {
+  min-height: 40px;
+  padding: 0;
+}

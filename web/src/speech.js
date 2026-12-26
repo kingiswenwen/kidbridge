@@ -33,6 +33,12 @@ export function phoneticClip(mode, key, index) {
 }
 export function createSpeaker(host) {
   const now = () => host.performance?.now?.() ?? Date.now()
+  // Warm the voice list without moving speak() outside the user's tap.
+  try {
+    host.speechSynthesis?.getVoices?.()
+  } catch {
+    /* partial WebView */
+  }
   let current
   // Reuse the same audio element during a read-aloud session so subsequent
   // pages keep the playback permission granted by the initial tap.
@@ -70,7 +76,16 @@ export function createSpeaker(host) {
     release()
     const token = { line, en }
     current = token
-    const change = (status) => publish({ line, en, status })
+    const change = (status) =>
+      publish({
+        line,
+        en,
+        status,
+        ...(status === 'unavailable' && {
+          reason: token.reason,
+          retry: () => speak(line, en, { clip: options.clip, systemDefault: true }),
+        }),
+      })
     const timeout = (ms, fn) => {
       clearTimeout(token.timer)
       token.timer = setTimeout(fn, ms)
@@ -81,6 +96,7 @@ export function createSpeaker(host) {
       // without delivering audio. Never skip through the pages on such a signal.
       const shortest = Math.min(1500, Math.max(90, line.trim().length * (en ? 14 : 40)))
       if (token.utterance && now() - (token.started ?? token.requested) < shortest) {
+        token.reason = 'silent'
         fail()
         return
       }
@@ -132,10 +148,13 @@ export function createSpeaker(host) {
             /^(Samantha|Tingting|婷婷|Ava|Alex|Microsoft (?:Huihui|Zira))\b/iu.test(v.name || ''),
           ) ||
           (local.length === 1 ? local[0] : null)
-        if (narrator) voice.voice = narrator
+        if (narrator && !options.systemDefault) voice.voice = narrator
         voice.rate = 0.88
         voice.onstart = playing
-        voice.onerror = fail
+        voice.onerror = (event) => {
+          token.reason = event?.error === 'not-allowed' ? 'blocked' : 'unavailable'
+          fail()
+        }
         voice.onend = finish
         timeout(5000, fail)
         if (synth.paused) synth.resume()
@@ -151,11 +170,18 @@ export function createSpeaker(host) {
         if (!player) player = new host.Audio(source)
         else player.src = source
         const audio = (token.audio = player)
+        audio.setAttribute?.('playsinline', '')
+        audio.muted = false
         audio.onplaying = playing
         audio.onended = finish
         audio.onerror = synthesize
         timeout(3500, synthesize)
-        audio.play()?.catch(synthesize)
+        audio.play()?.catch((error) => {
+          if (error?.name === 'NotAllowedError' && current === token && !token.utterance) {
+            token.reason = 'blocked'
+            fail()
+          } else synthesize()
+        })
       } catch {
         synthesize()
       }

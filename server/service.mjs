@@ -43,6 +43,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     );
     CREATE TABLE IF NOT EXISTS removed (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
     CREATE TABLE IF NOT EXISTS plans (device TEXT, day TEXT, count INTEGER, PRIMARY KEY(device,day));
+    CREATE TABLE IF NOT EXISTS imageReturns (month TEXT PRIMARY KEY, credits INTEGER DEFAULT 0);
     CREATE TABLE IF NOT EXISTS calls (time INTEGER, type TEXT, pages INTEGER, success INTEGER DEFAULT 0);
     DELETE FROM books WHERE character IS NULL;
   `)
@@ -51,6 +52,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   const day = () => new Date(now() + 8 * 3600000).toISOString().slice(0, 10)
   const month = () => day().slice(0, 7)
   const active = new Map()
+  const controllers = new Map()
   const paused = new Set()
   const currentPages = new Map()
   let writing = 0
@@ -128,11 +130,13 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const personal = planState()
     const apiReason = apiGate(usage)
     const textOnly = planEnabled() && !!apiReason
-    const imageRemaining = textOnly ? 0 : Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - usage.image)
+    const returned = get('SELECT credits FROM imageReturns WHERE month=?', usage.month)?.credits || 0
+    const requestRemaining = Math.max(0, limit(env.IMAGE_MONTH_LIMIT) - usage.image)
+    const imageRemaining = textOnly ? 0 : requestRemaining + returned
     const textRemaining = Math.max(0, limit(env.TEXT_MONTH_LIMIT) - usage.text)
     const reason =
       gate('text') ||
-      (!monthly || (!textOnly && imageRemaining < 6)
+      (!monthly || (!textOnly && requestRemaining < 6)
         ? exhausted
         : !daily
           ? '今天的绘本名额已用完，明天再来吧'
@@ -160,6 +164,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       planRemaining,
       imageReason: gate(),
       imageRemaining,
+      requestRemaining,
       textRemaining,
       deadline,
     }
@@ -234,6 +239,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       if (type === 'image') run('UPDATE totals SET completedImages=completedImages+1 WHERE month=?', period)
       return result
     } catch (error) {
+      if (type === 'image')
+        run('INSERT INTO imageReturns VALUES(?,1) ON CONFLICT(month) DO UPDATE SET credits=credits+1', period)
       if (error instanceof ServiceError) throw error
       throw new ServiceError(503, '生成超时或网络异常，请稍后继续')
     }
@@ -298,7 +305,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const input = validateInput(body)
     const remaining = quota(device)
     check(remaining.reason)
-    if (!remaining.textOnly && input.pages > remaining.imageRemaining) check(exhausted)
+    if (!remaining.textOnly && input.pages > remaining.requestRemaining) check(exhausted)
     if (writing >= 4) throw new ServiceError(429, '故事生成繁忙，请稍后再试')
     const id = randomUUID()
     run(
@@ -384,9 +391,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     notices.delete(storyId)
     return { erased: true }
   }
-  function pause(device, { storyId }) {
+  function pause(device, { storyId, cancel }) {
     owned(device, storyId)
     if (active.has(storyId)) paused.add(storyId)
+    if (cancel === true) controllers.get(storyId)?.abort()
     return progress(device, storyId)
   }
   function progress(device, id) {
@@ -403,7 +411,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ),
     }
   }
-  async function illustrate(book, scenes, indices) {
+  async function illustrate(book, scenes, indices, signal, correction) {
     mkdirSync(join(images, book.id), { recursive: true })
     let useReference = true
     for (const index of indices) {
@@ -414,30 +422,40 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         try {
           const first = file(book.id, 0)
           const reference = useReference && existsSync(first) ? readFileSync(first) : undefined
-          const bytes = await call('image', 1, () =>
-            provider.generateImage({
+          await call('image', 1, async () => {
+            const bytes = await provider.generateImage({
+              signal,
+              correction,
+              page: index + 1,
               style: book.style,
               character: book.character,
               scene: scenes[index],
               reference,
-            }),
-          )
-          const path = file(book.id, index)
-          writeFileSync(path + '.part', bytes)
-          renameSync(path + '.part', path)
+            })
+            signal.throwIfAborted()
+            const path = file(book.id, index)
+            try {
+              writeFileSync(path + '.part', bytes)
+              renameSync(path + '.part', path)
+            } catch {
+              throw new ServiceError(507, '图片保存失败，请稍后继续')
+            }
+          })
           break
         } catch (error) {
+          if (signal.aborted) throw new ServiceError(409, '已取消，已完成的插画仍保留')
+          if (error.status === 507) throw error
           if (error.status === 415) useReference = false
           if ([402, 429].includes(error.status) || gate()) throw error
           if (attempt === 1) {
-            notices.set(book.id, '部分插画未完成，可单页重试')
+            notices.set(book.id, '第 ' + (index + 1) + ' 页重试后仍失败，可单页续画。' + error.message)
             if (error.status === 503) throw error
           }
         }
       }
     }
   }
-  function start(device, { storyId, scenes, style, page, redraw = false, expectedVersion }) {
+  function start(device, { storyId, scenes, style, page, redraw = false, expectedVersion, correction }) {
     const book = owned(device, storyId)
     if (
       style !== book.style ||
@@ -465,11 +483,15 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (active.size >= 3) throw new ServiceError(429, '绘制繁忙，请稍后继续')
     if (!book.sceneHash) run('UPDATE books SET sceneHash=? WHERE id=?', hash, storyId)
     notices.delete(storyId)
-    const job = illustrate(book, safe, missing)
+    const direction = redraw && correction ? clean(correction, 120) : ''
+    const controller = new AbortController()
+    controllers.set(storyId, controller)
+    const job = illustrate(book, safe, missing, controller.signal, direction)
       .catch((error) => {
         notices.set(storyId, error instanceof ServiceError ? error.message : '图片保存失败，请稍后继续')
       })
       .finally(() => {
+        controllers.delete(storyId)
         active.delete(storyId)
         paused.delete(storyId)
         currentPages.delete(storyId)

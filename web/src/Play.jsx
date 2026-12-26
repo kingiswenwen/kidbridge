@@ -27,7 +27,7 @@ export function Art({ name, alt = '' }) {
   const Icon =
     { planet: Planet, star: Star, rocket: Rocket, heart: Heart, paw: PawPrint, egg: Egg }[name] || Star
   return item ? (
-    <Picture className="lessonPic" alt={alt} src={item.pic} />
+    <Picture priority className="lessonPic" alt={alt} src={item.pic} />
   ) : (
     <Icon aria-label={alt} className="lessonSymbol" weight="duotone" />
   )
@@ -70,6 +70,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
   const [count, put] = useState(0)
   const [attempt, check] = useState(null)
   const [hint, guide] = useState(false)
+  const [misses, miss] = useState(0)
   const building = task.kind === 'build'
   const target = Number(solution(task))
   const won = attempt === target
@@ -90,7 +91,13 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
         '一边有 ' + task.a + ' 个，另一边有 ' + task.b + ' 个。',
         'One basket has ' + task.a + '. The other has ' + task.b + '.',
       )
-  const copy = won ? task.feedback : attempt !== null ? explanation : hint ? task.hint : ''
+  const cue = (level) =>
+    level === 1
+      ? t('逐个点着数，再和要求比一比。', 'Count one at a time. Compare with the goal.')
+      : level === 2
+        ? task.hint
+        : explanation
+  const copy = won ? task.feedback : attempt !== null ? cue(misses) : hint ? task.hint : ''
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
   function verify(n) {
     if (won) return
@@ -102,9 +109,10 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
           ? t('第一次检查时，篮子里有 ' + n + ' 个。', 'The first check showed ' + n + ' in the basket.')
           : '',
       })
-      guide(true)
+      miss(misses + 1)
+      guide(misses >= 1)
     }
-    speak(n === target ? task.feedback : explanation, en)
+    speak(n === target ? task.feedback : cue(misses + 1), en)
   }
   function adjust(delta) {
     const value = count + delta
@@ -121,6 +129,13 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
         <Voice t={t} line={line} en={en} prelude={prelude} auto compact className="speakSmall" />
       </div>
       <p className="mathPrompt">{instruction}</p>
+      {misses >= 2 && !won && (
+        <div className="moveGuide">
+          {building
+            ? '●'.repeat(count) + ' / ' + '○'.repeat(target)
+            : values.map((n) => '●'.repeat(n)).join(' | ')}
+        </div>
+      )}
       {building ? (
         <>
           <div className="quantityTray" aria-label={t('篮子', 'Basket')}>
@@ -240,8 +255,25 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
   }, [spoken, en, prelude])
   function help(option = null, requested = false) {
     onHelp?.({ type: requested ? 'hint' : 'retry' })
-    if (onHelp && !requested && ++attempts.current >= 2) highlight(true)
-    const clue = (task.kind === 'choice' && option !== null && task.clues?.[option]) || task.hint
+    const level = requested ? Math.max(2, attempts.current + 1) : attempts.current + 1
+    attempts.current = level
+    highlight(level >= 3)
+    const clue =
+      level === 1
+        ? {
+            count: t('看看最后一个点到的标记。', 'Look at the last item you tapped.'),
+            order: t('回想刚刚发生的事。', 'Think back to what just happened.'),
+            pair: t('先看左边，再找它的伙伴。', 'Look on the left, then find its partner.'),
+          }[task.kind] || t('再听一次问题，找找关键的词。', 'Listen again. Which words matter?')
+        : level === 2
+          ? task.hint
+          : task.clues?.[option] ||
+            t('看这一步：', 'Try this step: ') +
+              (task.kind === 'order'
+                ? task.options[done.length]
+                : task.kind === 'pair' && selected !== null
+                  ? task.matches[selected]
+                  : solution(task))
     setTip(clue)
     speak(clue, en)
   }
@@ -268,13 +300,14 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
     const after = orderedPick(done, i)
     if (after === done) {
       wrongPick(i)
-      pick(null)
       help()
       return
     }
     speak(task.options[i], en)
     wrongPick(null)
     record(after)
+    attempts.current = 0
+    highlight(false)
     setTip(t('这一步排对了！', 'That step is right!'))
     if (after.length === left.length) finish()
   }
@@ -293,6 +326,8 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
     speak(task.matchEnglish === false ? task.options[i] : task.matches[i], task.matchEnglish ?? en)
     wrongPick(null)
     record(after)
+    attempts.current = 0
+    highlight(false)
     pick(null)
     setTip(t('配对成功！', 'A match!') + ' ' + task.options[i] + ' · ' + task.matches[i])
     if (after.length === left.length) finish()
@@ -331,6 +366,20 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
         </h2>
         {read(line)}
       </div>
+      {attempts.current >= 2 && !won && (
+        <div className="moveGuide">
+          {task.kind === 'count'
+            ? '● '.repeat(task.amount)
+            : task.kind === 'order'
+              ? done
+                  .map((i) => task.options[i])
+                  .concat('?')
+                  .join(' → ')
+              : task.kind === 'pair'
+                ? (task.options[selected] || '?') + ' ↔ ?'
+                : task.options.map((v, i) => <span key={i}>{i === wrong ? <s>{v}</s> : v} </span>)}
+        </div>
+      )}
       {task.kind === 'order' ? (
         <>
           <div className="stepsRow">
