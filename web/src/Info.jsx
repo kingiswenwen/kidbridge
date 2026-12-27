@@ -1,3 +1,4 @@
+import { lessonBlocked } from './quotaText'
 import { OwnerMenu } from './Owner'
 import { ServerFiles } from './PrivateBooks'
 import React, { useState } from 'react'
@@ -16,7 +17,7 @@ import { Quota } from './Quota'
 
 const cn = region === 'domestic'
 const nav = [
-  ['about', '关于彩虹桥', 'About'],
+  ['about', '家长指南', 'Family guide'],
   ['privacy', '隐私与儿童信息', 'Privacy & children'],
   ['terms', '使用说明', 'Terms of use'],
   ['data', '本机数据', 'Device data'],
@@ -194,24 +195,70 @@ export function Info({ ctx, view }) {
               'KidBridge offers free, ad-free activities, hands-on experiments and bilingual stories for ages 3–6. Children do not need accounts or personal details.',
             )}
           </p>
-          <h2>{t('想马上开始？', 'Ready to play?')}</h2>
+          <section className="parentPaths">
+            <h2>{t('从一次小发现开始', 'Start with one small discovery')}</h2>
+            <ol>
+              <li>
+                <b>{t('先猜', 'Predict')}</b>
+                {t(
+                  '问“你觉得会发生什么？”让孩子选，也可以回答“我还不确定”。',
+                  'Ask “What do you think will happen?” Let your child choose or say “I’m not sure yet.”',
+                )}
+              </li>
+              <li>
+                <b>{t('再试', 'Try')}</b>
+                {t(
+                  '让孩子自己点。卡住时点“提示”，看完示范再自己接着做。',
+                  'Give your child a turn. Use Hint if needed, watch one move and let them try again.',
+                )}
+              </li>
+              <li>
+                <b>{t('讲一讲', 'Explain')}</b>
+                {t(
+                  '请孩子指给你看哪儿变了，再让孩子教你做一次。',
+                  'Ask what changed. Your child can point to the difference or show you how to do it.',
+                )}
+              </li>
+            </ol>
+            <div className="actions">
+              <button className="primary" onClick={() => go('inquiry', 'paint')}>
+                {t('试试调颜色', 'Try mixing colors')}
+                <ArrowRight />
+              </button>
+              <button className="secondary" onClick={() => go('subjects')}>
+                {t('按年龄选练习', 'Browse by age')}
+              </button>
+            </div>
+          </section>
+          <h2>{t('朗读与跟读', 'Listening and speaking')}</h2>
           <p>
             {t(
-              '在首页开始一节亲子课，或去学科乐园选数学、拼音、英语。喜欢的活动可收藏到“我的内容”。',
-              'Start a family lesson or choose Math, Pinyin or English in Subjects. Save favorites in My content.',
+              '试玩时点小喇叭听题。绘本可以单页朗读，也能连续听，随时可暂停或停止。跟读不需要打开麦克风，不录音、不打分。',
+              'Tap a speaker to hear a trial prompt. In a book, read one page or listen continuously. Pause or stop anytime. Speaking practice uses no microphone, recordings or scores.',
             )}
           </p>
-          <button className="primary" onClick={() => go('subjects')}>
-            {t('去学科乐园', 'Explore subjects')}
+          <h2>{t('家长先看，再交给孩子', 'Review before handing over')}</h2>
+          <p>
+            {t(
+              '样课、练习和模板免费，不用登录。AI 创作仅供获授权的站长使用。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
+              'Samples, activities and templates are free without sign-in. AI creation is an owner beta. Check the questions, answers and pictures, then choose Try lesson in My content.',
+            )}
+          </p>
+          <button className="link" onClick={() => go('plan')}>
+            {t('去备课', 'Plan a lesson')}
             <ArrowRight />
           </button>
-          <h2>{t('我们更新了什么', 'What changed')}</h2>
+          <h2>{t('保存在这台设备上', 'What stays on this device')}</h2>
           <p>
             {t(
-              '旧版网站导航和赛车已从新版移除。学科练习与互动实验分区呈现。新版没有错题本，也不为孩子建立成绩档案。本次升级不会主动清除旧版数据。',
-              'The directory and racing features have retired. Subject practice and experiments have their own spaces. The new site does not create a child score history or erase earlier site data.',
+              '只在本浏览器记录最近打开的公开活动，不保存孩子每道题的答案。换设备不会自动同步课程。登录暂时失败时，私有作品会隐藏，重连后再查看。',
+              'Recent public activities stay in this browser. Individual answers are not saved. Lessons do not sync across devices. If we cannot check your sign-in, private items stay hidden until you reconnect.',
             )}
           </p>
+          <button className="link" onClick={() => go('privacy')}>
+            {t('查看隐私与儿童信息说明', 'Read about privacy and children')}
+            <ArrowRight />
+          </button>
           <p>
             {t(
               '国内站和国际站分别运行。右上角的语言按钮只改变本站界面，不会把你送到另一个站点。',
@@ -278,8 +325,8 @@ export function Info({ ctx, view }) {
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>
           <p>
             {t(
-              '公开绘本和常用练习优先播放本站录音。其他内容使用设备语音，失败时浏览器可下载本站语音包并在本机合成。某些设备可能把要朗读的文字交给系统语音提供方。网站托管方可能记录 IP、访问时间与请求路径以保障运行。',
-              'Public books and common activities use recordings. Other text can be spoken locally with a downloaded voice pack if the device voice fails. The browser may use a voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
+              '公开绘本和常用练习优先播放本站录音。无录音的预览会提前准备本站语音包，在本机合成。其他内容可使用设备语音或本地合成。某些设备可能把要朗读的文字交给系统语音提供方。网站托管方可能记录 IP、访问时间与请求路径以保障运行。',
+              'Public books and common activities use recordings. Previews without recordings can preload a voice pack for local speech. Other activities may use the device voice or local synthesis. The browser may use a voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
             )}
           </p>
           <a href="/static/kb-speech-v1/SOURCE.txt" target="_blank" rel="noreferrer">
@@ -331,6 +378,9 @@ export function Info({ ctx, view }) {
 
 export function CreateHub({ ctx }) {
   const { t, go, live, owner } = ctx
+  const quota = owner.session?.quota
+  const freeOnly = !live || owner.unreachable || !quota || lessonBlocked(quota)
+  const booksBlocked = !!quota?.reason || owner.unreachable || !quota
   return (
     <main className="sheet creator">
       <Back ctx={ctx} />
@@ -350,24 +400,34 @@ export function CreateHub({ ctx }) {
       <div className="creatorGrid">
         <button onClick={() => go('plan')}>
           <GraduationCap weight="duotone" />
-          <strong>{live ? t('AI 备课', 'AI lesson') : t('模板备课', 'Use a template')}</strong>
+          <strong>{freeOnly ? t('免费模板备课', 'Use a free template') : t('AI 备课', 'AI lesson')}</strong>
           <span>
-            {t(
-              '先猜想，动手验证，再按需要拆成小步或挑战新情境。',
-              'Make a prediction and experiment. Try a smaller step or a new challenge.',
-            )}
+            {freeOnly
+              ? t(
+                  '选一个主题和目标，保存到本机后就能试玩。',
+                  'Choose a topic and a goal. Save the lesson in this browser and try it.',
+                )
+              : t(
+                  '先猜想，动手验证，再按需要拆成小步或挑战新情境。',
+                  'Make a prediction and experiment. Try a smaller step or a new challenge.',
+                )}
           </span>
           <ArrowRight />
         </button>
         {live && (
-          <button onClick={() => go('stories', 'new')}>
+          <button onClick={() => go('stories', booksBlocked ? 'mine' : 'new')}>
             <BookOpen weight="duotone" />
-            <strong>{t('AI 绘本', 'AI storybook')}</strong>
+            <strong>{booksBlocked ? t('我的绘本', 'My books') : t('AI 绘本', 'AI storybook')}</strong>
             <span>
-              {t(
-                '选择主角，预览双语故事，再逐页绘图。',
-                'Choose a character, edit a bilingual draft, then illustrate it.',
-              )}
+              {booksBlocked
+                ? t(
+                    '暂不能新建，仍可查看本机保存的作品。',
+                    'New books are unavailable. Open books saved here.',
+                  )
+                : t(
+                    '选择主角，预览双语故事，再逐页绘图。',
+                    'Choose a character, edit a bilingual draft, then illustrate it.',
+                  )}
             </span>
             <ArrowRight />
           </button>

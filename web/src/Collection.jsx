@@ -68,6 +68,17 @@ export function Library({ ctx, id }) {
           {t('管理数据', 'Manage data')}
         </button>
       </p>
+      {!owner.session && !owner.pending && !owner.unreachable && ctx.aiCapable && (
+        <p className="libraryAccess">
+          {t(
+            '站长的私有课程和绘本需在原浏览器登录查看。',
+            'Private lessons and books require owner sign-in in the original browser.',
+          )}{' '}
+          <button className="link" onClick={() => owner.showLogin(true)}>
+            {t('站长登录', 'Owner sign-in')}
+          </button>
+        </p>
+      )}
       <details className="pageQuestion">
         <summary>
           {t('学习记录 · 最近打开', 'Learning history · Recently opened')} ({history.length})
@@ -118,15 +129,28 @@ export function Library({ ctx, id }) {
         <div className="center empty">
           <Picture src={spot(8)} className="newArt" priority />
           <h2>
-            {page === 'saved'
-              ? t('还没有收藏', 'No favorites yet')
-              : t('这里等着你的第一份作品', 'Ready for your first creation')}
+            {owner.unreachable && !owner.session && page !== 'saved'
+              ? t('连接后可查看私有作品', 'Reconnect to see private work')
+              : page === 'books'
+                ? t('还没有自制绘本', 'No books created yet')
+                : page === 'lessons'
+                  ? t('还没有保存课程', 'No saved lessons')
+                  : page === 'saved'
+                    ? t('还没有收藏', 'No favorites yet')
+                    : t('这里等着你的第一份作品', 'Ready for your first creation')}
           </h2>
           <p>
-            {t(
-              '喜欢的绘本、练习和实验，都可以点书签收藏。',
-              'Tap the bookmark on a story, game or experiment to save it here.',
-            )}
+            {owner.unreachable && !owner.session && page !== 'saved'
+              ? t('等候时可以先看精选绘本或做练习。', 'You can still open a featured book or play a game.')
+              : page === 'lessons'
+                ? t(
+                    '用免费模板准备一节课，随时回来试玩。',
+                    'Start with a free template and try your lesson here.',
+                  )
+                : t(
+                    '喜欢的绘本、练习和实验，都可以点书签收藏。',
+                    'Tap the bookmark on a story, game or experiment to save it here.',
+                  )}
           </p>
           <div className="actions">
             <button className="primary" onClick={() => go('subjects')}>

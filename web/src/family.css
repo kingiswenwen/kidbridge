@@ -2230,3 +2230,220 @@ button.speechInline {
     flex-shrink: 0;
   }
 }
+
+/* Keep connection recovery and local-only choices usable at phone widths. */
+.connectionNotice,
+.compactAccess,
+.templateMode {
+  width: min(100% - 2 * var(--gutter), 960px);
+  margin: 16px auto;
+  background: #f6efd9;
+  border: 1px solid #e6d9b8;
+  border-radius: 18px;
+  padding: 14px 20px;
+  color: #504629;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.connectionNotice,
+.compactAccess > div,
+.aiUnavailable {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.connectionNotice > div {
+  flex: 1 1 240px;
+}
+.connectionNotice button {
+  flex-shrink: 0;
+}
+.aiUnavailable {
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #f4ecd7;
+  color: #654b26;
+  text-align: left;
+  justify-content: flex-start;
+  line-height: 1.45;
+  font-size: 15px;
+}
+.aiUnavailable button:disabled {
+  min-height: 32px;
+  white-space: nowrap;
+  opacity: 1;
+  color: #675c49;
+  font-weight: 650;
+}
+.aiUnavailable span {
+  flex: 1 1 168px;
+}
+.libraryAccess {
+  font-size: 15px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+.familyShortcut {
+  text-align: center;
+  margin: 12px auto 18px;
+}
+.familyShortcut .link {
+  font-weight: 650;
+  font-size: 16px;
+}
+.compactAccess {
+  padding-block: 6px;
+}
+.studio .templateMode {
+  width: 100%;
+}
+.compactAccess strong {
+  font-weight: 650;
+}
+.compactAccess summary {
+  color: var(--pine);
+}
+.app main summary,
+.app .article a,
+.allowance a,
+.modelStatus a {
+  min-height: 44px;
+  padding-block: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.app .article a,
+.allowance a,
+.modelStatus a {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.app main .pageQuestion,
+.app main .usageHistory {
+  padding-block: 0;
+}
+.app main .pageQuestion[open],
+.app main .usageHistory[open] {
+  padding-bottom: 12px;
+}
+.pausedPlan {
+  margin-top: 10px;
+  text-align: left;
+  font-size: 15px;
+}
+.parentPaths {
+  background: #edf2df;
+  padding: 20px 24px;
+  border-radius: 22px;
+}
+.article .parentPaths h2 {
+  margin: 0 0 12px;
+}
+.parentPaths ol {
+  margin: 0;
+  padding-inline-start: 1.45em;
+}
+.parentPaths li {
+  line-height: 1.65;
+  margin-bottom: 12px;
+}
+.parentPaths li b {
+  margin-right: 0.7em;
+  color: var(--pine);
+}
+.parentPaths .actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.readerImageRetry {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  line-height: 1.5;
+}
+.readerImageRetry p {
+  font-size: 15px;
+  color: #684714;
+}
+.reader .readerImageRetry img {
+  max-height: 44vh;
+  object-fit: contain;
+  width: auto;
+}
+.readerAlert .link {
+  margin-left: 8px;
+}
+.answerline.success strong svg {
+  flex-shrink: 0;
+}
+@media (max-width: 580px) {
+  .parentPaths {
+    padding: 18px;
+  }
+  .connectionNotice,
+  .compactAccess,
+  .templateMode {
+    padding: 10px 14px;
+  }
+  .compactAccess {
+    padding-block: 4px;
+  }
+  .compactAccess > div {
+    gap: 0 8px;
+  }
+  .compactAccess > div strong,
+  .compactAccess > div button {
+    font-size: 14px;
+  }
+  .familyShortcut .link {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .parentPaths .actions button {
+    width: 100%;
+  }
+  .app .answerline.success {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
+
+.app .subjectCard .ageCount {
+  display: block;
+  color: #284c38;
+  line-height: 1.25;
+  font-size: 14px;
+  font-weight: 600;
+}
+.app .studio .note a,
+.app .article .link,
+.library .lessonItem .actions .link,
+.aiUnavailable button:disabled {
+  min-height: 44px;
+  min-width: 44px;
+}
+.app .studio .note a {
+  display: inline-flex;
+  align-items: center;
+}
+.readerAlert .link {
+  margin-inline-start: 0.45em;
+}
+@media (max-width: 530px) {
+  .app .subjectCard .ageCount {
+    font-size: 13px;
+  }
+  .app .subjectCard .ageCount + small {
+    display: none;
+  }
+  .library .lessonItem .actions {
+    column-gap: 8px;
+  }
+}

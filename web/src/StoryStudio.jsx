@@ -11,7 +11,7 @@ import {
   BookOpen,
   ImageSquare,
 } from '@phosphor-icons/react'
-import { title, request, problemText } from './catalog'
+import { title, request, problemText, reasonText } from './catalog'
 import { shelf, finished, isComplete, writeBook, mergeImages } from './library'
 import { Back, CreationLinks, Picture, ErrorNote, Dialog } from './Commons'
 import { remember, draft, trackImages, finishImages } from './Generation'
@@ -163,6 +163,25 @@ export function NewStory({ ctx }) {
           'Edit the story first. Approve it before illustration. Read aloud in two languages, save or print.',
         )}
       </p>
+      {blocked && !busy && (
+        <div role="status" className="templateMode">
+          <strong>{t('暂不能新建绘本', 'New books are unavailable')}</strong>
+          <p>
+            {quota?.reason
+              ? reasonText(quota.reason, t)
+              : owner.unreachable || !quota
+                ? t('请检查连接后再试。', 'Check your connection and try again.')
+                : t(
+                    '剩余插画请求不足，请减少页数。',
+                    'There are too few illustration requests for these pages.',
+                  )}
+          </p>
+          <button className="link" onClick={() => go('stories', 'mine')}>
+            {t('打开已有绘本', 'Open my books')}
+            <ArrowRight />
+          </button>
+        </div>
+      )}
       <div className="workflow">
         <span className="current">1　{t('故事想法', 'Story idea')}</span>
         <ArrowRight />
@@ -264,7 +283,7 @@ export function NewStory({ ctx }) {
               'AI fills in the details. Appearance may vary slightly across pages.',
             )}
           </p>
-          <Adult t={t} checked={adult} onChange={agree} />
+          {!blocked && <Adult t={t} checked={adult} onChange={agree} />}
           <Retention t={t} />
         </fieldset>
         <Quota ctx={ctx} kind="story" pages={form.pages} />

@@ -174,3 +174,39 @@ export function choices(answer, turn, limit = 10) {
   const values = [first, first + 1, first + 2]
   return values.map((_, i) => values[(i + turn) % 3])
 }
+
+// Confirm the relationship the child just found, using this round's values.
+export function mathFeedback(mode, { a, b, answer }, icons, t) {
+  switch (mode) {
+    case 'pattern': {
+      const next = words[icons[answer]]
+      return t('接对了！下一个是' + next.zh + '。', 'Next comes ' + next.en + '.')
+    }
+    case 'compare': {
+      const larger = Math.max(a, b),
+        smaller = Math.min(a, b)
+      return t(
+        (a > b ? '左边' : '右边') + '更多，' + larger + ' 比 ' + smaller + ' 大。',
+        (a > b ? 'Left' : 'Right') + ' has more. ' + larger + ' is more than ' + smaller + '.',
+      )
+    }
+    case 'count':
+      return t('数对了，一共 ' + answer + ' 个！', 'You counted ' + answer + '!')
+    case 'neighbor':
+      return t(a + ' 后面是 ' + answer + '。', answer + ' comes after ' + a + '.')
+    case 'plus':
+      return t(a + ' 加 ' + b + '，一共 ' + answer + ' 个。', a + ' plus ' + b + ' makes ' + answer + '.')
+    case 'split':
+      return t(
+        '右边分到 ' + b + ' 个，左边还剩 ' + answer + ' 个。',
+        b + ' on the right and ' + answer + ' on the left.',
+      )
+    case 'minus':
+      return t(
+        a + ' 个拿走 ' + b + ' 个，还剩 ' + answer + ' 个。',
+        'Take ' + b + ' from ' + a + '. You have ' + answer + ' left.',
+      )
+    default:
+      return t('做到了！', 'You did it!')
+  }
+}

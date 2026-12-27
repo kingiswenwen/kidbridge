@@ -113,6 +113,8 @@ export function Plan({ ctx, form, setForm }) {
   const waiting = ctx.generation.busy('plan')
   const [approved, consent] = useState(() => waiting)
   const allow = approved && live
+  const freeOnly = live && !waiting && (planBlock || unavailable || ctx.owner.unreachable)
+  const offerAI = live && !freeOnly
   const [problem, warn] = useState('')
   function generate(useModel = false) {
     if (
@@ -148,21 +150,35 @@ export function Plan({ ctx, form, setForm }) {
     <main className="planPage">
       <CreationLinks ctx={ctx} at="plan" />
       {!live && ctx.aiCapable && (
-        <aside className="aiAccess">
-          <strong>{t('AI 创作内测中', 'AI Studio · private beta')}</strong>
-          <p>
-            {t(
-              '站长登录后，可根据孩子的问题生成两条教学路线，也能创作双语绘本、逐页审核插画。家长无需登录即可用下方模板备课和体验互动样课。',
-              'Signed-in site owners can create two learning paths from a question and review bilingual books page by page. Families can use templates and interactive samples without signing in.',
-            )}
-          </p>
-          <PublicLimits t={t} />
-          {!ctx.owner.session && (
+        <aside className="aiAccess compactAccess">
+          <div>
+            <strong>{t('免费模板，无需登录', 'Free templates · No sign-in')}</strong>
             <button className="link" disabled={ctx.owner.pending} onClick={() => ctx.owner.showLogin(true)}>
               {t('站长登录', 'Owner sign-in')}
             </button>
-          )}
+          </div>
+          <details>
+            <summary>{t('AI 备课和绘本内测 · 查看额度', 'AI lessons and stories · Beta limits')}</summary>
+            <p>
+              {t(
+                '站长可预览两条教学路线，并逐页审核双语绘本。',
+                'Owners can preview both learning paths and review bilingual books page by page.',
+              )}
+            </p>
+            <PublicLimits t={t} />
+          </details>
         </aside>
+      )}
+      {freeOnly && (
+        <p className="templateMode">
+          {ctx.owner.session.quota?.textRemaining === 0
+            ? t('本月文字额度已用完。', 'No text requests left this month.')
+            : t('AI 备课暂不可用。', 'AI lessons are unavailable.')}{' '}
+          {t(
+            '仍可用免费模板备课，内容只保存在这个浏览器。',
+            'Free templates still work and stay in this browser.',
+          )}
+        </p>
       )}
       <div className="plan">
         <div className="book" inert={waiting}>
@@ -206,7 +222,7 @@ export function Plan({ ctx, form, setForm }) {
         <section className="builder">
           <h1>{t('想让孩子发现什么？', 'Pick a learning goal')}</h1>
           <p className="planIntro">
-            {live
+            {offerAI
               ? t(
                   '选好目标，生成后先核对孩子会遇到的两条路径。',
                   'Set a goal and review both paths before play.',
@@ -301,7 +317,7 @@ export function Plan({ ctx, form, setForm }) {
             </div>
           ) : (
             <>
-              {live && (
+              {offerAI && (
                 <>
                   <Quota ctx={ctx} kind="plan" />
                   {unavailable && (
@@ -339,21 +355,20 @@ export function Plan({ ctx, form, setForm }) {
                 disabled={
                   waiting ||
                   noGoal ||
-                  unavailable ||
-                  (live && (!allow || !!planBlock || ctx.owner.unreachable))
+                  (offerAI && (!allow || !!planBlock || unavailable || ctx.owner.unreachable))
                 }
-                onClick={() => generate(live)}
+                onClick={() => generate(offerAI)}
               >
-                {live ? <Sparkle weight="fill" /> : <NotePencil />}
+                {offerAI ? <Sparkle weight="fill" /> : <NotePencil />}
                 {waiting
                   ? t('正在设计问题和两条学习路线……', 'Creating outline…')
-                  : live
+                  : offerAI
                     ? t('AI 生成分支课堂', 'Create AI lesson')
                     : guided
                       ? t('制作亲子提问卡', 'Make a discussion card')
                       : t('用模板备课', 'Use lesson template')}
               </button>
-              {live ? (
+              {offerAI ? (
                 <div className="aiPlan">
                   <button className="link" disabled={waiting || noGoal} onClick={() => generate(false)}>
                     {t('改用本机模板，不占名额', 'Use free template instead')}
@@ -372,6 +387,11 @@ export function Plan({ ctx, form, setForm }) {
                     </button>
                   )}
                 </div>
+              ) : freeOnly ? (
+                <details className="pausedPlan">
+                  <summary>{t('AI 备课暂不可用 · 查看额度', 'AI lessons unavailable · View limits')}</summary>
+                  <Quota ctx={ctx} kind="plan" />
+                </details>
               ) : (
                 <p className="note planNote">
                   {t(
@@ -401,8 +421,8 @@ export function Plan({ ctx, form, setForm }) {
               <summary>{t('团团会怎样教？', 'How the AI lesson adapts')}</summary>
               <p>
                 {t(
-                  'GPT 备好两种教法和各自的追问，家长都能预览。团团只在本机根据操作换路，不上传作答。',
-                  'GPT prepares two paths and follow-up questions for you to review. The device chooses a path without uploading your child’s answers.',
+                  'AI 备好两种教法和各自的追问，家长都能预览。团团只在本机根据操作换路，不上传作答。',
+                  'AI prepares two paths and follow-up questions for you to review. The device chooses a path without uploading your child’s answers.',
                 )}
               </p>
             </details>
