@@ -3054,3 +3054,17 @@ button.speechInline {
     padding: 8px 12px;
   }
 }
+/* Keep the upper-right crescent visible on the lunar illustration. */
+.lessonCover[data-focus='moon'] .coverAccent {
+  right: auto;
+  left: 6%;
+  top: 5%;
+}
+@media (max-width: 760px) {
+  .planPage .coverPreview + .swap {
+    margin-top: 0;
+  }
+  .planPage .book + .builder {
+    margin-top: 12px;
+  }
+}
