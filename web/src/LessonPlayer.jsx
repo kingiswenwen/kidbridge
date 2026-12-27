@@ -1,9 +1,10 @@
+import { usePosition, useCheckpoint } from './lessonPosition'
 import React, { useState } from 'react'
 import { Picture, Dialog } from './Commons'
 import { Voice, SpeechNotice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 
-import { discussionArt } from './discussions'
+import { discussionArt, discussionInventory } from './discussions'
 
 import { shuffled } from './gameRules'
 import { LessonArt, Play as PlayTask } from './Play'
@@ -242,7 +243,7 @@ function Challenge({ b, step, onResult }) {
 export function Lesson({ ctx, b, trial }) {
   const { go } = ctx
   const t = (zh, en) => choose(b, zh, en)
-  const [step, setStep] = useState(0)
+  const [step, setStep, start] = usePosition('lesson')
   const [exit, setExit] = useState(false)
   const guided = !b.tasks && !!(b.topic || b.custom)
   const line = b.lines[step]
@@ -254,7 +255,8 @@ export function Lesson({ ctx, b, trial }) {
     document.title = tabTitle + ' · KidBridge'
   }, [tabTitle])
   const part = !b.tasks && b.mode === 2 && !guided
-  const [outcomes, record] = useState({})
+  const [outcomes, record] = useState(start.outcomes)
+  useCheckpoint('lesson', step, { outcomes })
   function advance(skipped = false) {
     if (!guided && (step === 1 || step === 2)) record((prev) => ({ ...prev, [step]: !skipped }))
     stopSpeech()
@@ -337,7 +339,7 @@ export function Lesson({ ctx, b, trial }) {
                 <Picture priority src={image(id)} key={id} alt={caption(id, b.en)} />
               ))}
             </div>
-          ) : b.tasks ? (
+          ) : b.tasks || discussionInventory(b, step) ? (
             <LessonArt b={b} index={step} />
           ) : (
             <Picture

@@ -1,3 +1,4 @@
+import { usePosition, useCheckpoint } from './lessonPosition'
 import { lessonBlocked } from './quotaText'
 import { useDecodedImage } from './imageCache'
 import { lessonAge } from './lessonAge'
@@ -7,7 +8,7 @@ import { Voice } from './Voice'
 import { stopSpeech } from './speech'
 
 import { Quota, PublicLimits } from './Quota'
-import { discussionArt, topicGoal } from './discussions'
+import { discussionArt, discussionInventory, topicGoal } from './discussions'
 import { problemText } from './catalog'
 
 import { CoachNotes } from './Discovery'
@@ -584,7 +585,12 @@ export function Outline({ ctx, b }) {
                 'This lesson uses a story and activities on this device. Edit each step below.',
               )}
       </p>
-      {b.coach && <p className="note">{t(...coachOverview)}</p>}
+      {b.coach && (
+        <p className="note">
+          {t(...coachOverview)}
+          {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
+        </p>
+      )}
       {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
       <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
         {lines.map((line, i) => (
@@ -594,7 +600,7 @@ export function Outline({ ctx, b }) {
             tabIndex={i === 2 ? -1 : undefined}
             id={i === 2 ? 'transferScene' : undefined}
           >
-            {b.tasks ? (
+            {b.tasks || discussionInventory(b, i) ? (
               <LessonArt b={b} index={i} />
             ) : (
               <Picture
@@ -674,7 +680,8 @@ export function Preview({ ctx, b }) {
   const { go, storeLesson } = ctx
   const en = b.en
   const t = (zh, english) => (en ? english : zh)
-  const [i, set] = useState(0)
+  const [i, set] = usePosition('preview')
+  useCheckpoint('preview', i)
   const stageName = say(en, (b.coach ? coachStages : sceneNames)[i])
   const tabTitle = stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('试播', 'Preview') + ' · KidBridge'
   React.useEffect(() => {
@@ -696,7 +703,12 @@ export function Preview({ ctx, b }) {
           'Check the lesson before handing it over. Try the activities first.',
         )}
       </p>
-      {b.coach && <p className="note">{t(...coachOverview)}</p>}
+      {b.coach && (
+        <p className="note">
+          {t(...coachOverview)}
+          {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
+        </p>
+      )}
       {b.coach && (
         <details className="reviewPaths">
           <summary>{t('核对猜想、提示和分支', 'Review predictions and both paths')}</summary>
@@ -719,7 +731,7 @@ export function Preview({ ctx, b }) {
         ))}
       </div>
       <section className="preview media" tabIndex={-1} id="transferScene">
-        {b.tasks ? (
+        {b.tasks || discussionInventory(b, i) ? (
           <LessonArt b={b} index={i} />
         ) : (
           <Picture

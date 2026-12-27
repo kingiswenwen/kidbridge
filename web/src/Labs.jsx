@@ -1,3 +1,4 @@
+import { phaseType } from './experimentRules'
 import { warmArt } from './artPreviews'
 import { ShadowStage } from './ShadowStage'
 import React, { useState, useRef, useEffect } from 'react'
@@ -251,7 +252,7 @@ function Shadows({ ctx }) {
     </>
   )
 }
-const phases = [
+export const phases = [
   ['新月', 'New moon'],
   ['蛾眉月', 'Waxing crescent'],
   ['上弦月', 'First quarter'],
@@ -261,6 +262,21 @@ const phases = [
   ['下弦月', 'Last quarter'],
   ['残月', 'Waning crescent'],
 ]
+export function MoonScale({ value, target }) {
+  return (
+    <span className="phaseTicks" aria-hidden="true">
+      {phases.map(([, name], i) => (
+        <span
+          key={name}
+          data-current={value === i || undefined}
+          className={target && phaseType(i) === target ? 'guideTick' : ''}
+        >
+          {i + 1}
+        </span>
+      ))}
+    </span>
+  )
+}
 // An orthographic globe. The visible illuminated area is determined by the sun direction.
 export function MoonGlobe({ phase, label }) {
   const ref = useRef(null)
@@ -321,15 +337,18 @@ function Phases({ ctx }) {
         <h2>{label}</h2>
         <label>
           <span>{t('新月', 'New')}</span>
-          <input
-            aria-label={t('月相', 'Moon phase')}
-            aria-valuetext={label}
-            type="range"
-            min="0"
-            max="7"
-            value={phase}
-            onChange={(e) => set(+e.target.value)}
-          />
+          <span className="phaseRange">
+            <input
+              aria-label={t('月相', 'Moon phase')}
+              aria-valuetext={phase + 1 + ' / 8 · ' + label}
+              type="range"
+              min="0"
+              max="7"
+              value={phase}
+              onChange={(e) => set(+e.target.value)}
+            />
+            <MoonScale value={phase} />
+          </span>
           <span>{t('残月', 'Crescent')}</span>
         </label>
         <button className="secondary" onClick={() => set((phase + 1) % 8)}>

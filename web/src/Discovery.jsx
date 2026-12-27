@@ -1,3 +1,4 @@
+import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
 import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
@@ -20,15 +21,7 @@ import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice
 import { stopSpeech, clipFor } from './speech'
 import { Art, LessonArt, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
-import {
-  completionText,
-  topicOf,
-  titleOf,
-  coachProgress,
-  boardTitle,
-  coachStages,
-  coachOverview,
-} from './lessons'
+import { completionText, topicOf, titleOf, coachProgress, boardTitle, coachOverview } from './lessons'
 import { consolidation, distinctSupport, moonTest } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
@@ -175,7 +168,7 @@ export function CoachNotes({ b, t, showTransfer }) {
           )}
           {showTransfer ? (
             <button type="button" className="link" onClick={showTransfer}>
-              {t('查看第 3 步「验证」', 'See step 3 · Test')} <ArrowRight aria-hidden />
+              {t('查看独立验证', 'See the independent test')} <ArrowRight aria-hidden />
             </button>
           ) : (
             <>
@@ -237,7 +230,10 @@ export function Sample({ id, ctx, playing }) {
           <p className="littleLabel">{t('家长先看 · 互动样课', 'Parent preview · Sample lesson')}</p>
           <h1>{b.title}</h1>
           <p className="goalText">{b.goal}</p>
-          <p className="note">{t(...coachOverview)}</p>
+          <p className="note">
+            {t(...coachOverview)}
+            {!moonTest(b, false) && t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
+          </p>
           <AgePick ctx={ctx} small />
           {b.tasks[0].lab === 'share' && <ShareSetup initial={b.tasks[0]} ctx={ctx} />}
           <p className="planStep">
@@ -282,40 +278,45 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const { coach, en } = b
   const speak = useLessonFeedback()
   const t = (a, c) => (en ? c : a)
-  const [page, turn] = useState(0)
-  const [outcomes, record] = useState({})
+  const [page, turn, start] = usePosition('coach')
+  const [outcomes, record] = useState(start.outcomes)
   const [prediction, pick] = useState(null)
   const [leave, ask] = useState(false)
-  const [firstTry, updateFirst] = useState(newAttempt)
-  const [skipped, skip] = useState(false)
+  const [firstTry, updateFirst] = useState(() => ({ ...newAttempt(), hint: !!start.support }))
+  const [skipped, skip] = useState(start.outcomes.first === false)
   const [secondTry, updateSecond] = useState(newAttempt)
-  const [alt, swap] = useState(null)
-  const [finished, finish] = useState(false)
+  const [alt, swap] = useState(start.page >= 2 ? start.support : null)
+  const [finished, finish] = useState(start.outcomes.test === true)
   const [reflection, reflect] = useState(null)
   const [retell, expand] = useState(false)
   const [selectedPath, choosePath] = useState(null)
   const [edits, editQuestions] = useState({})
-  const [evidence, remember] = useState(null)
   const stage = useRef(null)
   const guess = coach.ideas[prediction]
   const guessLabel = guess && predictionLabel(b, prediction).replaceAll('猜想想了想', '想了想')
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
-  const [applying, apply] = useState(false)
+  const [applying, apply] = useState(!!start.applying)
   const [shareCheck, setShareCheck] = useState(null)
   const missedBoards = useRef(new Set())
   const pausedBoards = useRef(new Map())
   const canScaffold = distinctSupport(b)
-  const scene = nextScene(b, page >= 2 ? 1 : 0, canScaffold && (alt ?? didHelp), false)
-  const moon = page >= 2 && moonTest(b, scene.support)
-  const extra = page >= 2 && !moon && consolidation(b, scene.support, trial)
-  const applyingNow = applying && extra
+  const support = canScaffold && (alt ?? didHelp)
+  const scene = nextScene(b, page >= 2 ? 1 : 0, support, false)
+  const probe = moonTest(b, support)
+  const moon = page >= 2 && probe
+  const extra = !probe && consolidation(b, support, trial)
+  const applyingNow = page >= 2 && applying && extra
   const guided = moon
     ? { ...scene, task: b.tasks[1], line: b.lines[2] }
     : scene.support
       ? { ...scene, ...practiceBoard(b) }
       : scene
   const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : guided
+  useCheckpoint('coach', page, { support, applying, outcomes })
+  const [evidence, remember] = useState(() =>
+    recapFromCursor(start.outcomes, b.tasks[0], guided.task, moon ? moon.task : task.task),
+  )
   const boardKey = page + String(task.support) + String(applying)
   const praise = shareCheck?.key === boardKey ? sharePraise(task.task, shareCheck, t) : null
   function checkSharing(result) {
@@ -324,7 +325,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (!result.solved) missedBoards.current.add(role)
     setShareCheck({ ...result, corrected: result.corrected || missedBoards.current.has(role), key: boardKey })
   }
-  const { name: stepName, number: stepNumber, active } = coachProgress(page, en, extra && !applying)
+  const { name: stepName, number: stepNumber, active, stages } = coachProgress(page, en, !!extra, applying)
   const subject = page < 3 ? boardTitle(task.task, en) : ''
   const stageTitle = [stepNumber, stepName].filter(Boolean).join(' ')
   const tabTitle = [
@@ -370,6 +371,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         : t('来试试挑战', 'Let’s try a challenge')
     if (task.task.lab === 'share' && !task.support) return t('来试试新题吧。', 'Try a new example.')
     if (!canScaffold && didHelp) return t('换个例子试试看。', 'Try a new example.')
+    if (prediction === null) return t('接着试一试。', 'Let’s keep going.')
     return pathMessage(reason, t)
   }
   const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
@@ -460,7 +462,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       {page < 4 && <LessonAudioClue task={page < 3 ? task.task : null} t={t} en={en} />}
       {page < 4 && (
         <div aria-hidden className="stepsDots">
-          {coachStages.map(([, name], i) => (
+          {stages.map(([, name], i) => (
             <i key={name} className={i < active ? 'active' : ''} />
           ))}
         </div>
@@ -555,7 +557,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               if (page === 1) {
                 skip(didSkip === true)
                 advance(2)
-              } else if (extra && !applying && (!didSkip || (trial && extra.transfer))) {
+              } else if (extra && !applying) {
                 stopSpeech()
                 apply(true)
                 stage.current?.focus({ preventScroll: true })
@@ -733,7 +735,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <Character />
             <div>
               <h2>{titleOf(b)}</h2>
-              {!trial && (
+              {!trial && prediction !== null && (
                 <p className="guessRecap">
                   {guess
                     ? t('最初选择「' + guessLabel + '」', 'First chose “' + guessLabel + '”')
@@ -755,7 +757,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               {trial && !conclusions.length && (
                 <p>{t('本次试播没有完成题目。', 'No activity was completed in this trial.')}</p>
               )}
-              {!trial && (
+              {!trial && prediction !== null && (
                 <>
                   <p className="pathTrace">
                     {describeFirst(reason, t) + ' '}

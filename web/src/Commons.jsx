@@ -150,14 +150,25 @@ export function AgeNotice({ ctx }) {
       <span role="status">
         {showAge(age, en)}
         {previousAge !== null
-          ? t(' · 已同步到首页和全站', ' · Updated across the site, including Home.')
-          : t(' · 更改会同步到首页和全站', ' · Applies everywhere, including Home.')}
+          ? t(' · 已同步到首页和全站', ' · Synced site-wide, including Home.')
+          : t(' · 更改会同步到首页和全站', ' · Applies site-wide, including Home.')}
       </span>
       {previousAge !== null && (
         <button type="button" className="link undoAge" onClick={() => ctx.setAge(previousAge, true)}>
           {t('撤销', 'Undo')}
         </button>
       )}
+      <span className="ageRule">
+        {age
+          ? t(
+              '显示建议年龄包含 ' + age + ' 岁的内容，例如 3–6 岁。',
+              'Shows ranges that include age ' + age + ', such as ages 3–6.',
+            )
+          : t(
+              '显示所有年龄段的活动和绘本。卡片标注建议年龄范围。',
+              'No age filter. Each card shows the recommended age range.',
+            )}
+      </span>
     </div>
   )
 }

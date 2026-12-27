@@ -437,7 +437,7 @@
   background: #e3e2d6;
   border-radius: 9px;
   height: 8px;
-  width: 25%;
+  flex: 1;
 }
 .stepsDots i.active {
   background: #498360;
@@ -755,26 +755,53 @@
   accent-color: #ffdb85;
   cursor: pointer;
 }
-.moonTrack div {
+.phaseTicks {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  padding-inline: 6px;
-  margin-top: -3px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #d3dfed;
 }
-.moonTrack i {
-  width: 5px;
-  height: 5px;
-  background: #e0e7ef90;
+.phaseTicks > span {
+  width: 20px;
+  display: grid;
+  place-content: center;
   border-radius: 50%;
+  line-height: 20px;
+}
+.phaseTicks > [data-current] {
+  background: #ffe9a6;
+  color: #162746;
+}
+.phaseRange {
+  flex: 1;
+  min-width: 0;
+  max-width: 460px;
+}
+.phaseRange input {
+  width: 100%;
+  margin: 0;
+}
+.exploreMoon {
+  margin: 10px auto 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #fff;
+}
+.moonPair .exploreMoon {
+  display: none;
 }
 .nightLab button:focus-visible,
 .nightLab input:focus-visible {
   outline-color: #ffdd86;
 }
-.moonTrack i.guideTick {
+.moonTrack .guideTick {
   outline: 2px solid #ffe7a3;
   outline-offset: 3px;
   background: #ffeeae;
+  color: #182a46;
 }
 .inkLab {
   background: #fff8ea;

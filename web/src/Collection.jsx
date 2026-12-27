@@ -1,8 +1,8 @@
 import { recent, activityName, clearRecent } from './activityLog'
-import { discussionArt } from './discussions'
+import { discussionArt, discussionInventory } from './discussions'
 import React, { useState } from 'react'
 import { BookOpen, ArrowRight, NotePencil, Trash } from '@phosphor-icons/react'
-import { Art } from './Play'
+import { LessonArt } from './Play'
 import { Picture, Confirm, Dialog, ErrorNote } from './Commons'
 import { shelf, writeBook } from './library'
 import { gameList, GuideCard } from './GuideCards'
@@ -171,8 +171,8 @@ export function Library({ ctx, id }) {
                 const card = lessonCard(b, en)
                 return (
                   <article className="lessonItem" key={b.id}>
-                    {b.tasks ? (
-                      <Art name={b.illustration} />
+                    {b.tasks || discussionInventory(b) ? (
+                      <LessonArt b={b} />
                     ) : (
                       <Picture
                         src={b.topic || b.custom ? discussionArt(b) : image(topics[b.index].image)}

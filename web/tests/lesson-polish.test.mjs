@@ -18,19 +18,22 @@ test('topic filters exactly partition age-eligible science activities', () => {
     ['phases', 'sun'],
   )
 })
-test('guided practice is not numbered as another test and titles use the current inventory', () => {
+test('guided practice expands the route, all five screens are numbered and titles use current inventory', () => {
   const task = { lab: 'share', object: 'banana', target: 8, shares: 3 }
   assert.equal(boardTitle(task, true), '8 bananas')
   assert.equal(boardTitle({ ...task, initialEach: 1 }, false), '5 根香蕉')
   assert.equal(boardTitle({ ...task, target: 9 }, true), '9 bananas')
   for (const en of [false, true]) {
-    const sequence = [0, 1, 2, 2, 3, 4].map((page, i) => coachProgress(page, en, i === 2))
-    assert.deepEqual(sequence.map((x) => x.active).slice(0, 5), [1, 2, 2, 3, 4])
-    assert.equal(sequence[2].number, '')
+    const sequence = [0, 1, 2, 2, 3, 4].map((page, i) => coachProgress(page, en, true, i >= 3))
+    assert.deepEqual(sequence.map((x) => x.active).slice(0, 5), [1, 2, 3, 4, 5])
+    assert.equal(sequence[2].number, en ? 'Step 3 of 5' : '第 3/5 步')
+    assert.equal(sequence[3].number, en ? 'Step 4 of 5' : '第 4/5 步')
+    assert.equal(sequence[4].number, en ? 'Step 5 of 5' : '第 5/5 步')
+    assert.equal(coachProgress(3, en).number, en ? 'Step 4 of 4' : '第 4/4 步')
     assert.equal(sequence[2].name, en ? 'Practice' : '分步练习')
     assert.equal(sequence[4].name, en ? 'Reflect' : '回顾')
     assert.equal(sequence[5].number, '')
-    assert.equal(new Set(sequence.map((x) => x.number).filter(Boolean)).size, 4)
+    assert.equal(new Set(sequence.map((x) => x.number).filter(Boolean)).size, 5)
   }
 })
 test('ordinary sharing hints never print the solution or a worked board', () => {

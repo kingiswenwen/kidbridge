@@ -24,31 +24,35 @@ const nav = [
 function Contact() {
   return <a href={'mailto:' + contact}>{contact}</a>
 }
-export function Footer({ ctx }) {
+export function Footer({ ctx, compact = false }) {
   const { t, go } = ctx
   return (
-    <footer className="siteFooter">
+    <footer className={compact ? 'siteFooter detailFooter' : 'siteFooter'}>
       <div className="footerRow">
         <strong>
           {cn ? t('彩虹桥 · 国内站', 'KidBridge · China') : t('彩虹桥 · 国际站', 'KidBridge · International')}
         </strong>
       </div>
-      <div className="footerSession">
-        <OwnerMenu ctx={ctx} />
-        {ctx.live && (
-          <button onClick={() => go('create')}>
-            {ctx.noLessons && ctx.noStories
-              ? t('额度和免费工具', 'Limits and free tools')
-              : t('站长 AI 创作', 'Owner AI Studio')}
-          </button>
-        )}
-      </div>
+      {!compact && (
+        <div className="footerSession">
+          <OwnerMenu ctx={ctx} />
+          {ctx.live && (
+            <button onClick={() => go('create')}>
+              {ctx.noLessons && ctx.noStories
+                ? t('额度和免费工具', 'Limits and free tools')
+                : t('站长 AI 创作', 'Owner AI Studio')}
+            </button>
+          )}
+        </div>
+      )}
       <div className="footerRow footerLinks">
-        {nav.map(([id, zh, en]) => (
-          <button key={id} onClick={() => go(id)}>
-            {t(zh, en)}
-          </button>
-        ))}
+        {nav
+          .filter(([id]) => !compact || id !== 'data')
+          .map(([id, zh, en]) => (
+            <button key={id} onClick={() => go(id)}>
+              {t(zh, en)}
+            </button>
+          ))}
         <a
           href={'https://kidbridge.wynsunny.' + (cn ? 'top' : 'cn') + '/'}
           target="_blank"
@@ -327,6 +331,12 @@ export function Info({ ctx, view }) {
       )}
       {view === 'privacy' && (
         <>
+          <p>
+            {t(
+              '为便于刷新后接着上课，当前标签页的历史记录会保留课内步号、分支及完成或跳过的环节，不含猜想和逐次操作。',
+              'To resume after a refresh, this tab’s history keeps the step, path and which activities were completed or skipped. Guesses and individual moves are excluded.',
+            )}
+          </p>
           <p>
             {t(
               '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风，不保存孩子的逐题作答，也不根据答题建立画像。',

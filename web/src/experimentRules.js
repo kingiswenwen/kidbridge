@@ -27,6 +27,10 @@ export function goalName(task, t) {
     const people = task.shares ?? 2
     const each = Math.floor(task.target / people)
     const left = task.target % people
+    if (task.initialEach) {
+      const gain = each - task.initialEach
+      return t(`每人再得 ${gain} ${unit}，剩 ${left} ${unit}`, `${gain} more each, ${left} left`)
+    }
     return t('每人 ' + each + ' ' + unit + '，剩 ' + left + ' ' + unit, each + ' each, remainder ' + left)
   }
   const label = {

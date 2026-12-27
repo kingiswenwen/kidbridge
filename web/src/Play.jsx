@@ -1,4 +1,5 @@
 import './activityArt'
+import { discussionInventory } from './discussions'
 import { portion } from './discoveries'
 import { goalName, phaseType } from './experimentRules'
 import { Experiment, Moon, Swatches } from './Experiments'
@@ -36,8 +37,9 @@ export function Art({ name, alt = '' }) {
 // Show the actual inventory before the child chooses a method. No plate groups yet.
 export function LessonArt({ b, index = 0 }) {
   const task = b.tasks?.[index === 0 ? 0 : index - 1]
-  if (task?.lab !== 'share') return <Art name={b.illustration} />
-  const { target, object } = task
+  const inventory = task?.lab === 'share' ? task : discussionInventory(b, index)
+  if (!inventory) return <Art name={b.illustration} />
+  const { target, object } = inventory
   return (
     <div
       className="countedArt"
@@ -459,6 +461,7 @@ function StandardTask({
               task={moonTest.task}
               value={phase}
               locked={won}
+              explore={won}
               t={t}
               help={guide || moonTest.guided}
               change={(v) => {
@@ -472,7 +475,7 @@ function StandardTask({
           </div>
           <p className="phaseInstruction" role="status">
             {won
-              ? t('月相和答案都对了！', 'You matched the Moon and the answer!')
+              ? t('验证完成，可以自由探索了！', 'Test complete! Explore other phases.')
               : phaseReady
                 ? t('找到了！现在选一选。', 'You found it! Now choose below.')
                 : t('先拨动月历，再选答案。', 'Move the Moon first, then choose below.')}
