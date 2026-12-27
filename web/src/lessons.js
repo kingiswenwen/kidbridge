@@ -83,7 +83,7 @@ export function outline(b) {
   const counts = [
     t('点一点，收集' + n + '片叶子。', 'Tap to collect ' + n + ' ' + name + '.'),
     t('这回有几片叶子？', 'How many ' + name + ' can you see now?'),
-    t('请在身边找出' + (n - 1) + '样东西。', 'Find ' + (n - 1) + ' things in the room.'),
+    t('第二次数到的比第一次多了几个？', 'How many more did you count the second time?'),
   ]
   if (i === 2) {
     counts[0] = t('点一点，收集' + n + '粒种子。', counts[0])

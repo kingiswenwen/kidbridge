@@ -1,3 +1,4 @@
+import { pageQueue } from './pageQueue'
 import { BookImage, pageFor, warmImage, imageReady } from './BookImage'
 import { sampleLesson } from './discoveries'
 import { Experiment } from './Experiments'
@@ -24,7 +25,7 @@ import {
 import { Picture, Dialog, Favorite, ErrorNote } from './Commons'
 import { title } from './catalog'
 import { speak, stopSpeech, pauseSpeech, resumeSpeech } from './speech'
-import { useSpeech } from './Voice'
+import { useSpeech, tapMessage } from './Voice'
 import { exportBook, downloadFile } from './export'
 import { imageSource, publicLink } from './library'
 import { descriptions } from './guide'
@@ -147,12 +148,12 @@ export function Reader({ book, ctx, published }) {
     }
     if (audible && now - lastTap.current < 800) {
       lastTap.current = now
-      note(t('已经收到，轻点一次即可。', 'One tap is enough. The player is responding.'))
+      tapMessage(t, speech.status)
       return
     }
     if (audible && auto === cycle) {
       if (speech.status === 'starting') {
-        note(t('已收到，请稍等，轻点一次就好。', 'Already requested. One tap is enough.'))
+        tapMessage(t, speech.status)
         return
       }
       lastTap.current = now
@@ -249,20 +250,13 @@ export function Reader({ book, ctx, published }) {
     window.addEventListener('keydown', keys)
     return () => window.removeEventListener('keydown', keys)
   }, [index, print])
-  useEffect(() => {
-    if (!last) {
-      // Prioritize the very next page and let a second page follow
-      // once decoded. Never preload a different private book.
-      let active = true
-      warmImage(pageFor(book, index + 1), 'high').then(() => {
-        if (active && index + 2 < pages.length && !navigator.connection?.saveData)
-          warmImage(pageFor(book, index + 2))
-      })
-      return () => {
-        active = false
-      }
-    }
-  }, [index, book.id, last, published, pages[index + 1]?.version])
+  // Include versions so a redrawn page never resolves to a stale preview.
+  const pageKeys = JSON.stringify(pages.map((_, i) => pageFor(book, i)))
+  const preload = React.useMemo(() => pageQueue(warmImage), [book.id])
+  useEffect(
+    () => preload(JSON.parse(pageKeys), index, navigator.connection?.saveData),
+    [preload, pageKeys, index],
+  )
   useEffect(() => {
     if (!print) return
     let canceled = false

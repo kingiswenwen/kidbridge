@@ -19,7 +19,7 @@ function Challenge({ b, step, onResult }) {
   const sequence = b.mode === 2
   const seed = !b.index && !b.mode
   const n = b.older ? 5 : 3
-  const count = n - (step === 2 ? 1 : 0)
+  const count = n + (step === 2 ? 1 : 0)
   const [order] = useState(() => shuffled([0, 1]))
   const [nums] = useState(() => shuffled([count + 1, count - 1, count]))
   const [missed, miss] = useState(0)

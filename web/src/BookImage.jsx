@@ -59,7 +59,7 @@ export function warmImage(url, priority = 'low') {
       if (cache.get(url) !== entry) return null
       entry.decoded = blob
       for (const [key, old] of cache) {
-        if (cache.size <= 18) break
+        if (cache.size <= 24) break
         if (
           !old.users &&
           old.decoded &&
