@@ -1,3 +1,4 @@
+import { teachingLanguage } from './topicSubjects'
 import { LegacyShelf } from './LegacyShelf'
 import { LessonCover } from './LessonCover'
 import { isLocal } from './contentPolicy'
@@ -164,8 +165,10 @@ export function Library({ ctx, id }) {
                   )}
           </p>
           <div className="actions">
-            <button className="primary" onClick={() => go('subjects')}>
-              {t('直接玩一题', 'Play now')}
+            <button className="primary" onClick={() => go(page === 'lessons' ? 'plan' : 'activities')}>
+              {page === 'lessons'
+                ? t('选择免费模板', 'Choose a free template')
+                : t('试玩精选样课', 'Try a featured lesson')}
               <ArrowRight />
             </button>
             <button className="secondary" onClick={() => go('stories')}>
@@ -183,7 +186,7 @@ export function Library({ ctx, id }) {
                 return (
                   <article className="lessonItem" key={b.id}>
                     {b.cover ? (
-                      <LessonCover book={{ ...b, title: card.title, localTitle: null }} compact />
+                      <LessonCover lang={en} book={{ ...b, title: card.title, localTitle: null }} compact />
                     ) : b.tasks || discussionInventory(b) ? (
                       <LessonArt b={b} />
                     ) : (
@@ -216,7 +219,10 @@ export function Library({ ctx, id }) {
                               ' · '
                             : t('历史作品 · ', 'Earlier work · '))}
                         {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} ·{' '}
-                        {b.en ? t('英语', 'English') : t('中文', 'Chinese')} ·{' '}
+                        {teachingLanguage(b)
+                          ? t('授课语言为英语', 'Taught in English')
+                          : t('授课语言为中文', 'Taught in Mandarin')}{' '}
+                        ·{' '}
                         {b.allAges ? t('全部年龄', 'All ages') : (b.older ? '5–6' : '3–4') + t(' 岁', ' yrs')}
                       </small>
                       <div className="actions">

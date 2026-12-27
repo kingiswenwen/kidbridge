@@ -1,5 +1,5 @@
 import React from 'react'
-import { titleOf, topicOf } from './lessons'
+import { archiveGroups } from './contentPolicy'
 
 export function LegacyShelf({ ctx, lessons = [], books = [], expanded = false }) {
   const { en, t, go } = ctx
@@ -12,53 +12,32 @@ export function LegacyShelf({ ctx, lessons = [], books = [], expanded = false })
       </summary>
       <p>
         {t(
-          '这些原件未通过本版核验。保留在原浏览器，仅供成人核对，不能直接播放。可先导出备份，再用原主题另备新课。',
-          'These copies predate the current checks. They stay in this browser for adult review only. Export a backup or start a separate draft from the topic.',
+          '未通过当前核验的原件已保留在本机，按主题合并列数。原文只在导出的备份里查看。下方入口打开新版模板或精选绘本。',
+          'Earlier copies stay on this device, grouped by topic. Export a backup to see the originals. The links below open reviewed templates or featured books.',
         )}
       </p>
       <button className="link" onClick={() => go('data')}>
         {t('查看清单并导出备份', 'Inventory and backup')}
       </button>
-      {lessons.map((b) => (
-        <details key={b.id}>
-          <summary>
-            {titleOf(b)} ·{' '}
-            {b.generationId
-              ? t('旧版生成记录', 'Earlier generation')
-              : b.tasks
-                ? t('来源待确认', 'Source unknown')
-                : t('旧版本机课', 'Earlier local lesson')}
-          </summary>
-          <p>
-            {t('原主题', 'Original topic')} · {topicOf(b)}
-          </p>
-          <ol>
-            {b.lines.map((line, i) => (
-              <li key={i}>{line}</li>
-            ))}
-          </ol>
-          <button className="secondary" onClick={() => ctx.startTopic(topicOf(b), '', ctx.lessonOlder, b.en)}>
-            {t('仅带入主题，重新备课', 'Start over with the topic only')}
+      {archiveGroups(lessons, books, en).map(({ key, label, count, topic, book }) => (
+        <div key={key} className="archiveRow">
+          <strong>
+            {label} · {count}{' '}
+            {book ? t('本', count === 1 ? 'book' : 'books') : t('节', count === 1 ? 'lesson' : 'lessons')}
+          </strong>
+          <button
+            className="link"
+            onClick={() =>
+              book ? go('stories') : topic ? ctx.startTopic(topic, '', ctx.lessonOlder, en) : go('plan')
+            }
+          >
+            {book
+              ? t('选读精选绘本', 'Browse featured books')
+              : topic
+                ? t('查看新版模板', 'Preview new template')
+                : t('另选主题', 'Choose a topic')}
           </button>
-        </details>
-      ))}
-      {books.map((b) => (
-        <details key={b.id}>
-          <summary>
-            {(en && b.english) || b.title} · {b.pages.length} {t('页', 'pages')}
-          </summary>
-          <p>
-            {t(
-              '旧版私人绘本，原插图仅保留在受保护的存储中。',
-              'Earlier private book. Original artwork remains in protected storage.',
-            )}
-          </p>
-          <ol>
-            {b.pages.map((page, i) => (
-              <li key={i}>{(en && page.en) || page.zh}</li>
-            ))}
-          </ol>
-        </details>
+        </div>
       ))}
     </details>
   )

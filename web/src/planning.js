@@ -1,8 +1,201 @@
+import { subjectOf, subjectNames, subjectName } from './topicSubjects.js'
 import { edition, layouts, palettes, verifiedSharing } from '../../server/taskBrief.mjs'
 import { discussionInventory } from './discussions.js'
 
 // Reviewed offline activities. Each pair contains the question, the answer, a distractor,
 // a first clue and a check. No model output or previous user's lesson is used to build one.
+const specific = [
+  [
+    'whale',
+    'fish',
+    'cloud',
+    'lagoon',
+    'window',
+    ['鲸鱼上来换气啦', 'A whale comes up for air'],
+    ['找到鲸的呼吸孔', '说说鲸为什么要浮上来', '用手模仿鲸摆尾'],
+    ['Find the blowhole', 'Explain why whales surface', 'Show how a whale moves its tail'],
+    [
+      '蓝鲸从深海游上来，头顶露出了水面。呼！一团白雾升起来了。',
+      '蓝鲸用哪里呼吸空气？',
+      '头顶的呼吸孔',
+      '尾巴尖',
+      '白雾从哪里冒出来？',
+      '鲸用肺呼吸，空气从头顶的呼吸孔进出。',
+      '蓝鲸在海底游了一会儿，想换气了。它要游到哪里？',
+      '游到水面',
+      '游向更深的海底',
+      '想一想，哪里能接触到空气？',
+      '鲸要把呼吸孔露出水面，才能换气。',
+      '双手并拢，上下摆一摆，像鲸尾一样。边游边说，鲸什么时候要浮上来？',
+    ],
+    [
+      'A blue whale rises from the deep sea. Whoosh! Mist rises from the top of its head.',
+      'Where does the whale breathe in air?',
+      'Blowholes on its head',
+      'The tip of its tail',
+      'Where did the mist appear?',
+      'Air travels through the blowholes to the whale’s lungs.',
+      'The whale needs another breath. Where should it swim?',
+      'Up to the surface',
+      'Deeper underwater',
+      'Where can it reach air?',
+      'The whale lifts its blowholes above the water to breathe.',
+      'Put your hands together and move them up and down like a tail. When must your whale come up?',
+    ],
+  ],
+  [
+    'turtle',
+    'fish',
+    'sun',
+    'meadow',
+    'hills',
+    ['海龟的小船桨', 'A sea turtle’s paddles'],
+    ['找出海龟的前鳍肢', '模仿海龟划水', '学会远远观察海龟'],
+    ['Find the front flippers', 'Copy a swimming sea turtle', 'Watch turtles from a distance'],
+    [
+      '一只小海龟游过珊瑚。龟壳两旁伸出一对大大的前鳍肢。',
+      '海龟用什么像船桨一样划水？',
+      '宽宽的前鳍肢',
+      '圆圆的龟壳',
+      '看看龟壳两旁，哪里能上下扇动？',
+      '海龟用前鳍肢划水，硬壳保护身体。',
+      '在沙滩上遇到小海龟往海里爬，怎样做才不打扰它？',
+      '退后，让开路',
+      '围上去摸摸它',
+      '想想它需要一条怎样的路。',
+      '我们远远看，给小海龟留出通往大海的路。',
+      '把胳膊当作前鳍肢，慢慢划一划。再说说怎样保护上岸的海龟。',
+    ],
+    [
+      'A sea turtle glides past coral. Two wide front flippers reach out beside its shell.',
+      'What does the turtle use like paddles?',
+      'Wide front flippers',
+      'Its round shell',
+      'Which parts can flap up and down?',
+      'Front flippers move the turtle through water. Its shell protects it.',
+      'A baby turtle is heading to the sea. How can we help?',
+      'Step back and leave room',
+      'Crowd around and pet it',
+      'Think about the path to the water.',
+      'We watch from far away and leave the path clear.',
+      'Move your arms like front flippers. How would you protect a turtle on the beach?',
+    ],
+  ],
+  [
+    'rocket',
+    'rocket',
+    'moon',
+    'night',
+    'window',
+    ['坐火箭去月球', 'A rocket to the Moon'],
+    ['辨认地球和月球', '观察火箭喷气的方向', '讲讲月球之旅的顺序'],
+    ['Tell Earth and the Moon apart', 'Notice which way the exhaust goes', 'Retell the trip to the Moon'],
+    [
+      '飞船坐在火箭顶端，准备从蓝色的地球飞向月球。三、二、一！',
+      '火箭向上起飞时，气体往哪边喷？',
+      '向下喷',
+      '向上喷',
+      '看看火箭底下的亮光。',
+      '火箭把气体向下喷，气体把火箭向上推。',
+      '飞船离开了地球。要去月球，应该找哪一个？',
+      '灰白色、有环形坑的星球',
+      '有蓝色海洋的地球',
+      '想想我们是从哪里出发的。',
+      '蓝色的是地球。月球表面有许多大大小小的坑。',
+      '用手指当火箭，指一指从哪里出发，喷气朝哪边，飞船要去哪里。',
+    ],
+    [
+      'A spacecraft sits on top of a rocket. It is leaving blue Earth for the Moon. Three, two, one!',
+      'As the rocket lifts up, which way does the gas rush out?',
+      'Down',
+      'Up',
+      'Look for the glow below the rocket.',
+      'The rocket pushes gas down. The gas pushes the rocket up.',
+      'The spacecraft has left Earth. Which world is the Moon?',
+      'The gray one with craters',
+      'Blue Earth with oceans',
+      'Which world did we start from?',
+      'Earth has blue oceans. The Moon has lots of round craters.',
+      'Use your finger as a rocket. Where do you start? Which way does the gas go? Where will the spacecraft go?',
+    ],
+  ],
+  [
+    'peel',
+    'banana',
+    'heart',
+    'sunrise',
+    'window',
+    ['小心地上的香蕉皮', 'Watch out for the banana peel'],
+    ['发现路上的滑倒危险', '练习停下再绕开', '提醒别人并告诉大人'],
+    ['Spot a slip hazard', 'Stop and walk around it', 'Warn others and tell an adult'],
+    [
+      '前面的小路上有一块香蕉皮，小朋友正往这边走。',
+      '发现香蕉皮，先怎么做？',
+      '停下来，绕开走',
+      '踩上去试试',
+      '想想脚下的路还稳不稳。',
+      '踩到香蕉皮可能滑倒。先停下，再从旁边绕开。',
+      '后面还有人要经过，怎么办？',
+      '提醒大家，请大人清理',
+      '自己走开，什么也不说',
+      '想想后面的人看见了吗？',
+      '提醒别人小心，再请大人把香蕉皮清理掉。',
+      '对着家人练习说一遍：“小心，地上有香蕉皮，请绕开！”',
+    ],
+    [
+      'A banana peel is lying on the path. Someone is walking toward it.',
+      'What should you do first?',
+      'Stop and walk around it',
+      'Step on it to see what happens',
+      'Would your foot be steady there?',
+      'A banana peel can make you slip. Stop and go around it.',
+      'Other people are coming. What could you do?',
+      'Warn them and tell an adult',
+      'Leave without telling anyone',
+      'Can everyone see the peel?',
+      'Warn others and ask an adult to clear the path.',
+      'Practise saying, “Watch out! There is a banana peel on the path. Please go around it.”',
+    ],
+  ],
+  [
+    'autumn',
+    'leaf',
+    'tree',
+    'sunrise',
+    'hills',
+    ['秋风送来的信', 'A letter from autumn'],
+    ['辨认叶子的颜色', '对比两片树叶', '描述秋风里的变化'],
+    ['Name leaf colors', 'Compare two leaves', 'Describe a change in autumn'],
+    [
+      '一片黄叶和一片绿叶落在小路上。',
+      '哪一片像金色的阳光？',
+      '黄叶',
+      '绿叶',
+      '想想金色接近哪种颜色。',
+      '秋天，有些绿叶会慢慢变成黄色。',
+      '要比较两片叶子的大小，怎么做更清楚？',
+      '并排放好',
+      '分到两个房间',
+      '怎样能同时看到两片？',
+      '并排摆放更容易比较。',
+      '用手学一片落叶，说说秋风吹来时叶子怎样飘。',
+    ],
+    [
+      'A yellow leaf and a green leaf lie on the path.',
+      'Which leaf looks like golden sunshine?',
+      'Yellow leaf',
+      'Green leaf',
+      'Think about the color of sunshine.',
+      'In autumn some green leaves turn yellow.',
+      'How can we compare the sizes?',
+      'Put them side by side',
+      'Leave them in different rooms',
+      'Can we see both together?',
+      'Side by side we can compare both leaves.',
+      'Move your hand like a leaf. Describe how it floats in the autumn breeze.',
+    ],
+  ],
+]
 const kits = [
   [
     /火车|列车|高铁|\btrains?\b/i,
@@ -235,7 +428,7 @@ const kits = [
     ],
   ],
   [
-    /调色|混色|颜料|颜色|色彩|蓝.*黄|黄.*蓝|paint|colou?r|blue.*yellow|yellow.*blue/i,
+    /调色|混色|混在一起.*色|蓝.*黄|黄.*蓝|mix.*(?:paint|colou?r)|blue.*yellow|yellow.*blue/i,
     'leaf',
     'sun',
     'sunrise',
@@ -353,7 +546,7 @@ const kits = [
     ],
   ],
   [
-    /海洋|海底|小鱼|ocean|underwater|fish/i,
+    /小鱼|鱼儿|鱼鳍|鱼类|\bfish(?:es)?\b/i,
     'fish',
     'sun',
     'lagoon',
@@ -388,44 +581,6 @@ const kits = [
       'Imagine pushing water behind you.',
       'The moving tail and body push water back.',
       'Use your hand to show a fish swimming.',
-    ],
-  ],
-  [
-    /秋天|落叶|autumn|fall leaves/i,
-    'leaf',
-    'tree',
-    'sunrise',
-    'hills',
-    ['秋风送来的信', 'A letter from autumn'],
-    ['辨认叶子的颜色', '对比两片树叶', '描述秋风里的变化'],
-    ['Name leaf colors', 'Compare two leaves', 'Describe a change in autumn'],
-    [
-      '一片黄叶和一片绿叶落在小路上。',
-      '哪一片更像熟香蕉的颜色？',
-      '黄叶',
-      '绿叶',
-      '回想熟香蕉的外皮。',
-      '黄叶和黄色的香蕉皮颜色相近。',
-      '要比较两片叶子的大小，怎么做更清楚？',
-      '并排放好',
-      '分到两个房间',
-      '怎样能同时看到两片？',
-      '并排摆放更容易比较。',
-      '挑两片安全的落叶，说说哪里不同。',
-    ],
-    [
-      'A yellow leaf and a green leaf lie on the path.',
-      'Which looks like the skin of a ripe yellow banana?',
-      'Yellow leaf',
-      'Green leaf',
-      'Picture the banana skin.',
-      'The yellow leaf matches the yellow skin.',
-      'How can we compare the sizes?',
-      'Put them side by side',
-      'Leave them in different rooms',
-      'Can we see both together?',
-      'Side by side we can compare both leaves.',
-      'Describe two differences between the leaves.',
     ],
   ],
   [
@@ -472,7 +627,10 @@ export const presetTopics = [
   ['为什么月亮会变瘦？', 'Why does the Moon get thinner?'],
   ['蓝色和黄色混在一起会变成什么颜色？', 'What color do blue and yellow make together?'],
 ]
+export const pickerTopics = [...presetTopics, ...subjectNames]
 export function planTopic(form) {
+  if (!form.topic?.trim() && form.index === 1) return subjectName('autumn', form.en)
+  if (!form.topic?.trim() && form.index === 2) return form.en ? 'A yellow scarf' : '团团的黄围巾'
   return form.topic?.trim() || presetTopics[0][+form.en]
 }
 const short = (s, n = 38) =>
@@ -484,7 +642,8 @@ const short = (s, n = 38) =>
 export function profile(topic, en, older) {
   const t = (zh, english) => (en ? english : zh)
   const name = short(topic.replace(/[?？!！。]+$/u, '') || topic, en ? 48 : 24)
-  const spec = discussionInventory({ topic })
+  const subject = subjectOf(topic)
+  const spec = subject === 'peel' ? null : discussionInventory({ topic })
   if (spec) {
     const b = verifiedSharing({}, spec, en, { topic, older })
     return {
@@ -504,7 +663,9 @@ export function profile(topic, en, older) {
     /红.*黄|黄.*红|红.*蓝|蓝.*红|rainbow|彩虹|red.*(?:blue|yellow)|(?:blue|yellow).*red|恐龙.*(?:吃|灭绝)|dinosaur.*(?:eat|extinct)/i.test(
       topic,
     )
-  const kit = !mismatch && kits.find(([pattern]) => pattern.test(topic))
+  const kit = subject
+    ? specific.find(([key]) => key === subject)
+    : !mismatch && kits.find(([pattern]) => pattern.test(topic))
   if (kit) {
     const [, focus, accent, palette, layout, titles, zh, enGoals, cn, eng] = kit
     const [start, q1, a1, b1, h1, f1, q2, a2, b2, h2, f2, end] = t(cn, eng)
@@ -517,7 +678,8 @@ export function profile(topic, en, older) {
     })
     return {
       kind: 'lesson',
-      title: presetTopics.some((t) => t.includes(topic)) ? titles[+en] : titles[+en] + ' · ' + name,
+      subject,
+      title: titles[+en],
       goals: t(zh, enGoals),
       cover: { focus, accent, palette, layout },
       lines: [start, q1, q2, end],
@@ -642,25 +804,27 @@ export function newBrief(form, age) {
   }
 }
 export function localDraft(brief, kit = profile(brief.topic, brief.en, brief.older)) {
-  const { lines, tasks, cover, title, scene, prompts } = kit
-  const opening =
-    (brief.en ? 'Our topic is “' + brief.topic + '”. ' : '一起探索「' + brief.topic + '」。') + lines[0]
+  if (kit.kind === 'discussion') return null
+  const { lines, tasks, cover, title, scene } = kit
+  const includeTopic = presetTopics.some((pair) => pair[+brief.en] === brief.topic)
+  const opening = !includeTopic
+    ? lines[0]
+    : (brief.en ? 'Our topic is “' + brief.topic + '”. ' : '一起探索「' + brief.topic + '」。') + lines[0]
   const goal = brief.custom
-  const closing =
-    kit.kind === 'discussion'
-      ? lines[3]
-      : brief.en
-        ? 'Our goal was “' + goal + '”. ' + lines[3]
-        : '今天要试试「' + goal + '」。' + lines[3]
+  const closing = !kit.goals.includes(goal)
+    ? lines[3]
+    : brief.en
+      ? 'Our goal was “' + goal + '”. ' + lines[3]
+      : '今天练习了「' + goal + '」。' + lines[3]
   return {
     ...brief,
     origin: 'local',
+    subject: kit.subject,
     cover,
     title,
-    lines: [kit.kind === 'discussion' ? lines[0] : opening, lines[1], lines[2], closing],
+    lines: [opening, lines[1], lines[2], closing],
     tasks,
     scene,
-    prompts,
     illustration: cover.focus,
   }
 }

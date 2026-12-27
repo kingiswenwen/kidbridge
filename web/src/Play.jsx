@@ -1,3 +1,5 @@
+import { TopicArt } from './TopicArt'
+import { subjectOf } from './topicSubjects'
 import './activityArt'
 import { discussionInventory } from './discussions'
 import { portion } from './discoveries'
@@ -41,6 +43,8 @@ export function Art({ name, alt = '' }) {
 export function LessonArt({ b, index = 0 }) {
   const task = b.tasks?.[index === 0 ? 0 : index - 1]
   const inventory = task?.lab === 'share' ? task : discussionInventory(b, index)
+  const subject = subjectOf(b.topic)
+  if (!inventory && subject) return <TopicArt subject={subject} en={b.en} />
   if (!inventory) return <Art name={b.illustration} />
   const { target, object } = inventory
   return (
