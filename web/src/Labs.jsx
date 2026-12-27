@@ -262,7 +262,27 @@ export const phases = [
   ['下弦月', 'Last quarter'],
   ['残月', 'Waning crescent'],
 ]
-export function MoonScale({ value, target }) {
+// The simulation indexes phases from zero. Native range controls and the
+// numbered ticks must expose the same one-based positions to every input device.
+export function MoonRange({ value, change, label, t, disabled = false, target }) {
+  return (
+    <>
+      <input
+        type="range"
+        min={1}
+        max={phases.length}
+        step={1}
+        disabled={disabled}
+        value={value + 1}
+        onChange={(e) => change(e.currentTarget.valueAsNumber - 1)}
+        aria-label={label}
+        aria-valuetext={value + 1 + ' / ' + phases.length + ' · ' + t(...phases[value])}
+      />
+      <MoonScale value={value} target={target} />
+    </>
+  )
+}
+function MoonScale({ value, target }) {
   return (
     <span className="phaseTicks" aria-hidden="true">
       {phases.map(([, name], i) => (
@@ -338,16 +358,7 @@ function Phases({ ctx }) {
         <label>
           <span>{t('新月', 'New')}</span>
           <span className="phaseRange">
-            <input
-              aria-label={t('月相', 'Moon phase')}
-              aria-valuetext={phase + 1 + ' / 8 · ' + label}
-              type="range"
-              min="0"
-              max="7"
-              value={phase}
-              onChange={(e) => set(+e.target.value)}
-            />
-            <MoonScale value={phase} />
+            <MoonRange value={phase} change={set} t={t} label={t('月相', 'Moon phase')} />
           </span>
           <span>{t('残月', 'Crescent')}</span>
         </label>
