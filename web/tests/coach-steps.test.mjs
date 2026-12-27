@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   newAttempt,
   pathMessage,
+  sharePraise,
   describeFirst,
   challengeIntro,
   markAttempt,
@@ -246,4 +247,32 @@ test('a clean split and one correction never imply a change of strategy', () => 
   assert.equal(challengeIntro(task, old, true), 'Will there be any left this time?')
   const original = 'Bunny changed the total. Will any be left?'
   assert.equal(challengeIntro(task, original, true), original)
+})
+
+test('praise describes the current sharing board and only a verified clean result earns first-try praise', () => {
+  const board = { lab: 'share', target: 9, object: 'banana', shares: 3 }
+  for (const en of [true, false]) {
+    const tr = (zh, eng) => (en ? eng : zh)
+    const clean = sharePraise(board, { solved: true, corrected: false }, tr)
+    assert.match(clean.heading, /一次就|first try/)
+    assert.match(clean.detail, /3 根香蕉|3 bananas/)
+    assert.match(clean.detail, /正好分完|None left/)
+    for (const state of [
+      { solved: false },
+      { solved: true, assisted: true },
+      { solved: true, corrected: true },
+      { solved: true, assisted: true, corrected: true },
+    ]) {
+      const msg = sharePraise(board, state, tr)
+      assert.doesNotMatch(msg.heading + msg.detail, /一次就|换了|first try|another way/i)
+      if (!state.solved) assert.doesNotMatch(msg.detail, /3|分对了/)
+      if (state.corrected) assert.match(msg.heading, /调整后|fixed it/)
+    }
+  }
+  assert.doesNotMatch(
+    challengeIntro(board, '你一次就找到了「一样多」的方法！你换了一种分法。', false),
+    /一次就|换了/,
+  )
+  assert.doesNotMatch(challengeIntro(board, '你换了一种分法，结果会怎样？', false), /换了/)
+  assert.equal(challengeIntro(board, '小兔子换了总数。', false), '小兔子换了总数。')
 })
