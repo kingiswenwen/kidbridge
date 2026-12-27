@@ -1,3 +1,4 @@
+import { sharingPractice, newShareTotal } from '../../server/taskBrief.mjs'
 // Authored public investigations. They work before login and never masquerade as a model response.
 import { publicPaths } from './publicPaths.js'
 import { fileBase } from './guide.js'
@@ -426,8 +427,7 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
       Math.floor(m / k) + ' each, ' + (m % k ? 'with ' + (m % k) + ' left over.' : 'with none left over.'),
     )
   const assignment = (m, k) => ({ ...experiment('share', m, hint, fact(m, k)), object, shares: k })
-  const smaller = 2
-  const extra = 2
+  const transfer = older ? another : newShareTotal(n, shares, older)
   const more = n === 2 ? 3 : n
   const start =
     n === 5 && shares === 2 && object === 'apple'
@@ -472,7 +472,7 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
           t('先不急着留下，看看大家能分到几轮。', 'Let’s see how many rounds we can make first.'),
         ),
       ],
-      support: { line: sharingPrompt(t, extra, object, smaller), task: assignment(extra, smaller) },
+      support: sharingPractice(assignment(n, shares), assignment(transfer, shares), en),
       home: t(
         '和家人一起分袜子，每人轮流拿一只。看看最后大家一样多吗？',
         'Take socks from a pile with a grown-up, one at a time. Do you end up with the same number?',

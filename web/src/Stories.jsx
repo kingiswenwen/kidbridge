@@ -154,7 +154,7 @@ export function Stories({ ctx, id, edit }) {
   if (owner.pending)
     return (
       <main className="sheet">
-        <div className="skeleton loadingPanel">{t('正在读取…', 'Loading…')}</div>
+        <div className="skeleton loadingPanel">{t('正在读取……', 'Loading…')}</div>
       </main>
     )
   if (owner.session) {

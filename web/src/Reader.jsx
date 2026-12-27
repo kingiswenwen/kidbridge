@@ -178,7 +178,7 @@ export function Reader({ book, ctx, published }) {
   }
   function readLabel(cycle) {
     if (!audible || auto !== cycle) return cycle ? t('连续听', 'Read aloud') : t('朗读本页', 'Read page')
-    if (speech.status === 'starting') return t('准备中…', 'Loading…')
+    if (speech.status === 'starting') return t('准备中……', 'Loading…')
     return speech.status === 'paused' ? t('继续朗读', 'Resume') : t('暂停', 'Pause')
   }
   const back = () => go('stories', published ? undefined : 'mine')
@@ -336,7 +336,7 @@ export function Reader({ book, ctx, published }) {
             <Printer />
             {printing
               ? t('打印或存为 PDF', 'Print or save as PDF')
-              : t('正在准备插图…', 'Loading illustrations…')}
+              : t('正在准备插图……', 'Loading illustrations…')}
           </button>
         </div>
         <ErrorNote>{status}</ErrorNote>
@@ -508,7 +508,7 @@ export function Reader({ book, ctx, published }) {
             <div role="status" className="readState">
               {tapTip ||
                 (waitingForArt
-                  ? t('正在准备插画…', 'Preparing illustration…')
+                  ? t('正在准备插画……', 'Preparing illustration…')
                   : speech.status === 'paused'
                     ? t('已暂停', 'Paused')
                     : speech.status === 'starting'
@@ -556,7 +556,7 @@ export function Reader({ book, ctx, published }) {
       <div className="readerTools">
         <button className="link" disabled={busy} onClick={() => save(false)}>
           <FileArrowDown />
-          {busy ? t('正在准备…', 'Preparing…') : t('保存双语长图', 'Save image')}
+          {busy ? t('正在准备……', 'Preparing…') : t('保存双语长图', 'Save image')}
         </button>
         <button
           className="link"

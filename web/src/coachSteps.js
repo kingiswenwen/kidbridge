@@ -296,3 +296,42 @@ export function describeResult(task, value, t) {
   }
   return task.feedback
 }
+
+// Only the Continue action on a solved board records evidence. Never use
+// the initial guess, a failed attempt or a skipped task as a conclusion.
+export function correctConclusions(evidence, t) {
+  const lines = new Set()
+  for (const item of [evidence, evidence?.second]) {
+    if (!item) continue
+    const { task, value } = item
+    if (task.lab === 'share') {
+      const shares = task.shares ?? 2
+      const { each, remainder } = division(task.target, shares)
+      if (!Array.isArray(value) || value.length !== shares || value.some((n) => n !== each)) continue
+      lines.add(
+        t(
+          portion(task.target, task.object, false) +
+            '分给 ' +
+            shares +
+            ' 人，每人 ' +
+            portion(each, task.object, false) +
+            '，' +
+            (remainder ? '剩 ' + portion(remainder, task.object, false) : '正好分完') +
+            '。',
+          portion(task.target, task.object, true) +
+            ' shared by ' +
+            shares +
+            ' friends: ' +
+            each +
+            ' each, ' +
+            remainder +
+            ' left.',
+        ),
+      )
+    } else {
+      const result = describeResult(task, value, t)
+      if (result) lines.add(result)
+    }
+  }
+  return [...lines]
+}

@@ -1,5 +1,5 @@
 import { lessonAge } from './lessonAge'
-import { explicitShare, verifiedSharing } from '../../server/taskBrief.mjs'
+import { explicitShare, verifiedSharing, sharingPractice } from '../../server/taskBrief.mjs'
 import { forgetImages } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
@@ -38,12 +38,12 @@ const Builder = lazy(() => import('./LessonBuilder'))
 function RouteWait({ t, view }) {
   const label =
     {
-      library: t('我的内容加载中…', 'Loading my content…'),
-      plan: t('备课页面加载中…', 'Loading the lesson planner…'),
-      outline: t('课程大纲加载中…', 'Loading the outline…'),
-      preview: t('试播页面加载中…', 'Loading the lesson preview…'),
-      trial: t('试课加载中…', 'Loading the trial lesson…'),
-    }[view] || t('加载中…', 'Loading…')
+      library: t('我的内容加载中……', 'Loading my content…'),
+      plan: t('备课页面加载中……', 'Loading the lesson planner…'),
+      outline: t('课程大纲加载中……', 'Loading the outline…'),
+      preview: t('试播页面加载中……', 'Loading the lesson preview…'),
+      trial: t('试课加载中……', 'Loading the trial lesson…'),
+    }[view] || t('加载中……', 'Loading…')
   return (
     <div className="routeWait" role="status">
       {label}
@@ -159,7 +159,18 @@ export function App() {
     const legacy =
       saved.tasks[0]?.lab === 'share' &&
       ['每个盘子里有几个？', 'How many are on each plate?'].includes(saved.lines[2])
-    if (review && !legacy) return saved
+    if (review && !legacy) {
+      const [first, transfer] = saved.tasks
+      if (first.lab !== 'share' || saved.coach?.support?.task?.lab !== 'share') return saved
+      // Adapt old drafts for review without changing saved scenes or custom prompts.
+      const support = sharingPractice(first, transfer, saved.en)
+      const paths = saved.coach.paths
+      const practice = paths && {
+        ...paths.practice,
+        intro: saved.en ? 'Try one round, then count what is left.' : '先分一轮，再看看盘外剩下多少。',
+      }
+      return { ...saved, coach: { ...saved.coach, support, paths: paths && { ...paths, practice } } }
+    }
     if (!review && !['trial', 'play', 'read'].includes(view)) return saved
     const requested = explicitShare(saved.topic) || explicitShare(saved.custom)
     const spec = requested || saved.tasks.find((task) => task.lab === 'share')
