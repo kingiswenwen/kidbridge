@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { ArrowRight, Notebook, CheckCircle } from '@phosphor-icons/react'
+import { sampleRef, portion } from './discoveries'
 import { showAge } from './guide'
 import { learners, directions, practiceFor, styles } from './learning'
 import { Back, Confirm } from './Commons'
@@ -71,6 +72,19 @@ export function ReportText({ report: r, t }) {
             ? t('后续任务已完成。', 'The follow-up was completed.')
             : t('后续任务还要再试。', 'Try the follow-up again.'))}
       </p>
+      {r.challenge && (
+        <p>
+          <strong>{t('换题后', 'New problem')}</strong>
+          {
+            {
+              independent: t('没有使用提示或示范就完成了。', 'Completed without a hint or demonstration.'),
+              corrected: t('检查后自己调整并完成了。', 'Completed after a correction.'),
+              supported: t('经过提示、示范或多次检查后完成。', 'Completed with guidance or repeated checks.'),
+              skipped: t('这次跳过了，还不能判断。', 'Skipped. Try it another time.'),
+            }[r.challenge]
+          }
+        </p>
+      )}
       <p>
         <strong>{t('下次可以问', 'Ask next')}</strong>
         {r.issue === 'round'
@@ -79,6 +93,41 @@ export function ReportText({ report: r, t }) {
             ? t('为什么这几个要留在外面？', 'Why should these stay outside?')
             : t('怎么让每一排一样长？', 'How can we make every row the same length?')}
       </p>
+    </div>
+  )
+}
+function NextPractice({ ctx, report }) {
+  const { t, en } = ctx
+  const { count, object, shares } = sampleRef(practiceFor(report))
+  const amount = portion(count, object, en)
+  return (
+    <div className="nextPractice">
+      <h3>
+        {t(
+          '下一课 · ' + amount + '分给 ' + shares + ' 人',
+          'Next · ' + amount + ' for ' + shares + ' friends',
+        )}
+      </h3>
+      <p>
+        {{
+          excess: t(
+            '保留零头，让孩子判断什么时候停。需要时会提示把多出的放在盘外。',
+            'Keep a remainder to practise stopping. The hint shows how to set extras aside.',
+          ),
+          round: t(
+            '这次能刚好分完。请孩子检查每一轮，提示时会出现轮流送的格子。',
+            'These divide evenly. Check each round, with turn-taking slots available as a hint.',
+          ),
+          compare: t(
+            '换成橙子，看看能否排齐每一份。需要时可以用点阵比长短。',
+            'Try oranges and compare each row. Ask for a hint to see the matching dots.',
+          ),
+        }[report.issue] || t('换一组物品，试试能否自己完成。', 'Try a fresh example independently.')}
+      </p>
+      <button className="primary" onClick={() => ctx.practiceNext(report)}>
+        {t('用新题再练一次', 'Try a new problem')}
+        <ArrowRight />
+      </button>
     </div>
   )
 }
@@ -93,6 +142,7 @@ export function SaveReport({ ctx, report }) {
         {t('家长报告 · 平均分', 'Family report · Sharing')}
       </h2>
       <ReportText report={report} t={t} />
+      <NextPractice report={report} ctx={ctx} />
       {saved === null ? (
         <>
           <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
@@ -175,10 +225,7 @@ export function Family({ ctx }) {
             )}
             <ReportText t={t} report={recent} />
             <div className="actions">
-              <button className="primary" onClick={() => go('discover', practiceFor(recent))}>
-                {t('用新题再练一次', 'Try a new problem')}
-                <ArrowRight />
-              </button>
+              <NextPractice report={recent} ctx={ctx} />
               <button className="link" onClick={() => ctx.continueLearning(recent)}>
                 {t('带着建议去设计下一课', 'Plan the next lesson')}
               </button>

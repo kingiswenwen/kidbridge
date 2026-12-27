@@ -196,8 +196,8 @@ export function DataControls({ ctx }) {
               'Remove lessons, books, practice summaries, bookmarks and preferences here. The account, server illustrations and other devices are unaffected.',
             )
           : t(
-              '只清除本机模板课、学习摘要、收藏和偏好。站长的私有作品与旧版数据不会被删除。',
-              'Remove local template lessons, practice summaries, favorites and preferences. Private owner content and earlier site data stay intact.',
+              '只清除本机家庭课、模板课、学习摘要、收藏和偏好。站长的私有作品与旧版数据不会被删除。',
+              'Remove local family lessons, templates, practice summaries, favorites and preferences. Private owner content and earlier site data stay intact.',
             )}
       </p>
       <button className="link dangerLink" onClick={() => open(true)}>
@@ -283,8 +283,8 @@ export function Info({ ctx, view }) {
             <h2>{t('家长先看，再交给孩子', 'Review before handing over')}</h2>
             <p>
               {t(
-                '样课、练习和模板免费，不用登录。AI 创作仅供获授权的站长使用。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
-                'Samples, activities and templates are free without sign-in. AI creation is an owner beta. Check the questions, answers and pictures, then choose Try lesson in My content.',
+                '样课、练习和模板免费，不用登录。首页可按平均分难点组课，云端 AI 试用以首页名额为准。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
+                'Samples, activities and templates are free without sign-in. Plan a sharing lesson on Home, where you can check cloud trial availability. Check the questions, answers and pictures, then choose Try lesson in My content.',
               )}
             </p>
             <div className="guideActions">
@@ -330,6 +330,19 @@ export function Info({ ctx, view }) {
       )}
       {view === 'terms' && (
         <>
+          <h2>{t('价格、试用与退款', 'Pricing, trial and refunds')}</h2>
+          <p>
+            {t(
+              '当前家庭版 ¥0。平均分智能组课、练习、报告和已保存课程可重复使用。云端 AI 可根据自写问题设计新课与引导语，需首页有名额。',
+              'Family access is free. Repeat on-device sharing lessons, activities, reports and saved lessons. When slots are available on Home, cloud AI designs a new lesson and guidance for your question.',
+            )}
+          </p>
+          <p>
+            {t(
+              '同一浏览器在本站每 28 天可成功试用 1 节云端课。失败释放课程名额，最多提交 3 次。同一网络 24 小时最多提交 4 次，另受全站预算限制。无绑卡、订阅或自动扣款。当前没有付费订单，无需办理退款。遇到异常扣款请联系页末邮箱，不要发送银行卡信息。',
+              'One successful cloud lesson per browser per site in 28 days, up to three submissions. Failures release the lesson slot. Four submissions per network per 24 hours and a site budget apply. No cards, subscriptions or recurring charges. There are no paid orders to refund. Report unexpected charges via the email below without card details.',
+            )}
+          </p>
           <p>
             {t(
               '公开内容可直接体验，建议家长陪伴。年龄和时间为选课参考，请根据孩子的兴趣调整或休息。',
@@ -346,8 +359,8 @@ export function Info({ ctx, view }) {
           <h2>{t('生成内容与分享', 'Generated material and sharing')}</h2>
           <p>
             {t(
-              'AI 创作仅限授权站长内测。文字、译文和画面都可能有误，请成人先核对，尤其是科普内容。不要提交真实姓名、联系方式、照片、他人的隐私或未经允许的作品。',
-              'AI creation is limited to the owner pilot. Check facts, translations and art before sharing with a child. Do not submit real names, contacts, photos, personal details or unauthorized works.',
+              '云端 AI 试用仅供监护人备课。文字、译文和画面都可能有误，请成人先核对，尤其是科普内容。不要提交真实姓名、联系方式、照片、他人的隐私或未经允许的作品。',
+              'Cloud trials are for guardians only. Check facts, translations and art before sharing with a child. Do not submit real names, contacts, photos, personal details or unauthorized works.',
             )}
           </p>
           <p>
@@ -405,6 +418,19 @@ export function Info({ ctx, view }) {
           <a href="/static/kb-speech-v1/SOURCE.txt" target="_blank" rel="noreferrer">
             {t('本机语音引擎源码和许可', 'Local speech engine source and license')} · eSpeak NG
           </a>
+          <h2>{t('家庭组课与云端试用', 'Family lessons and cloud trials')}</h2>
+          <p>
+            {t(
+              '本机平均分组课不上传问题。云端试用需监护人单独确认，只把问题、目标、年龄段和授课语言作为教学输入发给 OpenAI。请勿输入任何个人信息。草稿和成课保存在本浏览器，共用设备可见。服务端暂存结果至确认保存或约一小时。',
+              'Local sharing plans stay on this device. For cloud lessons, a guardian confirms sending only the question, goal, age band and lesson language to OpenAI as lesson inputs. Omit personal information. Drafts and lessons are visible on this browser. Server results expire on save confirmation or after about one hour.',
+            )}
+          </p>
+          <p>
+            {t(
+              '试用使用 28 天的随机 Cookie 区分浏览器。本站使用网络地址的加密摘要限流，保留不超过两天。任务标识、输入摘要与用量明细保留不超过 30 天。本机数据清除不会重置试用。',
+              'Trials use a random 28-day cookie. A keyed digest of the network address limits requests for up to two days. Job IDs, input digests and usage records are retained for up to 30 days. Removing saved lessons does not reset the trial.',
+            )}
+          </p>
           <h2>{t('仅限站长的功能', 'Owner-only features')}</h2>
           <p>
             {t(
@@ -510,8 +536,8 @@ export function CreateHub({ ctx }) {
       {!live && (
         <p className="notice">
           {t(
-            '公开练习和模板免费。实时 AI 创作仅向已开通的站长账号开放。',
-            'Public activities and templates are free. Live creation is a private owner feature.',
+            '公开练习和模板免费。从首页查看家庭 AI 试用名额。',
+            'Public activities and templates are free. Check Home for family AI trial availability.',
           )}
         </p>
       )}

@@ -19,7 +19,7 @@ import { AgeNotice, Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice } from './Voice'
 import { stopSpeech } from './speech'
 
-import { Quota, PublicLimits } from './Quota'
+import { Quota } from './Quota'
 import { discussionArt, discussionInventory } from './discussions'
 import { problemText } from './catalog'
 
@@ -170,20 +170,16 @@ export function Plan({ ctx, form, setForm }) {
         <aside className="aiAccess compactAccess">
           <div>
             <strong>{t('免费模板，无需登录', 'Free templates · No sign-in')}</strong>
-            <button className="link" disabled={ctx.owner.pending} onClick={() => ctx.owner.showLogin(true)}>
-              {t('站长登录', 'Owner sign-in')}
+            <button
+              className="link"
+              onClick={() => {
+                ctx.setQuestion(topic)
+                ctx.go('home')
+              }}
+            >
+              {t('回首页定制专属课', 'Personalize on Home')}
             </button>
           </div>
-          <details>
-            <summary>{t('AI 备课和绘本内测 · 查看额度', 'AI lessons and stories · Beta limits')}</summary>
-            <p>
-              {t(
-                '站长可预览两条教学路线，并逐页审核双语绘本。',
-                'Owners can preview both learning paths and review bilingual books page by page.',
-              )}
-            </p>
-            <PublicLimits t={t} />
-          </details>
         </aside>
       )}
       {freeOnly && (
@@ -432,31 +428,45 @@ export function Plan({ ctx, form, setForm }) {
                   </p>
                 </>
               )}
-              <button
-                className="primary generate modelAction quotaLocked"
-                disabled={
-                  !offerAI ||
-                  waiting ||
-                  noGoal ||
-                  !ctx.age ||
-                  !allow ||
-                  !!planBlock ||
-                  unavailable ||
-                  ctx.owner.unreachable
-                }
-                onClick={() => generate(true)}
-              >
-                <Sparkle weight="fill" />
-                {waiting
-                  ? t('AI 正在设计课堂……', 'Creating AI lesson…')
-                  : !live
-                    ? t('AI 备课仅限站长登录后使用', 'AI lessons require owner sign-in')
+              {!live ? (
+                <button
+                  className="primary generate"
+                  disabled={waiting}
+                  onClick={() => {
+                    ctx.setQuestion(topic)
+                    ctx.go('home')
+                  }}
+                >
+                  <Sparkle />
+                  {ctx.familyTrial.state === 'ready'
+                    ? t('去首页免费定制 AI 课', 'Start free AI lesson on Home')
+                    : t('去首页按难点组课', 'Plan by difficulty on Home')}
+                </button>
+              ) : (
+                <button
+                  className="primary generate modelAction quotaLocked"
+                  disabled={
+                    !offerAI ||
+                    waiting ||
+                    noGoal ||
+                    !ctx.age ||
+                    !allow ||
+                    !!planBlock ||
+                    unavailable ||
+                    ctx.owner.unreachable
+                  }
+                  onClick={() => generate(true)}
+                >
+                  <Sparkle weight="fill" />
+                  {waiting
+                    ? t('AI 正在设计课堂……', 'Creating AI lesson…')
                     : freeOnly
                       ? ctx.owner.session?.quota?.textRemaining === 0
                         ? t('AI 不可用 · 本月文字剩余 0 次', 'AI unavailable · 0 text requests left')
                         : t('AI 备课暂不可用', 'AI lessons unavailable')
                       : t('AI 生成全新课堂', 'Create new AI lesson')}
-              </button>
+                </button>
+              )}{' '}
               <button
                 className="secondary generate localAction"
                 disabled={waiting || (supported && noGoal)}
@@ -497,8 +507,8 @@ export function Plan({ ctx, form, setForm }) {
               ) : (
                 <p className="note planNote">
                   {t(
-                    '本机模板可免费编辑，AI 创作限站长内测。',
-                    'Free local template. AI creation is in a private owner beta.',
+                    '本机模板可免费编辑。家庭专属课请从首页开始。',
+                    'Edit templates here. Start personal lessons on Home.',
                   )}
                 </p>
               )}
@@ -674,14 +684,16 @@ export function Outline({ ctx, b }) {
         <div>
           <h2>{titleOf(b)}</h2>
           <p>
-            {isLocal(b)
-              ? t('免费模板 · 未调用 AI', 'Free template · No AI used')
-              : b.tasks?.[0]?.lab === 'share'
-                ? t(
-                    'AI 设计课题与情境 · 题量、答案和分步由程序验算',
-                    'AI lesson design · Sharing steps and results use verified arithmetic',
-                  )
-                : t('AI 生成 · 封面为模型选材排版', 'AI lesson · Cover designed with site artwork')}
+            {b.origin === 'adaptive'
+              ? t('本机智能组课 · 按练习重点编排', 'On-device planning · Tailored to the selected focus')
+              : isLocal(b)
+                ? t('免费模板 · 未调用 AI', 'Free template · No AI used')
+                : b.tasks?.[0]?.lab === 'share'
+                  ? t(
+                      'AI 设计课题与情境 · 题量、答案和分步由程序验算',
+                      'AI lesson design · Sharing steps and results use verified arithmetic',
+                    )
+                  : t('AI 生成 · 封面为模型选材排版', 'AI lesson · Cover designed with site artwork')}
           </p>
         </div>
       </div>
@@ -691,17 +703,22 @@ export function Outline({ ctx, b }) {
         {goalOf(b)}
       </p>
       <p className="note">
-        {!isLocal(b) && b.tasks
+        {b.origin === 'adaptive'
           ? t(
-              'AI 生成 · 请核对问题、选项和答案，再交给孩子。',
-              'AI-generated. Check the prompts, choices and answers before use.',
+              '本机生成，请先核对题量、问题和提示。',
+              'Compiled on device. Review quantities, prompts and hints.',
             )
-          : b.prompts
+          : !isLocal(b) && b.tasks
             ? t(
-                '亲子讨论课 · 使用本地模板和示例图，可修改引导语。',
-                'Discussion lesson · Local template with sample art. Edit the prompts below.',
+                'AI 生成 · 请核对问题、选项和答案，再交给孩子。',
+                'AI-generated. Check the prompts, choices and answers before use.',
               )
-            : t('本机互动模板，点击铅笔可改写每一步。', 'Local activities. Edit each step below.')}
+            : b.prompts
+              ? t(
+                  '亲子讨论课 · 使用本地模板和示例图，可修改引导语。',
+                  'Discussion lesson · Local template with sample art. Edit the prompts below.',
+                )
+              : t('本机互动模板，点击铅笔可改写每一步。', 'Local activities. Edit each step below.')}
       </p>
       {b.coach && (
         <p className="note">
@@ -820,10 +837,13 @@ export function Preview({ ctx, b }) {
       />
       <p className="subtitle">
         {t(
-          (isLocal(b) ? '免费模板 · 未调用 AI。' : 'AI 生成。') +
+          (b.origin === 'adaptive' ? '本机组课。' : isLocal(b) ? '免费模板 · 未调用 AI。' : 'AI 生成。') +
             '确认内容适合孩子后再交给孩子。可以先试一试。',
-          (isLocal(b) ? 'Free template · No AI used. ' : 'AI generated. ') +
-            'Check the lesson before handing it over. Try the activities first.',
+          (b.origin === 'adaptive'
+            ? 'On-device lesson. '
+            : isLocal(b)
+              ? 'Free template · No AI used. '
+              : 'AI generated. ') + 'Check the lesson before handing it over. Try the activities first.',
         )}
       </p>
       {b.coach && (

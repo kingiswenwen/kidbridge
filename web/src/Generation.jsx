@@ -1,6 +1,6 @@
 import { edition, validCover } from '../../server/taskBrief.mjs'
 import React, { useState, useEffect, useRef } from 'react'
-import { request, problemText } from './catalog'
+import { request, problemText, aiEnabled } from './catalog'
 import { validLesson, courseKey, safeList, updateItem } from './guide'
 import { shelf, writeBook, mergeImages } from './library'
 
@@ -92,8 +92,34 @@ function save(job, data) {
   if (!safeList(courseKey).some((row) => row?.id === b.id)) updateItem(courseKey, b)
   return b.id
 }
-const readJobs = () => ['story', 'plan', 'images'].map((k) => draft('job-' + k)).filter(Boolean)
-export function useGeneration(owner, go, view, item) {
+// The public path has its own tracking key. A stale owner job never enters a family poll.
+const readJobs = () => ['story', 'plan', 'images', 'family'].map((k) => draft('job-' + k)).filter(Boolean)
+export function useFamilyTrial(owner, view) {
+  const [status, set] = useState('checking')
+  const [revision, reload] = useState(0)
+  useEffect(() => {
+    if (
+      !aiEnabled ||
+      owner.session ||
+      owner.pending ||
+      !['home', 'plan', 'family', 'create', 'about'].includes(view)
+    )
+      return
+    let active = true
+    request('family/status', undefined, 8000)
+      .then((data) => {
+        if (active) set(data.edition === edition ? data.state : 'closed')
+      })
+      .catch(() => {
+        if (active) set('offline')
+      })
+    return () => {
+      active = false
+    }
+  }, [view, !!owner.session, owner.pending, revision])
+  return { state: !aiEnabled || owner.session ? 'closed' : status, refresh: () => reload((n) => n + 1) }
+}
+export function useGeneration(owner, go, view, item, trial) {
   const [jobs, setJobs] = useState(readJobs)
   const [retry, check] = useState(0)
   const [trouble, error] = useState({})
@@ -105,21 +131,27 @@ export function useGeneration(owner, go, view, item) {
     return () => window.removeEventListener('kb-work', sync)
   }, [])
   const signed = !!owner.session
-  const running = jobs
+  const family = !signed && aiEnabled && !owner.pending
+  const visible = jobs.filter((j) => (family ? j.family === true && j.kind === 'plan' : signed && !j.family))
+  const path = family ? 'family/' : ''
+  const slot = (kind) => (family ? 'family' : kind)
+  const write = (kind, value) => record(slot(kind), value && { ...value, family })
+  const refresh = () => (family ? trial.refresh() : latest.current.refresh())
+  const running = visible
     .filter((j) => j.state === 'running')
     .map((j) => j.id)
     .join()
   useEffect(() => {
-    if (!signed) return
+    if (!signed && !family) return
     let active = true
     const timers = []
     async function poll(job) {
       const { kind, id } = job
       const valid = () =>
         active &&
-        owner.isCurrent() &&
-        draft('job-' + kind)?.id === id &&
-        draft('job-' + kind)?.state === 'running'
+        (family || owner.isCurrent()) &&
+        draft('job-' + slot(kind))?.id === id &&
+        draft('job-' + slot(kind))?.state === 'running'
       if (!valid()) return
       const later = (ms) => timers.push(setTimeout(() => poll(job), ms))
       try {
@@ -129,34 +161,34 @@ export function useGeneration(owner, go, view, item) {
           if (!valid()) return
           const b = shelf().find((b) => b.id === id)
           if (!b) {
-            record(kind, null)
+            write(kind, null)
             return
           }
-          latest.current.applyQuota(info.quota)
+          if (!family) latest.current.applyQuota(info.quota)
           if (!info.started && Date.now() - job.at < 15000) return later(1200)
           const next = mergeImages(b, info)
           if (JSON.stringify(b) !== JSON.stringify(next)) writeBook(next)
           if (info.running) return later(2000)
           finishImages(id, info)
         } else {
-          const info = await request('jobs?id=' + encodeURIComponent(id), undefined, 12000)
+          const info = await request(path + 'jobs?id=' + encodeURIComponent(id), undefined, 12000)
           if (!valid()) return
           error((old) => (old[id] ? { ...old, [id]: false } : old))
-          latest.current.applyQuota(info.quota)
+          if (!family) latest.current.applyQuota(info.quota)
           if (info.state === 'running') return later(1300)
           if (info.id !== id || info.kind !== kind) throw Error('Mismatched job')
           if (info.state === 'done') {
             if (info.charge && info.charge.settlement !== 'spent') throw Error('Unsettled result')
             const target = save(job, info.data)
-            record(kind, { kind, id, state: 'done', target, at: Date.now() })
-            request('ack', { id }, 12000)
-              .then(() => latest.current.refresh())
+            write(kind, { kind, id, state: 'done', target, at: Date.now() })
+            request(path + 'ack', { id }, 12000)
+              .then(() => refresh())
               .catch(() => {})
             if (kind === 'story') remember('story', null)
             if (location.hash === job.route) go(kind === 'story' ? 'studio' : 'outline', target)
-          } else if (info.state === 'saved') record(kind, null)
+          } else if (info.state === 'saved') write(kind, null)
           else
-            record(kind, {
+            write(kind, {
               kind,
               id,
               state: 'failed',
@@ -164,7 +196,7 @@ export function useGeneration(owner, go, view, item) {
               error: info.error || { status: 503, message: '生成已中断或结果已过期，请检查已有作品。' },
             })
         }
-        latest.current.refresh()
+        refresh()
       } catch (e) {
         if (!valid()) return
         if (e.status === 404 && Date.now() - job.at < 20000) return later(1200)
@@ -172,38 +204,46 @@ export function useGeneration(owner, go, view, item) {
         if ((!e.status || e.status >= 500) && e.name !== 'QuotaExceededError') later(6000)
       }
     }
-    for (const job of readJobs()) if (job.state === 'running') timers.push(setTimeout(() => poll(job), 500))
+    for (const job of visible) if (job.state === 'running') timers.push(setTimeout(() => poll(job), 500))
     return () => {
       active = false
       timers.forEach(clearTimeout)
     }
-  }, [signed, running, retry, view, item])
+  }, [signed, family, running, retry, view, item])
   function busy(kind) {
-    return signed && jobs.some((j) => j.kind === kind && j.state === 'running')
+    return visible.some((j) => j.kind === kind && j.state === 'running')
   }
   function start(kind, input, form) {
-    if (!owner.isCurrent() || !owner.session.features?.jobs) throw Error('incompatible')
-    if (draft('job-' + kind)?.state === 'running') return
+    if (
+      family
+        ? kind !== 'plan' || trial.state !== 'ready' || !form.familyTrial
+        : !owner.isCurrent() || !owner.session.features?.jobs
+    )
+      throw Error('incompatible')
+    if (draft('job-' + slot(kind))?.state === 'running') return
     const id = crypto.randomUUID()
-    record(kind, { kind, id, form, edition, route: location.hash, state: 'running', at: Date.now() })
+    write(kind, { kind, id, form, edition, route: location.hash, state: 'running', at: Date.now() })
     // Only this deliberate action may start work. A lost reply only triggers status reads.
-    request('jobs', { id, kind, input }, 20000)
-      .then(() => latest.current.refresh())
+    request(path + 'jobs', { id, kind, input, ...(family && { guardian: true }) }, 20000)
+      .then(() => refresh())
       .catch((e) => {
         if (
-          !owner.isCurrent() ||
-          draft('job-' + kind)?.id !== id ||
-          draft('job-' + kind)?.state !== 'running'
+          (!family && !owner.isCurrent()) ||
+          draft('job-' + slot(kind))?.id !== id ||
+          draft('job-' + slot(kind))?.state !== 'running'
         )
           return
-        if (e.status >= 400 && e.status < 500 && e.status !== 401)
-          record(kind, { kind, id, state: 'failed', error: { status: e.status, message: e.message } })
+        if (e.status >= 400 && e.status < 500 && e.status !== 401) {
+          write(kind, { kind, id, state: 'failed', error: { status: e.status, message: e.message } })
+          refresh()
+        }
       })
   }
   return {
     view,
     item,
-    jobs: signed ? jobs : [],
+    jobs: visible,
+    dismiss: (kind) => write(kind, null),
     busy,
     start,
     trouble,
@@ -243,7 +283,9 @@ export function JobNotice({ ctx }) {
               : busy
                 ? t('生成中，刷新可继续查看', 'Generating. Progress survives reload.')
                 : j.state === 'failed'
-                  ? problemText(j.error, t)
+                  ? j.family && j.error?.status === 429
+                    ? t('试用受限，请查看首页名额。', 'Trial limited. Check availability on Home.')
+                    : problemText(j.error, t)
                   : j.partial
                     ? t('待续画或核对', 'Review remaining pages')
                     : t('已保存', 'Saved')}
@@ -289,7 +331,7 @@ export function JobNotice({ ctx }) {
                     ),
                   )
                 )
-                  record(j.kind, null)
+                  g.dismiss(j.kind)
               }}
             >
               {busy ? t('停止追踪', 'Stop tracking') : t('关闭', 'Dismiss')}

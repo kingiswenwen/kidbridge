@@ -38,13 +38,18 @@ try {
   page.on('pageerror', e => { errors.push(e.message); console.error('PAGE ERROR', page.url(), e.stack); });
   const origin = `http://127.0.0.1:${server.address().port}`;
   const key = 'kidbridge-racing-storage-v1';
+  // Keep the ten-minute expiry test well before the midnight jump even
+  // when CI starts just before midnight in Shanghai.
+  const fixtureDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date());
+  const noon = new Date(`${fixtureDay}T12:00:00+08:00`);
+  await page.clock.install({ time: noon });
   await page.goto(origin + '/learning.html#/pages/home/index');
   const today = await page.evaluate(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   });
   let sequence = 0;
-  const ctx = { now: Date.now(), today, parent: true, id: () => `lifecycle-${++sequence}` };
+  const ctx = { now: noon.getTime(), today, parent: true, id: () => `lifecycle-${++sequence}` };
   let state = initialState(ctx.now);
   const run = command => state = transition(state, command, ctx);
   for (const [i, title] of ['早上刷牙', '阅读绘本', '整理玩具', '户外运动', '收拾餐具'].entries()) {
@@ -140,7 +145,6 @@ try {
     await route('/pages/parent/task-editor/index');
     await unlockParent();
     await page.getByLabel('任务名称', { exact: true }).locator('input').fill('保留的草稿');
-    await page.clock.install();
     await page.clock.fastForward(601000);
     await page.locator('.parent-gate').waitFor();
     assert.equal(await page.getByLabel('六位家长 PIN', { exact: true }).locator('input').inputValue(), '', 'Expired session must not retain the previous PIN');

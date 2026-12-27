@@ -720,7 +720,7 @@ export function openAI(env, request = fetch) {
         image: ids.has(api.image),
       }
     },
-    async generatePlan(input, rewrite, personalRequest = false, background = false) {
+    async generatePlan(input, rewrite, personalRequest = false, background = false, family = false) {
       const system = [
         'Create one short parent-reviewed interactive preschool lesson for ages ' +
           input.ageGroup +
@@ -745,11 +745,12 @@ export function openAI(env, request = fetch) {
         { role: 'system', content: system },
         { role: 'user', content: JSON.stringify({ topic: input.topic, goal: input.goal }) },
       ]
-      if (personalRequest) return ownerText('lesson', messages, background)
+      if (personalRequest && !family) return ownerText('lesson', messages, background)
       const data = await post(
         'chat/completions',
         {
-          model: api.lesson,
+          model: family ? env.TEXT_MODEL : api.lesson,
+          ...(family && { max_completion_tokens: 2200 }),
           store: false,
           response_format: { type: 'json_object' },
           messages,

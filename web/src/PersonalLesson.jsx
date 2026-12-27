@@ -1,8 +1,9 @@
+import { adaptiveLesson, predictFocus } from './adaptive'
 import React, { useState } from 'react'
 import { ArrowRight, Sparkle } from '@phosphor-icons/react'
 import { Dialog, ErrorNote } from './Commons'
 import { ShareTutor } from './ShareTutor'
-import { sharesMatch } from './experimentRules'
+import { sharesMatch, place } from './experimentRules'
 import { demoBoards } from './learning'
 import { portion } from './discoveries'
 import { topicLanguage } from './lessonLanguage'
@@ -17,7 +18,13 @@ export function TutorDemo({ ctx, close, topic }) {
   const amount = portion(task.target, task.object, ctx.en)
   const [index, pick] = useState(0)
   const [values, set] = useState(examples[0])
-  const method = sharingIssue(task, examples[index])
+  const [checked, check] = useState(false)
+  const [issue, observe] = useState(null)
+  const method = issue || sharingIssue(task, examples[index])
+  function change(v) {
+    set(v)
+    check(false)
+  }
   const done = sharesMatch(values, task.target)
   return (
     <Dialog
@@ -43,15 +50,47 @@ export function TutorDemo({ ctx, close, topic }) {
             aria-pressed={i === index}
             onClick={() => {
               pick(i)
-              set(row)
+              change(row)
+              observe(null)
             }}
           >
             {row.join(' · ')}
           </button>
         ))}
       </div>
-      <ShareTutor t={t} method={method} task={task} values={values} change={set} />
-      {done && (
+      <div className="freePlates">
+        {values.map((n, i) => (
+          <div key={i}>
+            <button
+              disabled={n === 0}
+              aria-label={t('从第' + (i + 1) + '盘拿一个', 'Take one from plate ' + (i + 1))}
+              onClick={() => change(place(values, task.target, i, -1))}
+            >
+              −
+            </button>
+            <strong>{n}</strong>
+            <button
+              disabled={values.reduce((a, b) => a + b, 0) >= task.target}
+              aria-label={t('给第' + (i + 1) + '盘一个', 'Give one to plate ' + (i + 1))}
+              onClick={() => change(place(values, task.target, i, 1))}
+            >
+              ＋
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        className="secondary"
+        onClick={() => {
+          check(true)
+          if (!done) observe(sharingIssue(task, values))
+        }}
+      >
+        {t('检查我的摆法', 'Check my arrangement')}
+      </button>
+      {checked && !done && <p role="status">{t('再试试下面的办法。', 'Try the approach below.')}</p>}
+      <ShareTutor t={t} method={method} task={task} values={values} change={change} />
+      {checked && done && (
         <div className="demoOutcome" role="status">
           <h3>{t('家长报告示例', 'Sample family report')}</h3>
           <ReportText t={t} report={reportFor(task, method, true, { first: true })} />
@@ -77,21 +116,20 @@ export function PersonalLesson({ ctx, topic, close }) {
   const goal = include ? adapted : basic
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
+  const family = !owner.session
   const quota = owner.session?.quota
   const busy = generation.busy('plan')
   const contact = /\b[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]?){8,}/i.test(topic.normalize('NFKC'))
   const blocked =
     contact ||
-    !ctx.live ||
+    (family ? ctx.familyTrial.state !== 'ready' : !ctx.live) ||
     ctx.noLessons ||
     !age ||
     !allow ||
     busy ||
     owner.pending ||
-    owner.unreachable ||
-    !quota ||
-    quota.planEdition !== edition ||
-    !owner.session?.features?.jobs
+    (!family &&
+      (owner.unreachable || !quota || quota.planEdition !== edition || !owner.session?.features?.jobs))
   function send() {
     if (blocked) return
     try {
@@ -99,6 +137,7 @@ export function PersonalLesson({ ctx, topic, close }) {
       const form = {
         id: crypto.randomUUID(),
         oneSentence: true,
+        ...(family && { familyTrial: true }),
         topic: input.topic,
         custom: goal,
         firstTool: include && adapted !== basic ? previous.issue : null,
@@ -199,11 +238,21 @@ export function PersonalLesson({ ctx, topic, close }) {
         <p>{goal}</p>
       </div>
       <p>
-        {t(
-          '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
-          'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
-        )}
+        {family
+          ? t(
+              '家庭试用 ¥0 · 本浏览器 28 天内成功生成 1 节。免绑卡，不续费。失败不扣课，重试受限。草稿存本机，共用设备可见。',
+              'Free trial · One successful lesson per browser in 28 days. No card or renewal. Failures release your lesson. Retries are limited. Drafts are visible on this browser.',
+            )
+          : t(
+              '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
+              'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
+            )}
       </p>
+      {family && ctx.familyTrial.state !== 'ready' && (
+        <p role="alert">
+          {t('家庭试用暂不可用，关闭后可选本机练习。', 'Trial unavailable. Close to try local practice.')}
+        </p>
+      )}
       <label className="consentLine">
         <input type="checkbox" checked={allow} onChange={(e) => accept(e.target.checked ? approval : null)} />
         {t(
@@ -218,7 +267,113 @@ export function PersonalLesson({ ctx, topic, close }) {
       </ErrorNote>
       <button className="primary quickGenerate" disabled={blocked} onClick={send}>
         <Sparkle />
-        {t('生成专属课', 'Generate lesson')}
+        {family ? t('免费生成这一课', 'Generate my free lesson') : t('生成专属课', 'Generate lesson')}
+      </button>
+    </Dialog>
+  )
+}
+
+export function DeviceLesson({ ctx, topic, close }) {
+  const { learning, t, age } = ctx
+  const en = topicLanguage(topic, ctx.en)
+  const [choice, pick] = useState(null)
+  const [pref, choose] = useState(null)
+  const [failed, fail] = useState(false)
+  const history = learning.records
+  const previous = history[0]
+  const style = pref ?? previous?.style ?? 0
+  const prediction = predictFocus(topic)
+  const issue = choice || previous?.issue || prediction || 'compare'
+  const b = adaptiveLesson({ topic, age, en, issue, history, style })
+  if (!b) return null
+  return (
+    <Dialog
+      title={t('为孩子设计平均分课', 'Design a sharing lesson')}
+      close={close}
+      t={t}
+      className="personalDialog"
+    >
+      <p className="demoLabel">
+        {t('免费 · 问题不上传，大纲存本机', 'Free · Your question and draft stay here')}
+      </p>
+      <div className="planSelectors">
+        <LearnerSelect
+          ctx={ctx}
+          onChange={() => {
+            pick(null)
+            choose(null)
+          }}
+        />
+        <label className="learnerSelect">
+          {t('年龄', 'Age')}
+          <select value={age} onChange={(e) => ctx.setAge(+e.target.value)}>
+            <option value={0} disabled>
+              {t('请选择', 'Choose')}
+            </option>
+            {[3, 4, 5, 6].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <strong>
+        {choice
+          ? t('这次重点练', 'Your focus')
+          : previous?.issue
+            ? t('根据上次检查，建议练', 'From the last check')
+            : prediction
+              ? t('从你的描述推测，可以改', 'Suggested from your question · editable')
+              : t('选一个练习重点', 'Choose a focus')}
+      </strong>
+      <div className="stylePicks">
+        {Object.entries(directions).map(([key, pair]) => (
+          <button key={key} aria-pressed={issue === key} onClick={() => pick(key)}>
+            {t(...pair)}
+          </button>
+        ))}
+      </div>
+      <div className="stylePicks">
+        {styles.map((pair, i) => (
+          <button key={i} aria-pressed={style === i} onClick={() => choose(i)}>
+            {t(...pair)}
+          </button>
+        ))}
+      </div>
+      <div className="briefGoal">
+        <strong>{b.title}</strong>
+        <p>
+          {b.lines[0]} {b.coach.question}
+        </p>
+        <p>
+          {t('需要帮助时', 'If help is needed')} · {b.coach.paths.practice.intro}
+        </p>
+        <p>
+          {t('独立新题', 'New challenge')} · {b.lines[2]}
+        </p>
+      </div>
+      <p className="note">
+        {t(
+          '本机小模型建议重点，程序结合档案编题。',
+          'A local model suggests a focus. Saved summaries guide the exercises.',
+        )}
+      </p>
+      {failed && (
+        <p role="alert">{t('本机保存失败，请检查存储空间。', 'Check device storage and try again.')}</p>
+      )}
+      <button
+        className="primary quickGenerate"
+        disabled={!age}
+        onClick={() => {
+          const id = crypto.randomUUID()
+          if (!ctx.storeLesson({ ...b, id, createdAt: Date.now() })) return fail(true)
+          close()
+          ctx.go('outline', id)
+        }}
+      >
+        {age ? t('保存并审核这节课', 'Save and review lesson') : t('请先选择年龄', 'Select an age first')}
+        <ArrowRight />
       </button>
     </Dialog>
   )

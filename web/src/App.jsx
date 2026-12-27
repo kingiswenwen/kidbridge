@@ -10,7 +10,7 @@ import { resumePage } from './readingProgress'
 import { lessonAge } from './lessonAge'
 import { forgetImages, warmImage, pageFor } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
-import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
+import { useFamilyTrial, useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
 import { Home } from './Home'
 import { Account, useOwner, ConnectionNotice } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
@@ -151,6 +151,7 @@ export function App() {
   ageRef.current = age
   const sampleBand = age ? { older: olderBand(age) } : null
   const [form, setForm] = useState(seed)
+  const [plannedPractice, setPractice] = useState(null)
   const [questions, setQuestions] = useState({})
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
@@ -164,7 +165,8 @@ export function App() {
     if (view === 'trial') import('./Discovery').catch(() => {})
     if (view === 'studio' || view === 'stories') import('./Stories').catch(() => {})
   }, [view, owner.pending])
-  const generation = useGeneration(owner, go, view, id)
+  const familyTrial = useFamilyTrial(owner, view)
+  const generation = useGeneration(owner, go, view, id, familyTrial)
   const restored = useRef(false)
   useEffect(() => {
     if (!owner.session) return
@@ -197,7 +199,14 @@ export function App() {
   const stage = useRef(null)
   const t = (zh, eng) => (en ? eng : zh)
   const live = !!owner.session?.ai && aiEnabled
-  const accessible = local.lessons.filter((b) => owner.session || isLocal(b) || (!b.tasks && !b.generationId))
+  const accessible = local.lessons.filter(
+    (b) =>
+      owner.session ||
+      b.origin === 'adaptive' ||
+      b.familyTrial === true ||
+      isLocal(b) ||
+      (!b.tasks && !b.generationId),
+  )
   const books = accessible.filter(currentLesson)
   const legacyLessons = accessible.filter((b) => !currentLesson(b))
   const archived = legacyLessons.find((b) => b.id === id)
@@ -222,6 +231,7 @@ export function App() {
     (['trial', 'play', 'read'].includes(view) || (view === 'stories' && id && !['new', 'mine'].includes(id)))
   const immersed = !!(privateLoading || child || reader || practice || view === 'discover')
   function go(page, ref) {
+    if (page !== 'discover') setPractice(null)
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
     else {
@@ -344,6 +354,12 @@ export function App() {
     setAge,
     previousAge,
     learning,
+    practice: plannedPractice,
+    practiceNext(report) {
+      const id = practiceFor(report)
+      setPractice({ id, issue: report.issue })
+      go('discover', id)
+    },
     continueLearning(report) {
       const question = sampleLesson(practiceFor(report), en, !age || olderBand(age)).topic
       setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: question }))
@@ -366,6 +382,7 @@ export function App() {
         !owner.session.features?.jobs),
     noStories: live && (owner.unreachable || storyBlocked(owner.session.quota)),
     generation,
+    familyTrial,
     books,
     legacyLessons,
     live,
@@ -407,6 +424,7 @@ export function App() {
       go('stories', 'new')
     },
     resetDevice() {
+      if (!owner.session) generation.dismiss('plan')
       learning.reset()
       forgetImages()
       clearForms()
@@ -596,15 +614,11 @@ export function App() {
               <button className="topOwner" disabled={owner.checking} onClick={owner.refresh}>
                 {t('重新连接', 'Reconnect')}
               </button>
-            ) : (
-              <button className="topOwner" onClick={() => owner.showLogin(true)}>
-                {t('站长登录', 'Owner sign-in')}
-              </button>
-            ))}
+            ) : null)}
         </header>
       )}
       {!immersed && <ConnectionNotice ctx={ctx} />}
-      {!immersed && owner.session && <JobNotice ctx={ctx} />}
+      {!immersed && <JobNotice ctx={ctx} />}
       {error && (
         <div className="saveError">
           <ErrorNote>{error}</ErrorNote>

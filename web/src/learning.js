@@ -61,7 +61,9 @@ export function practiceFor(report) {
   const people = report.people
   const start = report.issue === 'round' ? people * 2 : people * 2 + 1
   const n = start === report.total ? (report.issue === 'round' ? people : people + 1) : start
-  return shareId(n, 'apple', people)
+  // Vary the representation as well as the inventory.
+  const object = { compare: 'orange', excess: 'strawberry', round: 'apple' }[report.issue] || 'banana'
+  return shareId(n, object, people)
 }
 export function cleanReport(r) {
   if (
@@ -76,6 +78,9 @@ export function cleanReport(r) {
     return null
   const { issue, done, helped, transfer, total, people } = r
   return {
+    ...(['skipped', 'supported', 'independent', 'corrected'].includes(r.challenge) && {
+      challenge: r.challenge,
+    }),
     ...([0, 1, 2].includes(r.style) && { style: r.style }),
     ...([0, 3, 4, 5, 6].includes(r.age) && { age: r.age }),
     step: ['first', 'practice', 'test'].includes(r.step) ? r.step : 'first',

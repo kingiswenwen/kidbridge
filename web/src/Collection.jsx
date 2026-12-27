@@ -203,11 +203,14 @@ export function Library({ ctx, id }) {
                       <h3>{card.title}</h3>
                       <p>{card.description}</p>
                       <small>
-                        {!isLocal(b)
-                          ? t('AI 生成', 'AI generated')
-                          : t('本机模板 · 无 AI', 'Local template · No AI')}{' '}
+                        {b.origin === 'adaptive'
+                          ? t('本机智能组课', 'On-device lesson')
+                          : !isLocal(b)
+                            ? t('AI 生成', 'AI generated')
+                            : t('本机模板 · 无 AI', 'Local template · No AI')}{' '}
                         ·{' '}
-                        {!isLocal(b) &&
+                        {b.origin !== 'adaptive' &&
+                          !isLocal(b) &&
                           (b.generationId
                             ? '#' +
                               b.generationId.slice(0, 8) +

@@ -12,7 +12,7 @@ export async function request(path, body, timeout = 110000) {
       cache: 'no-store',
       // Small job envelopes can finish reaching the server during reload.
       // Restoration itself performs GET only.
-      keepalive: body !== undefined && ['jobs', 'images', 'ack'].includes(path),
+      keepalive: body !== undefined && ['jobs', 'images', 'ack', 'family/jobs', 'family/ack'].includes(path),
       credentials: 'same-origin',
       redirect: 'error',
       signal: controller.signal,

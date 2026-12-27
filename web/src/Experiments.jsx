@@ -294,6 +294,7 @@ export function Experiment({
       }[task.lab],
   )
   const [demo, preview] = useState(false)
+  const [comparison, comparePaint] = useState(null)
   const [method, teach] = useState(null)
   const [response, reply] = useState('')
   const [help, nudge] = useState(false)
@@ -361,6 +362,7 @@ export function Experiment({
       })
     }
     if (move) {
+      if (task.lab === 'paint' && value.length === 2) comparePaint([...value])
       onHelp?.({ type: 'retry', observation: move.observation })
       miss(misses + 1)
       nudge(misses >= 1)
@@ -479,6 +481,35 @@ export function Experiment({
         locked={won || demo}
         explore={won && task.lab === 'moon'}
       />
+      {task.lab === 'paint' && comparison && !won && !demo && (
+        <section className="shareTutor">
+          <strong>{t('换个办法 · 留一滴，换一滴', 'Keep one drop, change one')}</strong>
+          <p>
+            {t(
+              '刚才调出了' + colors[blend(comparison)][0] + '色。点一种留下，再加另一种试试。',
+              'That made ' +
+                colors[blend(comparison)][1].toLowerCase() +
+                '. Pick one to keep, then add a different paint.',
+            )}
+          </p>
+          <div className="stylePicks">
+            {comparison.map((color) => (
+              <button
+                key={color}
+                disabled={task.fixedBlue && color !== 'blue'}
+                onClick={() => {
+                  set([color])
+                  reply('')
+                  stopSpeech()
+                }}
+              >
+                <i className="paintDrop" style={{ background: colors[color][2] }} />
+                {t('留' + colors[color][0] + '色', 'Keep ' + colors[color][1])}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {sharing && method && !won && !demo && (
         <ShareTutor
           t={t}

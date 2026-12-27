@@ -7,6 +7,13 @@ export function currentLesson(b) {
   if (b?.edition !== edition || !validCover(b.cover) || !b.title?.trim() || !b.topic?.trim()) return false
   if (teachingLanguage(b) !== b.en || instruction(b.title) || b.lines?.some(instruction)) return false
   const subject = subjectOf(b.topic)
+  if (b.origin === 'adaptive')
+    return (
+      !b.generationId &&
+      !!b.coach?.paths &&
+      b.tasks?.length === 2 &&
+      b.tasks.every((task) => task.lab === 'share')
+    )
   if (isLocal(b)) {
     // Old generic discussions and earlier mismatched topics are export-only.
     return (

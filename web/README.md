@@ -2,9 +2,13 @@
 
 [国内站](https://kidbridge.wynsunny.cn/) 默认中文，[国际站](https://kidbridge.wynsunny.top/) 默认英文。两个域名各自使用独立的腾讯云服务器、站长凭据、会话、额度和浏览器存储。语言切换保留本域名，偏好保存在本机，显式的 `?lang=zh` 或 `?lang=en` 优先。
 
+## 家庭试用
+
+以[本次家庭版方案](../docs/kidbridge-next/family-release.md)为准。家庭可免登录在本机按均分困惑组课，或在有可用名额时申请云端 AI 试课。FAMILY_TRIAL_REQUESTS 默认为 0，设为正整数时仍受站点原有月限和有效期约束。家庭试用只用站点 API，不使用私人订阅。站长绘本与运维权限保持独立。
+
 ## 本地改造版 · 团团的提问课
 
-[设计依据、体验路径与当前边界](../docs/kidbridge-next/curiosity-lessons.md)。首页从问题出发。公开样课可独立体验，只有已登录站长在确认后能请求 GPT。AI 备课使用原有计划接口并显式传递 `adaptive: true` 与 `guided: true`。旧课程和原始请求继续使用既有格式。新版前端先在登录状态下检查 `quota.guidedLessons`，遇到不兼容的后端会在发起备课请求前停止。后端检查猜想、回应、补充任务、家庭活动，以及部分数量、方向和提示的一致性。家长仍要核对事实和练习答案。课堂的选择和操作只在本次页面内生效。
+[设计依据、体验路径与当前边界](../docs/kidbridge-next/curiosity-lessons.md)。首页从问题出发。公开样课可独立体验，已登录站长和有名额的试用监护人可在确认后请求生成课程。AI 备课使用原有计划接口并显式传递 `adaptive: true` 与 `guided: true`。旧课程和原始请求继续使用既有格式。新版前端先在登录状态下检查 `quota.guidedLessons`，遇到不兼容的后端会在发起备课请求前停止。后端检查猜想、回应、补充任务、家庭活动，以及部分数量、方向和提示的一致性。家长仍要核对事实和练习答案。课堂的选择和操作只在本次页面内生效。
 
 新增插图由 ImageGen 基于项目原角色创作。团团中英文开场、月亮课和部分样课提示使用 Sound 与已有的虚构讲述人声音录制，音频在 `public/static/kb-voice/discover`。影子剧场的幕布和小车使用本站原创 SVG，画面随操作变化。
 
@@ -41,11 +45,11 @@ python3 -m unittest discover -s tests/deployment
 npm run build:regions
 ```
 
-本地联调可分别运行 `FIXTURE_PORT=18989 node tests/storybook/fixture.mjs --serve` 和 `KB_LOCAL_FIXTURE=yes VITE_KB_AI=on npm run dev:web`。预览账号只用于隔离的本机服务，测试响应来自代码中的样例，不会连接真实模型。浏览器回归覆盖窄屏、直接链接、语音不可用、登录失败、退出、审核和续画。生产验证只读，不提交生成任务。
+本地联调可分别运行 `FIXTURE_PORT=18989 node tests/storybook/fixture.mjs --serve` 和 `KB_LOCAL_FIXTURE=yes VITE_KB_AI=on npm run dev:web`。预览账号只用于隔离的本机服务，测试响应来自代码中的样例，不会连接真实模型。浏览器回归覆盖窄屏、直接链接、语音不可用、登录失败、退出、审核和续画。常规生产验证只读，不提交生成任务。
 
 ## 两站分别发布
 
-`web/dist/kidbridge-domestic.tar.gz` 和 `web/dist/kidbridge-international.tar.gz` 分开部署。正式地区包默认跟随各自后端的站长会话，未登录时不显示创作权限。可用 `KB_DOMESTIC_AI=off` 或 `KB_INTERNATIONAL_AI=off` 单独构建不发起生成请求的版本。勿将密钥放入 Vite、公开网站或代码库。旧 `learning.html` 链接按照原有兼容映射转入新版。静态资源发布使用 `scripts/activate-server.py`，备份在站点目录外。现有 CI 自动发布目标仍为国内站，国际包需独立发布。
+`web/dist/kidbridge-domestic.tar.gz` 和 `web/dist/kidbridge-international.tar.gz` 分开部署。正式地区包默认跟随各自后端的站长会话，未登录时仅按本站名额显示家庭试课权限。可用 `KB_DOMESTIC_AI=off` 或 `KB_INTERNATIONAL_AI=off` 单独构建不发起生成请求的版本。勿将密钥放入 Vite、公开网站或代码库。旧 `learning.html` 链接按照原有兼容映射转入新版。静态资源发布使用 `scripts/activate-server.py`，备份在站点目录外。现有 CI 自动发布目标仍为国内站，国际包需独立发布。
 
 已有独立 Node 24 后端的服务器可用 `scripts/activate-api.py`，依次执行 `prepare` 和 `switch`，按需使用 `rollback`。参数为地区名、同一次发布的 32 位十六进制回执、40 位提交号、后端包 SHA-256。包名固定为 `backend.tar.gz`，放在脚本旁，由七个顶层 mjs 和打包后的 preview.cjs 组成。脚本校验站点、模块、摘要与近期任务，在 `/opt/kidbridge/releases` 下备份，重启后验证环回地址，失败时回退。它不写密钥、不改 Nginx、不复制用户数据。进程内模式必须另行通过受限的本地套接字装载授权凭据，重启或回退代码都不会自动恢复凭据。同一套接字接受 `status` 或 `check-models`，分别返回配置状态和不带凭据的模型检查结果。使用 systemd 加密凭据时禁用套接字写入。生产的服务配置与初始凭据不随发布包更新。
 
