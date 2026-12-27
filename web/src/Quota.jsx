@@ -1,3 +1,4 @@
+import { counted, quotaText } from './quotaText'
 import React, { useState, useEffect } from 'react'
 import { WarningCircle, BookOpenText, ChalkboardTeacher } from '@phosphor-icons/react'
 import { reasonText, request } from './catalog'
@@ -30,7 +31,7 @@ export function PublicLimits({ t }) {
     <p className="publicLimits">
       {t(
         `站长内测上限：每天 ${dailyLessons} 节课、${dailyBooks} 本书，每月 ${monthlyBooks} 本书。备课和故事每月共用 ${monthlyText} 次文字请求，插画每月 ${monthlyImages} 次。登录后查看实际余量。`,
-        `Owner beta limits: ${dailyLessons} lessons and ${dailyBooks} books per day, up to ${monthlyBooks} books per month. Monthly limits are ${monthlyText} shared text requests and ${monthlyImages} illustration requests. Sign in for current availability.`,
+        `Owner beta limits: ${counted(dailyLessons, 'lesson')} and ${counted(dailyBooks, 'book')} per day, up to ${counted(monthlyBooks, 'book')} per month. Monthly limits are ${counted(monthlyText, 'shared text request')} and ${counted(monthlyImages, 'illustration request')}. Sign in for current availability.`,
       )}
     </p>
   )
@@ -50,6 +51,13 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
   const daily =
     data.dailyLessonRemaining ??
     Math.max(0, (data.accounting?.planLimit || 0) - (data.accounting?.plansToday || 0))
+  const copy = quotaText(
+    data.planRemaining,
+    daily,
+    data.textRemaining,
+    data.availableBooks ?? data.daily,
+    images,
+  )
   const date =
     data.deadline &&
     new Date(Date.parse(data.deadline) + 28800000).toISOString().slice(0, 16).replace('T', ' ')
@@ -126,19 +134,14 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
             <ChalkboardTeacher />
             {t('AI 备课', 'AI lessons')}
           </strong>
-          <span>
-            {t(
-              '今天最多还可做 ' + data.planRemaining + ' 节',
-              'Up to ' + data.planRemaining + ' more lessons today',
-            )}
-          </span>
+          <span>{t('今天最多还可做 ' + data.planRemaining + ' 节', copy.lessons)}</span>
           {data.planReason ? (
             <small>{reasonText(data.planReason, t)}</small>
           ) : (
             <small className="bookLimit">
               {t(
                 `每日剩余 ${daily} 节，本月备课和故事共用的文字请求还剩 ${data.textRemaining} 次。可用量取较小值，重试也使用文字请求。`,
-                `${daily} daily slots and ${data.textRemaining} monthly text requests left across lessons and stories. The lower limit applies. Retries also use requests.`,
+                copy.requests,
               )}
             </small>
           )}
@@ -152,17 +155,10 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                 <BookOpenText />
                 {t('绘本文字', 'Story drafts')}
               </strong>
-              <span>
-                {t(
-                  '今天最多还可新建 ' + (data.availableBooks ?? data.daily) + ' 本',
-                  'Up to ' + (data.availableBooks ?? data.daily) + ' more books today',
-                )}
-              </span>
+              <span>{t('今天最多还可新建 ' + (data.availableBooks ?? data.daily) + ' 本', copy.books)}</span>
             </>
           )}
-          <strong>
-            {t('本月还可请求插画 ' + images + ' 次', images + ' illustration requests available this month')}
-          </strong>
+          <strong>{t('本月还可请求插画 ' + images + ' 次', copy.images)}</strong>
           {explain && (
             <small className={explain === '插画不足六页' ? 'bookLimit' : ''}>
               {explain !== '插画不足六页' && <WarningCircle />}

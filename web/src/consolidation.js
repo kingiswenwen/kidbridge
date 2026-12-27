@@ -1,24 +1,36 @@
 import { newShareTotal, sharingCopy } from '../../server/taskBrief.mjs'
+// Compare what the child manipulates, ignoring different spoken hints.
+export function sameActivity(a, b) {
+  const content = ({ hint, feedback, clues, ...activity }) =>
+    JSON.stringify(Object.entries(activity).sort(([x], [y]) => x.localeCompare(y)))
+  return content(a) === content(b)
+}
+export function distinctSupport(b) {
+  const small = b.coach.support.task
+  return !b.tasks.some((task) => sameActivity(task, small))
+}
+
 // A recall question or a scaffold is a bridge, not the end of the third scene.
 // Derive the extra activity from validated quantities, without rewriting saved lessons.
-export function consolidation(b, support) {
+export function consolidation(b, support, trial = false) {
   const [first, independent] = b.tasks
   const previous = support ? b.coach.support.task : independent
   const t = (zh, en) => (b.en ? en : zh)
+  // A scaffold must lead to the previewed transfer, never back to task one.
+  if (support && (trial || first.lab === 'share')) {
+    if (!distinctSupport(b)) return null
+    return {
+      intro:
+        b.coach.paths?.challenge?.intro ||
+        t('把刚才的方法用在新题里。', 'Use the same method in a new situation.'),
+      line: b.lines[2],
+      task: independent,
+      transfer: true,
+    }
+  }
   if (first.lab === 'share') {
     const shares = first.shares ?? 2
     const total = first.target
-    if (
-      support &&
-      previous.lab === 'share' &&
-      (previous.target !== total || (previous.shares ?? 2) !== shares)
-    ) {
-      return {
-        intro: t('回到原来的题目，试着分完每一整轮。', 'Go back to the first problem and make full rounds.'),
-        line: b.lines[1],
-        task: first,
-      }
-    }
     if (previous.kind === 'choice') {
       const spec = { ...first, target: newShareTotal(total, shares, b.older) }
       const { line, hint, feedback } = sharingCopy(spec, b.en)
