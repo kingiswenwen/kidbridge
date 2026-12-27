@@ -74,14 +74,17 @@ function StoriesHome({ ctx, mine }) {
         <h1>{t('绘本馆', 'Stories')}</h1>
         {live && (
           <button
-            className="primary"
+            className="primary quotaLocked"
+            disabled={ctx.noStories}
             onClick={() => {
               ctx.clearStorySeed()
               go('stories', 'new')
             }}
           >
             <Sparkle />
-            {t('AI 创作绘本', 'Create AI story')}
+            {ctx.noStories
+              ? t('暂不能新建绘本', 'New books unavailable')
+              : t('AI 创作绘本', 'Create AI story')}
           </button>
         )}
       </div>
@@ -125,7 +128,7 @@ function StoriesHome({ ctx, mine }) {
             <p>{t('切换中英朗读，读完再动手玩。', 'Read in two languages, then try a hands-on activity.')}</p>
             <AgePick ctx={ctx} small />
           </div>
-          <FeaturedRead ctx={ctx} book={lead} />
+          {(!age || lead.age <= age) && <FeaturedRead ctx={ctx} book={lead} />}
           {books(recommended, true)}
           {(!age || age >= descriptions.sequence[0]) && (
             <div className="storySequence">

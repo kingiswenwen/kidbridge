@@ -13,7 +13,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { forAge, ageHint, lengthLabel, showAge, spot } from './guide'
-import { subjects, catalogs } from './materials'
+import { subjects, catalogs, slides } from './materials'
 import { subjectIntro } from './guide'
 
 // A tiny rendition travels with the app, so the first paint and a failed
@@ -143,19 +143,33 @@ export function ErrorNote({ children }) {
     </p>
   ) : null
 }
+export function AgeNotice({ ctx }) {
+  const { t, age, en } = ctx
+  return (
+    <small className="ageNotice" role="status">
+      {age
+        ? showAge(age, en) +
+          t(' · 同步到学科、样课、绘本和备课', ' · Applies to subjects, samples, books and planning')
+        : t('全部年龄 · 不筛选，样课可分步练习', 'All ages · No filter. Samples include guided practice.')}
+    </small>
+  )
+}
 export function AgePick({ ctx, small = false }) {
   const { t, en, age, setAge } = ctx
   return (
-    <div
-      className={'ages' + (small ? ' smallAges' : '')}
-      role="group"
-      aria-label={t('适合年龄', 'Suggested age')}
-    >
-      {[0, 3, 4, 5, 6].map((year) => (
-        <button key={year} aria-pressed={age === year} onClick={() => setAge(year)}>
-          {showAge(year, en)}
-        </button>
-      ))}
+    <div className="ageControl">
+      <div
+        className={'ages' + (small ? ' smallAges' : '')}
+        role="group"
+        aria-label={t('适合年龄', 'Suggested age')}
+      >
+        {[0, 3, 4, 5, 6].map((year) => (
+          <button key={year} aria-pressed={age === year} onClick={() => setAge(year)}>
+            {showAge(year, en)}
+          </button>
+        ))}
+      </div>
+      <AgeNotice ctx={ctx} />
     </div>
   )
 }
@@ -192,20 +206,20 @@ export function Meta({ en, min, minutes }) {
     </span>
   )
 }
+function activityCount(slug, ctx) {
+  const n = forAge(slug === 'activities' ? slides : catalogs[slug], ctx.age).length
+  return n + ctx.t(' 项适龄活动', n === 1 ? ' activity' : ' activities')
+}
 export function SubjectCards({ ctx }) {
   const { t, go } = ctx
   return (
     <div className="subjectCards">
-      {subjects.map(([slug, zh, en, num]) => (
+      {[...subjects, ['activities', '科学', 'Science', 6]].map(([slug, zh, en, num]) => (
         <button key={slug} className={'subjectCard ' + slug} onClick={() => go(slug)}>
           <Picture src={spot(num)} width={224} height={224} priority />
           <span>
             <strong>{t(zh, en)}</strong>
-            {ctx.age > 0 && (
-              <small className="ageCount">
-                {forAge(catalogs[slug], ctx.age).length} {t('项适龄活动', 'activities')}
-              </small>
-            )}
+            {ctx.age > 0 && <small className="ageCount">{activityCount(slug, ctx)}</small>}
             <small>
               {slug === 'math' && !ctx.en ? (
                 <>
@@ -229,11 +243,11 @@ export function CreationLinks({ ctx, at }) {
     <div className="creatorTabs" role="group" aria-label={t('AI 创作', 'AI Studio')}>
       <button aria-pressed={at === 'plan'} onClick={() => go('plan')}>
         <Sparkle />
-        {t('AI 备课', 'AI lessons')}
+        {ctx.noLessons ? t('免费模板', 'Free templates') : t('AI 备课', 'AI lessons')}
       </button>
-      <button aria-pressed={at === 'stories'} onClick={() => go('stories', 'new')}>
+      <button aria-pressed={at === 'stories'} onClick={() => go('stories', ctx.noStories ? 'mine' : 'new')}>
         <BookOpen />
-        {t('AI 绘本', 'AI stories')}
+        {ctx.noStories ? t('我的绘本', 'My books') : t('AI 绘本', 'AI stories')}
       </button>
     </div>
   )

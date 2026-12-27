@@ -53,6 +53,16 @@ export function goalInstructions(choices, en) {
     ? `Choose one of ${count} learning goals or write your own.`
     : `从 ${count} 个学习目标中选一个，或自己填写。`
 }
+// Strip only a matching scene marker, never a quantity, an equation or a decimal.
+export function stepPrompt(line, index) {
+  const prefix =
+    /^\s*(?:第\s*([1-6一二三四五六])\s*[步幕]|(?:step|scene)\s*([1-6])\b|([1-6])(?=[、.)．](?!\d))|([①②③④⑤⑥]))\s*[：:、.)．-]?\s*/i
+  const match = prefix.exec(line)
+  if (!match) return line
+  const n = match.slice(1).find(Boolean)
+  if (+n !== index + 1 && n !== '一二三四五六'[index] && n !== '①②③④⑤⑥'[index]) return line
+  return line.slice(match[0].length) || line
+}
 export function stepLabel(index, steps, en) {
   return en ? `Step ${index + 1} of ${steps.length}` : `第 ${index + 1}/${steps.length} 步`
 }

@@ -45,7 +45,7 @@
           link.as = 'fetch'
           link.crossOrigin='anonymous'
           link.fetchPriority = 'high'
-          link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
+          link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/' + (matchMedia('(max-width: 800px)').matches ? 'small/' : '') + 'cover-' + language + '.webp'
           document.head.appendChild(link)
         }
       }

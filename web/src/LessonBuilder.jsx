@@ -1,7 +1,8 @@
 import { lessonBlocked } from './quotaText'
+import { useDecodedImage } from './imageCache'
 import { lessonAge } from './lessonAge'
 import React, { useState } from 'react'
-import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
+import { AgeNotice, Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice } from './Voice'
 import { stopSpeech } from './speech'
 
@@ -35,6 +36,8 @@ import {
   image,
   goalInstructions,
   sceneNames,
+  stepPrompt,
+  stepLabel,
   topicOf,
   goalOf,
   titleOf,
@@ -59,6 +62,26 @@ function Selector({ value, onChange, labels, label }) {
       </select>
       <CaretDown />
     </label>
+  )
+}
+function PlanCover({ en, t, alt }) {
+  const file = 'cover-' + (en ? 'en' : 'zh') + '.webp'
+  const [src, retry] = useDecodedImage(
+    '/static/kb2-art/' + (matchMedia('(max-width: 800px)').matches ? 'small/' : '') + file,
+    true,
+  )
+  return src ? (
+    <img className="hero" width="1165" height="1350" src={src} alt={alt} />
+  ) : (
+    <div className="hero coverWait" role="status">
+      {src === null ? (
+        <button className="link" onClick={retry}>
+          {t('重新加载封面', 'Retry cover')}
+        </button>
+      ) : (
+        t('封面加载中……', 'Loading cover…')
+      )}
+    </div>
   )
 }
 export function Plan({ ctx, form, setForm }) {
@@ -120,10 +143,10 @@ export function Plan({ ctx, form, setForm }) {
     if (
       waiting ||
       noGoal ||
-      (useModel && (!live || !allow || unavailable || planBlock || ctx.owner.unreachable))
+      (useModel && (!ctx.age || !live || !allow || unavailable || planBlock || ctx.owner.unreachable))
     )
       return
-    const b = createLesson({ ...form, custom: form.custom.trim() })
+    const b = createLesson({ ...form, allAges: !ctx.age, custom: form.custom.trim() })
     warn('')
     if (!useModel) {
       if (storeLesson(b)) go('outline', b.id)
@@ -149,7 +172,7 @@ export function Plan({ ctx, form, setForm }) {
   return (
     <main className="planPage">
       <CreationLinks ctx={ctx} at="plan" />
-      {!live && ctx.aiCapable && (
+      {!live && ctx.aiCapable && !ctx.owner.unreachable && (
         <aside className="aiAccess compactAccess">
           <div>
             <strong>{t('免费模板，无需登录', 'Free templates · No sign-in')}</strong>
@@ -183,14 +206,7 @@ export function Plan({ ctx, form, setForm }) {
       <div className="plan">
         <div className="book" inert={waiting}>
           {form.index === 0 && !form.topic ? (
-            <Picture
-              priority
-              width={448}
-              height={520}
-              className="hero"
-              alt={say(en, topic.title)}
-              src={'/static/kb2-art/small/cover-' + (en ? 'en' : 'zh') + '.webp'}
-            />
+            <PlanCover key={String(en)} en={en} t={t} alt={say(en, topic.title)} />
           ) : (
             <figure className={form.topic ? 'topicCover' : ''}>
               {form.topic && sample && !sampleImage ? (
@@ -290,14 +306,23 @@ export function Plan({ ctx, form, setForm }) {
             {size(form.custom) > 110 && t('请缩短目标', 'Shorten the goal')}
           </small>
           <div className="picks" inert={waiting}>
-            <Selector
-              label={t('年龄段', 'Age group')}
-              labels={en ? ['Ages 3–4', 'Ages 5–6'] : ['3–4 岁', '5–6 岁']}
-              value={form.older}
-              onChange={(older) => {
-                if (!waiting) ctx.chooseBand(null, older)
-              }}
-            />
+            <label className="select">
+              <select
+                autoComplete="off"
+                aria-label={t('年龄段', 'Age group')}
+                value={ctx.age}
+                disabled={waiting}
+                onChange={(e) => ctx.setAge(+e.target.value)}
+              >
+                <option value={0}>{t('全部年龄', 'All ages')}</option>
+                {[3, 4, 5, 6].map((n) => (
+                  <option key={n} value={n}>
+                    {t(n + ' 岁', 'Age ' + n)}
+                  </option>
+                ))}
+              </select>
+              <CaretDown />
+            </label>
             <Selector
               label={t('课堂语言', 'Lesson language')}
               labels={en ? ['Chinese', 'English'] : ['中文', '英文']}
@@ -308,6 +333,15 @@ export function Plan({ ctx, form, setForm }) {
               }}
             />
           </div>
+          <AgeNotice ctx={ctx} />
+          {offerAI && !ctx.age && !waiting && (
+            <p className="notice">
+              {t(
+                'AI 备课前请选择具体年龄。免费模板可用全部年龄。',
+                'Choose an age for AI planning. Free templates work for all ages.',
+              )}
+            </p>
+          )}
           {noGoal && !form.custom.trim() && (
             <p className="notice">{t('先选一个目标，或自己写一个。', 'Choose or write a goal first.')}</p>
           )}
@@ -355,7 +389,7 @@ export function Plan({ ctx, form, setForm }) {
                 disabled={
                   waiting ||
                   noGoal ||
-                  (offerAI && (!allow || !!planBlock || unavailable || ctx.owner.unreachable))
+                  (offerAI && (!ctx.age || !allow || !!planBlock || unavailable || ctx.owner.unreachable))
                 }
                 onClick={() => generate(offerAI)}
               >
@@ -405,7 +439,6 @@ export function Plan({ ctx, form, setForm }) {
                   type="button"
                   className="link seeSample"
                   onClick={() => {
-                    ctx.chooseBand(sampleId, form.older)
                     go('inquiry', sampleId)
                   }}
                 >
@@ -525,7 +558,8 @@ export function Outline({ ctx, b }) {
         title={t('课程大纲', 'Lesson outline')}
       />
       <p className="subtitle">
-        {topicOf(b)} · {b.older ? '5–6' : '3–4'} {t('岁', 'yrs')} · {t('中文', 'English')}
+        {topicOf(b)} · {b.allAges ? t('全部年龄', 'All ages') : (b.older ? '5–6' : '3–4') + t(' 岁', ' yrs')}{' '}
+        · {t('中文', 'English')}
       </p>
       {b.tasks && titleOf(b) !== topicOf(b) && <h2>{titleOf(b)}</h2>}
       <p className="objective">
@@ -544,8 +578,8 @@ export function Outline({ ctx, b }) {
                 'Discussion lesson · Local template with sample art. Edit the prompts below.',
               )
             : t(
-                '使用本地绘本和互动活动，点击铅笔可改写每一幕。',
-                'This lesson uses a story and activities on this device. Edit each scene below.',
+                '使用本地绘本和互动活动，点击铅笔可改写每一步。',
+                'This lesson uses a story and activities on this device. Edit each step below.',
               )}
       </p>
       {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
@@ -574,7 +608,7 @@ export function Outline({ ctx, b }) {
             )}
             <div>
               <strong>
-                <span className="sceneNumber">{i + 1}</span> {say(b.en, sceneNames[i])}
+                <span className="sceneNumber">{stepLabel(i, lines, b.en)}</span> {say(b.en, sceneNames[i])}
               </strong>
               {edit === i ? (
                 <div className="editable">
@@ -605,7 +639,7 @@ export function Outline({ ctx, b }) {
                 </div>
               ) : (
                 <>
-                  <p>{line}</p>
+                  <p>{stepPrompt(line, i)}</p>
                   {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
                 </>
               )}
@@ -613,7 +647,7 @@ export function Outline({ ctx, b }) {
             {edit < 0 && (
               <button
                 className="ico"
-                aria-label={t('编辑第 ' + (i + 1) + ' 幕', 'Edit scene ' + (i + 1))}
+                aria-label={t('编辑第 ' + (i + 1) + ' 步', 'Edit step ' + (i + 1))}
                 onClick={() => {
                   setDraft(line)
                   setEdit(i)
@@ -691,9 +725,10 @@ export function Preview({ ctx, b }) {
           />
         )}
         <div>
-          <h2>{b.lines[i]}</h2>
+          <p className="littleLabel">{stepLabel(i, b.lines, b.en)}</p>
+          <h2>{stepPrompt(b.lines[i], i)}</h2>
           {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
-          <Voice preview line={b.lines[i]} en={b.en} t={t} />
+          <Voice preview line={stepPrompt(b.lines[i], i)} en={b.en} t={t} />
         </div>
       </section>
       <div className="actions">

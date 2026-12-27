@@ -1,3 +1,4 @@
+import { predictionLabel, shareReview } from './shareReview'
 import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -14,7 +15,7 @@ import {
   HandPointing,
   Sun,
 } from '@phosphor-icons/react'
-import { Dialog, Picture } from './Commons'
+import { AgePick, Dialog, Picture } from './Commons'
 import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice'
 import { stopSpeech, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
@@ -114,7 +115,7 @@ export function CoachNotes({ b, t, showTransfer }) {
       <p className="coachQuestion">{coach.question}</p>
       {coach.ideas.map((guess, i) => (
         <div className="guessLine" key={i}>
-          <strong>{guess.label}</strong>
+          <strong>{predictionLabel(b, i)}</strong>
           <ArrowRight aria-hidden />
           <span>
             {guess.reply}
@@ -148,7 +149,7 @@ export function CoachNotes({ b, t, showTransfer }) {
           )}
           {showTransfer ? (
             <button type="button" className="link" onClick={showTransfer}>
-              {t('查看第 3 幕「换个例子」', 'See scene 3 · Try again')} <ArrowRight aria-hidden />
+              {t('查看第 3 步「换个例子」', 'See step 3 · Try again')} <ArrowRight aria-hidden />
             </button>
           ) : (
             <>
@@ -178,8 +179,7 @@ export function CoachNotes({ b, t, showTransfer }) {
   )
 }
 export function Sample({ id, ctx, playing }) {
-  const { t, en, age, go } = ctx
-  const selected = !!ctx.sampleBand
+  const { t, en, go } = ctx
   const b = sampleLesson(id, en, ctx.lessonOlder)
   if (!b)
     return (
@@ -211,29 +211,8 @@ export function Sample({ id, ctx, playing }) {
           <p className="littleLabel">{t('家长先看 · 互动样课', 'Parent preview · Sample lesson')}</p>
           <h1>{b.title}</h1>
           <p className="goalText">{b.goal}</p>
-          <div className="band" role="group" aria-label={t('孩子的年龄', 'Age group')}>
-            {[
-              [3, '3–4'],
-              [5, '5–6'],
-            ].map(([year, range]) => (
-              <button
-                key={year}
-                aria-pressed={b.older === (year === 5)}
-                onClick={() => ctx.chooseBand(id, year === 5)}
-              >
-                {range} {t('岁', 'yrs')}
-              </button>
-            ))}
-          </div>
-          {!age && !selected && (
-            <p className="note">
-              {t(
-                '未选年龄时，先按 3–4 岁体验。',
-                'Without an age selected, this preview starts at ages 3–4.',
-              )}
-            </p>
-          )}
-          {b.tasks[0].lab === 'share' && <ShareSetup initial={b.tasks[0]} initialId={id} ctx={ctx} />}
+          <AgePick ctx={ctx} small />
+          {b.tasks[0].lab === 'share' && <ShareSetup initial={b.tasks[0]} ctx={ctx} />}
           <p className="planStep">
             <HandPointing weight="duotone" />
             {b.lines[1]}
@@ -291,7 +270,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const [evidence, remember] = useState(null)
   const stage = useRef(null)
   const guess = coach.ideas[prediction]
-  const guessLabel = guess?.label.replaceAll('猜想想了想', '想了想')
+  const guessLabel = guess && predictionLabel(b, prediction).replaceAll('猜想想了想', '想了想')
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(false)
@@ -324,8 +303,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
         : t('分步练习', 'Small steps')
       : extra
         ? applyingNow
-          ? t('验证 ②', 'Test ②')
-          : t('练习 ①', 'Try ①')
+          ? t('验证', 'Check')
+          : t('练习', 'Practice')
         : t('换个例子', 'New example'),
     t('教教团团', 'Teach me'),
   ]
@@ -346,7 +325,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (praise) return praise.heading
     if (page === 1)
       return guess
-        ? t('你选了「' + guessLabel + '」', 'You chose “' + guess.label + '”')
+        ? t('你选了「' + guessLabel + '」', 'You chose “' + guessLabel + '”')
         : t('和团团一起找证据', 'Look for clues with me')
     if (applyingNow)
       return extra.transfer
@@ -366,6 +345,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
     related && related !== b.id && related.startsWith('share-') && related !== matchQuestion(topicOf(b))
   const revisit = guess?.revisit && evidence ? guess.revisit : null
   const conclusions = correctConclusions(evidence, t)
+  const unsure = t('我还不确定', 'I’m not sure yet')
+  const review = page === 3 && shareReview(evidence, en)
   const talk = retell
     ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
     : b.lines[3]
@@ -466,23 +447,26 @@ export function CoachLesson({ ctx, b, trial = false }) {
                       advance(1)
                     }}
                   >
-                    {idea.label}
+                    {predictionLabel(b, i)}
                     <ArrowRight />
                   </button>
-                  <Voice line={idea.label} t={t} en={en} compact className="speakSmall" />
+                  <Voice line={predictionLabel(b, i)} t={t} en={en} compact className="speakSmall" />
                 </div>
               ))}
+              <div>
+                <button
+                  className="back"
+                  onClick={() => {
+                    pick(-1)
+                    advance(1)
+                  }}
+                >
+                  <Question />
+                  {unsure}
+                </button>
+                <Voice line={unsure} t={t} en={en} compact className="speakSmall" />
+              </div>
             </div>
-            <button
-              className="back"
-              onClick={() => {
-                pick(-1)
-                advance(1)
-              }}
-            >
-              <Question />
-              {t('我还不确定', 'I’m not sure yet')}
-            </button>
           </div>
         </section>
       )}
@@ -559,32 +543,68 @@ export function CoachLesson({ ctx, b, trial = false }) {
           )}
         </div>
       )}
-      {page === 3 && (
+      {review && (
+        <section className="shareReview">
+          <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
+          <h1>{review.question}</h1>
+          <div className="reviewBoards">
+            {review.boards.map((row, i) => (
+              <article key={i}>
+                <strong>{row.amount}</strong>
+                <span>{row.per}</span>
+                <Evidence task={row.task} value={row.value} t={t} hideAnswer />
+                <b>{row.left}</b>
+                <span className="equation">{row.equation}</span>
+              </article>
+            ))}
+          </div>
+          <Voice
+            t={t}
+            en={en}
+            auto
+            line={review.spoken}
+            label={t('听结果和验算', 'Hear the results and checks')}
+          />
+          <div className="reflection" role="group" aria-label={review.question}>
+            {[t('是', 'Yes'), t('否', 'No'), unsure].map((label, i) => (
+              <button
+                key={label}
+                aria-pressed={reflection === i}
+                onClick={() => {
+                  stopSpeech()
+                  reflect(i)
+                }}
+              >
+                {label}
+              </button>
+            ))}
+            <Voice compact className="speakSmall" t={t} en={en} line={unsure} />
+          </div>
+          <p className="reflectionCue" role="status">
+            {reflection === null
+              ? null
+              : reflection === 2
+                ? review.clue
+                : (reflection === 0) === review.yes
+                  ? t('答对了！', 'That’s right! ') + review.fact
+                  : t('再数数盘外剩下的，试一试。', 'Count the leftovers again and try once more.')}
+          </p>
+          <button className="primary" onClick={() => advance(4)}>
+            {share}
+            <ArrowRight />
+          </button>
+        </section>
+      )}
+      {page === 3 && !review && (
         <section className="askScene retellScene">
           <ResultScene evidence={evidence} b={b} t={t} />
           <div className="conversation">
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
-            {finished &&
-              evidence?.task.lab === 'share' &&
-              evidence.second?.task.lab === 'share' &&
-              evidence.task.target !== evidence.second.task.target && (
-                <p>
-                  {t('比一比两次盘外剩下的数量。', 'Compare the leftovers.')}{' '}
-                  {[evidence.task, evidence.second.task]
-                    .map(({ target, shares = 2 }) =>
-                      t(
-                        target + '个分给' + shares + '人，剩' + (target % shares) + '。',
-                        target + ' shared by ' + shares + ' leaves ' + (target % shares) + '.',
-                      ),
-                    )
-                    .join(' ')}
-                </p>
-              )}
             {guess && (
               <p className="firstIdea">
                 {t(
                   '刚才你猜「' + guessLabel + '」。现在呢？',
-                  'Your first idea was “' + guess.label + '”. What do you think now?',
+                  'Your first idea was “' + guessLabel + '”. What do you think now?',
                 )}
               </p>
             )}
@@ -653,7 +673,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               {!trial && (
                 <p className="guessRecap">
                   {guess
-                    ? t('最初选择「' + guessLabel + '」', 'First chose “' + guess.label + '”')
+                    ? t('最初选择「' + guessLabel + '」', 'First chose “' + guessLabel + '”')
                     : t('先观察，再判断。', 'Started by watching.')}
                   {reflection === 'change'
                     ? t('，后来改了主意。', ', then changed their mind.')
@@ -738,7 +758,6 @@ export function CoachLesson({ ctx, b, trial = false }) {
               <button
                 className="secondary"
                 onClick={() => {
-                  ctx.chooseBand(related, b.older)
                   go('inquiry', related)
                 }}
               >
@@ -752,7 +771,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               onClick={() => ctx.startTopic(follow, theme, b.older, b.en)}
             >
               <Sparkle />
-              {ctx.live
+              {ctx.live && !ctx.noLessons
                 ? t('用 AI 备下一课', 'Plan the next AI lesson')
                 : t('带着问题去备课', 'Plan the next lesson')}
             </button>

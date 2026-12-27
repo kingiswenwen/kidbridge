@@ -13,7 +13,7 @@ import {
 } from '@phosphor-icons/react'
 import { title, request, problemText, reasonText } from './catalog'
 import { shelf, finished, isComplete, writeBook, mergeImages } from './library'
-import { Back, CreationLinks, Picture, ErrorNote, Dialog } from './Commons'
+import { AgeNotice, Back, CreationLinks, Picture, ErrorNote, Dialog } from './Commons'
 import { remember, draft, trackImages, finishImages } from './Generation'
 import { Quota } from './Quota'
 import { olderBand } from './guide'
@@ -94,7 +94,6 @@ export function NewStory({ ctx }) {
   const [form, set] = useState(() => ({
     name: '',
     idea: '',
-    age: ctx.age || 4,
     pages: 8,
     style: 'watercolor',
     animal: 'rabbit',
@@ -102,8 +101,12 @@ export function NewStory({ ctx }) {
     pronoun: 'neutral',
     science: false,
     ...(ctx.storySeed || draft('story')),
+    ...(!ctx.generation.busy('story') && { age: ctx.age }),
   }))
   const busy = ctx.generation.busy('story')
+  useEffect(() => {
+    if (!busy) set((old) => (old.age === ctx.age ? old : { ...old, age: ctx.age }))
+  }, [busy, ctx.age])
   const [adult, agree] = useState(() => ctx.generation.busy('story'))
   const [problem, warn] = useState('')
   useEffect(() => {
@@ -111,8 +114,9 @@ export function NewStory({ ctx }) {
   }, [form])
   const quota = owner.session.quota
   const ideaSize = [...form.idea.trim().normalize('NFKC')].length
-  const missing =
-    ideaSize > 120
+  const missing = !form.age
+    ? t('AI 创作前请选择阅读年龄。', 'Choose a reading age before creating a story.')
+    : ideaSize > 120
       ? t('请缩短故事想法。', 'Shorten the story idea.')
       : !form.name.trim()
         ? t('请填虚构昵称。', 'Add a made-up name.')
@@ -122,8 +126,8 @@ export function NewStory({ ctx }) {
             ? t('请勾选上方的成人确认框。', 'Check the adult confirmation box above.')
             : null
   const blocked =
+    ctx.noStories ||
     !quota ||
-    !!quota.reason ||
     (!quota.textOnly && (quota.requestRemaining ?? quota.imageRemaining) < form.pages) ||
     owner.unreachable
   const change = (key, v) => {
@@ -249,13 +253,17 @@ export function NewStory({ ctx }) {
             </label>
             <span className="note">{ideaSize} / 120</span>
           </div>
+          <AgeNotice ctx={ctx} />
           <div className="settingRow">
             <Select
               t={t}
               label={t('阅读年龄', 'Reading age')}
               value={form.age}
-              update={(v) => change('age', +v)}
-              options={[3, 4, 5, 6].map((n) => [n, n + ' 岁', 'Age ' + n])}
+              update={(v) => {
+                ctx.setAge(+v)
+                change('age', +v)
+              }}
+              options={[[0, '全部年龄', 'All ages'], ...[3, 4, 5, 6].map((n) => [n, n + ' 岁', 'Age ' + n])]}
             />
             <Select
               t={t}
