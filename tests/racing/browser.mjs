@@ -69,8 +69,8 @@ const context = await browser.newContext({
   reducedMotion: "reduce",
 });
 const page = await context.newPage();
-page.setDefaultTimeout(liveUrl ? 30000 : 10000);
-page.setDefaultNavigationTimeout(liveUrl ? 60000 : 10000);
+page.setDefaultTimeout(liveUrl || browserName === "webkit" ? 30000 : 10000);
+page.setDefaultNavigationTimeout(liveUrl ? 60000 : browserName === "webkit" ? 30000 : 10000);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const results = [];
@@ -600,7 +600,11 @@ try {
     `Passed ${results.length} scenarios in ${browserName}. Artifacts: ${artifacts}`,
   );
 } catch (e) {
-  await page.screenshot({ path: `${artifacts}/failure.png`, fullPage: true });
+  // A failed screenshot (for example a stalled WebKit font) must not hide
+  // the original test failure in CI.
+  console.error(e.stack);
+  await page.screenshot({ path: `${artifacts}/failure.png`, fullPage: true, timeout: 10000 })
+    .catch(error => console.warn("Failure screenshot unavailable", error.message));
   await writeFile(
     `${artifacts}/failure.txt`,
     `${e.stack}\nPage errors: ${JSON.stringify(errors)}\n${await page.locator("body").innerText()}`,

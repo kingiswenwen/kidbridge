@@ -5,7 +5,7 @@ import { Dialog, ErrorNote } from './Commons'
 import { ShareTutor } from './ShareTutor'
 import { sharesMatch, place } from './experimentRules'
 import { demoBoards } from './learning'
-import { portion } from './discoveries'
+import { portion, matchQuestion } from './discoveries'
 import { topicLanguage } from './lessonLanguage'
 import { personalGoal, personalRequest, styles, sharingIssue, reportFor, directions } from './learning'
 import { ReportText, LearnerSelect, NextPractice } from './LearningReport'
@@ -131,7 +131,9 @@ export function PersonalLesson({ ctx, topic, close }) {
   const previous = learning.records[0]
   const basic = personalGoal(topic, en, style, null)
   const adapted = personalGoal(topic, en, style, previous)
-  const goal = include ? adapted : basic
+  const inferred = matchQuestion(topic)?.startsWith('share-') ? predictFocus(topic) : null
+  const focus = include && adapted !== basic ? previous.issue : inferred
+  const goal = focus ? personalGoal(topic, en, style, { issue: focus }) : basic
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
   const family = !owner.session
@@ -158,7 +160,7 @@ export function PersonalLesson({ ctx, topic, close }) {
         ...(family && { familyTrial: true }),
         topic: input.topic,
         custom: goal,
-        firstTool: include && adapted !== basic ? previous.issue : null,
+        firstTool: focus,
         ageYears: age,
         older: age >= 5,
         en,

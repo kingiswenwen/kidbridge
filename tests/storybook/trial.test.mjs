@@ -233,3 +233,29 @@ test('structured choice uses its own question and leaves the correct slot empty'
   assert.equal(task2.clues[task2.answer], '')
   assert(task2.clues.includes('想想月亮的亮面。'))
 })
+
+test('an English sharing story cannot introduce a single fruit before an eight-fruit board', async (t) => {
+  const { session, request, result } = await start(t, 4, false, 10, true, (body) => {
+    const pattern = body.response_format.json_schema.schema.properties.opening.pattern
+    assert.match('This basket has bananas.', new RegExp(pattern))
+    assert.doesNotMatch('A banana', new RegExp(pattern))
+    return {
+      title: 'Sharing Bananas',
+      topicAnchor: 'bananas',
+      concept: 'bananas',
+      opening: 'Bunny found a big banana.',
+      reflection: 'How did you check?',
+      home: 'Tell an adult about sharing.',
+      practiceIntro: 'Check the plates.',
+      challengeIntro: 'Now try another game.',
+      cover: { focus: 'banana', accent: 'tree', layout: 'window', palette: 'meadow' },
+    }
+  })
+  const { cookie } = await session(),
+    job = task()
+  job.input = personalRequest('How can 3 friends share 8 bananas equally?', true, 5, 'Compare groups.')
+  await request('family/jobs', cookie, job)
+  const out = await result(cookie, job.id)
+  assert.equal(out.state, 'failed')
+  assert.equal(out.charge.failure, 'validation')
+})
