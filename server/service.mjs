@@ -50,6 +50,14 @@ function familySharing(input, spec, data) {
   const opening = text(data.opening, en ? 190 : 75),
     reflection = text(data.reflection),
     title = text(data.title, 64)
+  if (
+    en &&
+    new RegExp('\\b(?:a|an|one)\\s+(?:[a-z]+\\s+){0,2}' + spec.object + '\\b', 'i').test(
+      title + ' ' + opening,
+    )
+  )
+    invalid()
+  if (/分分享|分享分享|的的|怎么怎么/.test(title)) invalid()
   const b = verifiedSharing(
     { coach: {}, lines: [], edition, origin: 'model', cover: { focus, accent, palette, layout } },
     spec,

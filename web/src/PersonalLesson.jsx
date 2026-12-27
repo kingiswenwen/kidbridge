@@ -5,10 +5,10 @@ import { Dialog, ErrorNote } from './Commons'
 import { ShareTutor } from './ShareTutor'
 import { sharesMatch, place } from './experimentRules'
 import { demoBoards } from './learning'
-import { portion } from './discoveries'
+import { portion, matchQuestion } from './discoveries'
 import { topicLanguage } from './lessonLanguage'
 import { personalGoal, personalRequest, styles, sharingIssue, reportFor, directions } from './learning'
-import { ReportText, LearnerSelect } from './LearningReport'
+import { ReportText, LearnerSelect, NextPractice } from './LearningReport'
 import { problemText } from './catalog'
 import { edition } from '../../server/taskBrief.mjs'
 
@@ -20,7 +20,8 @@ export function TutorDemo({ ctx, close, topic }) {
   const [values, set] = useState(examples[0])
   const [checked, check] = useState(false)
   const [issue, observe] = useState(null)
-  const method = issue || sharingIssue(task, examples[index])
+  const method = issue || (index >= 0 ? sharingIssue(task, examples[index]) : null)
+  const report = reportFor(task, method, !!method, { first: true })
   function change(v) {
     set(v)
     check(false)
@@ -39,11 +40,21 @@ export function TutorDemo({ ctx, close, topic }) {
       <h3>{t(amount + '分给 ' + task.shares + ' 位朋友', amount + ' for ' + task.shares + ' friends')}</h3>
       <p>
         {t(
-          '选一个孩子可能摆出的结果，再点下面的按钮调整。',
-          'Choose a starting arrangement, then use the controls to adjust it.',
+          '选一种摆法看教具，或从空盘开始。摆好再检查。',
+          'Try a starting example or start empty. Check when ready.',
         )}
       </p>
       <div className="stylePicks">
+        <button
+          aria-pressed={index === -1}
+          onClick={() => {
+            pick(-1)
+            change(Array(task.shares).fill(0))
+            observe(null)
+          }}
+        >
+          {t('空盘试试', 'Start empty')}
+        </button>
         {examples.map((row, i) => (
           <button
             key={i}
@@ -79,6 +90,10 @@ export function TutorDemo({ ctx, close, topic }) {
           </div>
         ))}
       </div>
+      <p>
+        {t('盘外还有 ', 'Left outside · ')}
+        {task.target - values.reduce((sum, n) => sum + n, 0)}
+      </p>
       <button
         className="secondary"
         onClick={() => {
@@ -89,11 +104,14 @@ export function TutorDemo({ ctx, close, topic }) {
         {t('检查我的摆法', 'Check my arrangement')}
       </button>
       {checked && !done && <p role="status">{t('再试试下面的办法。', 'Try the approach below.')}</p>}
-      <ShareTutor t={t} method={method} task={task} values={values} change={change} />
+      {method && !(done && checked) && (
+        <ShareTutor t={t} method={method} task={task} values={values} change={change} />
+      )}
       {checked && done && (
         <div className="demoOutcome" role="status">
           <h3>{t('家长报告示例', 'Sample family report')}</h3>
-          <ReportText t={t} report={reportFor(task, method, true, { first: true })} />
+          <ReportText t={t} report={report} demo />
+          <NextPractice ctx={ctx} report={report} />
         </div>
       )}
       <button className="primary" onClick={() => go('discover', id)}>
@@ -113,7 +131,9 @@ export function PersonalLesson({ ctx, topic, close }) {
   const previous = learning.records[0]
   const basic = personalGoal(topic, en, style, null)
   const adapted = personalGoal(topic, en, style, previous)
-  const goal = include ? adapted : basic
+  const inferred = matchQuestion(topic)?.startsWith('share-') ? predictFocus(topic) : null
+  const focus = include && adapted !== basic ? previous.issue : inferred
+  const goal = focus ? personalGoal(topic, en, style, { issue: focus }) : basic
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
   const family = !owner.session
@@ -140,7 +160,7 @@ export function PersonalLesson({ ctx, topic, close }) {
         ...(family && { familyTrial: true }),
         topic: input.topic,
         custom: goal,
-        firstTool: include && adapted !== basic ? previous.issue : null,
+        firstTool: focus,
         ageYears: age,
         older: age >= 5,
         en,

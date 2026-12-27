@@ -171,6 +171,7 @@ function QuestionDesk({ ctx }) {
     if (missing)
       return t('暂无匹配模板。AI 定制暂不可用。', 'No matching template. Custom AI lessons are unavailable.')
     if (matched) return t('免费模板', 'Free template') + ' · ' + matched.title
+    if (checking) return ''
     if (canPlan) return t('本机组课免费，可反复练习', 'Free local planning and replay')
     if (direct)
       return blocked
@@ -205,24 +206,31 @@ function QuestionDesk({ ctx }) {
       <div className="askDesk">
         <div className="littleLabel">
           <Sparkle weight="fill" />{' '}
-          {family
-            ? t('家庭试用 · AI 专属课 ¥0', 'Free AI lesson · Family trial')
-            : action === 'ai'
-              ? t('AI 专属课', 'Personal AI lesson')
-              : blocked
-                ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
-                : t('家庭专属课 · 免费', 'Personal lessons · Free')}
+          {checking
+            ? t('正在核对 AI 试用……', 'Checking AI access…')
+            : family
+              ? t('家庭试用 · AI 专属课 ¥0', 'Free AI lesson · Family trial')
+              : action === 'ai'
+                ? t('AI 专属课', 'Personal AI lesson')
+                : blocked
+                  ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
+                  : t('家庭专属课 · 免费', 'Personal lessons · Free')}
         </div>
         <h1>{prompt}</h1>
         <p>
-          {t(
-            action === 'ai'
-              ? '写一句困惑，AI 设计练习和两种教法。请勿填写孩子的姓名或隐私。'
-              : '写下分什么、多少个、几个人。本机按难点组课，答错就换个教法。',
-            action === 'ai'
-              ? 'Describe one difficulty. AI designs an activity and two paths. Leave out personal details.'
-              : 'Tell us what to share, how many and with whom. The lesson adapts to mistakes on this device.',
-          )}
+          {checking
+            ? t(
+                '先写下一个想解决的问题，确认前不会发送。',
+                'Start with a question. Nothing is sent until you confirm.',
+              )
+            : t(
+                action === 'ai'
+                  ? '写一句困惑，AI 设计练习和两种教法。请勿填写孩子的姓名或隐私。'
+                  : '写下分什么、多少个、几个人。本机按难点组课，答错就换个教法。',
+                action === 'ai'
+                  ? 'Describe one difficulty. AI designs an activity and two paths. Leave out personal details.'
+                  : 'Tell us what to share, how many and with whom. The lesson adapts to mistakes on this device.',
+              )}
         </p>
         <form
           onSubmit={(e) => {
@@ -326,8 +334,8 @@ function QuestionDesk({ ctx }) {
               {{
                 ready: ctx.familyTrial.acceptance
                   ? t(
-                      '开放测试期间可反复生成。免登录，无需绑卡。',
-                      'Create more lessons during testing. No login or card.',
+                      '开放测试期间可反复生成。当前可用，免登录，无需绑卡。',
+                      'Create more lessons during testing. Available now. No login or card.',
                     )
                   : t(
                       '免登录，28 天内试 1 节。无需绑卡，不自动续费。',
@@ -337,7 +345,15 @@ function QuestionDesk({ ctx }) {
                   '已用完本期 AI 试课。可在“我的内容”反复上课。',
                   'Trial used. Replay your lesson in My content.',
                 ),
-                limited: t('试用次数受限，请稍后再试。', 'Trial requests limited. Try later.'),
+                limited: ctx.familyTrial.acceptance
+                  ? t(
+                      '提交较密集，请在最后一次提交 1 分钟后重新检查。',
+                      'Check again one minute after the last request.',
+                    )
+                  : t(
+                      '浏览器或网络已达试用上限，请查看试用说明。',
+                      'Browser or network limit reached. See trial details.',
+                    ),
                 running: busy
                   ? t(
                       '正在设计互动和提示，完成后自动打开大纲。',
@@ -355,6 +371,14 @@ function QuestionDesk({ ctx }) {
                   'No cloud AI slots available. Local lessons are unlimited.',
                 )}
             </span>
+            {family && !canPlan && !busy && (
+              <span>
+                {t(
+                  '本机智能组课目前仅支持平均分。',
+                  'On-device planning currently supports equal sharing only.',
+                )}
+              </span>
+            )}
             {family && canPlan && (
               <button className="link" onClick={() => openPanel('device')}>
                 {t('也可本机组课', 'Plan locally')}

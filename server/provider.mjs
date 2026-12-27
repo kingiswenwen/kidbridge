@@ -290,17 +290,25 @@ export function familyFormat(input) {
     type: 'json_schema',
     json_schema: { name: 'family_lesson', strict: true, schema },
   })
-  if (spec)
+  if (spec) {
+    // A singular noun can turn an eight-piece game into a story about
+    // splitting one object. Constrain the item itself, not the answer.
+    const plural = { leaf: 'leaves', strawberry: 'strawberries' }[spec.object] || spec.object + 's'
+    const withItem = input.en
+      ? { type: 'string', pattern: '[' + plural[0].toUpperCase() + plural[0] + ']' + plural.slice(1) }
+      : str
     return format(
       record({
         ...shared,
-        opening: str,
+        title: withItem,
+        opening: withItem,
         reflection: str,
         home: str,
         practiceIntro: str,
         challengeIntro: str,
       }),
     )
+  }
   const base = { hint: str, feedback: str }
   const choice = record({
     kind: values('choice'),
@@ -411,6 +419,7 @@ function sharingBrief(input, spec) {
     'Use the literal item word from the topic as topicAnchor AND concept. Include this exact word in title and opening. The cover focus is ' +
       spec.object +
       '. Choose an accent fitting the setting.',
+    'The items are plural and whole. Keep the title natural. Do not repeat words or introduce extra characters, food or objects. The app states the counts right after the opening. Discuss the stated difficulty in the reflection, not generic feelings.',
     'Invent a tiny engaging opening scene for the specified object and family goal. Preserve any fictional context. Do not give away any answer. End the opening with punctuation.',
     'Write a playful reflection question, a screen-free home question for an adult and child together, and two distinct brief spoken introductions. practiceIntro invites a simpler observation, challengeIntro invites an independent attempt. Keep each string under ' +
       (input.en ? 65 : 22) +
