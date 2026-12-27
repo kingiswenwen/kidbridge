@@ -119,7 +119,13 @@ export function createSpeaker(host) {
           status: 'unavailable',
           control: options.control,
           reason,
-          retry: () => speak(line, en, { clip: options.clip, systemDefault: true, control: options.control }),
+          retry: () =>
+            speak(line, en, {
+              clip: options.clip,
+              systemDefault: true,
+              control: options.control,
+              preview: options.preview,
+            }),
         })
         options.onError?.()
       }
@@ -219,7 +225,13 @@ export function createSpeaker(host) {
           const detach = () => {
             clearInterval(monitor)
             audio.onplaying = audio.onended = audio.onerror = null
+            if (options.preview) audio.muted = true
             audio.pause()
+            // Clear buffered and pending media even when play() hasn't resolved.
+            if (options.preview) {
+              audio.removeAttribute?.('src')
+              audio.load?.()
+            }
             if (isBlob) host.URL.revokeObjectURL(url)
           }
           dispose(detach)
@@ -287,18 +299,19 @@ export function createSpeaker(host) {
       node.start(0)
       playing(buffer.duration)
     }
-    function offline(reason) {
-      if (!host.Worker || (!host.Audio && !context)) return end(false, reason)
-      if (!activated && reason === 'blocked') return end(false, reason)
+    const failed = (reason) => end(false, reason)
+    function offline(reason, fallback = failed) {
+      if (!host.Worker || (!host.Audio && !context)) return fallback(reason)
+      if (!activated && reason === 'blocked') return fallback(reason)
       let rendered
       attempt(
         'local',
-        18000,
+        options.preview && !options.systemDefault ? 6000 : 18000,
         (why) => {
           if (rendered && host.Audio && host.URL?.createObjectURL) {
             const url = host.URL.createObjectURL(wave(rendered.pcm, rendered.rate))
-            playElement(url, true, null)
-          } else end(false, why)
+            playElement(url, true, fallback)
+          } else fallback(why)
         },
         async (controls) => {
           let loading = true
@@ -317,15 +330,15 @@ export function createSpeaker(host) {
         },
       )
     }
-    function native(reason) {
-      if (!options.systemDefault && unreliable.has(lang)) return offline(reason)
-      if (!host.SpeechSynthesisUtterance || !host.speechSynthesis) return offline(reason)
+    function native(reason, fallback = offline) {
+      if (!options.systemDefault && unreliable.has(lang)) return fallback(reason)
+      if (!host.SpeechSynthesisUtterance || !host.speechSynthesis) return fallback(reason)
       attempt(
         'device',
         3200,
         (why) => {
           if (why === 'silent' || why === 'timeout') unreliable.add(lang)
-          offline(why)
+          fallback(why)
         },
         ({ fail, playing, finish, dispose, control }) => {
           const synth = host.speechSynthesis
@@ -366,9 +379,16 @@ export function createSpeaker(host) {
         },
       )
     }
+    // Device narration may drain the current sentence after cancel().
+    // For unrecorded previews use a stoppable local buffer first. If local
+    // rendering is unavailable, try the device once, without looping.
+    const synthesize =
+      options.preview && !options.systemDefault
+        ? (reason) => offline(reason, (why) => native(why, failed))
+        : native
     function decode(reason) {
-      if (!context || !host.fetch) return native(reason)
-      attempt('decoded', 8500, native, async (controls) => {
+      if (!context || !host.fetch) return synthesize(reason)
+      attempt('decoded', 8500, synthesize, async (controls) => {
         const abort = new AbortController()
         controls.dispose(() => abort.abort())
         const res = await host.fetch(source, { signal: abort.signal, credentials: 'same-origin' })
@@ -380,7 +400,7 @@ export function createSpeaker(host) {
     }
     if (source && host.Audio) playElement(source, false, decode)
     else if (source) decode()
-    else native()
+    else synthesize()
     return state.status !== 'unavailable'
   }
   return {

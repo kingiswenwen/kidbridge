@@ -28,6 +28,7 @@ import {
   pathReason,
   needsSupport,
   pathMessage,
+  challengeIntro,
   describeFirst,
   correctConclusions,
 } from './coachSteps'
@@ -141,7 +142,9 @@ export function CoachNotes({ b, t, showTransfer }) {
             <Compass weight="duotone" />
             {t('如果独立完成', 'After an independent try')}
           </h3>
-          {coach.paths && <p className="beforeTask">{coach.paths.challenge.intro}</p>}
+          {coach.paths && (
+            <p className="beforeTask">{challengeIntro(b.tasks[1], coach.paths.challenge.intro, b.en)}</p>
+          )}
           {showTransfer ? (
             <button type="button" className="link" onClick={showTransfer}>
               {t('查看第 3 幕「换个例子」', 'See scene 3 · Try again')} <ArrowRight aria-hidden />
@@ -323,7 +326,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
   const follow = edits[nextPath] ?? chosen?.question ?? coach.next
-  const bridge = task.intro ?? coach.paths?.[activeKey]?.intro
+  const intro = task.intro ?? coach.paths?.[activeKey]?.intro
+  const bridge = task.support ? intro : challengeIntro(task.task, intro, en)
   const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =

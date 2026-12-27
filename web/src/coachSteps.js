@@ -26,19 +26,30 @@ export const needsSupport = (reason) => !['independent', 'revised'].includes(rea
 export function pathMessage(reason, t) {
   return {
     independent: t('一次就找到了，换个情境试试。', 'You got it on your first try. Try a new situation.'),
-    revised: t('你换了方法，找到了！', 'You tried another way and got it!'),
+    revised: t('做到了！来试试新题吧。', 'You got it! Let’s try a new example.'),
     hint: t('刚才用过提示，我们分步来。', 'You asked for a hint. Let’s try smaller steps.'),
     demo: t('看过示范，这回你来带路。', 'You saw one move. Now you lead.'),
     practice: t('我们换个简单的办法。', 'Let’s try it in a simpler way.'),
     skip: t('先放一放，换个小任务。', 'Let’s leave that one for now and try a small step.'),
   }[reason]
 }
+// Older drafts can also supply this transition. A successful placement
+// doesn't establish that the child tried a different sharing strategy.
+export function challengeIntro(task, intro, en) {
+  if (
+    en &&
+    task?.lab === 'share' &&
+    /\byou(?:'ve|’ve| have)? (?:tried|used|found) (?:another|a different) way\b/i.test(intro || '')
+  )
+    return 'Will there be any left this time?'
+  return intro
+}
 export function describeFirst(reason, t) {
   return {
     independent: t('第一步一次完成。', 'The first activity was completed on the first try.'),
     revised: t(
-      '第一次没对上，孩子调整后做到了，没有点提示。',
-      'Your child tried a different way and got it without asking for a hint.',
+      '孩子第二次答对了，没有点提示。',
+      'Your child completed the first activity on the second try without a hint.',
     ),
     hint: t('孩子点过提示，随后完成了第一步。', 'Your child used a hint to finish the first activity.'),
     demo: t(

@@ -312,3 +312,86 @@ test('only the initiating button owns playback until stop; unrelated feedback ha
   assert.equal(engine.snapshot().control, undefined)
   engine.stop()
 })
+
+test('preview stop cuts local playback and invalidates a late finish before trial', async () => {
+  const { engine, calls } = device()
+  engine.unlock()
+  let ends = 0
+  engine.speak('A new story in our forest shop.', true, { preview: true, onEnd: () => ends++ })
+  await settle()
+  assert.equal(calls.voices.length, 0)
+  assert.equal(calls.buffers.length, 1)
+  const node = calls.buffers[0],
+    late = node.onended
+  engine.stop()
+  assert(node.stopped)
+  assert.equal(node.onended, null)
+  calls.now = 3000
+  late()
+  assert.equal(ends, 0)
+  assert.equal(engine.snapshot().status, 'idle')
+})
+test('leaving while a preview renders cannot start playback or native fallback', async () => {
+  const { engine, calls } = device()
+  engine.unlock()
+  engine.speak('森林水果店的小兔子正在忙。', false, { preview: true })
+  engine.stop()
+  await settle()
+  assert.equal(calls.buffers.length, 0)
+  assert.equal(calls.voices.length, 0)
+  assert.equal(engine.snapshot().status, 'idle')
+})
+test('preview clears pending media, ignores late rejection and allows a fresh recording', async () => {
+  const { host, engine, calls } = device()
+  let audio, rejectPlay
+  host.Audio = class {
+    constructor() {
+      audio = this
+    }
+    play() {
+      return new Promise((_, reject) => {
+        rejectPlay = reject
+      })
+    }
+    pause() {
+      this.paused = true
+    }
+    removeAttribute(name) {
+      delete this[name]
+    }
+    load() {
+      this.reset = true
+    }
+  }
+  engine.unlock()
+  engine.speak('apple', true, { preview: true })
+  const stale = audio.onended
+  engine.stop()
+  assert(audio.muted && audio.paused && audio.reset && !audio.src)
+  stale()
+  rejectPlay(new Error('cancelled'))
+  await settle()
+  assert.equal(engine.snapshot().status, 'idle')
+  assert.equal(calls.voices.length, 0)
+  assert.equal(calls.requests.length, 0)
+  engine.speak('apple', true, { preview: true })
+  assert.equal(audio.muted, false)
+  assert(audio.src)
+  engine.stop()
+})
+test('preview without a local renderer can use and cancel the device exactly once', () => {
+  const { host, engine, calls } = device()
+  delete host.Worker
+  let cancels = 0
+  host.speechSynthesis.cancel = () => cancels++
+  engine.speak('森林水果店的小兔子正在忙。', false, { preview: true })
+  assert.equal(calls.voices.length, 1)
+  const voice = calls.voices[0],
+    late = voice.onend
+  voice.onstart()
+  engine.stop()
+  engine.stop()
+  late()
+  assert.equal(cancels, 1)
+  assert.equal(engine.snapshot().status, 'idle')
+})

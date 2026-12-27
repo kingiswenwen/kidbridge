@@ -2,6 +2,7 @@ import { lessonAge } from './lessonAge'
 import React, { useState } from 'react'
 import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice } from './Voice'
+import { stopSpeech } from './speech'
 
 import { Quota, PublicLimits } from './Quota'
 import { discussionArt, topicGoal } from './discussions'
@@ -603,6 +604,8 @@ export function Preview({ ctx, b }) {
   const en = b.en
   const t = (zh, english) => (en ? english : zh)
   const [i, set] = useState(0)
+  // Also cover replacing a scene or unmounting without a hash transition.
+  React.useLayoutEffect(() => stopSpeech, [b.id, i])
   return (
     <main className="sheet">
       <Heading
@@ -656,7 +659,7 @@ export function Preview({ ctx, b }) {
         <div>
           <h2>{b.lines[i]}</h2>
           {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
-          <Voice line={b.lines[i]} en={b.en} t={t} />
+          <Voice preview line={b.lines[i]} en={b.en} t={t} />
         </div>
       </section>
       <div className="actions">

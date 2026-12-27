@@ -205,7 +205,11 @@ export function App() {
   function go(page, ref) {
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
-    else location.hash = dest
+    else {
+      // Do not leave audio playing until the asynchronous hashchange event.
+      stopSpeech()
+      location.hash = dest
+    }
   }
   useEffect(() => {
     function sync() {

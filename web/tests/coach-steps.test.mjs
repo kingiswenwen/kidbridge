@@ -2,6 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   newAttempt,
+  pathMessage,
+  describeFirst,
+  challengeIntro,
   markAttempt,
   pathReason,
   needsSupport,
@@ -226,4 +229,21 @@ test('second cue names the plate to fix and never starts another partial round',
   assert.match(sharingHint({ target: 8 }, [3, 2, 2], t), /团团.*拿回/)
   assert.match(sharingHint({ target: 9 }, [3, 3, 2], t), /小鸭.*补/)
   assert.match(sharingHint({ target: 8 }, [1, 1, 1], t), /圈出 3 个/)
+})
+
+test('a clean split and one correction never imply a change of strategy', () => {
+  const english = (_, en) => en
+  const first = newAttempt()
+  for (const attempt of [first, markAttempt(first, { type: 'retry' })]) {
+    const reason = pathReason(attempt)
+    assert.doesNotMatch(
+      pathMessage(reason, english) + describeFirst(reason, english),
+      /another way|different way/i,
+    )
+  }
+  const task = { lab: 'share', target: 9 }
+  const old = 'You tried another way to share it. What happens now?'
+  assert.equal(challengeIntro(task, old, true), 'Will there be any left this time?')
+  const original = 'Bunny changed the total. Will any be left?'
+  assert.equal(challengeIntro(task, original, true), original)
 })
