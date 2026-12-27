@@ -79,7 +79,19 @@ export function ageHint(min, en) {
 export function forAge(list, age) {
   return age ? list.filter((row) => descriptions[row[0]][0] <= age) : list
 }
-// One card in the activity list counts once. A vocabulary theme is one card.
+export const scienceTopics = [
+  ['all', '全部科学', 'All science', null],
+  ['light', '光与颜色', 'Light & color', ['paint', 'shadows']],
+  ['nature', '植物', 'Plants', ['sprout']],
+  ['space', '太空', 'Space', ['phases', 'sun']],
+  ['motion', '机械', 'Machines', ['gear']],
+]
+export function scienceList(list, age, topic) {
+  const eligible = forAge(list, age)
+  const ids = scienceTopics.find(([id]) => id === topic)?.[3]
+  return ids ? eligible.filter(([id]) => ids.includes(id)) : eligible
+}
+// A vocabulary theme counts as one activity, just like its card in the list.
 export function activityCount(list, age, en) {
   const n = forAge(list, age).length
   if (!age) return en ? `${n} activities` : `共 ${n} 项活动`

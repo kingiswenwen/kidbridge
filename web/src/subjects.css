@@ -910,3 +910,78 @@ header nav {
   min-height: 40px;
   padding: 0;
 }
+.scienceTopics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.scienceTopics button {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 22px;
+  border: 1px solid #c6d0ba;
+  padding: 8px 14px;
+  gap: 9px;
+}
+.scienceTopics button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+  border-color: var(--green);
+}
+.scienceTopics span {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.93em;
+}
+.wordFinish {
+  max-width: 660px;
+  margin: 32px auto;
+  text-align: center;
+}
+.wordFinish h2 {
+  color: var(--pine);
+  margin-bottom: 8px;
+}
+.wordFinish .actions {
+  justify-content: center;
+}
+.wordRecap {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 22px 0;
+}
+.wordRecap button {
+  flex-direction: column;
+  padding: 12px 6px;
+  background: var(--paper);
+  border: 1px solid var(--hair);
+  border-radius: 18px;
+  min-width: 0;
+  gap: 8px;
+  font-weight: 600;
+}
+.wordRecap button .pic {
+  width: min(100%, 108px);
+  height: auto;
+  aspect-ratio: 1;
+  mix-blend-mode: multiply;
+}
+@media (max-width: 585px) {
+  .wordRecap {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wordRecap button .pic {
+    width: 80px;
+  }
+  .scienceTopics {
+    gap: 6px;
+  }
+  .scienceTopics button {
+    padding: 7px 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+}

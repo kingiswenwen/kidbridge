@@ -19,7 +19,7 @@ import { MoonGlobe } from './Labs'
 import { checkedBoard } from './shareReview'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
-import { nextMove, fairRound, friendName, recipient, sharingHint } from './coachSteps'
+import { nextMove, fairRound, friendName, recipient, sharePrompt } from './coachSteps'
 import { Picture } from './Commons'
 import { words } from './materials'
 import { blend, phaseType, place, changePaint } from './experimentRules'
@@ -185,7 +185,6 @@ function Piece({ src, object }) {
 function Share({ value, change, t, task, move, locked }) {
   const left = task.target - value.reduce((a, b) => a + b, 0)
   const src = words.find((w) => w.en === task.object).pic
-  const complete = value.every((n) => n === Math.floor(task.target / value.length))
   const pieces = (n) => Array.from({ length: n }, (_, i) => <Piece key={i} src={src} object={task.object} />)
   return (
     <div className="shareLab">
@@ -203,13 +202,13 @@ function Share({ value, change, t, task, move, locked }) {
                 {name} · {n}
               </div>
               <button
-                disabled={locked || !left || complete}
+                disabled={locked || !left}
                 aria-label={t('给' + name + '一个', 'Give one to ' + name)}
                 className={'fruitPlate' + (move === 'give-' + i ? ' nudge' : '')}
                 onClick={() => change(place(value, task.target, i, 1))}
               >
                 {pieces(n)}
-                {!locked && !complete && left > 0 && <Plus weight="bold" />}
+                {!locked && left > 0 && <Plus weight="bold" />}
               </button>
               <button
                 disabled={locked || n <= (task.initialEach ?? 0)}
@@ -226,11 +225,9 @@ function Share({ value, change, t, task, move, locked }) {
       </div>
       {!locked && !move && (
         <p>
-          {complete
-            ? t('每盘一样多了，点“看看结果”核对剩余。', 'All plates match. Check the remainder now.')
-            : left > 0
-              ? t('点盘子分给朋友。每次放一个。', 'Tap a plate to give one at a time.')
-              : t('都分完了。还可以拿回来重分。', 'All shared. You can still take one back.')}
+          {left > 0
+            ? t('点盘子分给朋友。想好后点“看看结果”。', 'Tap a plate to give one. Check when you’re ready.')
+            : t('都分完了。还可以拿回来重分。', 'All shared. You can still take one back.')}
         </p>
       )}
     </div>
@@ -349,7 +346,7 @@ export function Experiment({
             : move.observation || t('再看看，哪里和目标不一样？', 'Look again. What differs from the goal?')
           : misses === 1
             ? sharing
-              ? sharingHint(task, value, t)
+              ? sharePrompt(task, value, t, 2)
               : task.hint === move.label
                 ? {
                     moon: t('比较亮面和暗面各占多少。', 'Compare the bright and dark parts.'),
@@ -358,9 +355,9 @@ export function Experiment({
                     shadow: t('看看小车和灯的距离。', 'Look at the distance between the car and the lamp.'),
                   }[task.lab]
                 : task.hint
-            : (sharing ? t('按一整轮来：', 'One full round: ') : t('只做一步：', 'One move: ')) +
-              move.label +
-              (task.lab === 'share' ? ' ' + value.join(' · ') + ' → ' + move.value.join(' · ') : ''),
+            : sharing
+              ? sharePrompt(task, value, t, 3)
+              : t('只做一步：', 'One move: ') + move.label,
       )
     } else {
       win(true)
@@ -377,11 +374,13 @@ export function Experiment({
       nudge(true)
     }
     speakLine(
-      move
-        ? misses >= 2
-          ? move.label
-          : task.hint
-        : t('已经准备好了，看看结果吧。', 'It looks ready. Check it now.'),
+      sharing
+        ? sharePrompt(task, value, t, move ? misses + 1 : 1)
+        : move
+          ? misses >= 2
+            ? move.label
+            : task.hint
+          : t('已经准备好了，看看结果吧。', 'It looks ready. Check it now.'),
     )
   }
   function show() {

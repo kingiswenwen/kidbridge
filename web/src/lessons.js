@@ -71,6 +71,45 @@ export function stepPrompt(line, index) {
   if (+n !== index + 1 && n !== '一二三四五六'[index] && n !== '①②③④⑤⑥'[index]) return line
   return line.slice(match[0].length) || line
 }
+// The extra practice board prepares the test. It does not advance the four main steps.
+export function coachProgress(page, en, practice = false) {
+  const support = page === 2 && practice
+  const name =
+    page === 4
+      ? en
+        ? 'Family time'
+        : '亲子时间'
+      : support
+        ? en
+          ? 'Practice'
+          : '分步练习'
+        : say(en, coachStages[page])
+  const number = page === 4 || support ? '' : stepLabel(page, coachStages, en)
+  return { name, number, active: support ? 2 : page + 1 }
+}
+export function boardTitle(task, en) {
+  if (task?.lab !== 'share') return ''
+  const amount = task.target - (task.initialEach ?? 0) * (task.shares ?? 2)
+  return portion(amount, task.object, en)
+}
+// The activity keys only live in the open player. Revisiting a skipped activity replaces its outcome.
+export function completionText(outcomes, en, trial = false) {
+  const visited = Object.values(outcomes)
+  const done = visited.filter(Boolean).length
+  const count = visited.length
+  const intro = trial ? (en ? 'Trial finished. ' : '试课结束。') : en ? 'Lesson finished. ' : '本节课结束。'
+  if (!count)
+    return trial ? (en ? 'Trial finished.' : '试课结束。') : en ? 'Lesson finished.' : '本节课结束。'
+  if (en && count === 1) return intro + (done ? 'You completed the activity.' : 'You skipped the activity.')
+  if (done === count)
+    return intro + (en ? `You completed all ${count} activities.` : `${count} 项活动全部完成！`)
+  return (
+    intro +
+    (en
+      ? `You completed ${done} of ${count} activities and skipped ${count - done}.`
+      : `完成 ${done} 项活动，跳过 ${count - done} 项。`)
+  )
+}
 export function stepLabel(index, steps, en) {
   return en ? `Step ${index + 1} of ${steps.length}` : `第 ${index + 1}/${steps.length} 步`
 }

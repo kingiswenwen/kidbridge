@@ -445,12 +445,15 @@ export function App() {
       ? 'plan'
       : view
   const current = nav.find(([key]) => key === selected)
-  useEffect(() => {
+  React.useLayoutEffect(() => {
     document.documentElement.lang = en ? 'en' : 'zh-CN'
     document.title =
-      (current ? current[1] + ' · ' : '') +
-      t('彩虹桥 KidBridge · 亲子互动课堂', 'KidBridge · Interactive lessons for families')
-  }, [en, selected])
+      (view === 'activities' && !id
+        ? t('科学探索课堂 · ', 'Science · ')
+        : current
+          ? current[1] + ' · '
+          : '') + t('彩虹桥 KidBridge · 亲子互动课堂', 'KidBridge · Interactive lessons for families')
+  }, [en, selected, view, id])
   const demo = { ...seed, en, older: !age || olderBand(age) }
   const review = ['preview', 'trial', 'play', 'read', 'outline'].includes(view)
   function content() {
@@ -554,7 +557,7 @@ export function App() {
           {aiEnabled &&
             !owner.pending &&
             (owner.session ? (
-              <button className="topOwner" onClick={() => go('account')}>
+              <button className="topOwner" title={owner.session.username} onClick={() => go('account')}>
                 {t('账号', 'Account')}
               </button>
             ) : owner.unreachable && owner.remembered ? (

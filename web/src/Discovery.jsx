@@ -18,9 +18,17 @@ import {
 import { AgePick, Dialog, Picture } from './Commons'
 import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice'
 import { stopSpeech, clipFor } from './speech'
-import { Art, Play, TaskSummary } from './Play'
+import { Art, LessonArt, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
-import { topicOf, titleOf, stepLabel, coachStages, coachOverview } from './lessons'
+import {
+  completionText,
+  topicOf,
+  titleOf,
+  coachProgress,
+  boardTitle,
+  coachStages,
+  coachOverview,
+} from './lessons'
 import { consolidation, distinctSupport, moonTest } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
@@ -58,6 +66,7 @@ function Character() {
   return <Picture className="mentorFace" src={artPath('1')} alt="" />
 }
 function SceneImage({ b }) {
+  if (b.tasks?.[0]?.lab === 'share') return <LessonArt b={b} />
   const src = lessonPicture(b)
   return src ? (
     <Picture className="curiousPicture" src={src} priority alt={topicOf(b)} />
@@ -274,6 +283,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const speak = useLessonFeedback()
   const t = (a, c) => (en ? c : a)
   const [page, turn] = useState(0)
+  const [outcomes, record] = useState({})
   const [prediction, pick] = useState(null)
   const [leave, ask] = useState(false)
   const [firstTry, updateFirst] = useState(newAttempt)
@@ -314,6 +324,19 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (!result.solved) missedBoards.current.add(role)
     setShareCheck({ ...result, corrected: result.corrected || missedBoards.current.has(role), key: boardKey })
   }
+  const { name: stepName, number: stepNumber, active } = coachProgress(page, en, extra && !applying)
+  const subject = page < 3 ? boardTitle(task.task, en) : ''
+  const stageTitle = [stepNumber, stepName].filter(Boolean).join(' ')
+  const tabTitle = [
+    stageTitle,
+    subject || (b.sample && b.tasks[0].lab !== 'share' ? titleOf(b) : ''),
+    'KidBridge',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  useEffect(() => {
+    document.title = tabTitle
+  }, [tabTitle])
   const source = b.book || labBook[b.tasks[0].lab]
   const book = featured.find((x) => x.id === source)
   const share = t('交给家长', 'Hand to a grown-up')
@@ -387,6 +410,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     } else advance(2)
   }
   function reset() {
+    record({})
     pausedBoards.current.clear()
     apply(false)
     setShareCheck(null)
@@ -421,11 +445,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
           {b.sample ? t('互动样课', 'Sample') : t('AI 定制课', 'AI lesson')}
         </span>
         <span className="progressText" role="status" aria-atomic="true">
-          {page === 4 ? (
-            t('亲子时间', 'Family time')
+          {!stepNumber ? (
+            stepName
           ) : (
             <>
-              {stepLabel(page, coachStages, en)} <span className="stageLabel">{t(...coachStages[page])}</span>
+              {stepNumber} <span className="stageLabel">{stepName}</span>
             </>
           )}
         </span>
@@ -437,7 +461,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       {page < 4 && (
         <div aria-hidden className="stepsDots">
           {coachStages.map(([, name], i) => (
-            <i key={name} className={page >= i ? 'active' : ''} />
+            <i key={name} className={i < active ? 'active' : ''} />
           ))}
         </div>
       )}
@@ -524,6 +548,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
               (page === 1 ? updateFirst : updateSecond)((previous) => markAttempt(previous, event))
             }
             next={(didSkip, progress) => {
+              const activity = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
+              record((prev) => ({ ...prev, [activity]: !didSkip }))
               if (didSkip && progress) pausedBoards.current.set(boardKey, progress)
               else pausedBoards.current.delete(boardKey)
               if (page === 1) {
@@ -700,6 +726,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
               : t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}
           </p>
           <h1>{t('把刚才的发现带回家', 'Take the discovery home')}</h1>
+          <p role="status" className="lessonCompletion">
+            {completionText(outcomes, en, trial)}
+          </p>
           <div className="recapNote">
             <Character />
             <div>

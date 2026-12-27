@@ -221,8 +221,6 @@ export function OwnerMenu({ ctx }) {
     return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
   if (!current && owner.unreachable && owner.remembered)
     return <span role="status">{t('等待连接', 'Waiting for a connection')}</span>
-  if (owner.pending && owner.remembered)
-    return <span role="status">{t('正在核对站长会话……', 'Checking owner session…')}</span>
   if (owner.pending)
     return (
       <span
@@ -230,7 +228,7 @@ export function OwnerMenu({ ctx }) {
         role="status"
         aria-label={t('正在检查登录状态', 'Checking sign-in')}
       >
-        {t('加载中……', 'Loading…')}
+        {owner.remembered ? t('账号', 'Account') : t('核对中……', 'Checking…')}
       </span>
     )
   return (
@@ -239,6 +237,9 @@ export function OwnerMenu({ ctx }) {
         <button className="ownerLink" onClick={() => go('account')}>
           <UserCircle />
           {t('账号', 'Account')}
+          <span className="verifiedName" title={current.username}>
+            {current.username}
+          </span>
         </button>
       ) : (
         <button
