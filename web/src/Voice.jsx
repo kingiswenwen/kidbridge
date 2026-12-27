@@ -16,12 +16,12 @@ export function speakStep(line, en, prelude, clip) {
 export function tapMessage(t, status = snapshot().status) {
   const detail =
     status === 'starting'
-      ? t('正在准备朗读，点一次即可，请稍等。', 'Preparing audio. One tap is enough.')
+      ? t('已收到朗读请求，连点不会重复播放。', 'Preparing audio. Extra taps won’t queue a replay.')
       : status === 'playing'
-        ? t('正在朗读，点一次即可，不用重复点。', 'Already reading. One tap is enough.')
+        ? t('正在朗读，连点不会重复播放。', 'Already reading. Extra taps won’t queue a replay.')
         : status === 'paused'
           ? t('已暂停，点“继续朗读”即可。', 'Paused. Tap Resume to continue.')
-          : t('已收到朗读请求，点一次即可。', 'Audio requested. One tap is enough.')
+          : t('请勿连点，本次不会重复播放。', 'Repeated tap ignored. No replay queued.')
   window.dispatchEvent(new CustomEvent('kb-read-tap', { detail }))
 }
 export function useReadTap(t) {
@@ -56,7 +56,7 @@ export function Voice({
   const active = loading || playing
   const repeated = useReadTap(t)
   function tap() {
-    if (repeated(line) && active) return
+    if (repeated(line)) return
     if (active) stopSpeech()
     else if (failed) speech.retry()
     else speak(line, en, { clip, onError })

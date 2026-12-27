@@ -51,7 +51,7 @@ export function Plan({ ctx, form, setForm }) {
   const change = (patch) => {
     if (!waiting) {
       warn('')
-      setForm({ ...form, ...patch })
+      setForm((prev) => ({ ...prev, ...patch }))
     }
   }
   const preservedGoal = () => form.custom || (!form.topic && form.goalPicked ? goalOf(form) : '')
@@ -259,7 +259,9 @@ export function Plan({ ctx, form, setForm }) {
               label={t('年龄段', 'Age group')}
               labels={en ? ['Ages 3–4', 'Ages 5–6'] : ['3–4 岁', '5–6 岁']}
               value={form.older}
-              onChange={(older) => change({ older })}
+              onChange={(older) => {
+                if (!waiting) ctx.chooseBand(null, older)
+              }}
             />
             <Selector
               label={t('课堂语言', 'Lesson language')}

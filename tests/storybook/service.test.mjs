@@ -237,7 +237,15 @@ test('HTTP endpoints enforce owner login and do not echo private token or story 
   const file = new URL('/storybook-images/' + b.storyId + '/0.png', base)
   const previewUrl = file.href + '?preview=read'
   assert.equal((await fetch(previewUrl)).status, 401)
-  const preview = await fetch(previewUrl, { headers: { cookie } })
+  const tinyUrl = file.href + '?preview=tiny'
+  assert.equal((await fetch(tinyUrl)).status, 401)
+  const [preview, mini] = await Promise.all(
+    [previewUrl, tinyUrl].map((url) => fetch(url, { headers: { cookie } })),
+  )
+  const thumbnail = Buffer.from(await mini.arrayBuffer())
+  assert.equal(mini.headers.get('cache-control'), 'no-store')
+  assert.equal(thumbnail.readUInt16BE(0), 0xffd8)
+  assert(thumbnail.length < 10000)
   assert.equal(preview.headers.get('content-type'), 'image/jpeg')
   assert.equal(preview.headers.get('cache-control'), 'no-store')
   const compressed = Buffer.from(await preview.arrayBuffer())

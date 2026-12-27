@@ -280,7 +280,10 @@ test('a generated 8/3 lesson repairs wrong math across answer, narration, branch
       })
       assert.equal(result.tasks[0].shares, 3)
       assert.equal(result.tasks[0].target, 8)
-      assert.equal(result.tasks[1].options[result.tasks[1].answer], '2')
+      assert.equal(result.tasks[1].target, 9)
+      assert.equal(result.tasks[1].shares, 3)
+      assert.match(result.tasks[1].feedback, /3 × 3 \+ 0 = 9/)
+      assert.match(result.lines[2], /9/)
       assert.match(result.tasks[0].feedback, /3 × 2 \+ 2 = 8/)
       assert.doesNotMatch(JSON.stringify(result), /3[、,] ?2[、,] ?2/)
       assert.equal(api.totals().text, 1)
@@ -300,4 +303,49 @@ test('the math gate rejects unequal distributions, wrong per-person values and r
       })
     }
   }
+})
+
+test('preserves fictional setting and character through division checks and replay', async (t) => {
+  for (const en of [false, true]) {
+    const raw = sampleLesson('share-8-banana-3', en, false)
+    const api = make(t, { generatePlan: async () => raw })
+    const topic = en
+      ? 'Bunny at the forest fruit shop shares 8 bananas among 3 friends'
+      : '森林水果店里的小兔子把8根香蕉平均分给3位朋友'
+    const result = await api.plan('owner', {
+      ...request,
+      topic,
+      goal: en ? 'Share equally' : '学习平均分',
+      guided: true,
+      ageGroup: '5-6',
+      en,
+    })
+    assert.match(result.lines[0], en ? /forest fruit shop/ : /森林水果店/)
+    assert.match(result.lines[0], en ? /Bunny/ : /小兔子/)
+    assert.match(result.lines[3], en ? /Bunny/ : /小兔子/)
+    assert.match(result.lines[1], /8/)
+    assert.match(result.lines[2], /9/)
+    assert.equal(result.tasks[1].target, 9)
+    assert.equal(result.tasks[1].shares, 3)
+    const { verifiedSharing } = await import('../../server/taskBrief.mjs')
+    const replay = verifiedSharing({ ...result, topic, en, older: true }, result.tasks[0], en)
+    assert.deepEqual(replay.lines, result.lines)
+    assert.deepEqual(replay.tasks, result.tasks)
+  }
+})
+
+test('a novel fictional place and hero must be grounded in the topic, never in an allocation claim', async () => {
+  const { verifiedSharing } = await import('../../server/taskBrief.mjs')
+  const topic = '彩虹集市的水獭邮差有8个苹果分给3位朋友'
+  const spec = { object: 'apple', target: 8, shares: 3 }
+  const b = verifiedSharing(
+    { topic, scene: { place: '彩虹集市', hero: '水獭邮差' }, lines: [], coach: {} },
+    spec,
+    false,
+  )
+  assert.match(b.lines[0], /彩虹集市，水獭邮差/)
+  assert.equal(verifiedSharing(b, spec, false).lines[0], b.lines[0])
+  const bad = verifiedSharing({ ...b, scene: { place: '随便写的场景', hero: '每人3个' } }, spec, false)
+  assert.doesNotMatch(JSON.stringify(bad), /随便写的场景|每人3个苹果，剩2/)
+  assert.deepEqual(bad.scene, { place: '', hero: '' })
 })

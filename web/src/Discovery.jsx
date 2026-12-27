@@ -35,7 +35,6 @@ import { featured, title } from './catalog'
 import { topicGoal } from './discussions'
 import { ShareSetup } from './ShareSetup'
 import { Evidence } from './Experiments'
-import { olderBand } from './guide'
 
 function Character() {
   return <img className="mentorFace" src={artPath('1')} alt="" />
@@ -164,8 +163,8 @@ export function CoachNotes({ b, t }) {
 }
 export function Sample({ id, ctx, playing }) {
   const { t, en, age, go } = ctx
-  const selected = ctx.sampleBand?.id === id
-  const b = sampleLesson(id, en, selected ? ctx.sampleBand.older : olderBand(age))
+  const selected = !!ctx.sampleBand
+  const b = sampleLesson(id, en, ctx.lessonOlder)
   if (!b)
     return (
       <main className="sheet">
@@ -175,6 +174,13 @@ export function Sample({ id, ctx, playing }) {
         </button>
       </main>
     )
+  // Authored young-reader samples formerly repeated the first answer.
+  if (b.tasks[0].lab === 'share' && b.tasks[1].kind === 'choice') {
+    const example = consolidation(b, false)
+    b.lines[2] = example.line
+    b.tasks[1] = example.task
+    b.coach.paths.challenge.intro = example.intro
+  }
   if (playing) return <CoachLesson b={b} ctx={ctx} />
   const deviceVoice = !clipFor(b.lines[0] + ' ' + b.coach.question, en)
   return (
@@ -268,6 +274,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const [evidence, remember] = useState(null)
   const stage = useRef(null)
   const guess = coach.ideas[prediction]
+  const guessLabel = guess?.label.replaceAll('猜想想了想', '想了想')
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(false)
@@ -426,7 +433,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               <strong>
                 {page === 1
                   ? guess
-                    ? t('你选了「' + guess.label + '」', 'You chose “' + guess.label + '”')
+                    ? t('你选了「' + guessLabel + '」', 'You chose “' + guess.label + '”')
                     : t('和团团一起找证据', 'Look for clues with me')
                   : applyingNow
                     ? t('动手验证', 'Test it')
@@ -527,7 +534,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             {guess && (
               <p className="firstIdea">
                 {t(
-                  '刚才你猜「' + guess.label + '」。现在呢？',
+                  '刚才你猜「' + guessLabel + '」。现在呢？',
                   'Your first idea was “' + guess.label + '”. What do you think now?',
                 )}
               </p>
@@ -596,7 +603,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               <h2>{titleOf(b)}</h2>
               <p className="guessRecap">
                 {guess
-                  ? t('先猜「' + guess.label + '」', 'First chose “' + guess.label + '”')
+                  ? t('最初选择「' + guessLabel + '」', 'First chose “' + guess.label + '”')
                   : t('先观察，再判断。', 'Started by watching.')}
                 {reflection === 'change'
                   ? t('，后来改了主意。', ', then changed their mind.')

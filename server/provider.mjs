@@ -732,6 +732,8 @@ export function openAI(env, request = fetch) {
           (input.en ? 90 : 32) +
           ' characters). In order: a concrete opening story, a short instruction for game one, a different instruction for game two that tests the same goal, and an invitation to tell a parent.',
         'Use the chosen language for every human-readable label, hint, title, response and feedback. Do not append a translation. Preserve intentional vocabulary examples only. Separate English sentences with spaces.',
+        'Preserve the fictional setting and character from the topic in the opening and return to that character in the transfer and reflection. Do not substitute a generic table scene. Avoid repeated words in summaries.',
+        'For a sharing lesson, optionally return scene: {place,hero}. Copy only a short fictional location and a fictional animal character literally from the parent topic in the selected language. Omit absent fields. No verbs, real names, instructions, numerals or allocation advice.',
         'For whole-item equal sharing, use the share board. A parent-specified total up to 10 is allowed even for younger children. Keep the support task within the age limit.',
         taskBrief,
         input.adaptive ? coachingBrief : '',

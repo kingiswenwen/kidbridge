@@ -11,7 +11,12 @@ function preview(file) {
   const pixels = src.readUInt32BE(16) * src.readUInt32BE(20)
   if (!pixels || pixels > 4096 * 4096) throw Error('dimensions')
   const image = PNG.sync.read(src)
-  const scale = Math.max(1, Math.max(image.width, image.height) / 720)
+  const read = resize(image, 720, 74)
+  const tiny = resize(image, 112, 45)
+  return { read, tiny }
+}
+function resize(image, edge, quality) {
+  const scale = Math.max(1, Math.max(image.width, image.height) / edge)
   const width = Math.max(1, Math.round(image.width / scale))
   const height = Math.max(1, Math.round(image.height / scale))
   const data = Buffer.alloc(width * height * 4, 255)
@@ -34,6 +39,6 @@ function preview(file) {
       }
     }
   }
-  return encode({ width, height, data }, 74).data
+  return encode({ width, height, data }, quality).data
 }
 parentPort.postMessage(preview(workerData))

@@ -13,7 +13,6 @@ import {
 } from '@phosphor-icons/react'
 import { Picture, SubjectCards } from './Commons'
 import { Voice } from './Voice'
-import { olderBand } from './guide'
 import { ShareSetup } from './ShareSetup'
 import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
 import { featured, title } from './catalog'
@@ -32,12 +31,12 @@ function QuestionDesk({ ctx }) {
     /[0-9０-９零一二三四五六七八九十两]|苹果|草莓|香蕉|花朵|橙子|树叶|分盘|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|apples?|oranges?|strawberr(?:y|ies)|bananas?|flowers?|leaves|leaf)\b/i.test(
       value,
     )
-  const sample = ref && sampleLesson(ref, en, olderBand(age))
+  const sample = ref && sampleLesson(ref, en, ctx.lessonOlder)
   const active = topicsToTry.findIndex((o) => o.name.includes(value))
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const direct = tailored && !live
   const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
-  const open = () => ctx.startTopic(value, tailored ? sample.goal : '', olderBand(age), en)
+  const open = () => ctx.startTopic(value, tailored ? sample.goal : '', ctx.lessonOlder, en)
   return (
     <section className="wonderHero">
       <div className="storybook">

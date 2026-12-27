@@ -239,15 +239,20 @@ export function createApp(options) {
         if (!existsSync(file)) throw new ServiceError(404, '图片不存在')
         res.setHeader('Content-Type', 'image/png')
         res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-        if (url.searchParams.get('preview') === 'read') {
+        const size = url.searchParams.get('preview')
+        if (size === 'read' || size === 'tiny') {
           try {
-            const bytes = await readerImage(file)
+            const bytes = (await readerImage(file))[size]
             if (!existsSync(file)) throw new ServiceError(404, '图片不存在')
             res.setHeader('Content-Type', 'image/jpeg')
             res.setHeader('Content-Length', bytes.length)
             return res.end(bytes)
           } catch (error) {
             if (error instanceof ServiceError) throw error
+            if (size === 'tiny') {
+              res.writeHead(204)
+              return res.end()
+            }
             // Keep old or unusual PNGs readable if conversion isn't possible.
           }
         }

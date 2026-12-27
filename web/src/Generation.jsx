@@ -72,6 +72,7 @@ function save(job, data) {
     generationId: job.id,
     createdAt: job.at,
     coach: data.coach,
+    scene: data.scene,
     tasks: data.tasks,
     title: data.title,
     illustration: data.illustration,

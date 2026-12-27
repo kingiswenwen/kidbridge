@@ -1,3 +1,4 @@
+import { newShareTotal } from '../../server/taskBrief.mjs'
 import { artPath, matchQuestion, sampleRef, portion } from './discoveries.js'
 
 // Small activities for families without a model connection. Every custom card
@@ -132,14 +133,23 @@ export function discussionSteps(topic, en, older, goal = '') {
       break
     case 'share': {
       const { object, count, shares } = sampleRef(matchQuestion(topic))
+      const next = newShareTotal(count, shares, older)
       steps = [
         t(
-          '在纸上画 ' + shares + ' 个盘子，再画 ' + portion(count, object, false) + '。',
-          'Draw ' + shares + ' plates and ' + portion(count, object, true) + ' on paper.',
+          '在纸上画 ' +
+            shares +
+            ' 个盘子，把' +
+            portion(count, object, false) +
+            '轮流画进盘子，不够一轮的留在外面。',
+          'Draw ' +
+            shares +
+            ' plates and share ' +
+            portion(count, object, true) +
+            ' in full rounds. Leave extras outside.',
         ),
         t(
-          '每次把一个连到一个盘子，轮流连。够再分一轮吗？',
-          'Draw a line to one plate at a time. Take turns. Can you make another round?',
+          '换成' + portion(next, object, false) + '，轮流分给' + shares + '位朋友。这次还会剩吗？',
+          'Now share ' + portion(next, object, true) + ' among ' + shares + ' friends. Will any be left?',
         ),
         t('每个盘子收到几个？有没有剩下的？', 'How many go on each plate? Is there anything left?'),
       ]

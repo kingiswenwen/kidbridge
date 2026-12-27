@@ -83,7 +83,9 @@ export function warmImage(url, priority = 'low') {
 export function BookImage({ src, ...props }) {
   return <Cached key={src} src={src} {...props} />
 }
-function Cached({ src, priority, english, reader, ...props }) {
+function Cached({ src, priority, english, reader, thumbnail, ...props }) {
+  const [miniFailed, noMini] = useState(false)
+  const mini = thumbnail || (isPrivate(src) && src + (src.includes('?') ? '&' : '?') + 'preview=tiny')
   const [ready, set] = useState(() => cache.get(src)?.decoded)
   const [attempt, retry] = useState(0)
   useEffect(() => {
@@ -112,6 +114,19 @@ function Cached({ src, priority, english, reader, ...props }) {
       </button>
     )
   }
+  // Let the browser start the small version at mount, before the full fetch.
+  // Only the decoded reading image can unlock continuous narration.
+  if (!ready && mini && !miniFailed)
+    return (
+      <img
+        {...props}
+        className={(props.className || '') + ' artReady'}
+        data-preview="tiny"
+        src={mini}
+        fetchPriority={priority ? 'high' : 'auto'}
+        onError={() => noMini(true)}
+      />
+    )
   if (!ready)
     return (
       <span role="status" className="bookSkeleton skeleton">
