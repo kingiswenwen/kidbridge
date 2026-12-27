@@ -54,7 +54,7 @@ test('all 144 valid trays can be round-tripped through the two parent previews',
           assert.equal(matchQuestion(b.title), ref, b.title)
           assert.equal(matchQuestion(sharingPrompt((a, b) => (en ? b : a), n, id, shares)), ref)
           assert(b.lines[1].includes(portion(n, id, en)))
-          assert(b.coach.support.task.target <= n)
+          assert(b.coach.support.task.target <= Math.max(3, n)) // 3 for 2 is the smallest split with leftovers.
           assert.notEqual(matchQuestion(b.coach.next), ref)
           assert.ok(matchQuestion(b.coach.next))
         }

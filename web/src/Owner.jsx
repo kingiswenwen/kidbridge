@@ -185,7 +185,7 @@ export function OwnerMenu({ ctx }) {
   if (!ctx.aiCapable && owner.unreachable && !current)
     return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
   if (owner.pending && owner.remembered)
-    return <span role="status">{t('正在核对站长会话…', 'Checking owner session…')}</span>
+    return <span role="status">{t('正在核对站长会话……', 'Checking owner session…')}</span>
   if (owner.pending)
     return (
       <span
@@ -193,7 +193,7 @@ export function OwnerMenu({ ctx }) {
         role="status"
         aria-label={t('正在检查登录状态', 'Checking sign-in')}
       >
-        {t('加载中…', 'Loading…')}
+        {t('加载中……', 'Loading…')}
       </span>
     )
   return (
@@ -260,7 +260,7 @@ export function OwnerMenu({ ctx }) {
             </p>
             <button disabled={busy} className="primary wide">
               <LockKey />
-              {busy ? t('验证中…', 'Checking…') : t('登录', 'Sign in')}
+              {busy ? t('验证中……', 'Checking…') : t('登录', 'Sign in')}
             </button>
           </form>
           <button
@@ -395,7 +395,7 @@ function ModelStatus({ ctx }) {
         <>
           <div className="actions">
             <button className="secondary" disabled={pending} onClick={verify}>
-              {pending ? t('检查中…', 'Checking…') : t('检查 AI 连接', 'Check AI connection')}
+              {pending ? t('检查中……', 'Checking…') : t('检查 AI 连接', 'Check AI connection')}
             </button>
             <span role="status">
               {success && !textOnly

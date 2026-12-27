@@ -130,7 +130,7 @@ export function ServerFiles({ ctx }) {
         )}
       </p>
       <ErrorNote>{error}</ErrorNote>
-      {!list && !error ? <p role="status">{t('读取中…', 'Loading…')}</p> : null}
+      {!list && !error ? <p role="status">{t('读取中……', 'Loading…')}</p> : null}
       {list?.length === 0 ? (
         <p>{t('当前没有服务器草稿。', 'No server drafts.')}</p>
       ) : (

@@ -87,14 +87,14 @@ export function publicPaths(kind, lesson, t, older, portion) {
     )
   } else if (kind === 'share') {
     const original = lesson.tasks[0]
-    const number = original.target === 4 && original.shares === 2 ? 6 : 4
+    const number = original.target === 5 && original.shares === 2 ? 3 : 5
     practice = pair(
-      t('每次只给一位朋友放一个。', 'Give just one to one friend at a time.'),
+      t('先分一轮，再看看盘外剩下多少。', 'Try one round, then count what is left.'),
       t(
         portion(number, original.object, false) + '，两个人怎么分？',
         'How can two friends share ' + portion(number, original.object, true) + '?',
       ),
-      t('轮流分成一样多的两份', 'Take turns and share equally between two friends'),
+      t('分得一样多，再数剩余', 'Share equally and count the leftovers'),
     )
     challenge = pair(
       older

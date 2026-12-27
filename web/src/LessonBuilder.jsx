@@ -284,7 +284,7 @@ export function Plan({ ctx, form, setForm }) {
           )}
           {ctx.owner.pending ? (
             <div className="skeleton generate" role="status">
-              {t('备课选项加载中…', 'Loading lesson options…')}
+              {t('备课选项加载中……', 'Loading lesson options…')}
             </div>
           ) : (
             <>
@@ -333,7 +333,7 @@ export function Plan({ ctx, form, setForm }) {
               >
                 {live ? <Sparkle weight="fill" /> : <NotePencil />}
                 {waiting
-                  ? t('正在设计问题和两条学习路线…', 'Creating outline…')
+                  ? t('正在设计问题和两条学习路线……', 'Creating outline…')
                   : live
                     ? t('AI 生成分支课堂', 'Create AI lesson')
                     : guided
@@ -462,6 +462,11 @@ function Heading({ ctx, back, label, title, children }) {
     </>
   )
 }
+function focusTransfer() {
+  const scene = document.getElementById('transferScene')
+  scene?.focus({ preventScroll: true })
+  scene?.scrollIntoView({ block: 'center' })
+}
 export function Outline({ ctx, b }) {
   const { go, storeLesson } = ctx
   const t = (zh, en) => (b.en ? en : zh)
@@ -510,10 +515,15 @@ export function Outline({ ctx, b }) {
                 'This lesson uses a story and activities on this device. Edit each scene below.',
               )}
       </p>
-      {b.coach && <CoachNotes b={b} t={t} />}
+      {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
       <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
         {lines.map((line, i) => (
-          <div className="scene" key={i}>
+          <div
+            className="scene"
+            key={i}
+            tabIndex={i === 2 ? -1 : undefined}
+            id={i === 2 ? 'transferScene' : undefined}
+          >
             {b.tasks ? (
               <Art name={b.illustration} />
             ) : (
@@ -610,7 +620,15 @@ export function Preview({ ctx, b }) {
       {b.coach && (
         <details className="reviewPaths">
           <summary>{t('核对猜想、提示和分支', 'Review predictions and both paths')}</summary>
-          <CoachNotes b={b} t={t} />
+          <CoachNotes
+            b={b}
+            t={t}
+            showTransfer={(e) => {
+              e.currentTarget.closest('details').open = false
+              set(2)
+              requestAnimationFrame(focusTransfer)
+            }}
+          />
         </details>
       )}
       <div className="segments">
@@ -620,7 +638,7 @@ export function Preview({ ctx, b }) {
           </button>
         ))}
       </div>
-      <section className="preview media">
+      <section className="preview media" tabIndex={-1} id="transferScene">
         {b.tasks ? (
           <Art name={b.illustration} />
         ) : (

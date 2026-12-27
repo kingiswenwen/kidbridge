@@ -28,7 +28,7 @@ import {
   needsSupport,
   pathMessage,
   describeFirst,
-  describeResult,
+  correctConclusions,
 } from './coachSteps'
 import { solution } from './gameRules'
 import { featured, title } from './catalog'
@@ -102,7 +102,7 @@ function ExtraStep({ b, t, support = false }) {
     )
   )
 }
-export function CoachNotes({ b, t }) {
+export function CoachNotes({ b, t, showTransfer }) {
   const { coach } = b
   return (
     <div className="coachNotes">
@@ -140,8 +140,16 @@ export function CoachNotes({ b, t }) {
             {t('如果独立完成', 'After an independent try')}
           </h3>
           {coach.paths && <p className="beforeTask">{coach.paths.challenge.intro}</p>}
-          <p>{b.lines[2]}</p>
-          <TaskSummary task={b.tasks[1]} t={t} />
+          {showTransfer ? (
+            <button type="button" className="link" onClick={showTransfer}>
+              {t('查看第 3 幕「换个例子」', 'See scene 3 · Try again')} <ArrowRight aria-hidden />
+            </button>
+          ) : (
+            <>
+              <p>{b.lines[2]}</p>
+              <TaskSummary task={b.tasks[1]} t={t} />
+            </>
+          )}
           <ExtraStep b={b} t={t} />
           <PathNotes path={coach.paths?.challenge} t={t} />
         </article>
@@ -317,7 +325,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const canTry =
     related && related !== b.id && related.startsWith('share-') && related !== matchQuestion(topicOf(b))
   const revisit = guess?.revisit && evidence ? guess.revisit : null
-  const observation = evidence && describeResult(evidence.task, evidence.value, t)
+  const conclusions = correctConclusions(evidence, t)
   const talk = retell
     ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
     : b.lines[3]
@@ -616,46 +624,50 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <Character />
             <div>
               <h2>{titleOf(b)}</h2>
-              <p className="guessRecap">
-                {guess
-                  ? t('最初选择「' + guessLabel + '」', 'First chose “' + guess.label + '”')
-                  : t('先观察，再判断。', 'Started by watching.')}
-                {reflection === 'change'
-                  ? t('，后来改了主意。', ', then changed their mind.')
-                  : reflection === 'same'
-                    ? t('，仍保留原来的想法。', ', and kept that idea.')
-                    : guess
-                      ? t('。', '.')
-                      : ''}
-              </p>
-              {observation && (
-                <p className="observed">
-                  {!skipped && firstTry.observation && firstTry.observation !== observation && (
-                    <span>
-                      {firstTry.observation} <ArrowRight aria-hidden />{' '}
-                    </span>
-                  )}
-                  <b>{observation}</b>
+              {!trial && (
+                <p className="guessRecap">
+                  {guess
+                    ? t('最初选择「' + guessLabel + '」', 'First chose “' + guess.label + '”')
+                    : t('先观察，再判断。', 'Started by watching.')}
+                  {reflection === 'change'
+                    ? t('，后来改了主意。', ', then changed their mind.')
+                    : reflection === 'same'
+                      ? t('，仍保留原来的想法。', ', and kept that idea.')
+                      : guess
+                        ? t('。', '.')
+                        : ''}
                 </p>
               )}
-              <p className="pathTrace">
-                {(trial ? t('按试播操作演示。', 'Based on the trial.') : describeFirst(reason, t)) + ' '}
-                {applyingNow && extra.transfer
-                  ? t('分步练习后的独立挑战', 'Challenge after guided practice')
-                  : task.support
-                    ? t('分步练习', 'Small steps')
-                    : t('新挑战', 'Challenge')}
-                {!finished
-                  ? t('留到下次。', ' left for later.')
-                  : needsSupport(secondReason)
-                    ? t('在引导下完成。', ' completed with help.')
-                    : t('已完成。', ' completed.')}
-              </p>
-              {revisit && (
-                <div className="askAgain">
-                  <b>{t('可以追问', 'Ask together')}</b>
-                  <p>{revisit}</p>
-                </div>
+              {conclusions.map((text) => (
+                <p className="observed" key={text}>
+                  <b>{text}</b>
+                </p>
+              ))}
+              {trial && !conclusions.length && (
+                <p>{t('本次试播没有完成题目。', 'No activity was completed in this trial.')}</p>
+              )}
+              {!trial && (
+                <>
+                  <p className="pathTrace">
+                    {describeFirst(reason, t) + ' '}
+                    {applyingNow && extra.transfer
+                      ? t('分步练习后的独立挑战', 'Challenge after guided practice')
+                      : task.support
+                        ? t('分步练习', 'Small steps')
+                        : t('新挑战', 'Challenge')}
+                    {!finished
+                      ? t('留到下次。', ' left for later.')
+                      : needsSupport(secondReason)
+                        ? t('在引导下完成。', ' completed with help.')
+                        : t('已完成。', ' completed.')}
+                  </p>
+                  {revisit && (
+                    <div className="askAgain">
+                      <b>{t('可以追问', 'Ask together')}</b>
+                      <p>{revisit}</p>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

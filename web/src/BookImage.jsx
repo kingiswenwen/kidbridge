@@ -130,7 +130,7 @@ function Cached({ src, priority, english, reader, thumbnail, ...props }) {
   if (!ready)
     return (
       <span role="status" className="bookSkeleton skeleton">
-        {(english ?? document.documentElement.lang === 'en') ? 'Loading illustration…' : '正在加载插画…'}
+        {(english ?? document.documentElement.lang === 'en') ? 'Loading illustration…' : '正在加载插画……'}
       </span>
     )
   return <Picture {...props} priority src={ready} />

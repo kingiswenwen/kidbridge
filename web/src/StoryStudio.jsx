@@ -284,7 +284,7 @@ export function NewStory({ ctx }) {
         <button className="primary wide" disabled={!!missing || busy || blocked}>
           <Sparkle />
           {busy
-            ? t('正在写故事，请稍候…', 'Writing your story…')
+            ? t('正在写故事，请稍候……', 'Writing your story…')
             : t('生成双语文字草稿', 'Create a bilingual draft')}
         </button>
         <p className="note" role="status">
@@ -685,7 +685,7 @@ export function StoryEditor({ ctx, saved }) {
                 )}
           </p>
         )}
-        {state.checking && <p>{t('正在核对服务器进度…', 'Checking server progress…')}</p>}
+        {state.checking && <p>{t('正在核对服务器进度……', 'Checking server progress…')}</p>}
         {pauseRequested && !state.running && !all && !warning && (
           <p>
             {t(

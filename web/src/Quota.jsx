@@ -23,7 +23,7 @@ export function PublicLimits({ t }) {
       <p>
         {limits === null
           ? t('名额暂时无法读取。', 'Limits unavailable.')
-          : t('正在查看内测上限…', 'Loading limits…')}
+          : t('正在查看内测上限……', 'Loading limits…')}
       </p>
     )
   const { dailyLessons, dailyBooks, monthlyBooks, monthlyText, monthlyImages } = limits
@@ -43,7 +43,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
   if (!data)
     return (
       <p className="note" role="status">
-        {t('正在核对可用名额…', 'Checking availability…')}
+        {t('正在核对可用名额……', 'Checking availability…')}
       </p>
     )
   const images =

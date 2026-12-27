@@ -216,6 +216,34 @@ export function newShareTotal(target, shares, older) {
   return next <= max ? next : target - remainder
 }
 
+// One complete round plus a visible remainder. Keep the original friends
+// and remainder when that fits within five items. Three for two is the
+// smallest whole-item example with a nonzero remainder.
+export function sharingPractice(first, transfer, en) {
+  const { target, shares = 2, object } = first
+  const left = target % shares || 1
+  const keepGroup = shares + left <= 5 && shares + left < target
+  const board = {
+    kind: 'experiment',
+    lab: 'share',
+    object,
+    shares: keepGroup ? shares : 2,
+    target: keepGroup ? shares + left : 3,
+  }
+  // A minimal board can coincide with the original or its transfer.
+  // In that case change the material instead of repeating the same board.
+  if (
+    [first, transfer].some(
+      (t) => t && t.target === board.target && (t.shares ?? 2) === board.shares && t.object === object,
+    )
+  )
+    board.object = object === 'apple' ? 'banana' : 'apple'
+  const { line, feedback } = sharingCopy(board, en)
+  const hint = en
+    ? 'Give each friend one. Are there enough left for everyone to have another?'
+    : '先给每位朋友一个。看看剩下的够不够每人再拿一个。'
+  return { line, task: { ...board, hint, feedback } }
+}
 // Apply only to validated, structured model output, never to a failed request.
 // Avoid propagating model guesses as arithmetic facts through a different path.
 export function verifiedSharing(lesson, spec, en, input = lesson) {
@@ -226,7 +254,6 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
     const { hint, feedback } = sharingCopy({ target: n, shares: k, object }, en)
     return { kind: 'experiment', lab: 'share', object, target: n, shares: k, hint, feedback }
   }
-  const alt = task(target === 2 ? 4 : 2, 2)
   const next = t('如果多一件，能不能再分一整轮？', 'With one more item, could everyone get another one?')
   const challenge = task(newShareTotal(target, shares, input.older ?? input.ageGroup === '5-6'), shares)
   const { place, hero } = sharingScene(
@@ -293,7 +320,7 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
           revisit: t('怎样确认最后一轮分完了？', 'How can we check the last round was complete?'),
         },
       ],
-      support: { line: sharingCopy(alt, en).line, task: alt },
+      support: sharingPractice(spec, challenge, en),
       home: open(lesson.coach.home)
         ? lesson.coach.home
         : t(
@@ -303,9 +330,9 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
       next,
       paths: {
         practice: {
-          intro: t('用两个盘子练习整轮分。', 'Practice full rounds with two plates.'),
-          question: t('怎么检查每盘一样多？', 'How can you check that the plates match?'),
-          goal: t('逐个配对，比较数量', 'Pair items to check equality'),
+          intro: t('先分一轮，再看看盘外剩下多少。', 'Try one round, then count what is left.'),
+          question: t('盘外的够每个人再拿一个吗？', 'Can every friend get one more?'),
+          goal: t('分得一样多，再数剩余', 'Share equally and count the leftovers'),
         },
         challenge: {
           intro: t(who + '换了总数。先猜会不会剩，再动手分。', who + ' changed the total. Will any be left?'),
