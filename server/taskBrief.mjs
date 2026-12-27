@@ -82,7 +82,14 @@ export const guidedBrief = [
 
 // Shared by the service and the player. The model supplies the context, but
 // all quantities, the answer key and the explanation come from integer division.
-const items = {
+export const shareLimit = 20
+export const items = {
+  star: ['颗星星', 'stars'],
+  egg: ['枚鸡蛋', 'eggs'],
+  cake: ['个蛋糕', 'cakes'],
+  cookie: ['块饼干', 'cookies'],
+  rocket: ['枚火箭', 'rockets'],
+  dinosaur: ['只恐龙', 'dinosaurs'],
   apple: ['个苹果', 'apples'],
   banana: ['根香蕉', 'bananas'],
   orange: ['个橙子', 'oranges'],
@@ -90,8 +97,55 @@ const items = {
   leaf: ['片树叶', 'leaves'],
   flower: ['朵花', 'flowers'],
 }
+// Only controlled story motifs travel from a profile to a lesson. A
+// concrete parent question takes precedence over a preference.
+export const motifs = {
+  rocket: ['火箭', 'rocket', '🚀'],
+  dinosaur: ['恐龙', 'dinosaur', '🦕'],
+  ocean: ['海洋', 'ocean', '🐠'],
+  forest: ['森林', 'forest', '🌳'],
+}
+export function motifOf(text = '') {
+  if (typeof text !== 'string') return
+  return Object.keys(motifs).find((k) => text.includes(motifs[k][0]) || text.toLowerCase().includes(k))
+}
+export function sharingMotif(input) {
+  return motifOf(input.topic) || motifOf(input.goal)
+}
+export const sharePicture = (id) => ({ cookie: 'cake', dinosaur: 'paw' })[id] || id
+export function validShare(spec) {
+  return (
+    !!spec &&
+    Object.hasOwn(items, spec.object) &&
+    [2, 3, 4].includes(spec.shares) &&
+    Number.isInteger(spec.target) &&
+    spec.target >= spec.shares &&
+    spec.target <= shareLimit
+  )
+}
+export function familyBoard(input) {
+  const spec = explicitShare(input.topic) || explicitShare(input.goal)
+  if (spec) return spec
+  // When no inventory was supplied, show the same proposed board in the
+  // confirmation sheet and use it on the server after guardian approval.
+  const topic = typeof input.topic === 'string' ? input.topic : ''
+  const scene = sharingMotif(input)
+  if (!scene || !/均分|平均分|分给|怎么分|平分|\b(?:share|sharing|divide|split|equal shares)\b/i.test(topic))
+    return
+  const numbers = topic
+    .normalize('NFKC')
+    .replace(/\d+\s*(?:岁|years? old)/gi, '')
+    .match(/\d+|[二三四五六七八九十]|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi)
+  if (numbers) return
+  const young = input.ageGroup === '3-4'
+  return {
+    target: young ? 5 : 8,
+    shares: young ? 2 : 3,
+    object: scene === 'rocket' ? 'star' : scene === 'dinosaur' ? 'leaf' : 'apple',
+  }
+}
 export function division(total, people) {
-  if (!Number.isInteger(total) || ![2, 3, 4].includes(people) || total < people || total > 10)
+  if (!Number.isInteger(total) || ![2, 3, 4].includes(people) || total < people || total > shareLimit)
     throw RangeError('Invalid whole-item sharing problem')
   const each = Math.floor(total / people)
   const remainder = total % people
@@ -110,16 +164,29 @@ export function explicitShare(text) {
     )
   )
     return
-  const digits = 'zero one two three four five six seven eight nine ten'.split(' ')
+  if (
+    /\d[.,/]\d|[-−]\s*\d|负\d|(?:和|加上|还有|与|、)\s*(?:苹果|橙子|花朵|树叶|香蕉|草莓)|\b(?:and|plus)\s+(?:apples?|oranges?|bananas?|flowers?|leaves|strawberries)\b/.test(
+      q,
+    )
+  )
+    return
+  const digits =
+    'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
+      ' ',
+    )
   const number = (s) =>
     /^\d+$/.test(s)
       ? Number(s)
       : s.length === 1
         ? '零一二三四五六七八九十'.indexOf(s.replace('两', '二'))
-        : digits.indexOf(s)
+        : s === '二十'
+          ? 20
+          : /^十[一二三四五六七八九]$/.test(s)
+            ? 10 + '零一二三四五六七八九'.indexOf(s[1])
+            : digits.indexOf(s)
   const matches = [
     ...q.matchAll(
-      /(\d+|[一二两三四五六七八九十]+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b)\s*(?:个|颗|根|片|朵|位|只)?\s*(香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|人|朋友|小朋友|孩子|盘子|小伙伴|同学|小兔子?|小动物|people|friends|kids|children|plates|students|rabbits)/g,
+      /(\d+|[一二两三四五六七八九十]+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b)\s*(?:个|颗|根|片|朵|位|只|枚|块|艘|架|名)?\s*(星星|鸡蛋|蛋糕|饼干|火箭|恐龙蛋|恐龙|stars?|eggs?|cakes?|cookies?|rockets?|dinosaurs?|香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|人|朋友|小朋友|孩子|盘子|小伙伴|同学|小兔子?|小动物|小恐龙|宇航员|people|friends|kids|children|plates|students|rabbits|astronauts|players|brothers|sisters|siblings|classmates)/g,
     ),
   ]
   if (matches.length !== 2) return
@@ -131,9 +198,27 @@ export function explicitShare(text) {
         items[key][1] === name ||
         key === name ||
         (name === '叶子' && key === 'leaf') ||
-        (name === '花朵' && key === 'flower'),
+        (name === '花朵' && key === 'flower') ||
+        (name === '恐龙蛋' && key === 'egg'),
     ),
   }))
+  // In "8 apples among 3 dinosaurs", dinosaurs are the recipients.
+  if (pair.every((p) => p.object)) {
+    const groups = matches
+      .map((m, i) =>
+        /^(?:恐龙|火箭|dinosaurs?|rockets?)$/.test(m[2]) &&
+        /(?:分给|给|among|between|for|to)\s*$/i.test(q.slice(0, m.index))
+          ? i
+          : -1,
+      )
+      .filter((i) => i >= 0)
+    if (groups.length === 1) pair[groups[0]].object = undefined
+    else if (
+      ['dinosaur', 'rocket'].includes(pair[0].object) &&
+      /share|平分|均分/.test(q.slice(matches[0].index, matches[1].index))
+    )
+      pair[0].object = undefined
+  }
   const fruit = pair.filter((p) => p.object),
     people = pair.filter((p) => !p.object)
   if (fruit.length === 1 && people.length === 1)
@@ -209,7 +294,7 @@ export function sharingScene(text, en, scene) {
   return { place, hero }
 }
 export function newShareTotal(target, shares, older) {
-  const max = older || target > 5 ? 10 : 5
+  const max = target > 10 ? shareLimit : older || target > 5 ? 10 : 5
   const remainder = target % shares
   if (!remainder) return target < max ? target + 1 : target - 1
   const next = target + shares - remainder
@@ -255,7 +340,10 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
     return { kind: 'experiment', lab: 'share', object, target: n, shares: k, hint, feedback }
   }
   const next = t('如果多一件，能不能再分一整轮？', 'With one more item, could everyone get another one?')
-  const challenge = task(newShareTotal(target, shares, input.older ?? input.ageGroup === '5-6'), shares)
+  const challenge = task(
+    input.transferTotal ?? newShareTotal(target, shares, input.older ?? input.ageGroup === '5-6'),
+    shares,
+  )
   const { place, hero } = sharingScene(
     [input.topic, input.custom, input.goal].filter(Boolean).join(' '),
     en,

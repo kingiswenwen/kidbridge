@@ -29,6 +29,13 @@ import { words, choices } from './materials'
 import { shuffled, scramble, orderedPick, matchPick, solution } from './gameRules'
 
 export function Art({ name, alt = '' }) {
+  const symbol = { cookie: '🍪', dinosaur: '🦕', rocket: '🚀' }[name]
+  if (symbol)
+    return (
+      <span className="lessonSymbol" aria-label={alt}>
+        {symbol}
+      </span>
+    )
   const item = words.find((w) => w.en === name)
   const Icon =
     { train: Train, planet: Planet, star: Star, rocket: Rocket, heart: Heart, paw: PawPrint, egg: Egg }[

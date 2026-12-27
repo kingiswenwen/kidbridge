@@ -3,6 +3,13 @@ import {
   workshopLesson,
   validCover,
   explicitShare,
+  familyBoard,
+  sharePicture,
+  sharingMotif,
+  motifs,
+  validShare,
+  items,
+  shareLimit,
   verifiedSharing,
   edition,
   acceptsDesign,
@@ -46,14 +53,12 @@ function familySharing(input, spec, data) {
     const v = en ? clean(s, max) : chinese(s, max)
     if (
       !(en ? /[a-z]/i : /\p{Script=Han}/u).test(v) ||
-      /\d|[零二三四五六七八九十]|每人|各得|每盘|\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|each gets|per plate)\b/i.test(
-        v,
-      )
+      /\d|[零二三四五六七八九十]|各得|\b(?:zero|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(v)
     )
       invalid()
     return v
   }
-  if (!validCover(data?.cover) || data.cover.focus !== spec.object) invalid()
+  if (!validCover(data?.cover) || data.cover.focus !== sharePicture(spec.object)) invalid()
   const { focus, accent, palette, layout } = data.cover
   const opening = text(data.opening, en ? 190 : 75),
     reflection = text(data.reflection),
@@ -66,23 +71,76 @@ function familySharing(input, spec, data) {
   )
     invalid()
   if (/分分享|分享分享|的的|怎么怎么/.test(title)) invalid()
+  const scene = sharingMotif(input)
+  const interest = scene && motifs[scene][+en]
+  const item = en ? items[spec.object][1] : items[spec.object][0].slice(1)
+  // The constrained sharing contract has no model-authored answer options.
+  // Validate the item and motif against the fields the family actually sees.
+  if (
+    !title.toLowerCase().includes(item) ||
+    !opening.toLowerCase().includes(item) ||
+    (interest && !opening.toLowerCase().includes(interest))
+  )
+    invalid()
+  const mode = /留下不够|set aside extras|leave extras/i.test(input.goal)
+    ? 'excess'
+    : /检查余下|check if everyone|another full round/i.test(input.goal)
+      ? 'round'
+      : /对齐各份|align groups|compare rows/i.test(input.goal)
+        ? 'compare'
+        : null
+  const { shares: k, target: n } = spec
+  const candidates = Array.from({ length: shareLimit - k + 1 }, (_, i) => k + i).filter(
+    (v) => v !== n && (mode === 'excess' ? v % k !== 0 : v % k === 0 && (mode !== 'round' || v >= 2 * k)),
+  )
+  const transferTotal = mode
+    ? candidates.sort((a, b) => Math.abs(a - n) - Math.abs(b - n) || b - a)[0]
+    : undefined
   const b = verifiedSharing(
     { coach: {}, lines: [], edition, origin: 'model', cover: { focus, accent, palette, layout } },
     spec,
     en,
-    input,
+    { ...input, transferTotal },
   )
   b.title = title
   b.lines[0] = opening + ' ' + b.lines[0]
-  b.lines[3] = reflection
+  b.lines[3] = /不能.*一样多|不会剩|必须.*分完|cannot.*equal|can't.*equal|without.*left|none.*left/i.test(
+    reflection,
+  )
+    ? en
+      ? 'How do we check that the groups are equal and no whole round remains?'
+      : '怎样看出各份一样多，而且不够再分一轮？'
+    : reflection
+  if (interest) {
+    const intro = en
+      ? {
+          rocket: 'On the rocket',
+          dinosaur: 'At the dinosaur picnic',
+          ocean: 'By the ocean',
+          forest: 'In the forest',
+        }[scene]
+      : { rocket: '在火箭舱里', dinosaur: '在恐龙野餐会上', ocean: '在海洋乐园', forest: '在森林里' }[scene]
+    b.lines[1] = intro + (en ? ', ' + b.lines[1].replace(/^Share /, 'share ') : '，' + b.lines[1])
+    b.coach.question =
+      (en ? intro + ', ' : intro + '，') + (en ? 'will there be any extras?' : '每人一样多，还会剩下吗？')
+  }
+  if (mode) {
+    b.tasks[0].hint = {
+      excess: en
+        ? 'Line up the groups. Can the extras fill a whole round?'
+        : '排齐各份，看看盘外的零头够不够再分一整轮。',
+      compare: en
+        ? 'Start each row at the same edge. Which one sticks out?'
+        : '从同一边排起，比一比哪一排更长。',
+      round: en
+        ? 'Point to every plate in turn. Can you go around again?'
+        : '轮流点每只盘子，够每人再拿一个吗？',
+    }[mode]
+  }
   b.coach.home = text(data.home)
   b.coach.paths.practice.intro = text(data.practiceIntro, 95)
   b.coach.paths.challenge.intro = text(data.challengeIntro, 95)
-  if (
-    b.coach.paths.practice.intro === b.coach.paths.challenge.intro ||
-    !acceptsDesign(input, { ...b, topicAnchor: data.topicAnchor, concept: data.concept })
-  )
-    invalid()
+  if (b.coach.paths.practice.intro === b.coach.paths.challenge.intro || new Set(b.lines).size !== 4) invalid()
   validateTeaching(b.lines, b.tasks, b.coach, en)
   return b
 }
@@ -272,9 +330,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (family) {
       clean(input.topic, 110)
       clean(input.goal, 110)
-      const spec = explicitShare(input.topic) || explicitShare(input.goal)
-      if (spec && (![2, 3, 4].includes(spec.shares) || spec.target < spec.shares || spec.target > 10))
-        throw new ServiceError(400, '请检查课程主题、年龄和语言')
+      const spec = familyBoard(input)
+      if (spec && !validShare(spec)) throw new ServiceError(400, '请检查课程主题、年龄和语言')
       if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
       run('INSERT INTO familyAttempts VALUES(?,?,?)', id, network, now())
     }
@@ -417,7 +474,11 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         : recent.attempts >= 3 || net.attempts >= 4
           ? 'limited'
           : familyGate() || (writing >= 2 ? 'busy' : 'ready')
-    return { state, edition }
+    return {
+      state,
+      edition,
+      attemptsLeft: state === 'ready' ? Math.max(0, Math.min(3 - recent.attempts, 4 - net.attempts)) : 0,
+    }
   }
   function gate(type = 'image') {
     const used = totals()
@@ -671,7 +732,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             family ? 'family' : 'text',
             4,
             async (viaPlan) => {
-              const requested = explicitShare(input.topic) || explicitShare(input.goal)
+              const requested = family
+                ? familyBoard(input)
+                : explicitShare(input.topic) || explicitShare(input.goal)
               const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
               if (family && requested) return familySharing(input, requested, data)
               const workshop = family && workshopFor(input.topic)

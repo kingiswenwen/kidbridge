@@ -1,4 +1,11 @@
-import { sharingPractice, newShareTotal } from '../../server/taskBrief.mjs'
+import {
+  sharingPractice,
+  newShareTotal,
+  items as shareItems,
+  shareLimit,
+  explicitShare,
+  validShare,
+} from '../../server/taskBrief.mjs'
 // Authored public investigations. They work before login and never masquerade as a model response.
 import { publicPaths } from './publicPaths.js'
 import { classifiers } from './experimentRules.js'
@@ -42,9 +49,11 @@ export const topicsToTry = [
   },
 ]
 export const artPath = (key) => fileBase + '/' + key + '.webp'
-export const items = ['apple', 'orange', 'strawberry', 'banana', 'flower', 'leaf']
+export const items = Object.keys(shareItems)
 const names = new Map(words.map((w) => [w.en, w]))
-const numerals = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+const numerals = '零 一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十'.split(
+  ' ',
+)
 const englishNums = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 
 // Only encode supported public parameters. Never put a family's raw text into a URL.
@@ -80,6 +89,9 @@ export function matchQuestion(input) {
     /^\d+$/.test(raw)
       ? Number(raw)
       : Math.max(numerals.indexOf(raw.replace('两', '二')), englishNums.indexOf(raw))
+  const board = explicitShare(q)
+  if (validShare(board) && /(?:恐龙|火箭|宇航员|dinosaur|rocket|astronaut)/i.test(q))
+    return shareId(board.target, board.object, board.shares)
   const people = [
     ...q.matchAll(
       /(\d+|[零一二三四五六七八九十百千万两]+)\s*(?:个|位|只)?\s*(?:小朋友|小伙伴|同学|小学生|学生|兄弟|姐妹|哥哥|姐姐|弟弟|妹妹|家长|老师|小孩|人|朋友|宝宝|孩子|小兔|小动物|盘子)/g,
@@ -94,8 +106,12 @@ export function matchQuestion(input) {
   const rest = q.replace(people[0][0], ' ')
   const hits = []
   for (const item of items) {
-    const cnName = item === 'flower' ? '花(?:朵)?' : item === 'leaf' ? '(?:树叶|叶子)' : names.get(item).zh
-    const cn = new RegExp('(\\d+|[零一二三四五六七八九十百千万两]+)\\s*[个颗片朵根只枚]?\\s*' + cnName, 'g')
+    const cnName =
+      item === 'flower' ? '花(?:朵)?' : item === 'leaf' ? '(?:树叶|叶子)' : shareItems[item][0].slice(1)
+    const cn = new RegExp(
+      '(\\d+|[零一二三四五六七八九十百千万两]+)\\s*[个颗片朵根只枚块艘架]?\\s*' + cnName,
+      'g',
+    )
     const en = new RegExp(
       '\\b(\\d+|' +
         englishNums.join('|') +
@@ -119,7 +135,7 @@ export function matchQuestion(input) {
     return null
   if (
     n < shares ||
-    n > 10 ||
+    n > shareLimit ||
     /\d|[零二三四五六七八九十百千万两]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
       remainder,
     )
@@ -129,7 +145,7 @@ export function matchQuestion(input) {
 }
 export function sampleRef(id) {
   if (topicsToTry.some((o) => o.id === id)) return { kind: id }
-  const parts = /^share-([2-9]|10)-([a-z]+)(?:-([34]))?$/.exec(id)
+  const parts = /^share-([2-9]|1[0-9]|20)-([a-z]+)(?:-([34]))?$/.exec(id)
   return parts && +parts[1] >= Number(parts[3] || 2) && items.includes(parts[2])
     ? { kind: 'share', count: Number(parts[1]), object: parts[2], shares: Number(parts[3] || 2) }
     : null
@@ -397,7 +413,7 @@ export const itemName = (id, en, n = 2) =>
     ? n === 1
       ? id
       : { leaf: 'leaves', strawberry: 'strawberries' }[id] || id + 's'
-    : names.get(id)?.zh || ''
+    : shareItems[id]?.[0].slice(1) || names.get(id)?.zh || ''
 export { classifiers }
 export function portion(n, object, en) {
   return en
@@ -417,7 +433,7 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
     portion(n, object, false) + '，' + shares + ' 个人怎么分？',
     'How can ' + shares + ' friends share ' + portion(n, object, true) + '?',
   )
-  const another = n === 10 ? 9 : n + 1
+  const another = n === 10 || n === shareLimit ? n - 1 : n + 1
   const hint = t(
     '每个盘子轮流放一个，再看看够不够下一轮。',
     'Give everyone one at a time. Can you make another round?',

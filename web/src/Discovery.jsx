@@ -1,5 +1,5 @@
 import { SaveReport } from './LearningReport'
-import { reportFor } from './learning'
+import { reportFor, nextBrief } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
@@ -267,8 +267,8 @@ export function Sample({ id, ctx, playing }) {
       </details>
       <p className="note">
         {t(
-          '这是已编好的体验课。根据这次的操作选择下一步，不联网生成，也不记录作答。',
-          'This prepared sample adapts to this session. No AI call or answer history.',
+          '这是预先编好的体验课，不联网生成。当前操作用于调整教法和生成当次回顾。仅记录最近打开的活动，均分摘要由家长选择保存在本机，不存逐题答案。',
+          'This prepared sample uses your moves for feedback and the recap. Recent visits stay here. A guardian can save a sharing summary. No AI call or individual answers are stored.',
         )}
       </p>
       <button className="link" onClick={() => ctx.startTopic(b.topic, b.goal, b.older, b.en)}>
@@ -365,7 +365,18 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const suggested = needsSupport(secondReason) || retell || scene.support ? 'practice' : activeKey
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
-  const follow = edits[nextPath] ?? chosen?.question ?? coach.next
+  const suggestedBrief =
+    !trial && b.tasks[0].lab === 'share' && (!selectedPath || selectedPath === suggested)
+      ? nextBrief(
+          {
+            total: firstIssue?.task?.target ?? b.tasks[0].target,
+            people: firstIssue?.task?.shares ?? b.tasks[0].shares ?? 2,
+            issue: firstIssue?.type,
+          },
+          en,
+        )
+      : null
+  const follow = edits[nextPath] ?? suggestedBrief?.topic ?? chosen?.question ?? coach.next
   const intro = task.intro ?? coach.paths?.[activeKey]?.intro
   const bridge = task.support ? intro : challengeIntro(task.task, intro, en)
   // Keep the automatic prelude stable while the manual read button follows
@@ -390,7 +401,12 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (prediction === null) return t('接着试一试。', 'Let’s keep going.')
     return pathMessage(reason, t)
   }
-  const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
+  const theme =
+    suggestedBrief?.topic === follow
+      ? suggestedBrief.goal
+      : chosen && follow.trim() === chosen.question
+        ? chosen.goal
+        : topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =
     related && related !== b.id && related.startsWith('share-') && related !== matchQuestion(topicOf(b))
@@ -846,7 +862,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
                           : t('换个情境挑战', 'Try a new situation')}
                       </strong>
                       {key === suggested && <small>{t('建议', 'Suggested')}</small>}
-                      <span>{coach.paths[key].goal}</span>
+                      <span>
+                        {suggestedBrief && key === suggested ? suggestedBrief.goal : coach.paths[key].goal}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -879,7 +897,14 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <button
               className="primary"
               disabled={!follow.trim()}
-              onClick={() => ctx.startTopic(follow, theme, b.older, b.en)}
+              onClick={() =>
+                ctx.continueLearning(report, {
+                  topic: follow.trim(),
+                  goal: theme,
+                  en: b.en,
+                  issue: suggestedBrief?.topic === follow ? suggestedBrief.issue : null,
+                })
+              }
             >
               <Sparkle />
               {ctx.live && !ctx.noLessons

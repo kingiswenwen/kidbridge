@@ -1,3 +1,4 @@
+import { validShare, items } from '../../server/taskBrief.mjs'
 const targets = {
   moon: ['full', 'half', 'crescent'],
   paint: ['green', 'orange', 'purple'],
@@ -6,21 +7,14 @@ const targets = {
 }
 export function validExperiment(task) {
   if (task.fixedBlue && (task.lab !== 'paint' || !['green', 'purple'].includes(task.target))) return false
-  if (task.lab === 'share')
-    return (
-      ['apple', 'banana', 'orange', 'strawberry', 'leaf', 'flower'].includes(task.object) &&
-      [2, 3, 4].includes(task.shares ?? 2) &&
-      Number.isInteger(task.target) &&
-      task.target >= (task.shares ?? 2) &&
-      task.target <= 10
-    )
+  if (task.lab === 'share') return validShare({ ...task, shares: task.shares ?? 2 })
   return (
     typeof task.lab === 'string' &&
     Object.hasOwn(targets, task.lab) &&
     targets[task.lab].includes(task.target)
   )
 }
-export const classifiers = { flower: '朵', leaf: '片', banana: '根', strawberry: '颗' }
+export const classifiers = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, v[0][0]]))
 export function goalName(task, t) {
   if (task.lab === 'share') {
     const unit = classifiers[task.object] || '个'

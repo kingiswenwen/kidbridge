@@ -197,17 +197,39 @@ function Beans({ value, change, t, move, locked }) {
 function Piece({ src, object }) {
   const [ready, loaded] = useState(false)
   const symbol =
-    { apple: '🍎', orange: '🍊', strawberry: '🍓', banana: '🍌', flower: '🌸', leaf: '🍃' }[object] || '●'
+    {
+      rocket: '🚀',
+      dinosaur: '🦕',
+      cookie: '🍪',
+      cake: '🍰',
+      egg: '🥚',
+      star: '⭐',
+      apple: '🍎',
+      orange: '🍊',
+      strawberry: '🍓',
+      banana: '🍌',
+      flower: '🌸',
+      leaf: '🍃',
+    }[object] || '●'
   return (
-    <span className="sharePiece" aria-hidden="true">
+    <span key={object} className="sharePiece" aria-hidden="true">
       {!ready && symbol}
-      <img src={src} alt="" fetchPriority="high" hidden={!ready} onLoad={() => loaded(true)} />
+      {src && (
+        <img
+          src={src}
+          alt=""
+          fetchPriority="high"
+          hidden={!ready}
+          onLoad={() => loaded(true)}
+          onError={() => loaded(false)}
+        />
+      )}
     </span>
   )
 }
 function Share({ value, change, t, task, move, locked }) {
   const left = task.target - value.reduce((a, b) => a + b, 0)
-  const src = words.find((w) => w.en === task.object).pic
+  const src = words.find((w) => w.en === task.object)?.pic
   const pieces = (n) => Array.from({ length: n }, (_, i) => <Piece key={i} src={src} object={task.object} />)
   return (
     <div className="shareLab">
@@ -515,7 +537,7 @@ export function Experiment({
           t={t}
           task={task}
           values={value}
-          method={method}
+          method={misses ? sharingIssue(task, value) || method : method}
           change={(v) => {
             set(v)
             reply('')
@@ -663,7 +685,7 @@ export function Evidence({ task, value, t, second, hideAnswer = false }) {
         <figcaption>{caption}</figcaption>
       </figure>
     )
-  const src = words.find((w) => w.en === object).pic
+  const src = words.find((w) => w.en === object)?.pic
   const left = target % value.length
   return (
     <figure className="evidence shareLab">

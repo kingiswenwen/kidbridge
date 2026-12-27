@@ -1,4 +1,4 @@
-import { profileKey } from './learning.js'
+import { profileKey, settingKey } from './learning.js'
 import { edition } from '../../server/taskBrief.mjs'
 import { bookKey, courseKey, preferenceKey, favoriteKey, updateItem, safeList } from './guide.js'
 
@@ -63,6 +63,7 @@ export function clearLocal(owner) {
       ),
     )
   localStorage.removeItem(profileKey)
+  localStorage.removeItem(settingKey)
   localStorage.removeItem(favoriteKey)
   localStorage.removeItem(preferenceKey)
   localStorage.removeItem('kb-reader-language-v1')

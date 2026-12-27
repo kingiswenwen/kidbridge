@@ -1,8 +1,9 @@
+import { motifs } from '../../server/taskBrief.mjs'
 import React, { useState } from 'react'
 import { ArrowRight, Notebook, CheckCircle } from '@phosphor-icons/react'
 import { sampleRef, portion } from './discoveries'
 import { showAge } from './guide'
-import { learners, directions, practiceFor, styles } from './learning'
+import { learners, directions, practiceFor, styles, sharingProgress } from './learning'
 import { Back, Confirm } from './Commons'
 
 export function LearnerSelect({ ctx, onChange }) {
@@ -106,7 +107,7 @@ export function ReportText({ report: r, t, demo = false }) {
     </div>
   )
 }
-export function NextPractice({ ctx, report }) {
+export function NextPractice({ ctx, report, plan = false }) {
   const { t, en } = ctx
   const { count, object, shares } = sampleRef(practiceFor(report))
   const amount = portion(count, object, en)
@@ -138,6 +139,12 @@ export function NextPractice({ ctx, report }) {
         {t('用新题再练一次', 'Try a new problem')}
         <ArrowRight />
       </button>
+      {plan && (
+        <button className="link" onClick={() => ctx.continueLearning(report)}>
+          {t('带着建议去设计下一课', 'Plan the next lesson')}
+          <ArrowRight />
+        </button>
+      )}
     </div>
   )
 }
@@ -152,7 +159,7 @@ export function SaveReport({ ctx, report }) {
         {t('家长报告 · 平均分', 'Family report · Sharing')}
       </h2>
       <ReportText report={report} t={t} />
-      <NextPractice report={report} ctx={ctx} />
+      <NextPractice report={{ ...report, style }} ctx={ctx} plan />
       {saved === null ? (
         <>
           <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
@@ -196,6 +203,92 @@ export function SaveReport({ ctx, report }) {
     </section>
   )
 }
+function Preferences({ ctx }) {
+  const { learning, t } = ctx
+  const profile = learning.profile
+  const [age, setAge] = useState(profile?.age || learning.records[0]?.age || ctx.age || 0)
+  const [interest, setInterest] = useState(profile?.interest || '')
+  const [saved, mark] = useState(false)
+  const progress = sharingProgress(learning.records)
+  return (
+    <section className="learnerPrefs">
+      <div className="planSelectors">
+        <label className="learnerSelect">
+          {t('档案年龄', 'Profile age')}
+          <select
+            value={age}
+            onChange={(e) => {
+              setAge(+e.target.value)
+              mark(false)
+            }}
+          >
+            <option value={0}>{t('未设置', 'Not set')}</option>
+            {[3, 4, 5, 6].map((n) => (
+              <option key={n} value={n}>
+                {t(n + ' 岁', 'Age ' + n)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="learnerSelect">
+          {t('喜欢的情境', 'Favorite setting')}
+          <select
+            value={interest}
+            onChange={(e) => {
+              setInterest(e.target.value)
+              mark(false)
+            }}
+          >
+            <option value="">{t('不指定', 'No preference')}</option>
+            {Object.entries(motifs).map(([id, [zh, en, icon]]) => (
+              <option key={id} value={id}>
+                {icon} {t(zh, en)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="note">
+        {t(
+          '保存在这台设备，用于下一次组课。使用情境前可取消，代号和作答不会发送。',
+          'Saved here for future lessons. You can remove the setting before sending. No nickname or answers are sent.',
+        )}
+      </p>
+      <div className="actions">
+        <button
+          className="secondary"
+          disabled={!profile}
+          onClick={() => {
+            if (learning.configure({ age, interest })) {
+              ctx.setAge(age)
+              mark(true)
+            }
+          }}
+        >
+          {t('保存年龄与兴趣', 'Save preferences')}
+        </button>
+        {saved && <span role="status">{t('本机已保存', 'Saved here')}</span>}
+      </div>
+      <h3>{t('平均分掌握情况', 'Equal sharing progress')}</h3>
+      <p>
+        {progress.attempted
+          ? t(
+              '最近完成的 ' +
+                progress.attempted +
+                ' 道独立新题中，' +
+                progress.independent +
+                ' 道未用提示、首次检查就通过。',
+              'Of ' +
+                progress.attempted +
+                ' completed challenges, ' +
+                progress.independent +
+                ' passed on the first check without help.',
+            )
+          : t('还没有完成新题的记录，暂不判断。', 'Complete a new challenge before drawing conclusions.')}
+      </p>
+    </section>
+  )
+}
 export function Family({ ctx }) {
   const { t, learning, go } = ctx
   const [ask, set] = useState(false)
@@ -210,7 +303,14 @@ export function Family({ ctx }) {
           'Choose a nickname instead of a real name. Sharing summaries are recorded only when a guardian saves them.',
         )}
       </p>
-      <LearnerSelect ctx={ctx} />
+      <LearnerSelect
+        ctx={ctx}
+        onChange={(i) => {
+          const age = learning.settings?.[i]?.age || learning.data?.[i]?.[0]?.age
+          ctx.setAge(age || 0)
+        }}
+      />
+      <Preferences key={learning.index} ctx={ctx} />
       {learning.failed && (
         <p role="alert">
           {t('本机数据不可用。请保留原浏览器数据。', 'Local storage unavailable. Keep the original data.')}
@@ -235,10 +335,7 @@ export function Family({ ctx }) {
             )}
             <ReportText t={t} report={recent} />
             <div className="actions">
-              <NextPractice report={recent} ctx={ctx} />
-              <button className="link" onClick={() => ctx.continueLearning(recent)}>
-                {t('带着建议去设计下一课', 'Plan the next lesson')}
-              </button>
+              <NextPractice report={recent} ctx={ctx} plan />
             </div>
           </section>
           {learning.records.slice(1).map((record, i) => (

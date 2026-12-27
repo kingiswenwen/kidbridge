@@ -98,6 +98,11 @@ export function useFamilyTrial(owner, view) {
   const [status, set] = useState({ state: 'checking' })
   const [revision, reload] = useState(0)
   useEffect(() => {
+    if (!['running', 'busy', 'limited'].includes(status.state)) return
+    const id = setTimeout(() => reload((n) => n + 1), status.state === 'limited' ? 60000 : 4000)
+    return () => clearTimeout(id)
+  }, [status])
+  useEffect(() => {
     if (
       !aiEnabled ||
       owner.session ||
@@ -120,7 +125,11 @@ export function useFamilyTrial(owner, view) {
   return {
     state: !aiEnabled || owner.session ? 'closed' : status.state,
     acceptance: !!status.acceptance,
-    refresh: () => reload((n) => n + 1),
+    attemptsLeft: status.attemptsLeft,
+    refresh: (ended = false) => {
+      if (ended === true) set((old) => ({ ...old, state: 'checking' }))
+      reload((n) => n + 1)
+    },
   }
 }
 export function useGeneration(owner, go, view, item, trial) {
@@ -140,7 +149,7 @@ export function useGeneration(owner, go, view, item, trial) {
   const path = family ? 'family/' : ''
   const slot = (kind) => (family ? 'family' : kind)
   const write = (kind, value) => record(slot(kind), value && { ...value, family })
-  const refresh = () => (family ? trial.refresh() : latest.current.refresh())
+  const refresh = (ended = false) => (family ? trial.refresh(ended) : latest.current.refresh())
   const running = visible
     .filter((j) => j.state === 'running')
     .map((j) => j.id)
@@ -200,7 +209,7 @@ export function useGeneration(owner, go, view, item, trial) {
               error: info.error || { status: 503, message: '生成已中断或结果已过期，请检查已有作品。' },
             })
         }
-        refresh()
+        refresh(true)
       } catch (e) {
         if (!valid()) return
         if (e.status === 404 && Date.now() - job.at < 20000) return later(1200)
@@ -239,7 +248,7 @@ export function useGeneration(owner, go, view, item, trial) {
           return
         if (e.status >= 400 && e.status < 500 && e.status !== 401) {
           write(kind, { kind, id, state: 'failed', error: { status: e.status, message: e.message } })
-          refresh()
+          refresh(true)
         }
       })
   }
@@ -289,17 +298,34 @@ export function JobNotice({ ctx }) {
                 : j.state === 'failed'
                   ? j.family && j.charge?.failure === 'validation'
                     ? t(
-                        '这次生成的内容未通过课程检查，请调整问题后重试。',
-                        'The generated lesson failed review. Edit the question and try again.',
+                        'AI 写出的课程未通过检查，未保存。可用原问题重试。',
+                        'The AI draft failed review and was not saved. You can retry the same question.',
                       )
-                    : j.family && j.error?.status === 429
-                      ? t('试用受限，请查看首页名额。', 'Trial limited. Check availability on Home.')
-                      : problemText(j.error, t)
+                    : j.family && [502, 503, 504].includes(j.error?.status)
+                      ? t(
+                          '生成服务暂时未能完成这节课。保留原问题，可稍后重试。',
+                          'The service could not finish this lesson. You can retry your original question.',
+                        )
+                      : j.family && j.error?.status === 429
+                        ? t('试用受限，请查看首页名额。', 'Trial limited. Check availability on Home.')
+                        : problemText(j.error, t)
                   : j.partial
                     ? t('待续画或核对', 'Review remaining pages')
                     : t('已保存', 'Saved')}
           </strong>{' '}
-          {j.state === 'failed' && j.charge?.settlement === 'returned' && (
+          {j.state === 'failed' && j.family && (
+            <p>
+              {ctx.familyTrial.acceptance
+                ? t('测试期间不限课次，未向家庭收费。', 'Testing is free with no lesson count limit.')
+                : Number.isInteger(ctx.familyTrial.attemptsLeft)
+                  ? t(
+                      '未扣课，当前还可提交 ' + ctx.familyTrial.attemptsLeft + ' 次。',
+                      'No lesson used. Submissions left now · ' + ctx.familyTrial.attemptsLeft,
+                    )
+                  : t('未扣成功课次，正在核对试用状态。', 'No lesson used. Checking trial availability.')}
+            </p>
+          )}
+          {!j.family && j.state === 'failed' && j.charge?.settlement === 'returned' && (
             <p>
               {t(
                 '本次未生成新草稿。作品名额已释放，已计 ' +
