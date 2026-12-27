@@ -1,4 +1,12 @@
-import { validCover, explicitShare, verifiedSharing, edition, acceptsDesign } from './taskBrief.mjs'
+import {
+  workshopFor,
+  workshopLesson,
+  validCover,
+  explicitShare,
+  verifiedSharing,
+  edition,
+  acceptsDesign,
+} from './taskBrief.mjs'
 import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID, randomBytes, createHmac } from 'node:crypto'
@@ -77,6 +85,31 @@ function familySharing(input, spec, data) {
     invalid()
   validateTeaching(b.lines, b.tasks, b.coach, en)
   return b
+}
+
+function checkedWorkshop(input, spec, data) {
+  const invalid = () => {
+    throw new ServiceError(400, 'AI 返回的内容或封面与主题不符，未保存为课程。')
+  }
+  if (!validCover(data?.cover)) invalid()
+  const { focus, accent, palette, layout } = data.cover
+  const story = { cover: { focus, accent, palette, layout } }
+  for (const name of ['title', 'opening', 'reflection', 'home']) {
+    const v = input.en ? clean(data[name], name === 'title' ? 64 : 145) : chinese(data[name], 64)
+    if (
+      !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(v) ||
+      /\d|[二三四五六七八九十]点|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i.test(v)
+    )
+      invalid()
+    story[name] = v
+  }
+  if (
+    !(spec.type === 'clock' ? /钟|时针|分针|clock/i : /数|加|算|count|add/i).test(story.title + story.opening)
+  )
+    invalid()
+  const result = workshopLesson(spec, input.en, story)
+  validateTeaching(result.lines, result.tasks, result.coach, input.en)
+  return result
 }
 
 // One Node process owns this SQLite database. No await between a limit check and reservation.
@@ -533,6 +566,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const family = type === 'family'
     if (family) {
       if (familyGate()) throw new ServiceError(429, '家庭试用暂不可用')
+      await provider.prepareFamily?.()
+      if (familyGate()) throw new ServiceError(429, '家庭试用暂不可用')
       // Persist the reservation before dispatch. Restarts and failure never refund API calls.
       if (
         !run('UPDATE familyPool SET used=used+1 WHERE id=1 AND used<?', limit(env.FAMILY_TRIAL_REQUESTS))
@@ -639,6 +674,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
               const requested = explicitShare(input.topic) || explicitShare(input.goal)
               const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
               if (family && requested) return familySharing(input, requested, data)
+              const workshop = family && workshopFor(input.topic)
+              if (workshop) return checkedWorkshop(input, workshop, data)
               if (
                 !Array.isArray(data?.lines) ||
                 data.lines.length !== 4 ||

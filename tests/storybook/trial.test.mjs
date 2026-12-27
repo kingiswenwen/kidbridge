@@ -259,3 +259,42 @@ test('an English sharing story cannot introduce a single fruit before an eight-f
   assert.equal(out.state, 'failed')
   assert.equal(out.charge.failure, 'validation')
 })
+
+test('domestic connection probes retry only metadata, never the family body', async () => {
+  const env = { ...config(), SITE_ORIGIN: 'https://kidbridge.wynsunny.cn' }
+  let tries = 0
+  const provider = openAI(env, async (url, opts) => {
+    assert.match(url, /\/v1\/models\//)
+    assert.equal(opts.method, 'GET')
+    assert.equal(opts.body, undefined)
+    if (++tries < 3) throw Error('network')
+    return Response.json({ id: 'mock' })
+  })
+  await provider.prepareFamily()
+  assert.equal(tries, 3)
+  const offline = openAI(env, async () => {
+    throw Error('offline')
+  })
+  await assert.rejects(offline.prepareFamily(), { status: 503 })
+})
+test('live workshop uses the checked board instead of accepting model positions', async (t) => {
+  const { session, request, result } = await start(t, 5, false, 10, true, (body) => {
+    const { properties } = body.response_format.json_schema.schema
+    assert(!properties.first && !properties.tasks)
+    return {
+      title: '小兔的钟',
+      opening: '小兔在树下看钟。',
+      reflection: '你怎么分清两根针？',
+      home: '和大人一起观察时钟。',
+      cover: { focus: 'rabbit', accent: 'star', palette: 'meadow', layout: 'window' },
+    }
+  })
+  const { cookie } = await session(),
+    job = task()
+  job.input.topic = '孩子总把3:30看成6点，怎样分清时针和分针？'
+  await request('family/jobs', cookie, job)
+  const { data } = await result(cookie, job.id)
+  assert.equal(data.origin, 'model')
+  assert.equal(data.tasks[0].workshop.h, 3)
+  assert.match(data.tasks[0].feedback, /3 和 4 之间的正中间/)
+})

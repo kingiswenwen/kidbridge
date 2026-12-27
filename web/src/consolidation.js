@@ -21,7 +21,7 @@ export function consolidation(b, support, trial = false) {
   const previous = support ? b.coach.support.task : independent
   const t = (zh, en) => (b.en ? en : zh)
   // A scaffold must lead to the previewed transfer, never back to task one.
-  if (support && (trial || first.lab === 'share')) {
+  if (support && (trial || first.workshop || first.lab === 'share')) {
     if (!distinctSupport(b)) return null
     return {
       intro:

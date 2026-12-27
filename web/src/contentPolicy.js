@@ -1,11 +1,20 @@
 import { subjectOf, subjectName, teachingLanguage, instruction } from './topicSubjects.js'
-import { edition, validCover } from '../../server/taskBrief.mjs'
+import { edition, validCover, workshopFor } from '../../server/taskBrief.mjs'
 export function isLocal(b) {
   return b?.edition === edition && b.origin === 'local' && !b.generationId
 }
 export function currentLesson(b) {
   if (b?.edition !== edition || !validCover(b.cover) || !b.title?.trim() || !b.topic?.trim()) return false
   if (teachingLanguage(b) !== b.en || instruction(b.title) || b.lines?.some(instruction)) return false
+  // Older free-form hand positions cannot be verified. Keep the original for
+  // adult review/export and require a checked clock before the next handoff.
+  if (
+    b.familyTrial &&
+    workshopFor(b.topic)?.type === 'clock' &&
+    !b.tasks?.[0]?.workshop &&
+    b.tasks?.[0]?.lab !== 'share'
+  )
+    return false
   const subject = subjectOf(b.topic)
   if (b.origin === 'adaptive')
     return (

@@ -1,3 +1,4 @@
+import { validWorkshop } from '../../server/taskBrief.mjs'
 import { validExperiment } from './experimentRules.js'
 // Approximate time for one activity, not a timer or an activity history.
 // [recommended age, minutes, Chinese, English, icon or illustration]
@@ -129,6 +130,7 @@ export function parseRoute(hash) {
   return [page || 'home', id]
 }
 export function validTask(t) {
+  if (t?.workshop && (!validWorkshop(t.workshop) || t.kind !== 'choice')) return false
   if (t?.kind === 'experiment')
     return validExperiment(t) && [t.hint, t.feedback].every((s) => typeof s === 'string' && s.trim())
   if (

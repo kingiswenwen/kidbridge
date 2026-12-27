@@ -1,3 +1,4 @@
+import { Workshop } from './Workshop'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
 import './activityArt'
@@ -61,15 +62,18 @@ export function LessonArt({ b, index = 0 }) {
   )
 }
 export function TaskSummary({ task, t }) {
-  const name =
-    {
-      experiment: t('动手实验', 'Experiment'),
-      order: t('按序排列', 'Put in order'),
-      pair: t('配对', 'Match pairs'),
-      count: t('数一数', 'Count'),
-      build: t('动手摆放', 'Fill a basket'),
-      compare: t('比较数量', 'Compare amounts'),
-    }[task.kind] || t('选择', 'Choose')
+  const name = task.workshop
+    ? task.workshop.type === 'clock'
+      ? t('拨动钟面', 'Set the clock')
+      : t('数轴跳步', 'Number line')
+    : {
+        experiment: t('动手实验', 'Experiment'),
+        order: t('按序排列', 'Put in order'),
+        pair: t('配对', 'Match pairs'),
+        count: t('数一数', 'Count'),
+        build: t('动手摆放', 'Fill a basket'),
+        compare: t('比较数量', 'Compare amounts'),
+      }[task.kind] || t('选择', 'Choose')
   return (
     <small className="taskSummary">
       {name} · {t('答案', 'Answer')} {task.kind === 'experiment' ? goalName(task, t) : solution(task)}
@@ -264,6 +268,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
 }
 export function Play(props) {
   const t = (zh, en) => (props.en ? en : zh)
+  if (props.task.workshop) return <Workshop {...props} t={t} />
   if (props.task.kind === 'experiment') return <Experiment {...props} t={t} />
   return ['build', 'compare'].includes(props.task.kind) ? (
     <QuantityTask {...props} t={t} />
