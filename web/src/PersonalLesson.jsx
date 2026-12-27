@@ -238,15 +238,20 @@ export function PersonalLesson({ ctx, topic, close }) {
         <p>{goal}</p>
       </div>
       <p>
-        {family
+        {family && ctx.familyTrial.acceptance
           ? t(
-              '家庭试用 ¥0 · 本浏览器 28 天内成功生成 1 节。免绑卡，不续费。失败不扣课，重试受限。草稿存本机，共用设备可见。',
-              'Free trial · One successful lesson per browser in 28 days. No card or renewal. Failures release your lesson. Retries are limited. Drafts are visible on this browser.',
+              '免费测试，可反复生成。草稿存本机，共用设备可见。',
+              'Free testing with repeat lessons. Drafts are visible in this browser.',
             )
-          : t(
-              '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
-              'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
-            )}
+          : family
+            ? t(
+                '家庭试用 ¥0 · 本浏览器 28 天内成功生成 1 节。免绑卡，不续费。失败不扣课，重试受限。草稿存本机，共用设备可见。',
+                'Free trial · One successful lesson per browser in 28 days. No card or renewal. Failures release your lesson. Retries are limited. Drafts are visible on this browser.',
+              )
+            : t(
+                '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
+                'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
+              )}
       </p>
       {family && ctx.familyTrial.state !== 'ready' && (
         <p role="alert">

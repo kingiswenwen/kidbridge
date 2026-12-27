@@ -95,29 +95,33 @@ function save(job, data) {
 // The public path has its own tracking key. A stale owner job never enters a family poll.
 const readJobs = () => ['story', 'plan', 'images', 'family'].map((k) => draft('job-' + k)).filter(Boolean)
 export function useFamilyTrial(owner, view) {
-  const [status, set] = useState('checking')
+  const [status, set] = useState({ state: 'checking' })
   const [revision, reload] = useState(0)
   useEffect(() => {
     if (
       !aiEnabled ||
       owner.session ||
       owner.pending ||
-      !['home', 'plan', 'family', 'create', 'about'].includes(view)
+      !['home', 'plan', 'family', 'create', 'about', 'terms'].includes(view)
     )
       return
     let active = true
     request('family/status', undefined, 8000)
       .then((data) => {
-        if (active) set(data.edition === edition ? data.state : 'closed')
+        if (active) set(data.edition === edition ? data : { state: 'closed' })
       })
       .catch(() => {
-        if (active) set('offline')
+        if (active) set({ state: 'offline' })
       })
     return () => {
       active = false
     }
   }, [view, !!owner.session, owner.pending, revision])
-  return { state: !aiEnabled || owner.session ? 'closed' : status, refresh: () => reload((n) => n + 1) }
+  return {
+    state: !aiEnabled || owner.session ? 'closed' : status.state,
+    acceptance: !!status.acceptance,
+    refresh: () => reload((n) => n + 1),
+  }
 }
 export function useGeneration(owner, go, view, item, trial) {
   const [jobs, setJobs] = useState(readJobs)
@@ -283,9 +287,14 @@ export function JobNotice({ ctx }) {
               : busy
                 ? t('生成中，刷新可继续查看', 'Generating. Progress survives reload.')
                 : j.state === 'failed'
-                  ? j.family && j.error?.status === 429
-                    ? t('试用受限，请查看首页名额。', 'Trial limited. Check availability on Home.')
-                    : problemText(j.error, t)
+                  ? j.family && j.charge?.failure === 'validation'
+                    ? t(
+                        '这次生成的内容未通过课程检查，请调整问题后重试。',
+                        'The generated lesson failed review. Edit the question and try again.',
+                      )
+                    : j.family && j.error?.status === 429
+                      ? t('试用受限，请查看首页名额。', 'Trial limited. Check availability on Home.')
+                      : problemText(j.error, t)
                   : j.partial
                     ? t('待续画或核对', 'Review remaining pages')
                     : t('已保存', 'Saved')}

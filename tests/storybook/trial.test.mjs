@@ -21,11 +21,12 @@ function task() {
     input: personalRequest('为什么月亮会变瘦？', false, 5, '观察月亮'),
   }
 }
-async function start(t, cap, invalid = false, monthly = 100) {
+async function start(t, cap, invalid = false, monthly = 100, acceptance = false, respond) {
   const root = mkdtempSync(join(tmpdir(), 'kb-guardian-'))
   const env = {
     ...config(),
     FAMILY_TRIAL_REQUESTS: cap,
+    FAMILY_TRIAL_MODE: acceptance ? 'acceptance' : 'trial',
     TEXT_MONTH_LIMIT: monthly,
     FREE_UNTIL: new Date(Date.now() + 86400000).toISOString(),
     DAILY_PLAN_LIMIT: 0,
@@ -37,7 +38,15 @@ async function start(t, cap, invalid = false, monthly = 100) {
       requests.push(data)
       await wait(15)
       return Response.json({
-        choices: [{ message: { content: JSON.stringify(invalid ? {} : mockDesign({ ...task().input })) } }],
+        choices: [
+          {
+            message: {
+              content: JSON.stringify(
+                invalid ? {} : respond ? respond(data) : mockDesign({ ...task().input }),
+              ),
+            },
+          },
+        ],
       })
     }),
     planStatus: () => ({ mode: 'plan_first', ready: true }),
@@ -152,4 +161,72 @@ test('family requests cannot exceed the site monthly text ceiling', async (t) =>
   assert.equal(info.charge.settlement, 'returned')
   assert.equal(requests.length, 1)
   assert.equal((await session()).data.state, 'full')
+})
+
+test('acceptance mode keeps duplicate protection but allows repeated lessons in the same browser', async (t) => {
+  const { session, request, requests, result } = await start(t, 'unlimited', false, 'unlimited', true)
+  const { cookie } = await session()
+  for (let i = 0; i < 6; i++) {
+    const body = task()
+    assert.equal((await request('family/jobs', cookie, body)).status, 200)
+    assert.equal((await result(cookie, body.id)).state, 'done')
+    assert.equal((await request('family/jobs', cookie, body)).data.state, 'done')
+    assert.equal(requests.length, i + 1)
+  }
+  assert.deepEqual((await session(cookie)).data, { edition, state: 'limited', acceptance: true })
+})
+test('the structured sharing story cannot choose the arithmetic or override the user’s inventory', async (t) => {
+  let bad = false
+  const { session, request, requests, result } = await start(t, 10, false, 20, true, () => ({
+    title: '香蕉野餐会',
+    topicAnchor: '香蕉',
+    concept: '香蕉',
+    opening: bad ? '每人拿9根香蕉。' : '松鼠带来了香蕉。',
+    reflection: '为什么要这样摆呢？',
+    home: '和家人试试怎么分袜子吧。',
+    practiceIntro: '看看每份一样多吗？',
+    challengeIntro: '换个总数，自己试试吧。',
+    cover: { focus: 'banana', accent: 'tree', layout: 'window', palette: 'meadow' },
+  }))
+  const { cookie } = await session()
+  for (const reject of [false, true]) {
+    bad = reject
+    const job = task()
+    job.input.topic = '8 根香蕉分给 3 位朋友，剩下的也要分吗？'
+    await request('family/jobs', cookie, job)
+    const out = await result(cookie, job.id)
+    if (reject) {
+      assert.equal(out.state, 'failed')
+      assert.equal(out.charge.settlement, 'returned')
+      continue
+    }
+    assert.equal(out.state, 'done')
+    assert.equal(requests[0].response_format.json_schema.strict, true)
+    assert.equal(out.data.tasks[0].target, 8)
+    assert.equal(out.data.tasks[0].shares, 3)
+    assert.match(out.data.lines[0], /松鼠/)
+    assert.match(out.data.tasks[0].feedback, /3 × 2 \+ 2 = 8/)
+  }
+})
+test('structured choice uses its own question and leaves the correct slot empty', async (t) => {
+  const { session, request, result } = await start(t, 2, false, 20, true, (body) => {
+    const b = mockDesign(task().input)
+    const [first, transfer] = b.tasks
+    const schema = body.response_format.json_schema.schema
+    assert.deepEqual(schema.properties.first.properties.lab.enum, ['moon'])
+    assert.equal(first.lab, 'moon')
+    return {
+      ...b,
+      first,
+      transfer: { ...transfer, incorrectClue: '想想月亮的亮面。', question: '月亮为什么看上去变瘦？' },
+    }
+  })
+  const { cookie } = await session(),
+    job = task()
+  await request('family/jobs', cookie, job)
+  const { data } = await result(cookie, job.id)
+  assert.equal(data.lines[2], '月亮为什么看上去变瘦？')
+  const task2 = data.tasks[1]
+  assert.equal(task2.clues[task2.answer], '')
+  assert(task2.clues.includes('想想月亮的亮面。'))
 })
