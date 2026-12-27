@@ -55,6 +55,15 @@ function PictureSource({ src, alt, priority, className, width, height, ...props 
   const [loaded, setLoaded] = useState('')
   const [failed, setFailed] = useState('')
   const [retry, again] = useState(0)
+  useEffect(() => {
+    if (!failed || !src?.startsWith('/static/')) return
+    const reconnect = () => {
+      setFailed('')
+      again((v) => v + 1)
+    }
+    window.addEventListener('online', reconnect)
+    return () => window.removeEventListener('online', reconnect)
+  }, [failed, src])
   if (!src || failed === src)
     return (
       <span
@@ -63,13 +72,17 @@ function PictureSource({ src, alt, priority, className, width, height, ...props 
         className={'artFallback ' + className}
       >
         <ImageBroken />
-        <span>{alt}</span>
+        <span>
+          {alt || (document.documentElement.lang.startsWith('en') ? 'Image unavailable' : '图片暂不可用')}
+        </span>
       </span>
     )
   return (
     <img
       key={src + ':' + retry}
-      src={src}
+      src={
+        retry && src.startsWith('/static/') ? src + (src.includes('?') ? '&' : '?') + 'retry=' + retry : src
+      }
       alt={alt}
       width={width}
       height={height}
@@ -79,7 +92,7 @@ function PictureSource({ src, alt, priority, className, width, height, ...props 
       className={className + (loaded === src ? ' artReady' : ' artWaiting')}
       onLoad={() => setLoaded(src)}
       onError={() => {
-        if (!retry) again(1)
+        if (retry < 2) again(retry + 1)
         else setFailed(src)
       }}
       {...props}

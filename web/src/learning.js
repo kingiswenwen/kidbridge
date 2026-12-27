@@ -1,6 +1,6 @@
 import { sharesMatch, validExperiment } from './experimentRules.js'
-import { shareId, matchQuestion, sampleRef } from './discoveries.js'
-import { edition, workshopFor } from '../../server/taskBrief.mjs'
+import { shareId, matchQuestion, sampleRef, portion } from './discoveries.js'
+import { edition, workshopFor, familyBoard, validShare, motifOf, motifs } from '../../server/taskBrief.mjs'
 
 export const profileKey = 'kb-family-learning-v1'
 export const learners = [
@@ -14,9 +14,14 @@ export const directions = {
   round: ['够不够再分一轮', 'Checking for another round'],
 }
 // Derive legal one-step starting boards from the actual quantities in the question.
-export function demoBoards(topic) {
+export function demoBoards(topic, age = 5) {
   const candidate = sampleRef(matchQuestion(topic))
-  const ref = candidate?.kind === 'share' && candidate.count ? candidate : sampleRef('share-8-banana-3')
+  const spec = familyBoard({ topic, ageGroup: age && age < 5 ? '3-4' : '5-6' })
+  const ref = validShare(spec)
+    ? { count: spec.target, object: spec.object, shares: spec.shares }
+    : candidate?.kind === 'share' && candidate.count
+      ? candidate
+      : sampleRef('share-8-banana-3')
   const { count: target, object, shares } = ref
   const task = { kind: 'experiment', lab: 'share', object, target, shares }
   const each = Math.floor(target / shares)
@@ -73,7 +78,7 @@ export function cleanReport(r) {
     ![2, 3, 4].includes(r.people) ||
     !Number.isInteger(r.total) ||
     r.total < r.people ||
-    r.total > 10
+    r.total > 20
   )
     return null
   const { issue, done, helped, transfer, total, people } = r
@@ -130,41 +135,24 @@ export function personalGoal(topic, en, style, report) {
       method +
       (en ? ' ' : '') +
       (tool.type === 'clock'
-        ? t(
-            '拨动分针，观察短时针在两个数字间怎样移动。',
-            'Move the minute hand and watch the hour hand move between numbers.',
-          )
-        : t(
-            '把大数当起点，每次跳一步，数清跳了几次。',
-            'Start at the larger number and count each jump forward.',
-          ))
+        ? t('拨动分针，观察短时针在两个数字间怎样移动。', 'Move the minute hand and track the hour hand.')
+        : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
     )
   const kind =
     sampleRef(matchQuestion(topic))?.kind ||
     (/蓝.*黄|黄.*蓝|blue.*yellow|yellow.*blue/i.test(topic) ? 'paint' : null)
   const share =
-    kind === 'share' || /平均分|分给|分剩|余数|均分|share equally|leftovers|remainder/i.test(topic)
+    kind === 'share' ||
+    /平均分|分给|分剩|余数|均分|\b(?:share|sharing|split|divide|equally|leftovers|remainder)\b/i.test(topic)
   const focus =
     share && report?.issue
       ? {
-          excess: t(
-            '练习留下不够一轮的余数，用一排一份对照。',
-            'Set aside extras that cannot fill a round. Align rows.',
-          ),
-          compare: t(
-            '一一对齐各份，先发现数量差异再调整。',
-            'Align groups in rows to compare before moving items.',
-          ),
-          round: t(
-            '检查余下的物品能否给每人再分一个。',
-            'Check if everyone can get one more from the leftovers.',
-          ),
+          excess: t('练习留下不够一轮的余数，用一排一份对照。', 'Set aside extras. Align rows to check.'),
+          compare: t('一一对齐各份，先发现数量差异再调整。', 'Align groups in rows before moving items.'),
+          round: t('检查余下的物品能否给每人再分一个。', 'Check if everyone can get one more.'),
         }[report.issue]
       : share
-        ? t(
-            '比较每一份，练习判断剩余够不够再分一轮。',
-            'Compare groups. Decide if there is enough for another round.',
-          )
+        ? t('比较每一份，练习判断剩余够不够再分一轮。', 'Compare groups. Can everyone get one more?')
         : ({
             seed: t(
               '用两组对照观察种子发芽，让孩子说出有什么不同。',
@@ -172,7 +160,7 @@ export function personalGoal(topic, en, style, report) {
             ),
             moon: t(
               '区分月球的形状和看到的亮面，再用一个新例子验证。',
-              'Compare the Moon’s shape to its lit area. Test another case.',
+              'Compare the Moon to its lit area. Test again.',
             ),
             paint: t(
               '先猜两种颜料混合后的颜色，再换一种颜料验证。',
@@ -185,7 +173,7 @@ export function personalGoal(topic, en, style, report) {
           }[kind] ??
           t(
             '保留问题中的情境，先拆解难点，再换一个例子独立验证。',
-            'Keep the setting. Break down the difficulty, then test a new case.',
+            'Keep the setting. Simplify, then try a new case.',
           ))
   return method + (en ? ' ' : '') + focus
 }
@@ -199,4 +187,58 @@ export function personalRequest(topic, en, age, goal) {
   )
     throw Error('invalid brief')
   return { topic: value, ageGroup: age >= 5 ? '5-6' : '3-4', en, goal, edition, adaptive: true, guided: true }
+}
+
+// Preferences are separate from the five optional observations. They survive
+// replacing a summary, and can be removed without deleting lessons.
+export const settingKey = 'kb-family-preferences-v1'
+export function readSettings(storage) {
+  const raw = JSON.parse(storage.getItem(settingKey) ?? '[]')
+  if (!Array.isArray(raw) || raw.length > learners.length) throw Error('invalid settings')
+  return learners.map((_, i) => {
+    const row = raw[i] ?? { age: 0, interest: '' }
+    if (![0, 3, 4, 5, 6].includes(row.age) || !(row.interest === '' || Object.hasOwn(motifs, row.interest)))
+      throw Error('invalid settings')
+    return { age: row.age, interest: row.interest }
+  })
+}
+export function saveSettings(storage, index, { age, interest }) {
+  if (
+    !Number.isInteger(index) ||
+    !learners[index] ||
+    ![0, 3, 4, 5, 6].includes(age) ||
+    !(interest === '' || Object.hasOwn(motifs, interest))
+  )
+    throw Error('invalid learner')
+  const all = readSettings(storage)
+  all[index] = { age, interest }
+  storage.setItem(settingKey, JSON.stringify(all))
+  return all
+}
+export function sharingProgress(records) {
+  const known = records.filter((r) => r.challenge)
+  const completed = known.filter((r) => r.challenge !== 'skipped')
+  return {
+    attempted: completed.length,
+    independent: completed.filter((r) => r.challenge === 'independent').length,
+    latest: known[0]?.challenge,
+  }
+}
+export function nextBrief(report, en) {
+  const { count, object, shares } = sampleRef(practiceFor(report))
+  const topic = en
+    ? 'How can ' + shares + ' friends share ' + portion(count, object, true) + ' equally?'
+    : portion(count, object, false) + '平均分给 ' + shares + ' 位朋友，怎么分？'
+  return {
+    topic,
+    issue: report.issue,
+    goal: personalGoal(topic, en, report.style ?? 0, report),
+    en,
+    style: report.style ?? 0,
+  }
+}
+export function profileGoal(goal, interest, en, topic) {
+  if (!Object.hasOwn(motifs, interest) || motifOf(topic)) return goal
+  const name = motifs[interest][+en]
+  return (en ? name + ' theme. ' : '用' + name + '情境。') + goal
 }

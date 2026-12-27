@@ -40,7 +40,7 @@ export function ShareSetup({ ctx, initial }) {
           </select>
         </label>
         {[
-          [n, count, 9, t('总数', 'Total')],
+          [n, count, 19, t('总数', 'Total')],
           [k, people, 3, t('人数', 'Friends')],
         ].map(([v, fn, max, title]) => (
           <label key={title}>

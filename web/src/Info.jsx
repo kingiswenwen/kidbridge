@@ -65,7 +65,9 @@ export function Footer({ ctx, compact = false }) {
       </div>
       <div className="footerRow">
         <span>
-          © {new Date().getFullYear()} <span lang="zh-CN">沙河口区之言百货商贸行</span>
+          © {new Date().getFullYear()}{' '}
+          {t('沙河口区之言百货商贸行', 'Shahekou District Zhiyan General Merchandise Trading Firm')}{' '}
+          {ctx.en && <span lang="zh-CN">（沙河口区之言百货商贸行）</span>}
         </span>
         <Contact />
       </div>
@@ -99,6 +101,7 @@ export function DataControls({ ctx }) {
     list.length +
     ctx.favorites.length +
     Number(!!ctx.age || !!preferences().language) +
+    Number(!!ctx.learning.settings?.some((row) => row.age || row.interest)) +
     Number(!!ctx.learning.data?.some((rows) => rows.length))
   function exportLocal() {
     try {
@@ -109,6 +112,7 @@ export function DataControls({ ctx }) {
           books: list,
           favorites: ctx.favorites,
           learning: ctx.learning.data,
+          learnerPreferences: ctx.learning.settings,
           preferences: preferences(),
           ...(signed && {
             originals: { courses: localStorage.getItem(courseKey), books: localStorage.getItem(bookKey) },
@@ -333,8 +337,12 @@ export function Info({ ctx, view }) {
           <h2>{t('价格、试用与退款', 'Pricing, trial and refunds')}</h2>
           <p>
             {t(
-              '当前家庭版 ¥0。平均分智能组课、练习、报告和已保存课程可重复使用。云端 AI 可根据自写问题设计新课与引导语，需首页有名额。',
-              'Family access is free. Repeat on-device sharing lessons, activities, reports and saved lessons. When slots are available on Home, cloud AI designs a new lesson and guidance for your question.',
+              '当前家庭版 ' +
+                (cn ? '¥0' : 'US$0') +
+                '。平均分智能组课、练习、报告和已保存课程可重复使用。云端 AI 可根据自写问题设计新课与引导语，服务状态以首页为准。',
+              'Family access costs ' +
+                (cn ? 'CN¥0' : 'US$0') +
+                '. Repeat on-device sharing lessons, activities, reports and saved lessons. When Home shows the service is available, cloud AI designs a new lesson and guidance for your question.',
             )}
           </p>
           <p>
@@ -388,8 +396,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风，不保存孩子的逐题作答，也不根据答题建立画像。',
-              'Public activities do not require sign-in, child accounts, microphones or cameras. We do not retain item-by-item answers or build learner profiles.',
+              '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风，不保存孩子的逐题作答。课堂按本次操作调整，监护人可选存练习摘要。',
+              'Public activities do not require sign-in, child accounts, microphones or cameras. Activities adapt during play. We do not retain individual answers. Guardians can save summaries.',
             )}
           </p>
           <h2>{t('本机存储', 'In this browser')}</h2>
@@ -411,8 +419,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '家长可在平均分课堂结束后手动保存本机摘要。每个代号保留最近 5 次的年龄选项、教法偏好、题量、分配人数、错法类型和完成情况，直到清除或被新摘要替换。共用设备可见。可在学习档案清除，或在本机数据导出。仅当监护人选择使用建议并确认生成时，显示的教学目标才随请求发送。',
-              'Guardians may save up to five sharing summaries per profile here, including age and style preferences, totals, group sizes, error categories and completion. They are visible on shared devices until replaced or cleared. Clear them in Profiles or export under Device data. A suggested teaching goal is sent only if selected and confirmed by a guardian.',
+              '家长可在本机为每个代号保存年龄和兴趣偏好，平均分课后可手动保存摘要。每个代号保留最近 5 次的年龄选项、教法偏好、题量、分配人数、错法类型和完成情况，直到清除或被新摘要替换。共用设备可见。可在学习档案清除，或在本机数据导出。勾选的兴趣和教学建议会写入可见目标，监护人确认后才随请求发送。',
+              'Guardians may save age and interest preferences and up to five sharing summaries per profile here, including age and style preferences, totals, group sizes, error categories and completion. They are visible on shared devices until replaced or cleared. Clear them in Profiles or export under Device data. Selected interests and suggestions appear in the goal. Only the confirmed goal goes with the question.',
             )}
           </p>
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>

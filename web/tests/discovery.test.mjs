@@ -31,7 +31,7 @@ test('Chinese and English questions can drive the same interactive tray without 
   ])
     assert.equal(matchQuestion(q), null)
   for (const bad of [
-    'share-11-apple',
+    'share-21-apple',
     'share-5-anything',
     'share-2-apple-3',
     '__proto__',
@@ -44,7 +44,7 @@ test('all item and plate combinations accept maximal equal shares only, never cr
   let count = 0
   for (const object of items)
     for (const shares of [2, 3, 4])
-      for (let n = shares; n <= 10; n++) {
+      for (let n = shares; n <= 20; n++) {
         const slug = 'share-' + n + '-' + object + (shares > 2 ? '-' + shares : '')
         const b = sampleLesson(slug, false, true),
           task = b.tasks[0]
@@ -66,7 +66,7 @@ test('all item and plate combinations accept maximal equal shares only, never cr
         assert.equal(sharesMatch(plates, n), n % shares === 0)
         count++
       }
-  assert.equal(count, 144)
+  assert.equal(count, 54 * items.length)
 })
 test('the request for help, not the prediction, selects the second scene', () => {
   for (const item of topicsToTry)

@@ -1,6 +1,14 @@
 // Small bilingual multinomial Naive Bayes classifier. The training examples
 // are authored here, not collected from families. Abstain on ambiguous input.
-import { sharingCopy, sharingPractice, division, edition } from '../../server/taskBrief.mjs'
+import {
+  sharePicture,
+  motifOf,
+  motifs,
+  sharingCopy,
+  sharingPractice,
+  division,
+  edition,
+} from '../../server/taskBrief.mjs'
 import { sampleRef, matchQuestion, itemName } from './discoveries.js'
 import { directions } from './learning.js'
 
@@ -51,7 +59,7 @@ export function predictFocus(text) {
 // Search legal, unseen tasks. A repeated difficulty calls for a smaller
 // contrast. A completed transfer can add a round. The parent can override.
 export function selectChallenge({ target, shares }, issue, age, history = []) {
-  const max = age && age < 5 && target <= 5 ? 5 : 10
+  const max = target > 10 ? 20 : age && age < 5 && target <= 5 ? 5 : 10
   const repeated = history.filter((r) => r.issue === issue && !r.transfer).length >= 2
   const candidates = []
   for (let n = shares; n <= max; n++) {
@@ -108,11 +116,21 @@ export function adaptiveLesson({ topic, age, en, issue, history = [], style = 0 
       'Line up each row from the same edge. Does one stick out?',
     ),
   }[issue]
-  const setting = [
-    t('野餐垫上', 'On the picnic blanket'),
-    t('松鼠的树屋里', 'In Squirrel’s treehouse'),
-    t('神秘篮子里', 'Inside a mystery basket'),
-  ][style]
+  const scene = motifOf(topic)
+  const setting = scene
+    ? en
+      ? {
+          rocket: 'On the rocket',
+          dinosaur: 'At a dinosaur picnic',
+          ocean: 'By the ocean',
+          forest: 'In the forest',
+        }[scene]
+      : { rocket: '火箭舱里', dinosaur: '恐龙野餐会', ocean: '海洋乐园', forest: '森林里' }[scene]
+    : [
+        t('野餐垫上', 'On the picnic blanket'),
+        t('松鼠的树屋里', 'In Squirrel’s treehouse'),
+        t('神秘篮子里', 'Inside a mystery basket'),
+      ][style]
   const title = t(setting + '的' + itemName(object, false) + '挑战', itemName(object, true) + ' · ' + setting)
   const opening = t(
     setting + '有' + first.amount + '，来了' + shares + '位朋友。',
@@ -129,6 +147,7 @@ export function adaptiveLesson({ topic, age, en, issue, history = [], style = 0 
     ready: false,
     // Only the compiled problem is saved. The parent's free text stays out of the draft.
     topic: first.line,
+    motif: scene,
     title,
     custom: t(...directions[issue]),
     firstTool: issue,
@@ -136,8 +155,11 @@ export function adaptiveLesson({ topic, age, en, issue, history = [], style = 0 
     origin: 'adaptive',
     edition,
     cover: {
-      focus: object,
-      accent: ['rabbit', 'tree', 'star'][style],
+      focus: sharePicture(object),
+      accent:
+        ['rabbit', 'tree', 'star'][style] === sharePicture(object)
+          ? 'sun'
+          : ['rabbit', 'tree', 'star'][style],
       palette: ['meadow', 'sunrise', 'night'][style],
       layout: ['hills', 'window', 'orbit'][style],
     },

@@ -86,7 +86,7 @@ test('guardian-only API trial is optional, isolated and idempotent under concurr
   const { session, api, request, result, requests } = await start(t, 2)
   const a = await session(),
     b = await session()
-  assert.deepEqual(a.data, { edition, state: 'ready' })
+  assert.deepEqual(a.data, { edition, state: 'ready', attemptsLeft: 3 })
   const body = task()
   assert.equal((await request('jobs', a.cookie, body)).status, 401)
   assert.equal((await request('family/jobs', '', body)).status, 403)
@@ -297,4 +297,47 @@ test('live workshop uses the checked board instead of accepting model positions'
   assert.equal(data.origin, 'model')
   assert.equal(data.tasks[0].workshop.h, 3)
   assert.match(data.tasks[0].feedback, /3 和 4 之间的正中间/)
+})
+
+test('family AI keeps the rocket or dinosaur in the narrative, board and a new problem suited to the goal', async (t) => {
+  for (const [en, topic, goal, title, opening, motif] of [
+    [
+      false,
+      '小兔坐火箭，11根香蕉平均分给3位朋友',
+      '练习留下不够一轮的余数。',
+      '火箭上的香蕉',
+      '小兔带着香蕉坐火箭。',
+      '火箭',
+    ],
+    [
+      true,
+      'A dinosaur shares 8 bananas among 3 friends.',
+      'Check if everyone can get one more.',
+      'Dinosaur Bananas',
+      'A dinosaur picks bananas for friends.',
+      'dinosaur',
+    ],
+  ]) {
+    const { session, request, result } = await start(t, 10, false, 10, true, () => ({
+      title,
+      opening,
+      reflection: en ? 'How did you check?' : '怎么检查呢？',
+      home: en ? 'Try it with a grown-up.' : '和家人试一试。',
+      practiceIntro: en ? 'Look at the groups.' : '看看每一份。',
+      challengeIntro: en ? 'Try again independently.' : '独立试一试。',
+      cover: { focus: 'banana', accent: en ? 'paw' : 'rocket', palette: 'meadow', layout: 'hills' },
+    }))
+    const { cookie } = await session(),
+      job = task()
+    job.input = personalRequest(topic, en, 5, goal)
+    await request('family/jobs', cookie, job)
+    const out = await result(cookie, job.id)
+    assert.equal(out.state, 'done', JSON.stringify(out.error))
+    const b = out.data
+    assert.ok(b.lines[0].toLowerCase().includes(motif))
+    assert.ok(b.lines[1].toLowerCase().includes(motif))
+    assert.equal(b.tasks[0].target, en ? 8 : 11)
+    assert.equal(b.tasks[1].target % 3 === 0, en)
+    assert.notEqual(b.tasks[0].target, b.tasks[1].target)
+  }
 })

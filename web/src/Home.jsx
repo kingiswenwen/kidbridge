@@ -109,7 +109,8 @@ function QuestionDesk({ ctx }) {
   }, [ctx.question, question])
   const value = question.trim()
   const size = [...value.normalize('NFKC')].length
-  const ref = size <= 110 && !subjectOf(value) && matchQuestion(value)
+  const match = size <= 110 && matchQuestion(value)
+  const ref = match && (!subjectOf(value) || match.startsWith('share-')) && match
   const needCounts =
     !ref &&
     shareQuestion(value) &&
@@ -136,6 +137,10 @@ function QuestionDesk({ ctx }) {
             ? t('今日备课名额已用完。', 'No lesson slots left today.')
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
   const action = homeChoice({ live: live || family, blocked, tailored })
+  React.useEffect(() => {
+    if (!checking && ctx.recommendation?.topic === value && !busy && !panel && (family || (live && !blocked)))
+      openPanel('ai')
+  }, [ctx.recommendation, checking, busy, value, panel, family, live, blocked])
   const direct = action === 'sample' && (!canPlan || blocked)
   const prompt = t('孩子卡在哪一步？', 'Where does your child get stuck?')
   const teaching = topicLanguage(value, en)
@@ -160,7 +165,7 @@ function QuestionDesk({ ctx }) {
   function matchHint() {
     if (!value) return t('写下一个想探索的问题。', 'Type a question to begin.')
     if (size > 110) return t('请先缩短问题。', 'Shorten the question first.')
-    if (needCounts)
+    if (needCounts && action !== 'ai')
       return t('分盘需选择物品、总数和人数。', 'Choose the item, total and number of friends below.')
     if (checkTemplate && !matched) return t('正在查找模板……', 'Checking templates…')
     if (matched?.kind === 'offline')
@@ -209,7 +214,10 @@ function QuestionDesk({ ctx }) {
           {checking
             ? t('正在核对 AI 试用……', 'Checking AI access…')
             : family
-              ? t('家庭试用 · AI 专属课 ¥0', 'Free AI lesson · Family trial')
+              ? t(
+                  '家庭试用 · AI 专属课 ' + (ctx.isInternational ? 'US$0' : '¥0'),
+                  'Free AI lesson · ' + (ctx.isInternational ? 'US$0' : 'CN¥0'),
+                )
               : action === 'ai'
                 ? t('AI 专属课', 'Personal AI lesson')
                 : blocked
@@ -431,7 +439,14 @@ function QuestionDesk({ ctx }) {
             ) : panel === 'demo' ? (
               <TutorDemo topic={value} ctx={ctx} close={() => openPanel('')} />
             ) : (
-              <PersonalLesson ctx={ctx} topic={value} close={() => openPanel('')} />
+              <PersonalLesson
+                ctx={ctx}
+                topic={value}
+                close={() => {
+                  ctx.clearRecommendation()
+                  openPanel('')
+                }}
+              />
             )}
           </React.Suspense>
         )}
@@ -466,7 +481,7 @@ function QuestionDesk({ ctx }) {
             <span role="status">{blockMessage}</span>
           </div>
         )}
-        {needCounts && <ShareSetup key={value} ctx={ctx} />}
+        {needCounts && action !== 'ai' && <ShareSetup key={value} ctx={ctx} />}
       </div>
     </section>
   )

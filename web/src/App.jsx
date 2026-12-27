@@ -1,6 +1,5 @@
 import { useLearning } from './useLearning'
-import { practiceFor } from './learning'
-import { sampleLesson } from './discoveries'
+import { practiceFor, nextBrief } from './learning'
 import { translatePlan, topicLanguage } from './lessonLanguage'
 import { currentLesson, isLocal } from './contentPolicy'
 import { LegacyShelf } from './LegacyShelf'
@@ -152,6 +151,7 @@ export function App() {
   const sampleBand = age ? { older: olderBand(age) } : null
   const [form, setForm] = useState(seed)
   const [plannedPractice, setPractice] = useState(null)
+  const [recommendation, setRecommendation] = useState(null)
   const [questions, setQuestions] = useState({})
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
@@ -231,6 +231,7 @@ export function App() {
     (['trial', 'play', 'read'].includes(view) || (view === 'stories' && id && !['new', 'mine'].includes(id)))
   const immersed = !!(privateLoading || child || reader || practice || view === 'discover')
   function go(page, ref) {
+    if (page !== 'home') setRecommendation(null)
     if (page !== 'discover') setPractice(null)
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
@@ -335,6 +336,7 @@ export function App() {
     savePref({ age: value })
   }
   function lang() {
+    setRecommendation(null)
     const url = new URL(location.href)
     const code = en ? 'zh' : 'en'
     url.searchParams.set('lang', code)
@@ -360,13 +362,19 @@ export function App() {
       setPractice({ id, issue: report.issue })
       go('discover', id)
     },
-    continueLearning(report) {
-      const question = sampleLesson(practiceFor(report), en, !age || olderBand(age)).topic
-      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: question }))
+    recommendation,
+    clearRecommendation: () => setRecommendation(null),
+    continueLearning(report, brief = null) {
+      const next = brief || nextBrief(report, en)
+      const age = learning.profile?.age || report?.age
+      if (age) setAge(age)
+      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: next.topic }))
+      setRecommendation({ ...next, index: learning.index })
       go('home')
     },
     question: questions[en ? 'en' : 'zh'],
     setQuestion(value) {
+      setRecommendation(null)
       setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
     },
     sampleBand,

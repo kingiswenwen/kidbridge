@@ -3,7 +3,7 @@ import { TopicArt } from './TopicArt'
 import React from 'react'
 import { Art, LessonArt } from './Play'
 import { Picture } from './Commons'
-import { validCover } from '../../server/taskBrief.mjs'
+import { validCover, motifs } from '../../server/taskBrief.mjs'
 import { titleOf } from './lessons'
 const scenes = {
   'tree:leaf': '3',
@@ -48,6 +48,11 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
           <Art name={c.focus} />
         )}
       </div>
+      {share && book.tasks[0].object !== book.motif && Object.hasOwn(motifs, book.motif) && (
+        <div className="coverAccent motifArt" aria-hidden="true">
+          {motifs[book.motif][2]}
+        </div>
+      )}
       {!subject && !share && (
         <div className="coverAccent" aria-hidden="true">
           <Art name={c.accent} />

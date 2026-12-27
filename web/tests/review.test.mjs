@@ -28,14 +28,14 @@ test('a family question must not silently change the number of friends or pieces
   for (const q of [
     '九个苹果怎么分？',
     '三个人怎么分？',
-    '十一个苹果分给3个人',
+    '二十一个苹果分给3个人',
     '九个苹果，三个朋友还是两个朋友，怎么分？',
     '七个苹果和两个橙子分给3个人',
     '九个苹果分给三位同学和一位老师',
     '九个苹果和橙子分给三个人',
     'Share 9 apples and oranges among three siblings',
     '9.5个苹果分给三个人',
-    '11 apples to share with two brothers',
+    '21 apples to share with two brothers',
     'Share -7 apples among 3 friends',
     'Divide 5 apples and 3 berries among 2 children',
     'How to share 6 oranges with my family?',
@@ -44,10 +44,10 @@ test('a family question must not silently change the number of friends or pieces
     assert.equal(matchQuestion(q), null, q)
   }
 })
-test('all 144 valid trays can be round-tripped through the two parent previews', () => {
+test('all valid trays can be round-tripped through the two parent previews', () => {
   for (const id of items)
     for (const shares of [2, 3, 4])
-      for (let n = shares; n <= 10; n++)
+      for (let n = shares; n <= 20; n++)
         for (const en of [true, false]) {
           const ref = shareId(n, id, shares)
           const b = sampleLesson(ref, en, false)

@@ -7,21 +7,33 @@ import { sharesMatch, place } from './experimentRules'
 import { demoBoards } from './learning'
 import { portion, matchQuestion } from './discoveries'
 import { topicLanguage } from './lessonLanguage'
-import { personalGoal, personalRequest, styles, sharingIssue, reportFor, directions } from './learning'
+import {
+  personalGoal,
+  personalRequest,
+  styles,
+  sharingIssue,
+  reportFor,
+  directions,
+  profileGoal,
+} from './learning'
 import { ReportText, LearnerSelect, NextPractice } from './LearningReport'
 import { problemText } from './catalog'
-import { edition } from '../../server/taskBrief.mjs'
+import { edition, familyBoard, validShare, sharingCopy, motifOf, motifs } from '../../server/taskBrief.mjs'
 
 export function TutorDemo({ ctx, close, topic }) {
   const { t, go } = ctx
-  const { task, examples, id } = demoBoards(topic)
+  const { task, examples, id } = demoBoards(topic, ctx.age)
+  const exampleOnly =
+    !matchQuestion(topic)?.startsWith('share-') &&
+    !validShare(familyBoard({ topic, ageGroup: ctx.age >= 5 ? '5-6' : '3-4' }))
   const amount = portion(task.target, task.object, ctx.en)
   const [index, pick] = useState(0)
   const [values, set] = useState(examples[0])
   const [checked, check] = useState(false)
   const [issue, observe] = useState(null)
-  const method = issue || (index >= 0 ? sharingIssue(task, examples[index]) : null)
-  const report = reportFor(task, method, !!method, { first: true })
+  const initial = index >= 0 ? sharingIssue(task, examples[index]) : null
+  const method = sharingIssue(task, values)
+  const report = reportFor(task, issue || initial, !!(issue || initial), { first: true })
   function change(v) {
     set(v)
     check(false)
@@ -37,6 +49,14 @@ export function TutorDemo({ ctx, close, topic }) {
       <p className="demoLabel">
         {t('本机互动演示 · 不调用 AI，不记入档案', 'Local demo · No AI request or saved results')}
       </p>
+      {exampleOnly && (
+        <p className="note">
+          {t(
+            '这个问题没有匹配到分盘题，以下是独立的香蕉示例。',
+            'This question did not match a sharing board. Here is a separate banana example.',
+          )}
+        </p>
+      )}
       <h3>{t(amount + '分给 ' + task.shares + ' 位朋友', amount + ' for ' + task.shares + ' friends')}</h3>
       <p>
         {t(
@@ -104,8 +124,16 @@ export function TutorDemo({ ctx, close, topic }) {
         {t('检查我的摆法', 'Check my arrangement')}
       </button>
       {checked && !done && <p role="status">{t('再试试下面的办法。', 'Try the approach below.')}</p>}
-      {method && !(done && checked) && (
+      {method && (index >= 0 || issue) && (
         <ShareTutor t={t} method={method} task={task} values={values} change={change} />
+      )}
+      {!checked && done && (
+        <p role="status">
+          {t(
+            '各盘已经一样多了，点“检查我的摆法”核对剩余。',
+            'The plates match. Check your arrangement to verify the leftovers.',
+          )}
+        </p>
       )}
       {checked && done && (
         <div className="demoOutcome" role="status">
@@ -123,17 +151,32 @@ export function TutorDemo({ ctx, close, topic }) {
 }
 export function PersonalLesson({ ctx, topic, close }) {
   const { t, learning, generation, age, owner } = ctx
-  const en = topicLanguage(topic, ctx.en)
-  const [style, choose] = useState(learning.records[0]?.style ?? 0)
+  const next =
+    ctx.recommendation?.topic === topic && ctx.recommendation.index === learning.index
+      ? ctx.recommendation
+      : null
+  const en = next?.en ?? topicLanguage(topic, ctx.en)
+  const [style, choose] = useState(next?.style ?? learning.records[0]?.style ?? 0)
+  const [useInterest, interest] = useState(true)
+  const [useNext, keepNext] = useState(!!next)
+  const theme = !motifOf(topic) && learning.profile?.interest
+  const fromReport = useNext && next
+  const scene = useInterest && theme ? theme : ''
   const [approved, accept] = useState(null)
   const [include, includeReport] = useState(false)
   const [error, warn] = useState('')
   const previous = learning.records[0]
   const basic = personalGoal(topic, en, style, null)
   const adapted = personalGoal(topic, en, style, previous)
-  const inferred = matchQuestion(topic)?.startsWith('share-') ? predictFocus(topic) : null
-  const focus = include && adapted !== basic ? previous.issue : inferred
-  const goal = focus ? personalGoal(topic, en, style, { issue: focus }) : basic
+  const proposed = familyBoard({ topic, ageGroup: age >= 5 ? '5-6' : '3-4' })
+  const inferred =
+    validShare(proposed) || matchQuestion(topic)?.startsWith('share-') ? predictFocus(topic) : null
+  const focus = fromReport ? next.issue : include && adapted !== basic ? previous.issue : inferred
+  const selectedGoal =
+    fromReport && !next.issue ? next.goal : focus ? personalGoal(topic, en, style, { issue: focus }) : basic
+  const goal = profileGoal(selectedGoal, scene, en, topic)
+  const tooLong = [...goal.normalize('NFKC')].length > 110
+  const board = familyBoard({ topic, goal, ageGroup: age >= 5 ? '5-6' : '3-4' })
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
   const family = !owner.session
@@ -142,6 +185,7 @@ export function PersonalLesson({ ctx, topic, close }) {
   const contact = /\b[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]?){8,}/i.test(topic.normalize('NFKC'))
   const blocked =
     contact ||
+    tooLong ||
     (family ? ctx.familyTrial.state !== 'ready' : !ctx.live) ||
     ctx.noLessons ||
     !age ||
@@ -161,6 +205,7 @@ export function PersonalLesson({ ctx, topic, close }) {
         topic: input.topic,
         custom: goal,
         firstTool: focus,
+        motif: motifOf(topic) || scene || undefined,
         ageYears: age,
         older: age >= 5,
         en,
@@ -186,7 +231,7 @@ export function PersonalLesson({ ctx, topic, close }) {
     >
       <p className="demoLabel">
         {t(
-          '只发送以下问题、教学目标、年龄段和授课语言',
+          '仅发送问题、可见目标、年龄段与授课语言。均分的数量由本站验算。',
           'Only the question, goal, age band and lesson language below will be sent',
         )}
       </p>
@@ -229,10 +274,40 @@ export function PersonalLesson({ ctx, topic, close }) {
         onChange={(index) => {
           choose(learning.data?.[index]?.[0]?.style ?? 0)
           includeReport(false)
+          interest(true)
+          keepNext(false)
+          const chosenAge = learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age
+          ctx.setAge(chosenAge || 0)
           accept(false)
         }}
       />
-      {adapted !== basic ? (
+      {theme && (
+        <label className="consentLine">
+          <input
+            type="checkbox"
+            checked={useInterest}
+            onChange={(e) => {
+              interest(e.target.checked)
+              accept(false)
+            }}
+          />
+          {t('用档案里的兴趣', 'Use saved interest')} · {t(...motifs[theme])}
+        </label>
+      )}
+      {next ? (
+        <label className="consentLine">
+          <input
+            type="checkbox"
+            checked={useNext}
+            onChange={(e) => {
+              keepNext(e.target.checked)
+              accept(false)
+            }}
+          />
+          {t('沿用报告建议', 'Use the report suggestion')}
+          {next.issue ? ' · ' + t(...directions[next.issue]) : ''}
+        </label>
+      ) : adapted !== basic ? (
         <label className="consentLine">
           <input
             type="checkbox"
@@ -256,6 +331,11 @@ export function PersonalLesson({ ctx, topic, close }) {
           {en ? t('英文授课', 'English') : t('中文授课', 'Mandarin')}
         </strong>
         <p>{goal}</p>
+        {validShare(board) && (
+          <p>
+            {t('本课盘面', 'Sharing activity')} · {sharingCopy(board, en).line}
+          </p>
+        )}
       </div>
       <p>
         {family && ctx.familyTrial.acceptance
@@ -265,7 +345,9 @@ export function PersonalLesson({ ctx, topic, close }) {
             )
           : family
             ? t(
-                '家庭试用 ¥0 · 本浏览器 28 天内成功生成 1 节。免绑卡，不续费。失败不扣课，重试受限。草稿存本机，共用设备可见。',
+                '家庭试用 ' +
+                  (ctx.isInternational ? 'US$0' : '¥0') +
+                  ' · 本浏览器 28 天内成功生成 1 节。免绑卡，不续费。失败不扣课，重试受限。草稿存本机，共用设备可见。',
                 'Free trial · One successful lesson per browser in 28 days. No card or renewal. Failures release your lesson. Retries are limited. Drafts are visible on this browser.',
               )
             : t(
@@ -286,9 +368,14 @@ export function PersonalLesson({ ctx, topic, close }) {
         )}
       </label>
       <ErrorNote>
-        {contact
-          ? t('请先移除联系方式或长串数字。', 'Remove contact information or long numbers first.')
-          : error}
+        {tooLong
+          ? t(
+              '教学目标过长，请取消附加建议或缩短问题。',
+              'The goal is too long. Remove an optional suggestion or shorten the question.',
+            )
+          : contact
+            ? t('请先移除联系方式或长串数字。', 'Remove contact information or long numbers first.')
+            : error}
       </ErrorNote>
       <button className="primary quickGenerate" disabled={blocked} onClick={send}>
         <Sparkle />
@@ -324,9 +411,10 @@ export function DeviceLesson({ ctx, topic, close }) {
       <div className="planSelectors">
         <LearnerSelect
           ctx={ctx}
-          onChange={() => {
+          onChange={(index) => {
             pick(null)
             choose(null)
+            ctx.setAge(learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age || 0)
           }}
         />
         <label className="learnerSelect">
