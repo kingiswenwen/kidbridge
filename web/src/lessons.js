@@ -1,3 +1,4 @@
+import { instruction, subjectOf, subjectName } from './topicSubjects.js'
 import { portion } from './discoveries.js'
 import { discussionSteps } from './discussions.js'
 import story from './story.json' with { type: 'json' }
@@ -20,7 +21,7 @@ export const topics = [
     goals: [
       ['发现秋天树叶的变化', 'Notice how leaves change'],
       ['数一数飘下几片叶子', 'Count the falling leaves'],
-      ['讲讲小树怎样照顾团团', 'Tell how the tree helped Tuantuan'],
+      ['讲讲秋风里的落叶怎样飘', 'Describe how a leaf moves in the autumn breeze'],
     ],
   },
   {
@@ -191,52 +192,37 @@ export { speak } from './speech.js'
 // Keep saved prompts and the actual lesson language intact. A library card
 // only needs a localized title and a short description of what the child does.
 export function lessonCard(b, en) {
-  const foreign = (value) => en && /\p{Script=Han}/u.test(value || '')
+  if (!b.custom && !b.topic && !b.tasks && topics[b.index])
+    return { title: say(en, topics[b.index].title), description: say(en, topics[b.index].goals[b.mode]) }
   const task = b.tasks?.[0]
-  const topic = topics[b.index]
-  const defaultTitle = say(en, topic.title)
-  const name = b.localTitle || b.title || (!b.topic ? defaultTitle : b.topic)
-  const goal = goalOf(b)
-  if (!en) {
-    // Never replace authored lesson content. Only localize the catalog label.
-    if (!b.en) return { title: name, description: goal }
-    const share = task?.lab === 'share'
-    const title =
-      b.localTitle ||
-      (share
-        ? portion(task.target, task.object, false) + '，' + (task.shares ?? 2) + ' 人怎么分？'
-        : b.title || b.topic || defaultTitle)
-    return {
-      title,
-      description: share
-        ? '轮流分，看看盘外还剩多少。'
-        : b.custom || b.topic
-          ? '英文课 · 先试玩，再讲给家人听。'
-          : say(false, topic.goals[b.mode]),
-    }
-  }
-  const summary = {
-    share: 'Practise sharing equally and checking leftovers.',
-    paint: 'Mix colors and test a prediction.',
-    shadow: 'Explore how shadows change.',
-    seed: 'Find out what helps a seed grow.',
-    moon: 'Explore the phases of the Moon.',
-  }[task?.lab]
-  const activity =
-    task?.lab === 'share'
+  const safe = (value) =>
+    typeof value === 'string' &&
+    value.trim() &&
+    !instruction(value) &&
+    value !== b.custom &&
+    (!en || !/\p{Script=Han}/u.test(value))
+  const share = task?.lab === 'share'
+  const label = share
+    ? en
       ? 'Share ' + portion(task.target, task.object, true) + ' among ' + (task.shares ?? 2) + ' friends'
-      : { moon: 'Moon phases', seed: 'How seeds grow', shadow: 'Light and shadows', paint: 'Mixing paint' }[
-          task?.lab
-        ]
-  const title = foreign(name)
-    ? (!foreign(b.title) && b.title) || activity || (b.en ? 'Family lesson' : 'Mandarin lesson')
-    : name
-  const description =
-    foreign(goal) || (b.tasks && b.custom && b.origin !== 'local')
-      ? summary ||
-        (b.tasks
-          ? 'Make a prediction, try an activity and explain the result.'
-          : 'Explore together with a grown-up.')
-      : goal
+      : portion(task.target, task.object, false) + '，' + (task.shares ?? 2) + ' 人怎么分？'
+    : subjectName(subjectOf(b.topic), en)
+  const title = [b.localTitle, b.title].find(safe) || label || (en ? 'Family lesson' : '亲子课堂')
+  const highlights = {
+    whale: ['找找呼吸孔，模仿鲸摆尾。', 'Find the blowhole and copy a whale’s tail.'],
+    rocket: ['看喷气方向，找出月球。', 'Follow the exhaust and spot the Moon.'],
+    turtle: ['学海龟划水，给小海龟让路。', 'Paddle like a turtle and make room on the beach.'],
+    autumn: ['比较落叶，学一学风里的叶子。', 'Compare two leaves and show how they drift.'],
+    peel: ['练习绕开香蕉皮，提醒大家小心。', 'Walk around the peel and warn others.'],
+  }[b.subject]
+  const description = share
+    ? en
+      ? 'Practise sharing equally and checking leftovers.'
+      : '轮流分，看看盘外还剩多少。'
+    : highlights
+      ? say(en, highlights)
+      : en
+        ? 'Make a prediction, try an activity and explain the result.'
+        : '先猜一猜，动手试一试，再讲讲你的发现。'
   return { title, description }
 }

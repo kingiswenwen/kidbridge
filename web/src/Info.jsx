@@ -442,7 +442,9 @@ export function CreateHub({ ctx }) {
   return (
     <main className="sheet creator">
       <Back ctx={ctx} />
-      <h1>{live ? t('AI 创作', 'AI Studio') : t('家长备课', 'Plan a lesson')}</h1>
+      <h1>
+        {live && !(freeOnly && booksBlocked) ? t('AI 创作', 'AI Studio') : t('家长备课', 'Plan a lesson')}
+      </h1>
       <p className="subtitle">
         {live
           ? t(

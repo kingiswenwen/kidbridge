@@ -409,7 +409,7 @@ export function App() {
     },
   }
   const nav = [
-    ['plan', aiEnabled ? t('备课 · AI', 'Plan · AI') : t('家长备课', 'Plan a lesson')],
+    ['plan', live && !ctx.noLessons ? t('AI 备课', 'AI lessons') : t('家长备课', 'Plan a lesson')],
     ['subjects', t('学科乐园', 'Subjects')],
     ['activities', t('探索课堂', 'Explore')],
     ['stories', t('绘本馆', 'Stories')],

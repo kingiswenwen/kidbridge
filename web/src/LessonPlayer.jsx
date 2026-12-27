@@ -3,6 +3,7 @@ import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint } from './lessonPosition'
 import React, { useState } from 'react'
 import { Picture, Dialog } from './Commons'
+import { instruction } from './topicSubjects'
 import { Voice, SpeechNotice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 
@@ -302,7 +303,13 @@ export function Lesson({ ctx, b, trial }) {
       </div>
       {step === 4 ? (
         <section className="center">
-          <Picture priority className="end" src={guided ? discussionArt(b, 3) : image(8)} alt="" />
+          {b.cover ? (
+            <div className="endCover">
+              <LessonCover compact book={b} />
+            </div>
+          ) : (
+            <Picture priority className="end" src={guided ? discussionArt(b, 3) : image(8)} alt="" />
+          )}
           <h1>{titleOf(b)}</h1>
           <p className="lessonCompletion" role="status">
             {guided
@@ -310,7 +317,8 @@ export function Lesson({ ctx, b, trial }) {
               : completionText(outcomes, b.en, trial)}
           </p>
           <p className="endGoal">
-            {t('今天一起探索了', 'We explored')} · {goalOf(b)}
+            {t('今天一起探索了', 'We explored')} ·{' '}
+            {b.learningGoal || (b.cover || instruction(goalOf(b)) ? titleOf(b) : goalOf(b))}
           </p>
           <p className="subtitle">{b.lines[3]}</p>
           <div className="actions finishActions">

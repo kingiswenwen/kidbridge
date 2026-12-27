@@ -1,3 +1,4 @@
+import { subjectOf } from './topicSubjects'
 import { homeChoice } from './access'
 import { useDecodedImage } from './imageCache'
 import { reasonText } from './catalog'
@@ -64,7 +65,7 @@ function QuestionDesk({ ctx }) {
   }, [ctx.question, question])
   const value = question.trim()
   const size = [...value.normalize('NFKC')].length
-  const ref = size <= 110 && matchQuestion(value)
+  const ref = size <= 110 && !subjectOf(value) && matchQuestion(value)
   const needCounts =
     !ref &&
     shareQuestion(value) &&
@@ -228,8 +229,8 @@ function QuestionDesk({ ctx }) {
                           'Choose the item, total and number of friends below.',
                         )
                       : t(
-                          '可做亲子提问卡。请勿填写个人信息。',
-                          'Make a family discussion card. Leave out personal details.',
+                          '先查看有没有匹配的免费模板。请勿填写个人信息。',
+                          'Check for a matching template. Leave out personal details.',
                         )}
           </span>
           {sample && (

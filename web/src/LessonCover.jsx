@@ -1,3 +1,5 @@
+import { subjectOf } from './topicSubjects'
+import { TopicArt } from './TopicArt'
 import React from 'react'
 import { Art, LessonArt } from './Play'
 import { Picture } from './Commons'
@@ -15,6 +17,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
   const c = book.cover
   if (!validCover(c)) return <LessonArt b={book} />
   const title = titleOf(book)
+  const subject = book.tasks?.[0]?.lab === 'share' ? null : subjectOf(book.topic) || book.subject
   const picture = scenes[c.focus + ':' + c.accent]
   const share = book.tasks?.[0]?.lab === 'share'
   return (
@@ -22,13 +25,15 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
       className={
         'lessonCover palette-' + c.palette + ' layout-' + c.layout + (compact ? ' compactCover' : '')
       }
-      data-focus={c.focus}
+      data-focus={subject || c.focus}
       data-layout={c.layout}
       role="img"
       aria-label={title}
     >
       <div className="coverIllustration">
-        {share ? (
+        {subject ? (
+          <TopicArt subject={subject} en={lang} />
+        ) : share ? (
           <LessonArt b={book} />
         ) : picture ? (
           <Picture
@@ -43,7 +48,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
           <Art name={c.focus} />
         )}
       </div>
-      {!share && (
+      {!subject && !share && (
         <div className="coverAccent">
           <Art name={c.accent} />
         </div>
