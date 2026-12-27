@@ -1,4 +1,5 @@
 import './activityArt'
+import { portion } from './discoveries'
 import { goalName, phaseType } from './experimentRules'
 import { Experiment, Moon, Swatches } from './Experiments'
 import { Voice, speakStep, ManualNarration, useLessonFeedback } from './Voice'
@@ -30,6 +31,24 @@ export function Art({ name, alt = '' }) {
     <Picture priority className="lessonPic" alt={alt} src={item.pic} />
   ) : (
     <Icon aria-label={alt} className="lessonSymbol" weight="duotone" />
+  )
+}
+// Show the actual inventory before the child chooses a method. No plate groups yet.
+export function LessonArt({ b, index = 0 }) {
+  const task = b.tasks?.[index === 0 ? 0 : index - 1]
+  if (task?.lab !== 'share') return <Art name={b.illustration} />
+  const { target, object } = task
+  return (
+    <div
+      className="countedArt"
+      role="img"
+      aria-label={portion(target, object, b.en)}
+      style={{ '--items-across': target <= 4 ? target : Math.ceil(target / 2) }}
+    >
+      {Array.from({ length: target }, (_, i) => (
+        <Art key={i} name={object} />
+      ))}
+    </div>
   )
 }
 export function TaskSummary({ task, t }) {

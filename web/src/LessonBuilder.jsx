@@ -12,7 +12,7 @@ import { problemText } from './catalog'
 
 import { CoachNotes } from './Discovery'
 import { matchQuestion, sampleLesson, lessonPicture } from './discoveries'
-import { Art, TaskSummary } from './Play'
+import { LessonArt, TaskSummary } from './Play'
 import {
   PencilSimple,
   Lightbulb,
@@ -212,7 +212,7 @@ export function Plan({ ctx, form, setForm }) {
           ) : (
             <figure className={form.topic ? 'topicCover' : ''}>
               {form.topic && sample && !sampleImage ? (
-                <Art name={sample.illustration} />
+                <LessonArt b={sample} />
               ) : (
                 <Picture
                   priority
@@ -595,7 +595,7 @@ export function Outline({ ctx, b }) {
             id={i === 2 ? 'transferScene' : undefined}
           >
             {b.tasks ? (
-              <Art name={b.illustration} />
+              <LessonArt b={b} index={i} />
             ) : (
               <Picture
                 priority
@@ -675,6 +675,11 @@ export function Preview({ ctx, b }) {
   const en = b.en
   const t = (zh, english) => (en ? english : zh)
   const [i, set] = useState(0)
+  const stageName = say(en, (b.coach ? coachStages : sceneNames)[i])
+  const tabTitle = stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('试播', 'Preview') + ' · KidBridge'
+  React.useEffect(() => {
+    document.title = tabTitle
+  }, [tabTitle])
   // Also cover replacing a scene or unmounting without a hash transition.
   React.useLayoutEffect(() => stopSpeech, [b.id, i])
   return (
@@ -715,7 +720,7 @@ export function Preview({ ctx, b }) {
       </div>
       <section className="preview media" tabIndex={-1} id="transferScene">
         {b.tasks ? (
-          <Art name={b.illustration} />
+          <LessonArt b={b} index={i} />
         ) : (
           <Picture
             priority
@@ -730,7 +735,9 @@ export function Preview({ ctx, b }) {
           />
         )}
         <div>
-          <p className="littleLabel">{stepLabel(i, b.lines, b.en)}</p>
+          <p className="littleLabel">
+            {stepLabel(i, b.lines, b.en)} · {stageName}
+          </p>
           <h2>{stepPrompt(b.lines[i], i)}</h2>
           {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
           <Voice preview line={stepPrompt(b.lines[i], i)} en={b.en} t={t} />

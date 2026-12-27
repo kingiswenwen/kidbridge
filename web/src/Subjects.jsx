@@ -334,28 +334,76 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
     </div>
   )
 }
-function Pages({ ctx, items, render }) {
+function Pages({ ctx, items, render, theme }) {
   const [i, set] = useState(0)
   const { t } = ctx
-  const nextPic = items[(i + 1) % items.length]?.pic
+  const [done, finish] = useState(false)
+  const last = i === items.length - 1
+  const nextPic = items[i + 1]?.pic
+  function move(index) {
+    stopSpeech()
+    set(index)
+    finish(false)
+  }
   useEffect(() => {
     if (nextPic) warmArt(nextPic)
   }, [nextPic])
   useEffect(() => stopSpeech, [i])
+  if (done)
+    return (
+      <section className="wordFinish">
+        <h2 role="status">{t('这一组完成啦！', 'Set complete!')}</h2>
+        <p>
+          {theme} ·{' '}
+          {t('你看完了 ' + items.length + ' 张卡片。', 'You viewed all ' + items.length + ' cards.')}
+        </p>
+        <div className="wordRecap">
+          {items.map((w, index) => (
+            <button key={w.id} onClick={() => move(index)}>
+              <Picture id={w.id} alt="" />
+              <span>{ctx.en ? w.en : w.zh}</span>
+            </button>
+          ))}
+        </div>
+        <div className="actions">
+          <button className="secondary" onClick={() => move(0)}>
+            <ArrowClockwise />
+            {t('再看一遍', 'Review again')}
+          </button>
+          <button className="primary" onClick={() => ctx.go('english')}>
+            {t('选下一组', 'Choose another set')}
+            <ArrowRight />
+          </button>
+        </div>
+      </section>
+    )
   return (
     <>
       <div key={i}>{render(items[i], i)}</div>
       <div className="pager">
-        <button className="secondary" onClick={() => set((i - 1 + items.length) % items.length)}>
+        <button
+          className="secondary"
+          disabled={!!theme && i === 0}
+          onClick={() => move((i - 1 + items.length) % items.length)}
+        >
           <ArrowLeft />
           {t('上一张', 'Previous')}
         </button>
         <span>
           {i + 1} / {items.length}
         </span>
-        <button className="primary" onClick={() => set((i + 1) % items.length)}>
-          {t('下一张', 'Next')}
-          <ArrowRight />
+        <button
+          className="primary"
+          onClick={() => {
+            if (!last) return move(i + 1)
+            if (!theme) return move(0)
+            stopSpeech()
+            finish(true)
+            window.scrollTo(0, 0)
+          }}
+        >
+          {last && theme ? t('完成', 'Finish') : t('下一张', 'Next')}
+          {last && theme ? <Check /> : <ArrowRight />}
         </button>
       </div>
     </>
@@ -524,7 +572,7 @@ export function Subjects({ ctx, view, id }) {
     : view === 'subjects'
       ? t('学科乐园', 'Subjects')
       : view === 'activities'
-        ? t('科学探索课堂', 'Science · Explore')
+        ? t('科学探索课堂', 'Science')
         : t(...subjects.find((row) => row[0] === view).slice(1, 3))
   const group = catalogs.english.findIndex((g) => g[0] === id)
   function next() {
@@ -616,7 +664,7 @@ export function Subjects({ ctx, view, id }) {
         view === 'subjects' ? (
           <SubjectCards ctx={ctx} />
         ) : (
-          <GuideGroup ctx={ctx} view={view} list={list} />
+          <GuideGroup key={ctx.age} ctx={ctx} view={view} list={list} />
         )
       ) : id === 'boots' ? (
         <>
@@ -650,6 +698,7 @@ export function Subjects({ ctx, view, id }) {
       ) : (
         <Pages
           ctx={ctx}
+          theme={group >= 0 && group < groups.length ? title : null}
           items={group >= 0 && group < groups.length ? groups[group][2].map((i) => words[i]) : words}
           render={(w) => <WordCard w={w} kind={id} ctx={ctx} />}
         />

@@ -1,0 +1,60 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { slides } from '../src/materials.js'
+import { forAge, scienceList, scienceTopics } from '../src/guide.js'
+import { completionText, boardTitle, coachProgress } from '../src/lessons.js'
+import { sharePrompt } from '../src/coachSteps.js'
+
+test('topic filters exactly partition age-eligible science activities', () => {
+  for (const age of [0, 3, 4, 5, 6]) {
+    const all = forAge(slides, age)
+    assert.deepEqual(scienceList(slides, age, 'all'), all)
+    const partition = scienceTopics.slice(1).flatMap(([key]) => scienceList(slides, age, key))
+    assert.deepEqual(partition.map((x) => x[0]).sort(), all.map((x) => x[0]).sort())
+  }
+  assert.deepEqual(scienceList(slides, 3, 'space'), [])
+  assert.deepEqual(
+    scienceList(slides, 5, 'space').map((x) => x[0]),
+    ['phases', 'sun'],
+  )
+})
+test('guided practice is not numbered as another test and titles use the current inventory', () => {
+  const task = { lab: 'share', object: 'banana', target: 8, shares: 3 }
+  assert.equal(boardTitle(task, true), '8 bananas')
+  assert.equal(boardTitle({ ...task, initialEach: 1 }, false), '5 根香蕉')
+  assert.equal(boardTitle({ ...task, target: 9 }, true), '9 bananas')
+  for (const en of [false, true]) {
+    const sequence = [0, 1, 2, 2, 3, 4].map((page, i) => coachProgress(page, en, i === 2))
+    assert.deepEqual(sequence.map((x) => x.active).slice(0, 5), [1, 2, 2, 3, 4])
+    assert.equal(sequence[2].number, '')
+    assert.equal(sequence[2].name, en ? 'Practice' : '分步练习')
+    assert.equal(sequence[4].name, en ? 'Reflect' : '回顾')
+    assert.equal(sequence[5].number, '')
+    assert.equal(new Set(sequence.map((x) => x.number).filter(Boolean)).size, 4)
+  }
+})
+test('ordinary sharing hints never print the solution or a worked board', () => {
+  for (const en of [true, false]) {
+    const t = (zh, english) => (en ? english : zh)
+    for (const target of [8, 9]) {
+      const task = { lab: 'share', target, object: 'banana', shares: 3 }
+      for (const value of [
+        [0, 0, 0],
+        [1, 1, 1],
+        [3, 2, 2],
+        [4, 3, 2],
+      ]) {
+        const clues = [1, 2, 3].map((level) => sharePrompt(task, value, t, level))
+        assert.equal(new Set(clues).size, 3)
+        for (const clue of clues) assert.doesNotMatch(clue, /每人\s*[23]|[23] each|→|[×=]|分完了|none left/i)
+      }
+    }
+  }
+})
+test('lesson completion distinguishes skipped tasks from finished and replayed tasks', () => {
+  const result = { first: false, test: true }
+  assert.match(completionText(result, true, true), /Trial finished.*1 of 2.*skipped 1/)
+  assert.match(completionText(result, false), /完成 1 项活动，跳过 1 项/)
+  assert.match(completionText({ ...result, first: true }, true), /completed all 2 activities/)
+  assert.match(completionText({ first: false, test: false }, false), /完成 0 项活动，跳过 2 项/)
+})

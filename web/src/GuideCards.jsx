@@ -20,7 +20,7 @@ import {
   MicrophoneStage,
 } from '@phosphor-icons/react'
 import { Picture, Meta, Favorite } from './Commons'
-import { descriptions, spot, forAge, activityCount } from './guide'
+import { descriptions, spot, forAge, activityCount, scienceTopics, scienceList } from './guide'
 import { words, catalogs, slides, sequences, groups } from './materials'
 const icons = {
   Scales,
@@ -78,7 +78,9 @@ export function GuideCard({ row, ctx, slug }) {
 }
 export function GuideGroup({ view, ctx, list }) {
   const { age, t } = ctx
-  const main = forAge(list, age)
+  const [topic, setTopic] = React.useState('all')
+  const science = view === 'activities'
+  const main = science ? scienceList(list, age, topic) : forAge(list, age)
   const cards = (items) => (
     <div className="shelves">
       {items.map((row) => (
@@ -91,8 +93,31 @@ export function GuideGroup({ view, ctx, list }) {
   const themes = main.filter(([id]) => wordSets.has(id))
   return (
     <>
-      <p className="catalogCount">
-        {activityCount(list, age, ctx.en)}
+      {science && (
+        <div className="scienceTopics" role="group" aria-label={t('科学主题', 'Science topics')}>
+          {scienceTopics.map(([id, zh, en]) => {
+            const n = scienceList(list, age, id).length
+            return (
+              <button
+                type="button"
+                key={id}
+                aria-pressed={topic === id}
+                disabled={!n}
+                onClick={() => setTopic(id)}
+              >
+                {t(zh, en)} <span>{n}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <p className="catalogCount" role="status">
+        {science && topic !== 'all'
+          ? t(
+              '当前显示 ' + main.length + ' 项，共 ' + list.length + ' 项',
+              'Showing ' + main.length + ' of ' + list.length + ' activities',
+            )
+          : activityCount(list, age, ctx.en)}
         {view === 'english' && t(' · 每个词组主题算一项', ' · Each word theme counts once.')}
       </p>
       {view === 'english' ? (

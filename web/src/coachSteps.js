@@ -82,18 +82,18 @@ export function sharePraise(task, { solved, corrected, assisted }, t) {
 }
 export function describeFirst(reason, t) {
   return {
-    independent: t('第一步一次完成。', 'The first activity was completed on the first try.'),
+    independent: t('动手任务一次完成。', 'The first activity was completed on the first try.'),
     revised: t(
       '孩子第二次答对了，没有点提示。',
       'Your child completed the first activity on the second try without a hint.',
     ),
-    hint: t('孩子点过提示，随后完成了第一步。', 'Your child used a hint to finish the first activity.'),
+    hint: t('孩子点过提示，随后完成了动手任务。', 'Your child used a hint to finish the first activity.'),
     demo: t(
-      '看过一步示范后，孩子亲手完成了第一步。',
+      '看过一步示范后，孩子亲手完成了动手任务。',
       'Your child finished the first task after seeing one move.',
     ),
     practice: t('孩子试了几次，最后做到了。', 'Your child got there after a few tries.'),
-    skip: t('第一步暂时跳过了。', 'The first activity was skipped.'),
+    skip: t('这次跳过了动手任务。', 'The first activity was skipped.'),
   }[reason]
 }
 
@@ -162,6 +162,28 @@ export function sharingHint(task, plates, t) {
       ' remain. Make a group of ' +
       plates.length +
       ' and give one to each plate.',
+  )
+}
+// A hint describes a move to try. The complete board belongs to the explicit demonstration.
+export function sharePrompt(task, plates, t, level = 1) {
+  if (level <= 1)
+    return t(
+      '每次轮到一个朋友。看看每个盘子里的数量一样吗？',
+      'Take turns. Does each plate have the same number?',
+    )
+  if (level === 2) return sharingHint(task, plates, t)
+  const high = Math.max(...plates),
+    low = Math.min(...plates)
+  if (high === low)
+    return t(
+      '每个盘子旁边先摆一个。够所有人拿一轮吗？',
+      'Set one beside each plate. Is there enough for a whole round?',
+    )
+  const from = friendName(plates.indexOf(high), t, task)
+  const to = friendName(plates.indexOf(low), t, task)
+  return t(
+    '把' + from + '和' + to + '的物品排成两行，找找没配成对的。',
+    'Line up what ' + from + ' and ' + to + ' have. Which pieces have no partner?',
   )
 }
 export function fairRound(task, value, t) {

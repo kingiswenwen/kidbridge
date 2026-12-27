@@ -2564,3 +2564,128 @@ button.speechInline {
     margin: 0;
   }
 }
+
+/* Keep account verification independent of the footer links. */
+.footerSession {
+  min-height: 52px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  margin: 4px auto;
+}
+.footerSession button {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+}
+.footerSession .ownerLink {
+  gap: 6px;
+  white-space: nowrap;
+}
+.footerSession .verifiedName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(18vw, 145px);
+  color: var(--pine);
+}
+.app header .topOwner {
+  width: 78px;
+  white-space: nowrap;
+  padding-inline: 4px;
+  flex: none;
+}
+.app.en header .topOwner {
+  width: 108px;
+}
+.app header .accountPending {
+  height: 40px;
+  justify-self: end;
+}
+.stage:has(.routeWait, .loadingPanel) ~ .siteFooter {
+  visibility: hidden;
+}
+.familyGuide .guideActions,
+.familyGuide .parentPaths .actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  justify-items: start;
+  margin: 18px 0 26px;
+}
+.familyGuide .parentPaths .actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 224px), 1fr));
+  margin-bottom: 0;
+}
+.familyGuide .parentPaths .actions button {
+  width: 100%;
+  padding: 12px 16px;
+  min-height: 52px;
+}
+.familyGuide .guideAccess {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  font-size: 15px;
+  color: var(--pine);
+}
+.familyGuide .guidePlan .guideActions > button {
+  min-height: 52px;
+}
+.familyGuide .guidePlan {
+  border-block: 1px solid var(--hair);
+  margin-block: 28px;
+}
+.app .familyGuide .guidePrivacy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  line-height: 1.6;
+  text-underline-offset: 4px;
+  padding: 10px 0;
+  min-height: 48px;
+}
+.guidePrivacy svg {
+  flex: none;
+}
+.familyGuide .guideActions .link {
+  padding: 10px 2px;
+  align-items: center;
+  line-height: 1.6;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+@media (max-width: 580px) {
+  .app .familyGuide .guideActions > * {
+    width: 100%;
+  }
+  .footerSession {
+    gap: 8px;
+  }
+  .footerSession .ownerLink {
+    max-width: 53%;
+    font-size: 14px;
+  }
+  .footerSession .ownerLink:only-child {
+    max-width: 100%;
+  }
+  .footerSession button:not(.ownerLink) {
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .app.en header .topOwner {
+    width: 100px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 360px) {
+  .app.en header .topOwner {
+    width: 94px;
+    font-size: 12px;
+  }
+  .footerSession .ownerLink svg {
+    display: none;
+  }
+}

@@ -6,9 +6,20 @@ import { stopSpeech } from './speech'
 import { discussionArt } from './discussions'
 
 import { shuffled } from './gameRules'
-import { Art, Play as PlayTask } from './Play'
+import { LessonArt, Play as PlayTask } from './Play'
 import { ArrowRight, ArrowLeft, Lightbulb, Drop, Shovel, Leaf, Acorn } from '@phosphor-icons/react'
-import { say, image, caption, stepLabel, sceneNames, topicOf, goalOf, titleOf, choose } from './lessons'
+import {
+  completionText,
+  say,
+  image,
+  caption,
+  stepLabel,
+  sceneNames,
+  topicOf,
+  goalOf,
+  titleOf,
+  choose,
+} from './lessons'
 
 function Challenge({ b, step, onResult }) {
   const speak = useLessonFeedback()
@@ -83,7 +94,7 @@ function Challenge({ b, step, onResult }) {
     else speak(String(found.length + 1), b.en)
   }
   function finish() {
-    onResult()
+    onResult(!won)
   }
   const mark = (idx) => (hint && idx === correct ? 'target' : '')
   return (
@@ -235,8 +246,17 @@ export function Lesson({ ctx, b, trial }) {
   const [exit, setExit] = useState(false)
   const guided = !b.tasks && !!(b.topic || b.custom)
   const line = b.lines[step]
+  const tabTitle =
+    step < b.lines.length
+      ? [stepLabel(step, b.lines, b.en), say(b.en, sceneNames[step])].join(' ')
+      : t('回顾', 'Recap')
+  React.useEffect(() => {
+    document.title = tabTitle + ' · KidBridge'
+  }, [tabTitle])
   const part = !b.tasks && b.mode === 2 && !guided
-  function advance() {
+  const [outcomes, record] = useState({})
+  function advance(skipped = false) {
+    if (!guided && (step === 1 || step === 2)) record((prev) => ({ ...prev, [step]: !skipped }))
     stopSpeech()
     setStep(step + 1)
     window.scrollTo(0, 0)
@@ -263,24 +283,44 @@ export function Lesson({ ctx, b, trial }) {
           {trial ? ctx.t('结束试玩', 'End trial') : t('休息一下', 'Take a break')}
         </button>
         <SpeechNotice t={t} compact />
-        <strong>{step < b.lines.length ? stepLabel(step, b.lines, b.en) : t('完成', 'All done')}</strong>
+        <strong>{step < b.lines.length ? stepLabel(step, b.lines, b.en) : t('回顾', 'Recap')}</strong>
       </div>
       {step === 4 ? (
         <section className="center">
           <Picture priority className="end" src={guided ? discussionArt(b, 3) : image(8)} alt="" />
-          <h1>{t('谢谢你陪我一起玩！', 'Thanks for playing with me!')}</h1>
+          <h1>{titleOf(b)}</h1>
+          <p className="lessonCompletion" role="status">
+            {guided
+              ? t('这组亲子讨论完成啦！', 'You finished this discussion!')
+              : completionText(outcomes, b.en, trial)}
+          </p>
           <p className="endGoal">
             {t('今天一起探索了', 'We explored')} · {goalOf(b)}
           </p>
           <p className="subtitle">{b.lines[3]}</p>
-          <button className="primary" onClick={handOver}>
-            {trial
-              ? ctx.t('返回审核', 'Back to review')
-              : b.quick
-                ? t('回首页', 'Home')
-                : t('交还家长', 'Hand back to a grown-up')}
-            <ArrowRight />
-          </button>
+          <div className="actions finishActions">
+            <button
+              className="secondary"
+              onClick={() => {
+                stopSpeech()
+                record({})
+                setStep(0)
+                window.scrollTo(0, 0)
+              }}
+            >
+              {t('再玩一次', 'Play again')}
+            </button>
+            <button className="primary" onClick={handOver}>
+              {trial
+                ? ctx.libraryTrial
+                  ? ctx.t('回到我的内容', 'Back to my content')
+                  : ctx.t('返回审核', 'Back to review')
+                : b.quick
+                  ? t('回首页', 'Home')
+                  : t('交还家长', 'Hand back to a grown-up')}
+              <ArrowRight />
+            </button>
+          </div>
         </section>
       ) : step === 1 || step === 2 ? (
         b.tasks ? (
@@ -298,7 +338,7 @@ export function Lesson({ ctx, b, trial }) {
               ))}
             </div>
           ) : b.tasks ? (
-            <Art name={b.illustration} />
+            <LessonArt b={b} index={step} />
           ) : (
             <Picture
               priority

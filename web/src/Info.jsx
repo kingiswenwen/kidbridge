@@ -32,6 +32,8 @@ export function Footer({ ctx }) {
         <strong>
           {cn ? t('彩虹桥 · 国内站', 'KidBridge · China') : t('彩虹桥 · 国际站', 'KidBridge · International')}
         </strong>
+      </div>
+      <div className="footerSession">
         <OwnerMenu ctx={ctx} />
         {ctx.live && (
           <button onClick={() => go('create')}>
@@ -40,6 +42,8 @@ export function Footer({ ctx }) {
               : t('站长 AI 创作', 'Owner AI Studio')}
           </button>
         )}
+      </div>
+      <div className="footerRow footerLinks">
         {nav.map(([id, zh, en]) => (
           <button key={id} onClick={() => go(id)}>
             {t(zh, en)}
@@ -188,7 +192,7 @@ export function Info({ ctx, view }) {
   const { t, go } = ctx
   const row = nav.find((r) => r[0] === view)
   return (
-    <main className="sheet article">
+    <main className={'sheet article' + (view === 'about' ? ' familyGuide' : '')}>
       <Back ctx={ctx} />
       <h1>{t(row[1], row[2])}</h1>
       {view === 'data' && <DataControls ctx={ctx} />}
@@ -242,24 +246,34 @@ export function Info({ ctx, view }) {
               'Tap a speaker to hear a trial prompt. In a book, read one page or listen continuously. Pause or stop anytime. Speaking practice uses no microphone, recordings or scores.',
             )}
           </p>
-          <h2>{t('家长先看，再交给孩子', 'Review before handing over')}</h2>
-          <p>
-            {t(
-              '样课、练习和模板免费，不用登录。AI 创作仅供获授权的站长使用。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
-              'Samples, activities and templates are free without sign-in. AI creation is an owner beta. Check the questions, answers and pictures, then choose Try lesson in My content.',
-            )}
-          </p>
-          <div className="guideActions">
-            {ctx.noLessons && (
-              <button className="primary quotaLocked" disabled>
-                {t('AI 备课暂不可用', 'AI lessons unavailable')}
+          <section className="guidePlan">
+            <h2>{t('家长先看，再交给孩子', 'Review before handing over')}</h2>
+            <p>
+              {t(
+                '样课、练习和模板免费，不用登录。AI 创作仅供获授权的站长使用。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
+                'Samples, activities and templates are free without sign-in. AI creation is an owner beta. Check the questions, answers and pictures, then choose Try lesson in My content.',
+              )}
+            </p>
+            <div className="guideActions">
+              {ctx.noLessons ? (
+                <button className="primary quotaLocked" disabled>
+                  {t('AI 备课暂不可用', 'AI lessons unavailable')}
+                </button>
+              ) : (
+                <span className="guideAccess" role="status">
+                  {ctx.aiCapable && ctx.owner.pending
+                    ? t('正在核对备课权限……', 'Checking access…')
+                    : ctx.live
+                      ? t('AI 备课已开放', 'AI lessons available')
+                      : t('免费模板无需登录', 'Free templates need no sign-in.')}
+                </span>
+              )}
+              <button className="link" onClick={() => go('plan')}>
+                {ctx.noLessons ? t('免费模板备课', 'Use a free template') : t('去备课', 'Plan a lesson')}
+                <ArrowRight />
               </button>
-            )}
-            <button className="link" onClick={() => go('plan')}>
-              {ctx.noLessons ? t('免费模板备课', 'Use a free template') : t('去备课', 'Plan a lesson')}
-              <ArrowRight />
-            </button>
-          </div>
+            </div>
+          </section>
           <h2>{t('保存在这台设备上', 'What stays on this device')}</h2>
           <p>
             {t(
@@ -267,10 +281,12 @@ export function Info({ ctx, view }) {
               'Recent public activities stay in this browser. Individual answers are not saved. Lessons do not sync across devices. If we cannot check your sign-in, private items stay hidden until you reconnect.',
             )}
           </p>
-          <button className="link" onClick={() => go('privacy')}>
-            {t('查看隐私与儿童信息说明', 'Read about privacy and children')}
-            <ArrowRight />
-          </button>
+          <div className="guideActions">
+            <a className="guidePrivacy" href="#privacy">
+              <span>{t('查看隐私与儿童信息说明', 'Read about privacy and children')}</span>
+              <ArrowRight />
+            </a>
+          </div>
           <p>
             {t(
               '国内站和国际站分别运行。右上角的语言按钮只改变本站界面，不会把你送到另一个站点。',
