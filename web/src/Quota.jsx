@@ -39,6 +39,12 @@ export function PublicLimits({ t }) {
         )}
       </p>
     )
+  if (limits.acceptance)
+    return (
+      <p className="publicLimits">
+        {t('API 开放测试中，不限课次。', 'Open API testing · No lesson count limit.')}
+      </p>
+    )
   const { dailyLessons, dailyBooks, monthlyBooks, monthlyText, monthlyImages } = limits
   return (
     <p className="publicLimits">
@@ -141,7 +147,17 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
             )}
           </p>
         )}
-      {plans && (
+      {data.acceptance && (
+        <p>
+          {t(
+            'API 测试中，不限课次。已发请求会计入实际用量。',
+            'API testing · No lesson count limit. Sent requests count towards actual usage.',
+          )}
+          {data.planReason && reasonText(data.planReason, t)}
+          {books && explain && reasonText(explain, t)}
+        </p>
+      )}
+      {!data.acceptance && plans && (
         <div>
           <strong>
             <ChalkboardTeacher />
@@ -151,7 +167,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           {data.planReason && <small>{reasonText(data.planReason, t)}</small>}
         </div>
       )}
-      {books && (
+      {!data.acceptance && books && (
         <div>
           {kind !== 'images' && (
             <>
@@ -232,43 +248,45 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           ))}
         </details>
       )}
-      <details>
-        <summary>{t('查看名额和请求上限', 'Limits and request details')}</summary>
-        {plans && (
-          <p>
-            {t(
-              `今日 · 可用备课名额 ${daily} 节。本月 · 备课和绘本共用的文字请求剩 ${data.textRemaining} 次，重试计次。实际可用量取较小值。`,
-              copy.requests,
-            )}
-          </p>
-        )}
-        {books && kind !== 'images' && (
-          <p>
-            {t(
-              `今日 · 绘本名额剩 ${data.daily} 本。本月 · 绘本名额剩 ${data.monthly} 本。还需有共享文字及插画额度。`,
-              `Book slots left today · ${data.daily}. This month · ${data.monthly}. Text and illustration limits also apply.`,
-            )}
-          </p>
-        )}
-        <p>
-          {t(
-            '每日上限按北京时间零点更新。已发出的插画请求含失败和重试。',
-            'Daily limits reset at midnight in Beijing (UTC+8). Image requests include failed attempts and retries.',
-          )}
-        </p>
-        {date && (
-          <p>
-            {t('本轮 API 授权截止于北京时间 ', 'Current API window ends at ') +
-              date +
-              t('。', ' Beijing time. ')}
-            {data.ownerPlan?.active &&
-              t(
-                '此日期影响插画和 API 请求，不代表个人订阅到期。',
-                'This affects illustrations and API requests. Your plan has its own dates.',
+      {!data.acceptance && (
+        <details>
+          <summary>{t('查看名额和请求上限', 'Limits and request details')}</summary>
+          {plans && (
+            <p>
+              {t(
+                `今日 · 可用备课名额 ${daily} 节。本月 · 备课和绘本共用的文字请求剩 ${data.textRemaining} 次，重试计次。实际可用量取较小值。`,
+                copy.requests,
               )}
+            </p>
+          )}
+          {books && kind !== 'images' && (
+            <p>
+              {t(
+                `今日 · 绘本名额剩 ${data.daily} 本。本月 · 绘本名额剩 ${data.monthly} 本。还需有共享文字及插画额度。`,
+                `Book slots left today · ${data.daily}. This month · ${data.monthly}. Text and illustration limits also apply.`,
+              )}
+            </p>
+          )}
+          <p>
+            {t(
+              '每日上限按北京时间零点更新。已发出的插画请求含失败和重试。',
+              'Daily limits reset at midnight in Beijing (UTC+8). Image requests include failed attempts and retries.',
+            )}
           </p>
-        )}
-      </details>
+          {date && (
+            <p>
+              {t('本轮 API 授权截止于北京时间 ', 'Current API window ends at ') +
+                date +
+                t('。', ' Beijing time. ')}
+              {data.ownerPlan?.active &&
+                t(
+                  '此日期影响插画和 API 请求，不代表个人订阅到期。',
+                  'This affects illustrations and API requests. Your plan has its own dates.',
+                )}
+            </p>
+          )}
+        </details>
+      )}
     </div>
   )
 }

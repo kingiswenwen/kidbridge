@@ -1,4 +1,4 @@
-import { explicitShare, verifiedSharing, edition, acceptsDesign } from './taskBrief.mjs'
+import { validCover, explicitShare, verifiedSharing, edition, acceptsDesign } from './taskBrief.mjs'
 import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID, randomBytes, createHmac } from 'node:crypto'
@@ -16,7 +16,6 @@ import {
 } from './provider.mjs'
 
 const dayMs = 86400000
-const limit = (value) => (Number.isSafeInteger(+value) && +value > 0 ? +value : 0)
 const digest = (text) => createHash('sha256').update(text).digest('hex')
 const unavailable = '生成服务暂未开放，已保存的绘本可以继续阅读'
 
@@ -28,8 +27,59 @@ function approvedMonth(env, month) {
   if (allowed.length > 1 && !Number.isFinite(Date.parse(env.FREE_UNTIL))) return false
   return allowed.includes(month)
 }
+// The narrative can vary freely within a reviewed arithmetic interaction.
+// Never accept model-authored allocation claims or substitute a failed story.
+function familySharing(input, spec, data) {
+  const { en } = input
+  const invalid = () => {
+    throw new ServiceError(400, 'AI 返回的内容或封面与主题不符，未保存为课程。')
+  }
+  const text = (s, max = en ? 135 : 68) => {
+    const v = en ? clean(s, max) : chinese(s, max)
+    if (
+      !(en ? /[a-z]/i : /\p{Script=Han}/u).test(v) ||
+      /\d|[零二三四五六七八九十]|每人|各得|每盘|\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|each gets|per plate)\b/i.test(
+        v,
+      )
+    )
+      invalid()
+    return v
+  }
+  if (!validCover(data?.cover) || data.cover.focus !== spec.object) invalid()
+  const { focus, accent, palette, layout } = data.cover
+  const opening = text(data.opening, en ? 190 : 75),
+    reflection = text(data.reflection),
+    title = text(data.title, 64)
+  const b = verifiedSharing(
+    { coach: {}, lines: [], edition, origin: 'model', cover: { focus, accent, palette, layout } },
+    spec,
+    en,
+    input,
+  )
+  b.title = title
+  b.lines[0] = opening + ' ' + b.lines[0]
+  b.lines[3] = reflection
+  b.coach.home = text(data.home)
+  b.coach.paths.practice.intro = text(data.practiceIntro, 95)
+  b.coach.paths.challenge.intro = text(data.challengeIntro, 95)
+  if (
+    b.coach.paths.practice.intro === b.coach.paths.challenge.intro ||
+    !acceptsDesign(input, { ...b, topicAnchor: data.topicAnchor, concept: data.concept })
+  )
+    invalid()
+  validateTeaching(b.lines, b.tasks, b.coach, en)
+  return b
+}
+
 // One Node process owns this SQLite database. No await between a limit check and reservation.
 export function service({ root, env, provider, now = Date.now, alert = console.warn }) {
+  const acceptance = env.FAMILY_TRIAL_MODE === 'acceptance'
+  const limit = (value) =>
+    acceptance && value === 'unlimited'
+      ? Number.MAX_SAFE_INTEGER
+      : Number.isSafeInteger(+value) && +value > 0
+        ? +value
+        : 0
   const images = join(root, 'images')
   mkdirSync(images, { recursive: true })
   const db = new DatabaseSync(join(root, 'usage.sqlite'))
@@ -181,6 +231,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (family) {
       clean(input.topic, 110)
       clean(input.goal, 110)
+      const spec = explicitShare(input.topic) || explicitShare(input.goal)
+      if (spec && (![2, 3, 4].includes(spec.shares) || spec.target < spec.shares || spec.target > 10))
+        throw new ServiceError(400, '请检查课程主题、年龄和语言')
       if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
       run('INSERT INTO familyAttempts VALUES(?,?,?)', id, network, now())
     }
@@ -296,6 +349,21 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       device,
       now() - 28 * dayMs,
     )
+    // The time-bounded acceptance deployment allows repeat lessons. Keep the
+    // in-flight lock, duplicate detection and a burst guard on the public API.
+    if (acceptance) {
+      const burst = get(
+        'SELECT count(*) AS attempts FROM familyAttempts WHERE network=? AND at>?',
+        network,
+        now() - 60000,
+      )
+      const state = recent.busy
+        ? 'running'
+        : burst.attempts >= 6
+          ? 'limited'
+          : familyGate() || (writing >= 2 ? 'busy' : 'ready')
+      return { state, edition, acceptance: true }
+    }
     const net = get(
       'SELECT count(*) AS attempts FROM familyAttempts WHERE network=? AND at>?',
       network,
@@ -335,6 +403,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     return reason
   }
   function publicLimits() {
+    if (acceptance) return { acceptance: true }
     return {
       dailyLessons: limit(env.DAILY_PLAN_LIMIT ?? 2),
       dailyBooks: limit(env.DAILY_BOOK_LIMIT ?? 2),
@@ -388,6 +457,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     return {
       // New clients check this on the authenticated quota endpoint before
       // starting a paid adaptive request during a staggered upgrade.
+      ...(acceptance && { acceptance: true }),
       adaptiveLessons: true,
       guidedLessons: true,
       planEdition: edition,
@@ -558,7 +628,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             family ? 'family' : 'text',
             4,
             async (viaPlan) => {
+              const requested = explicitShare(input.topic) || explicitShare(input.goal)
               const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
+              if (family && requested) return familySharing(input, requested, data)
               if (
                 !Array.isArray(data?.lines) ||
                 data.lines.length !== 4 ||
@@ -568,7 +640,6 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 throw invalid()
               const lines = data.lines.map((v) => (input.en ? clean(v, 140) : chinese(v, 45)))
               if (lines.some((line) => !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(line))) throw invalid()
-              const requested = explicitShare(input.topic) || explicitShare(input.goal)
               // Explicit quantities use the same board range as the public setup.
               // The age band still governs the wording and support route.
               const tasks = data.tasks.map((task) =>

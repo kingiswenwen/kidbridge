@@ -338,10 +338,17 @@ export function Info({ ctx, view }) {
             )}
           </p>
           <p>
-            {t(
-              '同一浏览器在本站每 28 天可成功试用 1 节云端课。失败释放课程名额，最多提交 3 次。同一网络 24 小时最多提交 4 次，另受全站预算限制。无绑卡、订阅或自动扣款。当前没有付费订单，无需办理退款。遇到异常扣款请联系页末邮箱，不要发送银行卡信息。',
-              'One successful cloud lesson per browser per site in 28 days, up to three submissions. Failures release the lesson slot. Four submissions per network per 24 hours and a site budget apply. No cards, subscriptions or recurring charges. There are no paid orders to refund. Report unexpected charges via the email below without card details.',
-            )}
+            {ctx.familyTrial.state === 'checking'
+              ? t('正在核对试用状态……', 'Checking trial status…')
+              : ctx.familyTrial.acceptance
+                ? t(
+                    '开放测试期间可反复生成，不限课次。短时密集提交会暂停，请等待当前任务完成。没有绑卡、订阅或自动扣款，也没有需办理退款的付费订单。如发现异常扣款请联系页末邮箱。',
+                    'During open testing you can create repeat lessons at no charge. Wait for each job to finish. A burst of requests may pause submissions. No cards, subscriptions, automatic charges or paid orders to refund. Report unexpected charges via the email below.',
+                  )
+                : t(
+                    '同一浏览器在本站每 28 天可成功试用 1 节云端课。失败释放课程名额，最多提交 3 次。同一网络 24 小时最多提交 4 次，另受全站预算限制。无绑卡、订阅或自动扣款。当前没有付费订单，无需办理退款。遇到异常扣款请联系页末邮箱，不要发送银行卡信息。',
+                    'One successful cloud lesson per browser per site in 28 days, up to three submissions. Failures release the lesson slot. Four submissions per network per 24 hours and a site budget apply. No cards, subscriptions or recurring charges. There are no paid orders to refund. Report unexpected charges via the email below without card details.',
+                  )}
           </p>
           <p>
             {t(

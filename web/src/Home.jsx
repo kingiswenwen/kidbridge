@@ -121,7 +121,7 @@ function QuestionDesk({ ctx }) {
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const quota = ctx.owner.session?.quota
   const state = ctx.familyTrial.state
-  const family = !ctx.owner.session && state === 'ready'
+  const family = !ctx.owner.session && (state === 'ready' || busy)
   const checking = ctx.aiCapable && (ctx.owner.pending || (!ctx.owner.session && state === 'checking'))
   const canPlan = ref && ref.startsWith('share-')
   const blocked = ctx.noLessons
@@ -324,16 +324,26 @@ function QuestionDesk({ ctx }) {
           <div className="familyOffer">
             <span role="status">
               {{
-                ready: t(
-                  '免登录，28 天内试 1 节。无需绑卡，不自动续费。',
-                  'One lesson in 28 days. No login, card or auto-renewal.',
-                ),
+                ready: ctx.familyTrial.acceptance
+                  ? t(
+                      '开放测试期间可反复生成。免登录，无需绑卡。',
+                      'Create more lessons during testing. No login or card.',
+                    )
+                  : t(
+                      '免登录，28 天内试 1 节。无需绑卡，不自动续费。',
+                      'One lesson in 28 days. No login, card or auto-renewal.',
+                    ),
                 used: t(
                   '已用完本期 AI 试课。可在“我的内容”反复上课。',
                   'Trial used. Replay your lesson in My content.',
                 ),
                 limited: t('试用次数受限，请稍后再试。', 'Trial requests limited. Try later.'),
-                running: t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
+                running: busy
+                  ? t(
+                      '正在设计互动和提示，完成后自动打开大纲。',
+                      'Designing activities and clues. Your outline will open here.',
+                    )
+                  : t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
                 busy: t('AI 备课繁忙，请稍后再试。', 'AI lessons are busy. Try later.'),
                 offline: t(
                   '无法核对云端试用，仍可本机练习。',
