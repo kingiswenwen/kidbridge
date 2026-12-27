@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Standalone text -> mono PCM service. No network requests contain input text.
+// Start the dictionary transfer before the synchronous script import.
+const dictionary = fetch('./espeak-ng.data')
 importScripts('./espeak-ng.js')
-const ready = fetch('./espeak-ng.data').then(async (response) => {
+const ready = dictionary.then(async (response) => {
   if (!response.ok) throw Error('dictionary')
   const bytes = await response.arrayBuffer()
   const module = await self.createSpeechModule({ getPreloadedPackage: () => bytes })
   return new module.eSpeakNGWorker()
 })
+ready.catch(() => self.postMessage({ initFailed: true }))
 self.onmessage = async ({ data: { id, text, english } }) => {
   try {
     const engine = await ready

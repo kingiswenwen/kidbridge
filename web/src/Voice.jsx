@@ -1,7 +1,16 @@
 import React, { useSyncExternalStore, useEffect, useState, useRef } from 'react'
 import { SpeakerHigh, SpeakerSlash, StopCircle, SpinnerGap } from '@phosphor-icons/react'
 import { words } from './materials'
-import { speak, stopSpeech, snapshot, subscribe, clipFor, unlockSpeech, warmVoices } from './speech'
+import {
+  speak,
+  stopSpeech,
+  snapshot,
+  subscribe,
+  clipFor,
+  unlockSpeech,
+  warmVoices,
+  preparePreview,
+} from './speech'
 
 // Trial narration is opt-in per tap. Never persist it across reopen, reset
 // or a change of activity. Ordinary lessons keep their guided narration.
@@ -66,30 +75,35 @@ export function Voice({
   const active = loading || playing
   const repeated = useReadTap(t)
   function tap() {
+    if (preview && loading && speech.retrying) return stopSpeech()
     if (repeated(line)) return
     if (active) stopSpeech()
     else if (failed) speech.retry()
     else speak(line, en, { clip, onError, control, preview })
   }
   useEffect(() => {
+    if (preview) preparePreview(line, en, clip)
     if (auto && !manual) speakStep(line, en, prelude, clip, control)
     return () => {
       if ((auto && !manual) || snapshot().control === control) stopSpeech()
     }
-  }, [line, en, auto, clip, prelude, manual, control])
-  const copy = loading
-    ? speech.method === 'local'
-      ? t('正在合成语音', 'Preparing local speech')
-      : t('准备中', 'Loading')
-    : playing
-      ? t('停止朗读', 'Stop')
-      : failed
-        ? speech.reason === 'blocked'
-          ? t('点按播放', 'Tap to play')
-          : t('再试一次', 'Retry')
-        : label || t('朗读', 'Listen')
+  }, [line, en, auto, clip, prelude, manual, control, preview])
+  const copy =
+    loading && preview
+      ? t('取消朗读', 'Cancel')
+      : loading
+        ? speech.method === 'local'
+          ? t('正在合成语音', 'Preparing local speech')
+          : t('准备中', 'Loading')
+        : playing
+          ? t('停止朗读', 'Stop')
+          : failed
+            ? speech.reason === 'blocked'
+              ? t('点按播放', 'Tap to play')
+              : t('再试一次', 'Retry')
+            : label || t('朗读', 'Listen')
   const Icon = loading ? SpinnerGap : playing ? StopCircle : failed ? SpeakerSlash : SpeakerHigh
-  return (
+  const button = (
     <button
       type="button"
       className={className + ' voiceBtn' + (compact ? ' compactVoice' : '')}
@@ -100,6 +114,34 @@ export function Voice({
       <Icon weight="duotone" className={loading ? 'spinning' : ''} />
       {!compact && copy}
     </button>
+  )
+  if (!preview) return button
+  const message = loading
+    ? speech.retrying
+      ? t('朗读未能启动，正在自动重试一次……', 'Audio didn’t start. Retrying once…')
+      : speech.method === 'local'
+        ? t(
+            '正在准备朗读，首次加载语音包可能需要几秒……',
+            'Preparing audio. The first voice download may take a few seconds…',
+          )
+        : t('正在加载朗读音频……', 'Loading audio…')
+    : failed
+      ? speech.reason === 'blocked'
+        ? t('浏览器暂时阻止了朗读，请点按播放。', 'Playback was blocked. Tap to play.')
+        : speech.retried
+          ? t(
+              '自动重试后仍无法朗读。请检查网络和声音设置。',
+              'Audio is still unavailable after one retry. Check your connection and sound settings.',
+            )
+          : t('朗读中断了，请点“再试一次”重新播放。', 'Audio was interrupted. Tap Retry to play again.')
+      : ''
+  return (
+    <>
+      {button}
+      <p className="previewAudioStatus" role="status" aria-live="polite">
+        {message}
+      </p>
+    </>
   )
 }
 

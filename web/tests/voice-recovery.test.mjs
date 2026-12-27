@@ -59,7 +59,7 @@ function device() {
     },
     Worker: class {
       constructor(url) {
-        assert.equal(url, '/static/kb-speech-v1/worker.js')
+        assert.equal(url, '/static/kb-speech-v1/worker.js?v=2')
       }
       postMessage(job) {
         calls.requests.push(job)
@@ -394,4 +394,135 @@ test('preview without a local renderer can use and cancel the device exactly onc
   late()
   assert.equal(cancels, 1)
   assert.equal(engine.snapshot().status, 'idle')
+})
+
+function intermittentRenderer(host, calls, failures) {
+  delete host.speechSynthesis
+  host.Worker = class {
+    postMessage({ id }) {
+      calls.requests.push(id)
+      queueMicrotask(() =>
+        this.onmessage({
+          data:
+            calls.requests.length <= failures
+              ? { id, error: true }
+              : { id, pcm: new Int16Array(22050).fill(1000), rate: 22050 },
+        }),
+      )
+    }
+    terminate() {}
+  }
+}
+test('a transient preview failure retries once without a second tap or an early error', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { host, engine, calls } = device()
+  intermittentRenderer(host, calls, 1)
+  engine.unlock()
+  let errors = 0
+  engine.speak('森林里的水果店', false, { preview: true, control: 'preview', onError: () => errors++ })
+  await settle()
+  assert.equal(engine.snapshot().retrying, true)
+  assert.equal(engine.snapshot().control, 'preview')
+  assert.equal(calls.requests.length, 1)
+  t.mock.timers.tick(350)
+  await settle()
+  assert.equal(engine.snapshot().status, 'playing')
+  assert.equal(calls.requests.length, 2)
+  assert.equal(calls.buffers.length, 1)
+  assert.equal(errors, 0)
+  engine.stop()
+})
+test('a persistent failure settles after one retry and a later manual retry is independent', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { host, engine, calls } = device()
+  intermittentRenderer(host, calls, 2)
+  engine.unlock()
+  let errors = 0
+  engine.speak('A quiet garden', true, { preview: true, onError: () => errors++ })
+  await settle()
+  t.mock.timers.tick(350)
+  await settle()
+  t.mock.timers.tick(60000)
+  assert.equal(calls.requests.length, 2)
+  assert.equal(engine.snapshot().status, 'unavailable')
+  assert.equal(engine.snapshot().retried, true)
+  assert.equal(errors, 1)
+  engine.snapshot().retry()
+  await settle()
+  assert.equal(calls.buffers.length, 1)
+  engine.stop()
+})
+test('leaving preview or playing another line invalidates a delayed retry', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const replace of [false, true]) {
+    const { host, engine, calls } = device()
+    intermittentRenderer(host, calls, 1)
+    engine.unlock()
+    engine.speak('原来的一句', false, { preview: true })
+    await settle()
+    if (replace) engine.speak('新的一句', false, { preview: true })
+    else engine.stop()
+    await settle()
+    t.mock.timers.tick(500)
+    await settle()
+    assert.equal(calls.requests.length, replace ? 2 : 1)
+    assert.equal(calls.buffers.length, replace ? 1 : 0)
+    assert.equal(engine.snapshot().status, replace ? 'playing' : 'idle')
+    engine.stop()
+  }
+})
+test('cold preview tolerates more than six seconds and prewarming never sends text', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { host, engine, calls } = device()
+  let worker
+  host.Worker = class {
+    constructor() {
+      worker = this
+    }
+    postMessage({ id }) {
+      calls.requests.push(id)
+    }
+    terminate() {}
+  }
+  engine.preparePreview('本地朗读测试', false)
+  assert(worker)
+  assert.equal(calls.requests.length, 0)
+  assert.equal(engine.snapshot().status, 'idle')
+  engine.unlock()
+  engine.speak('本地朗读测试', false, { preview: true })
+  t.mock.timers.tick(12000)
+  assert.equal(calls.voices.length, 0)
+  worker.onmessage({ data: { id: calls.requests[0], pcm: new Int16Array(22050).fill(1200), rate: 22050 } })
+  await settle()
+  assert.equal(engine.snapshot().status, 'playing')
+  assert.equal(calls.buffers.length, 1)
+  engine.stop()
+})
+test('gesture-blocked previews and ordinary narration do not enter an automatic retry loop', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { engine, host, calls } = device()
+  delete host.Worker
+  engine.speak('需要点按', false, { preview: true })
+  calls.voices[0].onerror({ error: 'not-allowed' })
+  assert.equal(engine.snapshot().reason, 'blocked')
+  t.mock.timers.tick(1000)
+  assert.equal(calls.voices.length, 1)
+  engine.speak('普通课程', false)
+  calls.voices[1].onerror({ error: 'unavailable' })
+  assert.equal(engine.snapshot().status, 'unavailable')
+  t.mock.timers.tick(1000)
+  assert.equal(calls.voices.length, 2)
+})
+test('without a worker a silent preview can still retry the device once', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { engine, host, calls } = device()
+  delete host.Worker
+  engine.speak('中国语音', false, { preview: true })
+  calls.voices[0].onend()
+  t.mock.timers.tick(350)
+  assert.equal(calls.voices.length, 2)
+  calls.voices[1].onend()
+  t.mock.timers.tick(10000)
+  assert.equal(calls.voices.length, 2)
+  assert.equal(engine.snapshot().status, 'unavailable')
 })
