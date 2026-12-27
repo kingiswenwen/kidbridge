@@ -1,3 +1,4 @@
+import { clearProgress } from './courseProgress'
 import { useLearning } from './useLearning'
 import { practiceFor, nextBrief } from './learning'
 import { translatePlan, topicLanguage } from './lessonLanguage'
@@ -467,6 +468,7 @@ export function App() {
     },
     drop(item) {
       try {
+        clearProgress(item)
         updateItem(courseKey, item, true)
       } catch {
         trouble()
@@ -549,7 +551,8 @@ export function App() {
       if (view === 'read' && !active.tasks && !active.index && !active.custom && !active.topic)
         return <Stories ctx={ctx} id="tree" />
       const playback = { ...active, lines: active.lines.map(stepPrompt) }
-      if (active.coach) return <CoachLesson ctx={ctx} b={playback} trial={view === 'trial'} />
+      if (active.coach)
+        return <CoachLesson key={active.id + view} ctx={ctx} b={playback} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={playback} trial={view === 'trial'} />
     }
     if (review && owner.pending) return <RouteWait t={t} view={view} />

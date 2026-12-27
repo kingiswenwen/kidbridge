@@ -1,10 +1,20 @@
-import { motifs } from '../../server/taskBrief.mjs'
+import { courseProgress } from './courseProgress'
+import { Workshop } from './Workshop'
+import { motifs, workshopTopic, workshopLesson } from '../../server/taskBrief.mjs'
 import React, { useState } from 'react'
 import { ArrowRight, Notebook, CheckCircle } from '@phosphor-icons/react'
 import { sampleRef, portion } from './discoveries'
 import { showAge } from './guide'
-import { learners, directions, practiceFor, styles, sharingProgress } from './learning'
-import { Back, Confirm } from './Commons'
+import {
+  learners,
+  directions,
+  practiceFor,
+  styles,
+  sharingProgress,
+  practiceWorkshop,
+  nextBrief,
+} from './learning'
+import { Back, Confirm, Dialog } from './Commons'
 
 export function LearnerSelect({ ctx, onChange }) {
   const { t, learning } = ctx
@@ -27,7 +37,88 @@ export function LearnerSelect({ ctx, onChange }) {
     </label>
   )
 }
+function SkillResult({ report: r, t }) {
+  const en = t(false, true)
+  const challenge = {
+    skipped: t('已跳过', 'Skipped'),
+    independent: t('首次独立完成', 'Completed independently'),
+    corrected: t('调整后完成', 'Completed after correction'),
+    supported: t('借助引导完成', 'Completed with help'),
+  }
+  return (
+    <div className="reportText">
+      <p>
+        <strong>{t('第一题', 'First activity')}</strong>
+        {workshopTopic(r.workshop, en)} · {r.done ? t('已完成', 'Completed') : t('未完成', 'Not completed')}
+      </p>
+      <ObservedSteps t={t} steps={r.steps} />
+      {!r.steps?.length && (
+        <p>
+          {r.helped
+            ? t('本次使用过提示。', 'A hint was used.')
+            : t('没有保留具体错法。', 'No specific mistake recorded.')}
+        </p>
+      )}
+      <p>
+        <strong>{t('换题后', 'New problem')}</strong>
+        {challenge[r.challenge] || (r.transfer ? t('已完成', 'Completed') : t('还要再试', 'Try again'))}
+      </p>
+      <p>
+        <strong>{t('下次练习重点', 'Focus for next time')}</strong>
+        {nextBrief(r, en).goal}
+      </p>
+    </div>
+  )
+}
+function ObservedSteps({ steps, t }) {
+  const labels = {
+    first: t('起始检查', 'First check'),
+    practice: t('分步练习', 'Guided practice'),
+    test: t('独立新题', 'New challenge'),
+  }
+  return steps?.map(({ step, issue }) => (
+    <p key={step}>
+      <strong>{labels[step]}</strong>
+      {t(...directions[issue])}
+    </p>
+  ))
+}
+function SkillPractice({ ctx, report, plan }) {
+  const { t, en } = ctx
+  const [open, set] = useState(false)
+  const spec = practiceWorkshop(report)
+  const exercise = workshopLesson(spec, en, { cover: { focus: 'star' } })
+  const title = workshopTopic(spec, en)
+  return (
+    <div className="nextPractice">
+      <h3>
+        {t('下一题', 'Next problem')} · {title}
+      </h3>
+      <button className="primary" onClick={() => set(true)}>
+        {t('直接玩下一题', 'Play next problem')}
+        <ArrowRight />
+      </button>
+      {plan && (
+        <button className="link" onClick={() => ctx.continueLearning(report)}>
+          {t('带着建议设计下一课', 'Plan the next lesson')}
+          <ArrowRight />
+        </button>
+      )}
+      {open && (
+        <Dialog
+          t={t}
+          close={() => set(false)}
+          title={t('本机练习 · 不调用 AI', 'Local practice · No AI request')}
+          className="personalDialog"
+        >
+          <Workshop task={exercise.tasks[0]} line={exercise.lines[1]} t={t} en={en} next={() => set(false)} />
+        </Dialog>
+      )}
+    </div>
+  )
+}
 export function ReportText({ report: r, t, demo = false }) {
+  if (r.workshop) return <SkillResult report={r} t={t} />
   const each = Math.floor(r.total / r.people),
     remainder = r.total % r.people
   return (
@@ -83,6 +174,7 @@ export function ReportText({ report: r, t, demo = false }) {
             ? t('后续任务已完成。', 'The follow-up was completed.')
             : t('后续任务还要再试。', 'Try the follow-up again.'))}
       </p>
+      <ObservedSteps steps={r.steps?.filter((x) => x.step !== r.step)} t={t} />
       {r.challenge && (
         <p>
           <strong>{t('换题后', 'New problem')}</strong>
@@ -109,6 +201,7 @@ export function ReportText({ report: r, t, demo = false }) {
 }
 export function NextPractice({ ctx, report, plan = false }) {
   const { t, en } = ctx
+  if (report.workshop) return <SkillPractice ctx={ctx} report={report} plan={plan} />
   const { count, object, shares } = sampleRef(practiceFor(report))
   const amount = portion(count, object, en)
   return (
@@ -148,23 +241,27 @@ export function NextPractice({ ctx, report, plan = false }) {
     </div>
   )
 }
-export function SaveReport({ ctx, report }) {
+export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKey }) {
   const { t, learning } = ctx
-  const [saved, mark] = useState(null)
+  const [saved, mark] = useState(report.ref ? learning.index : null)
   const [style, choose] = useState(learning.records[0]?.style ?? 0)
   return (
     <section className="learningReport">
       <h2>
         <Notebook />
-        {t('家长报告 · 平均分', 'Family report · Sharing')}
+        {report.workshop
+          ? t('家长报告 · 动手练习', 'Family report · Hands-on practice')
+          : t('家长报告 · 平均分', 'Family report · Sharing')}
       </h2>
       <ReportText report={report} t={t} />
       <NextPractice report={{ ...report, style }} ctx={ctx} plan />
-      {saved === null ? (
+      {trial ? (
+        <p>{t('试玩回顾不写入学习档案。', 'Trial feedback is not added to profiles.')}</p>
+      ) : saved === null ? (
         <>
           <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
           <label className="learnerSelect">
-            {t('下次想怎么学', 'Next time')} · {showAge(ctx.age, ctx.en)}
+            {t('下次想怎么学', 'Next time')} · {showAge(age, ctx.en)}
             <select value={style} onChange={(e) => choose(+e.target.value)}>
               {styles.map((pair, i) => (
                 <option value={i} key={i}>
@@ -183,7 +280,17 @@ export function SaveReport({ ctx, report }) {
             className="secondary"
             disabled={learning.failed && !learning.data}
             onClick={() => {
-              if (learning.save({ ...report, style, age: ctx.age })) mark(learning.index)
+              const ref = crypto.randomUUID()
+              if (learning.save({ ...report, style, age, ref })) {
+                mark(learning.index)
+                const cursor = courseProgress(cursorKey)
+                if (cursor?.page === 4)
+                  try {
+                    localStorage.setItem(cursorKey, JSON.stringify({ ...cursor, ref }))
+                  } catch {
+                    /* Profile was saved independently. */
+                  }
+              }
             }}
           >
             {t('保存摘要，安排下次练习', 'Save and plan the next practice')}
@@ -223,7 +330,7 @@ function Preferences({ ctx }) {
             }}
           >
             <option value={0}>{t('未设置', 'Not set')}</option>
-            {[3, 4, 5, 6].map((n) => (
+            {[3, 4, 5, 6, 7].map((n) => (
               <option key={n} value={n}>
                 {t(n + ' 岁', 'Age ' + n)}
               </option>
@@ -269,7 +376,7 @@ function Preferences({ ctx }) {
         </button>
         {saved && <span role="status">{t('本机已保存', 'Saved here')}</span>}
       </div>
-      <h3>{t('平均分掌握情况', 'Equal sharing progress')}</h3>
+      <h3>{t('新题掌握情况', 'New challenge progress')}</h3>
       <p>
         {progress.attempted
           ? t(
@@ -299,8 +406,8 @@ export function Family({ ctx }) {
       <h1>{t('学习档案', 'Learning profiles')}</h1>
       <p>
         {t(
-          '为孩子选一个代号，不用填写姓名。仅在监护人保存后记录平均分练习摘要。',
-          'Choose a nickname instead of a real name. Sharing summaries are recorded only when a guardian saves them.',
+          '为孩子选一个代号，不用填写姓名。保存年龄与兴趣，课后由家长选择记录均分、加减法和钟表练习摘要。',
+          'Choose a nickname instead of a real name. Save age and interests here. A guardian can save sharing, arithmetic and clock summaries after practice.',
         )}
       </p>
       <LearnerSelect
@@ -321,7 +428,11 @@ export function Family({ ctx }) {
           <section className="learningReport">
             <h2>
               {t('最近一次', 'Latest practice')} ·{' '}
-              {recent.issue ? t(...directions[recent.issue]) : t('平均分', 'Equal shares')}
+              {recent.issue
+                ? t(...directions[recent.issue])
+                : recent.workshop
+                  ? workshopTopic(recent.workshop, ctx.en)
+                  : t('平均分', 'Equal shares')}
             </h2>
             {recent.style !== undefined && (
               <p>

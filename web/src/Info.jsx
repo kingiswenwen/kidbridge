@@ -237,8 +237,8 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '彩虹桥为 3–6 岁孩子和家长提供免费、无广告的练习、双语绘本和动手实验。无需孩子注册或填写真实信息。',
-              'KidBridge offers free, ad-free activities, hands-on experiments and bilingual stories for ages 3–6. Children do not need accounts or personal details.',
+              '彩虹桥为 3–7 岁孩子和家长提供免费、无广告的练习、双语绘本和动手实验。无需孩子注册或填写真实信息。',
+              'KidBridge offers free, ad-free activities, hands-on experiments and bilingual stories for ages 3–7. Children do not need accounts or personal details.',
             )}
           </p>
           <section className="parentPaths">
@@ -364,6 +364,25 @@ export function Info({ ctx, view }) {
               'Public content is open without sign-in. Explore together, adapt suggested ages and durations, and pause whenever needed.',
             )}
           </p>
+          <section className="learnerPrefs">
+            <h2>{t('家庭课包构想 · 未开售', 'Proposed family pack · Not for sale')}</h2>
+            <p>
+              {t(
+                '测试版继续免费。拟议四课包 ' +
+                  (cn ? '¥9.90' : 'US$1.99') +
+                  '，一次购买，不自动续费。计划包含按同一难点连续安排的四节专属课、错法对比与阶段复盘。',
+                'Testing remains free. A proposed four-lesson pack would cost ' +
+                  (cn ? 'CN¥9.90' : 'US$1.99') +
+                  ' once, without renewal. It would include four linked lessons on one difficulty, a comparison of mistakes and a progress review.',
+              )}
+            </p>
+            <p>
+              {t(
+                '这是征求意见的方案，价格和权益尚未确定。当前不接受付款，不产生退款订单。',
+                'This is a proposal for feedback. Price and benefits are not final. No payments or refund orders are available.',
+              )}
+            </p>
+          </section>
           <h2>{t('练习与探索', 'Learning together')}</h2>
           <p>
             {t(
@@ -390,8 +409,8 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '为便于刷新后接着上课，当前标签页的历史记录会保留课内步号、分支及完成或跳过的环节，不含猜想和逐次操作。',
-              'To resume after a refresh, this tab’s history keeps the step, path and which activities were completed or skipped. Guesses and individual moves are excluded.',
+              '为便于刷新后接着上课，当前标签页会保留课内步骤。已存家庭互动课按本机代号分别保存试玩和正式课的步骤、分支与完成或跳过状态，重开可继续。不会保存猜想、逐题答案或盘面。可删除课程或清理本机数据。',
+              'To resume after a refresh, this tab keeps the current step. Saved family lessons keep trial and class progress separately per profile in this browser, including completed and skipped steps. Delete the lesson or clear local data to remove it. No individual answers, guesses or boards are saved.',
             )}
           </p>
           <p>
@@ -419,8 +438,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '家长可在本机为每个代号保存年龄和兴趣偏好，平均分课后可手动保存摘要。每个代号保留最近 5 次的年龄选项、教法偏好、题量、分配人数、错法类型和完成情况，直到清除或被新摘要替换。共用设备可见。可在学习档案清除，或在本机数据导出。勾选的兴趣和教学建议会写入可见目标，监护人确认后才随请求发送。',
-              'Guardians may save age and interest preferences and up to five sharing summaries per profile here, including age and style preferences, totals, group sizes, error categories and completion. They are visible on shared devices until replaced or cleared. Clear them in Profiles or export under Device data. Selected interests and suggestions appear in the goal. Only the confirmed goal goes with the question.',
+              '家长可在本机为每个代号保存年龄和兴趣偏好，均分、加减法和钟表课后可手动保存摘要。每个代号保留最近 5 次的年龄选项、教法偏好、教学题量、钟面目标、分配人数、分阶段错法类型和完成情况，直到清除或被新摘要替换。共用设备可见。可在学习档案清除，或在本机数据导出。勾选的兴趣和教学建议会写入可见目标，监护人确认后才随请求发送。',
+              'Guardians may save age and interest preferences and up to five sharing, arithmetic or clock summaries per profile here, including age and style preferences, totals, group sizes, error categories and completion. They are visible on shared devices until replaced or cleared. Clear them in Profiles or export under Device data. Selected interests and suggestions appear in the goal. Only the confirmed goal goes with the question.',
             )}
           </p>
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>

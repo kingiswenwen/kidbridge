@@ -1,3 +1,4 @@
+import { statedAge, checkedArithmetic, workshopFor } from '../../server/taskBrief.mjs'
 import { adaptiveLesson, predictFocus } from './adaptive'
 import React, { useState } from 'react'
 import { ArrowRight, Sparkle } from '@phosphor-icons/react'
@@ -165,7 +166,8 @@ export function PersonalLesson({ ctx, topic, close }) {
   const [approved, accept] = useState(null)
   const [include, includeReport] = useState(false)
   const [error, warn] = useState('')
-  const previous = learning.records[0]
+  const skill = workshopFor(topic)
+  const previous = learning.records.find((row) => row.workshop?.type === skill?.type && row.issue)
   const basic = personalGoal(topic, en, style, null)
   const adapted = personalGoal(topic, en, style, previous)
   const proposed = familyBoard({ topic, ageGroup: age >= 5 ? '5-6' : '3-4' })
@@ -173,7 +175,14 @@ export function PersonalLesson({ ctx, topic, close }) {
     validShare(proposed) || matchQuestion(topic)?.startsWith('share-') ? predictFocus(topic) : null
   const focus = fromReport ? next.issue : include && adapted !== basic ? previous.issue : inferred
   const selectedGoal =
-    fromReport && !next.issue ? next.goal : focus ? personalGoal(topic, en, style, { issue: focus }) : basic
+    fromReport && !next.issue
+      ? next.goal
+      : focus
+        ? personalGoal(topic, en, style, {
+            issue: focus,
+            workshop: fromReport ? next.workshop : previous?.workshop,
+          })
+        : basic
   const goal = profileGoal(selectedGoal, scene, en, topic)
   const tooLong = [...goal.normalize('NFKC')].length > 110
   const board = familyBoard({ topic, goal, ageGroup: age >= 5 ? '5-6' : '3-4' })
@@ -183,7 +192,12 @@ export function PersonalLesson({ ctx, topic, close }) {
   const quota = owner.session?.quota
   const busy = generation.busy('plan')
   const contact = /\b[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]?){8,}/i.test(topic.normalize('NFKC'))
+  const typedAge = statedAge(topic)
+  const conflict = typedAge !== null && typedAge !== age
+  const invalidMath = !checkedArithmetic({ topic, goal })
   const blocked =
+    conflict ||
+    invalidMath ||
     contact ||
     tooLong ||
     (family ? ctx.familyTrial.state !== 'ready' : !ctx.live) ||
@@ -236,6 +250,32 @@ export function PersonalLesson({ ctx, topic, close }) {
         )}
       </p>
       <h3>{topic}</h3>
+      {conflict && (
+        <div className="briefGoal" role="alert">
+          {t('问题中的年龄与所选年龄不一致。', 'The age in the question differs from your selection.')}
+          {typedAge >= 3 && typedAge <= 7 ? (
+            <button
+              className="link"
+              onClick={() => {
+                ctx.setAge(typedAge)
+                accept(false)
+              }}
+            >
+              {t('改为 ' + typedAge + ' 岁', 'Use age ' + typedAge)}
+            </button>
+          ) : (
+            t('支持 3–7 岁，请先核对问题。', 'Please check the age. Lessons support ages 3–7.')
+          )}
+        </div>
+      )}
+      {invalidMath && (
+        <p role="alert">
+          {t(
+            '请写一道结果在 0 到 20 的加减法，例如 18 − 9。暂不支持连算或负数。',
+            'Enter one addition or subtraction within 20, such as 18 − 9. No chains or negative numbers.',
+          )}
+        </p>
+      )}
       <label className="learnerSelect">
         {t('孩子年龄', 'Age')}
         <select
@@ -248,7 +288,7 @@ export function PersonalLesson({ ctx, topic, close }) {
           <option disabled value={0}>
             {t('请选择', 'Choose')}
           </option>
-          {[3, 4, 5, 6].map((n) => (
+          {[3, 4, 5, 6, 7].map((n) => (
             <option key={n} value={n}>
               {n}
             </option>
@@ -322,12 +362,15 @@ export function PersonalLesson({ ctx, topic, close }) {
         </label>
       ) : (
         <p className="note">
-          {t('没有同类建议，只用本次输入。', 'No related suggestion. Only this brief will be used.')}
+          {t(
+            '没有已保存的同类错法，可在正式课结束后保存摘要。',
+            'No saved difficulty for this skill. Save a summary after a full lesson.',
+          )}
         </p>
       )}
       <div className="briefGoal">
         <strong>
-          {age ? (age >= 5 ? '5–6' : '3–4') : t('请选择年龄', 'Select age')} ·{' '}
+          {age ? (age === 7 ? '7' : age >= 5 ? '5–6' : '3–4') : t('请选择年龄', 'Select age')} ·{' '}
           {en ? t('英文授课', 'English') : t('中文授课', 'Mandarin')}
         </strong>
         <p>{goal}</p>
@@ -423,7 +466,7 @@ export function DeviceLesson({ ctx, topic, close }) {
             <option value={0} disabled>
               {t('请选择', 'Choose')}
             </option>
-            {[3, 4, 5, 6].map((n) => (
+            {[3, 4, 5, 6, 7].map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>

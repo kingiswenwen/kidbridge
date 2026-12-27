@@ -1,5 +1,9 @@
 import {
-  workshopFor,
+  lessonWorkshop,
+  checkedArithmetic,
+  checkedMathLesson,
+  containsCalculation,
+  compatibleAge,
   workshopLesson,
   validCover,
   explicitShare,
@@ -149,7 +153,7 @@ function checkedWorkshop(input, spec, data) {
   const invalid = () => {
     throw new ServiceError(400, 'AI 返回的内容或封面与主题不符，未保存为课程。')
   }
-  if (!validCover(data?.cover)) invalid()
+  if (!validCover(data?.cover) || data.tasks || data.answer || data.options) invalid()
   const { focus, accent, palette, layout } = data.cover
   const story = { cover: { focus, accent, palette, layout } }
   for (const name of ['title', 'opening', 'reflection', 'home']) {
@@ -162,10 +166,17 @@ function checkedWorkshop(input, spec, data) {
     story[name] = v
   }
   if (
-    !(spec.type === 'clock' ? /钟|时针|分针|clock/i : /数|加|算|count|add/i).test(story.title + story.opening)
+    !(
+      spec.type === 'clock' ? /钟|时针|分针|clock/i : /数|加|算|减|剩|拿走|count|add|subtract|take away/i
+    ).test(story.title + story.opening)
   )
     invalid()
   const result = workshopLesson(spec, input.en, story)
+  if (
+    spec.type !== 'clock' &&
+    !checkedMathLesson({ ...result, en: input.en, topic: input.topic, custom: input.goal })
+  )
+    invalid()
   validateTeaching(result.lines, result.tasks, result.coach, input.en)
   return result
 }
@@ -305,7 +316,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
         input?.edition !== edition ||
         input?.adaptive !== true ||
         input?.guided !== true ||
-        !['3-4', '5-6'].includes(input?.ageGroup) ||
+        !['3-4', '5-6', '7'].includes(input?.ageGroup) ||
         typeof input?.en !== 'boolean' ||
         Object.keys(input).some(
           (k) => !['topic', 'goal', 'adaptive', 'guided', 'edition', 'ageGroup', 'en'].includes(k),
@@ -330,6 +341,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (family) {
       clean(input.topic, 110)
       clean(input.goal, 110)
+      if (!checkedArithmetic(input) || !compatibleAge(input.topic, input.ageGroup))
+        throw new ServiceError(400, '请核对年龄或输入一道 20 以内的加减法')
       const spec = familyBoard(input)
       if (spec && !validShare(spec)) throw new ServiceError(400, '请检查课程主题、年龄和语言')
       if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
@@ -710,7 +723,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const family = device.startsWith('family:')
     if (!family) check(quota(device).planReason)
     const invalid = () => new ServiceError(400, '请检查课程主题、年龄和语言')
-    if (typeof body.en !== 'boolean' || !['3-4', '5-6'].includes(body.ageGroup)) throw invalid()
+    if (typeof body.en !== 'boolean' || !['3-4', '5-6', '7'].includes(body.ageGroup)) throw invalid()
     const input = {
       ...(body.edition === edition && body.adaptive === true && body.guided === true && { edition }),
       topic: clean(body.topic, 110),
@@ -720,6 +733,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ageGroup: body.ageGroup,
       en: body.en,
     }
+    if (!checkedArithmetic(input) || !compatibleAge(input.topic, input.ageGroup))
+      throw new ServiceError(400, '请核对年龄或输入一道 20 以内的加减法')
     if (writing >= 4) throw new ServiceError(429, '请稍后再试')
     const today = day()
     const event = beginText(device, 'plan', jobId)
@@ -736,9 +751,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 ? familyBoard(input)
                 : explicitShare(input.topic) || explicitShare(input.goal)
               const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
-              if (family && requested) return familySharing(input, requested, data)
-              const workshop = family && workshopFor(input.topic)
+              const workshop = lessonWorkshop(input)
               if (workshop) return checkedWorkshop(input, workshop, data)
+              if (family && requested) return familySharing(input, requested, data)
               if (
                 !Array.isArray(data?.lines) ||
                 data.lines.length !== 4 ||
@@ -799,6 +814,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 validateTeaching(checked.lines, checked.tasks, checked.coach, input.en)
                 return checked
               }
+              if (containsCalculation([data?.lines, data?.tasks, data?.coach, data?.title]))
+                throw new ServiceError(400, 'AI 返回的内容含未经验证的算式，未保存。')
               // Do not let an unrelated fallback activity insert unchecked sharing advice.
               if (coach?.support.task.lab === 'share') throw invalid()
               if (coach) validateTeaching(lines, tasks, coach, input.en)

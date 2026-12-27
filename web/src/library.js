@@ -1,3 +1,4 @@
+import { clearProgress } from './courseProgress.js'
 import { profileKey, settingKey } from './learning.js'
 import { edition } from '../../server/taskBrief.mjs'
 import { bookKey, courseKey, preferenceKey, favoriteKey, updateItem, safeList } from './guide.js'
@@ -52,6 +53,7 @@ export function mergeImages(book, info) {
 export function clearLocal(owner) {
   const list = JSON.parse(localStorage.getItem(courseKey) || '[]')
   if (!Array.isArray(list)) throw Error('invalid')
+  for (const lesson of list) clearProgress(lesson)
   if (owner) {
     localStorage.removeItem(courseKey)
     localStorage.removeItem(bookKey)

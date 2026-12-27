@@ -293,7 +293,7 @@ function QuestionDesk({ ctx }) {
                 onChange={(e) => ctx.setAge(+e.target.value)}
               >
                 <option value={0}>{t('全部年龄', 'All ages')}</option>
-                {[3, 4, 5, 6].map((n) => (
+                {[3, 4, 5, 6, 7].map((n) => (
                   <option key={n} value={n}>
                     {t(n + ' 岁', 'Age ' + n)}
                   </option>

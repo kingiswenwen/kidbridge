@@ -52,35 +52,119 @@
 .longHand button {
   background: #ae3920;
 }
-.jumpTrail {
-  display: flex;
-  gap: 6px;
-  justify-content: center;
-  flex-wrap: wrap;
-  margin-block: 24px 14px;
-}
-.jumpTrail span {
-  display: grid;
-  place-items: center;
-  border: 2px solid #e7dac1;
-  background: #fff9ef;
-  border-radius: 50%;
-  width: 46px;
-  height: 46px;
-  font-size: 20px;
-  font-weight: 700;
-}
-.jumpTrail .passed {
-  background: #d8ebcf;
-  border-color: #6e9864;
-}
-.jumpTrail .here {
-  background: #21513a;
-  color: white;
-  border-color: #21513a;
-  box-shadow: 0 0 0 4px #ffcf6e;
-}
 .workshop .labFeedback {
   max-width: 550px;
   margin: 10px auto;
+}
+.numberBoard {
+  width: min(100%, 580px);
+  margin: 0 auto;
+}
+.numberTrack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+  gap: 6px;
+  margin: 15px auto;
+}
+.numberTrack button {
+  min-height: 46px;
+  font-weight: 750;
+  font-size: 18px;
+  color: #304738;
+  border-radius: 14px;
+  border: 1px solid #ddd2bd;
+  background: #fffaf0;
+}
+.numberTrack .start {
+  border: 2px solid #ab6e2a;
+}
+.numberTrack .passed {
+  background: #e0eed0;
+}
+.numberTrack .here {
+  color: white;
+  background: #205639;
+  box-shadow: 0 0 0 3px #edbd57;
+}
+.numberTrack button:disabled {
+  opacity: 1;
+}
+.jumpCount {
+  text-align: center;
+  margin-block: 8px;
+  font-weight: 650;
+}
+.frameGuide {
+  text-align: center;
+  background: #edf3e4;
+  border-radius: 18px;
+  padding: 12px;
+  margin-block: 10px;
+  line-height: 1.45;
+}
+.frameGuide p {
+  margin: 4px;
+  font-size: 15px;
+}
+.tenFrames {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 10px auto;
+}
+.tenFrame {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  max-width: 100%;
+  padding: 5px;
+  border-radius: 13px;
+  background: #c3d5b7;
+}
+.tenFrame button {
+  width: clamp(36px, 10vw, 46px);
+  height: 44px;
+  border-radius: 8px;
+  background: white;
+  display: grid;
+  place-items: center;
+}
+.tenFrame button:disabled {
+  opacity: 1;
+}
+.tenFrame i {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.tenFrame .filled i {
+  background: #215542;
+}
+.tenFrame .added i {
+  background: #c67729;
+}
+.tenFrame .removed i {
+  border: 2px dashed #b99c70;
+}
+
+.ruler {
+  margin: 12px auto 0;
+  max-width: 500px;
+  position: relative;
+}
+.ruler svg {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+.ruler input {
+  width: 100%;
+  margin: 0;
+  accent-color: #23563e;
+  min-height: 28px;
+}
+.numberBoard .numberTrack {
+  margin-top: 4px;
 }

@@ -1,3 +1,4 @@
+import { courseProgress, progressKey } from './courseProgress'
 import { lessonAgeLabel } from './lessonAge'
 import { teachingLanguage } from './topicSubjects'
 import { LegacyShelf } from './LegacyShelf'
@@ -19,6 +20,16 @@ import { StoryCard } from './StoryCard'
 
 export function Library({ ctx, id }) {
   const { t, go, books, en, owner } = ctx
+  function resume(b, trial) {
+    const progress = courseProgress(progressKey(b, ctx.learning.index, trial))
+    const page = progress?.page
+    if (page === 4)
+      return progress.completed?.includes('test')
+        ? t('已完成 · 查看回顾', 'Completed · Review')
+        : t('查看本次回顾', 'Review session')
+    if (page) return trial ? t('继续试玩', 'Resume trial') : t('继续上课', 'Resume lesson')
+    return trial ? t('直接试玩', 'Try lesson') : t('开始上课', 'Start lesson')
+  }
   const [remove, request] = useState(null)
   const [error, show] = useState('')
   const [editing, rename] = useState(null)
@@ -233,11 +244,11 @@ export function Library({ ctx, id }) {
                       </small>
                       <div className="actions">
                         <button className="primary" onClick={() => go('trial', b.id)}>
-                          {t('直接试玩', 'Try lesson')}
+                          {resume(b, true)}
                           <ArrowRight />
                         </button>
                         <button className="secondary" onClick={() => go(b.ready ? 'play' : 'outline', b.id)}>
-                          {b.ready ? t('开始上课', 'Start lesson') : t('继续编辑', 'Edit draft')}
+                          {b.ready ? resume(b, false) : t('继续编辑', 'Edit draft')}
                           <ArrowRight />
                         </button>
                         {b.ready && !b.index && !b.topic && !b.custom && !b.tasks && (

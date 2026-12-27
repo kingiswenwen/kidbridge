@@ -1,6 +1,16 @@
 import { sharesMatch, validExperiment } from './experimentRules.js'
 import { shareId, matchQuestion, sampleRef, portion } from './discoveries.js'
-import { edition, workshopFor, familyBoard, validShare, motifOf, motifs } from '../../server/taskBrief.mjs'
+import {
+  edition,
+  validWorkshop,
+  nextWorkshop,
+  workshopTopic,
+  workshopFor,
+  familyBoard,
+  validShare,
+  motifOf,
+  motifs,
+} from '../../server/taskBrief.mjs'
 
 export const profileKey = 'kb-family-learning-v1'
 export const learners = [
@@ -9,6 +19,10 @@ export const learners = [
   ['小鸭', 'Duck'],
 ]
 export const directions = {
+  far: ['步数过多，试试逐个核对', 'Moved too far. Check each step'],
+  short: ['步数不足，试试十格框', 'Too few steps. Try a ten-frame'],
+  hour: ['先找短时针', 'Check the short hour hand'],
+  minute: ['跟踪长分针', 'Track the long minute hand'],
   excess: ['盘外有剩余时怎样停下来', 'When to leave extras aside'],
   compare: ['每人拿到的一样多吗', 'Comparing equal shares'],
   round: ['够不够再分一轮', 'Checking for another round'],
@@ -71,9 +85,35 @@ export function practiceFor(report) {
   return shareId(n, object, people)
 }
 export function cleanReport(r) {
+  const ref = typeof r?.ref === 'string' && /^[a-f0-9-]{36}$/.test(r.ref) ? { ref: r.ref } : {}
+  if (r?.workshop) {
+    if (!validWorkshop(r.workshop) || ![r.done, r.transfer, r.helped].every((v) => typeof v === 'boolean'))
+      return null
+    const { type, h, m, a, b } = r.workshop
+    const issue = (v) => ((type === 'clock' ? ['hour', 'minute'] : ['short', 'far']).includes(v) ? v : null)
+    return {
+      ...ref,
+      workshop: type === 'clock' ? { type, h, m } : { type, a, b },
+      issue: issue(r.issue),
+      done: r.done,
+      helped: r.helped,
+      transfer: r.transfer,
+      steps: ['first', 'practice', 'test']
+        .map((k) => ({
+          step: k,
+          issue: issue(Array.isArray(r.steps) ? r.steps.find((row) => row?.step === k)?.issue : null),
+        }))
+        .filter((r) => r.issue),
+      ...(['skipped', 'supported', 'independent', 'corrected'].includes(r.challenge) && {
+        challenge: r.challenge,
+      }),
+      ...([0, 1, 2].includes(r.style) && { style: r.style }),
+      ...([0, 3, 4, 5, 6, 7].includes(r.age) && { age: r.age }),
+    }
+  }
   if (
     !r ||
-    !(r.issue === null || Object.hasOwn(directions, r.issue)) ||
+    !(r.issue === null || ['excess', 'compare', 'round'].includes(r.issue)) ||
     ![r.done, r.helped, r.transfer].every((x) => typeof x === 'boolean') ||
     ![2, 3, 4].includes(r.people) ||
     !Number.isInteger(r.total) ||
@@ -83,11 +123,23 @@ export function cleanReport(r) {
     return null
   const { issue, done, helped, transfer, total, people } = r
   return {
+    ...ref,
     ...(['skipped', 'supported', 'independent', 'corrected'].includes(r.challenge) && {
       challenge: r.challenge,
     }),
+    ...(r.steps?.length &&
+      Array.isArray(r.steps) && {
+        steps: r.steps
+          .filter(
+            (x) =>
+              ['first', 'practice', 'test'].includes(x?.step) &&
+              ['excess', 'compare', 'round'].includes(x.issue),
+          )
+          .slice(0, 3)
+          .map(({ step, issue }) => ({ step, issue })),
+      }),
     ...([0, 1, 2].includes(r.style) && { style: r.style }),
-    ...([0, 3, 4, 5, 6].includes(r.age) && { age: r.age }),
+    ...([0, 3, 4, 5, 6, 7].includes(r.age) && { age: r.age }),
     step: ['first', 'practice', 'test'].includes(r.step) ? r.step : 'first',
     issue,
     done,
@@ -130,13 +182,30 @@ export function personalGoal(topic, en, style, report) {
     ][style],
   )
   const tool = workshopFor(topic)
+  if (tool && report?.workshop?.type === tool.type && report.issue) {
+    const help = {
+      hour: t('先找蓝色短针，再追踪它的移动。', 'Find the short blue hand and track it.'),
+      minute: t('拨动长分针，对照分钟刻度。', 'Track the minute hand against the ticks.'),
+      far: t('用十格框找出多走的步数，逐步撤回。', 'Use a ten-frame to undo extra steps.'),
+      short: t(
+        '起点不计步，用十格框补足欠缺的步数。',
+        'Skip the starting spot. Use a ten-frame for missing steps.',
+      ),
+    }
+    return method + (en ? ' ' : '') + help[report.issue]
+  }
   if (tool)
     return (
       method +
       (en ? ' ' : '') +
       (tool.type === 'clock'
         ? t('拨动分针，观察短时针在两个数字间怎样移动。', 'Move the minute hand and track the hour hand.')
-        : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
+        : tool.type === 'subtraction'
+          ? t(
+              '用数轴倒退。拿走一步，十格框就少一个。',
+              'Count back on a number line. Take one away per step.',
+            )
+          : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
     )
   const kind =
     sampleRef(matchQuestion(topic))?.kind ||
@@ -145,7 +214,7 @@ export function personalGoal(topic, en, style, report) {
     kind === 'share' ||
     /平均分|分给|分剩|余数|均分|\b(?:share|sharing|split|divide|equally|leftovers|remainder)\b/i.test(topic)
   const focus =
-    share && report?.issue
+    share && !report?.workshop && report?.issue
       ? {
           excess: t('练习留下不够一轮的余数，用一排一份对照。', 'Set aside extras. Align rows to check.'),
           compare: t('一一对齐各份，先发现数量差异再调整。', 'Align groups in rows before moving items.'),
@@ -180,13 +249,21 @@ export function personalGoal(topic, en, style, report) {
 export function personalRequest(topic, en, age, goal) {
   const value = topic.trim()
   if (
-    ![3, 4, 5, 6].includes(age) ||
+    ![3, 4, 5, 6, 7].includes(age) ||
     !value ||
     !goal?.trim() ||
     [value, goal].some((s) => [...s.normalize('NFKC')].length > 110)
   )
     throw Error('invalid brief')
-  return { topic: value, ageGroup: age >= 5 ? '5-6' : '3-4', en, goal, edition, adaptive: true, guided: true }
+  return {
+    topic: value,
+    ageGroup: age === 7 ? '7' : age >= 5 ? '5-6' : '3-4',
+    en,
+    goal,
+    edition,
+    adaptive: true,
+    guided: true,
+  }
 }
 
 // Preferences are separate from the five optional observations. They survive
@@ -197,7 +274,10 @@ export function readSettings(storage) {
   if (!Array.isArray(raw) || raw.length > learners.length) throw Error('invalid settings')
   return learners.map((_, i) => {
     const row = raw[i] ?? { age: 0, interest: '' }
-    if (![0, 3, 4, 5, 6].includes(row.age) || !(row.interest === '' || Object.hasOwn(motifs, row.interest)))
+    if (
+      ![0, 3, 4, 5, 6, 7].includes(row.age) ||
+      !(row.interest === '' || Object.hasOwn(motifs, row.interest))
+    )
       throw Error('invalid settings')
     return { age: row.age, interest: row.interest }
   })
@@ -206,7 +286,7 @@ export function saveSettings(storage, index, { age, interest }) {
   if (
     !Number.isInteger(index) ||
     !learners[index] ||
-    ![0, 3, 4, 5, 6].includes(age) ||
+    ![0, 3, 4, 5, 6, 7].includes(age) ||
     !(interest === '' || Object.hasOwn(motifs, interest))
   )
     throw Error('invalid learner')
@@ -225,6 +305,17 @@ export function sharingProgress(records) {
   }
 }
 export function nextBrief(report, en) {
+  if (report.workshop) {
+    const topic = workshopTopic(practiceWorkshop(report), en)
+    return {
+      topic,
+      en,
+      issue: report.issue,
+      goal: personalGoal(topic, en, report.style ?? 0, report),
+      style: report.style ?? 0,
+      workshop: report.workshop,
+    }
+  }
   const { count, object, shares } = sampleRef(practiceFor(report))
   const topic = en
     ? 'How can ' + shares + ' friends share ' + portion(count, object, true) + ' equally?'
@@ -241,4 +332,32 @@ export function profileGoal(goal, interest, en, topic) {
   if (!Object.hasOwn(motifs, interest) || motifOf(topic)) return goal
   const name = motifs[interest][+en]
   return (en ? name + ' theme. ' : '用' + name + '情境。') + goal
+}
+
+export function practiceWorkshop(report) {
+  const spec = report.workshop
+  const transfer = nextWorkshop(spec)
+  if (spec.type === 'clock') return { ...spec, h: (spec.h % 12) + 1 }
+  if (spec.type === 'subtraction' && spec.a > 10 && spec.a - spec.b < 10) {
+    const a = spec.a - 1
+    if (a >= spec.b && a !== transfer.a) return { ...spec, a }
+  }
+  if (spec.b >= 2) return { ...spec, b: spec.b - 1 }
+  if (spec.type === 'addition' && spec.a === 20) return { type: 'addition', a: 18, b: 1 }
+  if (spec.a > spec.b + 1 && transfer.a !== spec.a - 1) return { ...spec, a: spec.a - 1 }
+  return { ...spec, b: spec.b === 1 ? 0 : 1 }
+}
+export function workshopReport(workshop, events, outcomes, challenge) {
+  const steps = ['first', 'practice', 'test']
+    .map((step) => ({ step, issue: events[step] }))
+    .filter((row) => row.issue)
+  return cleanReport({
+    workshop,
+    steps,
+    issue: steps[0]?.issue || null,
+    done: outcomes.first === true,
+    transfer: outcomes.test === true,
+    helped: !!steps.length || !!events.help,
+    challenge,
+  })
 }

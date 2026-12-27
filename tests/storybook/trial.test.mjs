@@ -341,3 +341,35 @@ test('family AI keeps the rocket or dinosaur in the narrative, board and a new p
     assert.notEqual(b.tasks[0].target, b.tasks[1].target)
   }
 })
+
+test('API only authors the arithmetic story, never the answer, and out-of-band prompts stop before dispatch', async (t) => {
+  let unsafe = false
+  const { session, request, result, requests } = await start(t, 10, false, 10, true, (body) => {
+    assert(!body.response_format.json_schema.schema.properties.tasks)
+    return {
+      title: '小熊学减法',
+      opening: '小熊在数果子。',
+      reflection: '你是怎么倒着数的？',
+      home: '和爸爸妈妈说说你的发现。',
+      cover: { focus: 'rabbit', accent: 'star', palette: 'meadow', layout: 'window' },
+      ...(unsafe && { tasks: [{ kind: 'choice', options: ['7', '8'], answer: 1 }] }),
+    }
+  })
+  const { cookie } = await session()
+  const job = task()
+  job.input = personalRequest('7岁，18−9总算成7', false, 7, '用十格框检查。')
+  for (const input of [
+    { ...job.input, ageGroup: '5-6' },
+    { ...job.input, topic: '算18−9−2' },
+  ]) {
+    assert.equal((await request('family/jobs', cookie, { ...job, input })).status, 400)
+  }
+  assert.equal(requests.length, 0)
+  await request('family/jobs', cookie, job)
+  const done = await result(cookie, job.id)
+  assert.equal(done.data.tasks[0].options[0], '9')
+  unsafe = true
+  const id = randomUUID()
+  await request('family/jobs', cookie, { ...job, id })
+  assert.equal((await result(cookie, id)).state, 'failed')
+})

@@ -518,8 +518,95 @@ export function acceptsDesign(input, data) {
 
 // A fixed interactive board carries the mathematical claims. The API supplies
 // the fictional setting and reflection, never a clock position or answer key.
+// Parse only a small, closed arithmetic language. No evaluation of user code.
+// Malformed, chained, negative and out-of-range problems never become open
+// model-authored multiple choice lessons.
+const numbers = '零 一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十'.split(
+  ' ',
+)
+const englishNumbers =
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
+    ' ',
+  )
+function numeric(s) {
+  if (/^\d+$/.test(s)) return Number(s)
+  const zh = numbers.indexOf(s.replace('两', '二'))
+  return zh < 0 ? englishNumbers.indexOf(s.toLowerCase()) : zh
+}
+export function statedAge(topic = '') {
+  const raw = topic
+    .normalize('NFKC')
+    .match(
+      /(?:^|[^\d])(\d{1,2}|[三四五六七八九]|three|four|five|six|seven|eight|nine)\s*(?:周?岁|[- ]?years?[- ]old|yo\b)|(?:age[d]?\s+)(\d{1,2})\b/i,
+    )
+  return raw ? numeric(raw[1] || raw[2]) : null
+}
+export function arithmeticFor(topic) {
+  if (typeof topic !== 'string') return null
+  const q = topic
+    .normalize('NFKC')
+    .replace(/[−﹣–—]/g, '-')
+    .replace(/\b(\d+)\s*-\s*(\d+)\s*(岁|years? old)/gi, '$1至$2$3')
+    .replace(/(\d+)\s*(?:周?岁|[- ]?years?[- ]old)/gi, '')
+  const num = '(?:\\d+|[零一二三四五六七八九十两]+|\\b(?:' + englishNumbers.join('|') + ')\\b)'
+  const re = new RegExp('(' + num + ')\\s*(减去|减掉|减|加上|加|[+\\-]|plus|minus)\\s*(' + num + ')', 'ig')
+  const hits = [...q.matchAll(re)]
+  if (!hits.length) return null
+  const [match, left, op, right] = hits[0]
+  const start = hits[0].index
+  if (
+    hits.length > 1 ||
+    /[\d.\-+]\s*$/.test(q.slice(0, start)) ||
+    /^\s*(?:[+\-×÷*/]|[.,]\d|加|减)/.test(q.slice(start + match.length))
+  )
+    return { type: 'unsupported' }
+  const a = numeric(left),
+    b = numeric(right)
+  if (a < 0 || b < 0) return { type: 'unsupported' }
+  if (/减|minus|-/i.test(op)) return { type: 'subtraction', a, b }
+  return { type: 'addition', a: Math.max(a, b), b: Math.min(a, b) }
+}
+export function arithmeticIntent(topic = '') {
+  return (
+    !!arithmeticFor(topic) ||
+    /减法|加法|减去|减掉|退位减|凑十|破十|算式|\b(?:sum of|subtract\w*|addition|minus|plus)\b|\d\s*[+−×÷*/]\s*\d/i.test(
+      topic,
+    )
+  )
+}
+export function arithmeticResult(b) {
+  if (!validWorkshop(b) || b.type === 'clock') throw RangeError('Invalid arithmetic')
+  return b.type === 'subtraction' ? b.a - b.b : b.a + b.b
+}
+export function nextWorkshop(spec) {
+  if (!validWorkshop(spec)) throw RangeError('Invalid board')
+  if (spec.type === 'clock') return { ...spec, h: ((spec.h + 1) % 12) + 1 }
+  const { a, b, type } = spec
+  if (type === 'subtraction')
+    return a < 20 ? { type, a: a + 1, b } : a > b ? { type, a: a - 1, b } : { type, a, b: b - 1 }
+  return a + b < 20 ? { type, a: a + 1, b } : a > b ? { type, a: a - 1, b } : { type, a, b: b - 1 }
+}
+export function workshopTopic(spec, en) {
+  if (spec.type === 'clock')
+    return (en ? 'Set the clock to ' : '把钟拨到 ') + spec.h + ':' + String(spec.m).padStart(2, '0')
+  const formula = spec.a + (spec.type === 'addition' ? ' + ' : ' − ') + spec.b
+  return en ? 'How can we solve ' + formula + '?' : formula + ' 怎样算？'
+}
+export function lessonWorkshop(input) {
+  return arithmeticFor(input.topic) || arithmeticFor(input.goal) || workshopFor(input.topic)
+}
+export function checkedArithmetic(input) {
+  const spec = lessonWorkshop(input)
+  if (spec && !validWorkshop(spec)) return false
+  if ((arithmeticIntent(input.topic) || arithmeticIntent(input.goal)) && (!spec || spec.type === 'clock'))
+    return false
+  return true
+}
+
 export function workshopFor(topic) {
   if (typeof topic !== 'string') return null
+  const formula = arithmeticFor(topic)
+  if (formula) return formula
   const q = topic.normalize('NFKC')
   if (/时针|分针|钟面|钟表|认钟|认时间|\b(?:clock|hour hands?|minute hands?)\b/i.test(q)) {
     const parts = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|[0-5]\d)(?!\d)/)
@@ -529,7 +616,9 @@ export function workshopFor(topic) {
       m = parts ? (parts[2] === '半' ? 30 : +parts[2]) : exact ? 0 : 30
     return { type: 'clock', h, m }
   }
-  if (/接着数|往后数|从大数|\bcount(?:ing)? on\b/i.test(q)) {
+  if (/减法|退位减|破十|\bsubtraction\b/i.test(q) && !/[0-9]/.test(q.replace(/\d+岁/g, '')))
+    return { type: 'subtraction', a: 13, b: 5 }
+  if (/接着数|往后数|从大数|加法|\bcount(?:ing)? on\b/i.test(q)) {
     const numbers = q.match(/(\d+)\s*(?:\+|加上?|plus)\s*(\d+)/i)
     const a = numbers ? +numbers[1] : 5,
       b = numbers ? +numbers[2] : 2
@@ -545,12 +634,15 @@ export function validWorkshop(b) {
   if (!b) return false
   if (b.type === 'clock')
     return Number.isInteger(b.h) && b.h >= 1 && b.h <= 12 && Number.isInteger(b.m) && b.m >= 0 && b.m < 60
+  if (b.type === 'subtraction')
+    return Number.isInteger(b.a) && Number.isInteger(b.b) && b.a >= 1 && b.a <= 20 && b.b >= 0 && b.b <= b.a
   return (
     b.type === 'addition' &&
     Number.isInteger(b.a) &&
     Number.isInteger(b.b) &&
     b.a >= b.b &&
-    b.b >= 1 &&
+    b.b >= 0 &&
+    b.a >= 1 &&
     b.a + b.b <= 20
   )
 }
@@ -558,17 +650,23 @@ export function workshopLesson(spec, en, story) {
   if (!validWorkshop(spec)) throw RangeError('Invalid board')
   const t = (zh, eng) => (en ? eng : zh)
   const clock = spec.type === 'clock'
+  const minus = spec.type === 'subtraction'
   const nextHour = (h) => (h % 12) + 1
   const activity = (workshop) => {
     const { h, m, a, b } = workshop
     const time = h + ':' + String(m).padStart(2, '0')
     const line = clock
       ? t('把钟拨到 ' + time + '。', 'Set the clock to ' + time + '.')
-      : t(
-          '从 ' + a + ' 出发，加 ' + b + '，会到哪里？',
-          'Start at ' + a + ' and add ' + b + '. Where will you land?',
-        )
-    const answer = clock ? time : String(a + b)
+      : minus
+        ? t(
+            a + ' − ' + b + '，从 ' + a + ' 开始，向左退 ' + b + ' 步。',
+            a + ' − ' + b + '. Start at ' + a + ' and move left ' + b + ' steps.',
+          )
+        : t(
+            '从 ' + a + ' 出发，加 ' + b + '，会到哪里？',
+            'Start at ' + a + ' and add ' + b + '. Where will you land?',
+          )
+    const answer = clock ? time : String(arithmeticResult(workshop))
     const position =
       m === 0
         ? t('正指 ' + h, 'points to ' + h)
@@ -585,43 +683,74 @@ export function workshopLesson(spec, en, story) {
           time + '，长分针' + minute + '，短时针' + position + '。',
           time + '. The long minute hand ' + minute + '. The short hour hand ' + position + '.',
         )
-      : t(
-          '从 ' + a + ' 往后数 ' + b + ' 步，' + a + ' + ' + b + ' = ' + (a + b) + '。',
-          'Count on ' + b + ' steps from ' + a + '. ' + a + ' + ' + b + ' = ' + (a + b) + '.',
-        )
+      : minus
+        ? t(
+            '从 ' +
+              a +
+              ' 拿走 ' +
+              b +
+              ' 个，还剩 ' +
+              answer +
+              ' 个。' +
+              a +
+              ' − ' +
+              b +
+              ' = ' +
+              answer +
+              '。',
+            'Take ' + b + ' from ' + a + '. ' + answer + ' remain. ' + a + ' − ' + b + ' = ' + answer + '.',
+          )
+        : t(
+            '从 ' + a + ' 往后数 ' + b + ' 步，' + a + ' + ' + b + ' = ' + (a + b) + '。',
+            'Count on ' + b + ' steps from ' + a + '. ' + a + ' + ' + b + ' = ' + (a + b) + '.',
+          )
     const hint = clock
       ? t(
           '先看短时针刚过哪个数，再看长分针走了几小格。',
           'Read the short hand first. Count the small marks for the long hand.',
         )
-      : t('起点不算一步。每往右跳一格，就加一。', 'Do not count the starting spot. Each jump right adds one.')
-    const alternative = clock ? nextHour(h) + ':' + String(m).padStart(2, '0') : String(a + b - 1)
+      : minus
+        ? t(
+            '起点不算一步。每往左一格，就拿走一个。',
+            'Start without counting the first spot. Move left once for each item taken away.',
+          )
+        : t(
+            '起点不算一步。每往右跳一格，就加一。',
+            'Do not count the starting spot. Each jump right adds one.',
+          )
+    const alternative = clock
+      ? nextHour(h) + ':' + String(m).padStart(2, '0')
+      : String(+answer === 0 ? 1 : +answer - 1)
     return {
       line,
       task: { kind: 'choice', workshop, options: [answer, alternative], answer: 0, hint, feedback },
     }
   }
   const first = activity(spec)
+  const independent = activity(nextWorkshop(spec))
   const support = activity(
-    clock ? { type: 'clock', h: spec.h, m: spec.m ? 0 : 30 } : { type: 'addition', a: spec.a, b: 1 },
-  )
-  const independent = activity(
     clock
-      ? { ...spec, h: nextHour(nextHour(spec.h)) }
-      : {
-          ...spec,
-          a: spec.a + spec.b < 20 ? spec.a + 1 : spec.a - 1,
-          b: spec.a === 10 && spec.b === 10 ? 9 : spec.b,
-        },
+      ? { type: 'clock', h: spec.h, m: spec.m ? 0 : 30 }
+      : minus
+        ? {
+            type: spec.type,
+            a: spec.a,
+            b: spec.b === 1 ? 0 : Math.min(spec.b || 1, spec.a > 10 && spec.a < 20 ? spec.a - 10 : 1),
+          }
+        : { type: spec.type, a: Math.min(18, spec.a), b: spec.b === 1 ? 0 : 1 },
   )
   const next = t(
     ...(clock
       ? ['再过半小时，两根针怎么走？', 'Where will the hands be half an hour later?']
-      : ['再多加一个，要多跳几步？', 'How many more jumps if we add one more?']),
+      : minus
+        ? ['再拿走一个，剩下的会变多还是变少？', 'What changes when we take another away?']
+        : ['再多加一个，要多跳几步？', 'How many more jumps if we add one more?']),
   )
   const goal = clock
     ? t('分清时针与分针', 'Read both clock hands')
-    : t('从较大的数接着数', 'Count on from the larger number')
+    : minus
+      ? t('从原数倒着数，跨过十', 'Count back across ten')
+      : t('从较大的数接着数', 'Count on from the larger number')
   const ideas = clock
     ? [
         [
@@ -630,10 +759,18 @@ export function workshopLesson(spec, en, story) {
         ],
         [t('先找长针', 'Long hand first'), t('看看它离最上面有几小格。', 'Count the ticks from the top.')],
       ]
-    : [
-        [t('从头数', 'Count from the start'), t('看看起点已经有多少。', 'Look at the amount already there.')],
-        [t('接着数', 'Count on'), t('每跳一次，听听数变了多少。', 'Notice what changes after each jump.')],
-      ]
+    : minus
+      ? [
+          [t('先退到十', 'Move toward ten'), t('看看哪一步会遇到十。', 'See if you pass ten.')],
+          [t('逐个拿走', 'Take away items'), t('每退一步，拿走一个。', 'Take one away with each step.')],
+        ]
+      : [
+          [
+            t('从头数', 'Count from the start'),
+            t('看看起点已经有多少。', 'Look at the amount already there.'),
+          ],
+          [t('接着数', 'Count on'), t('每跳一次，听听数变了多少。', 'Notice what changes after each jump.')],
+        ]
   const practice = t(
     ...(clock
       ? ['短针怎样跟着长针移动？', 'How does the short hand move with the long hand?']
@@ -650,7 +787,9 @@ export function workshopLesson(spec, en, story) {
     coach: {
       question: clock
         ? t('你会先看哪根针？', 'Which hand would you look at first?')
-        : t('你打算怎么数？', 'How will you count?'),
+        : minus
+          ? t('想怎样把东西拿走？', 'How will you take them away?')
+          : t('你打算怎么数？', 'How will you count?'),
       ideas: ideas.map(([label, reply], i) => ({ label, reply, revisit: i ? next : practice })),
       support,
       home: story.home,
@@ -669,4 +808,39 @@ export function workshopLesson(spec, en, story) {
       },
     },
   }
+}
+
+export function compatibleAge(topic, group) {
+  const age = statedAge(topic)
+  return (
+    age == null || (group === '7' ? age === 7 : group === '3-4' ? [3, 4].includes(age) : [5, 6].includes(age))
+  )
+}
+export function containsCalculation(value) {
+  if (typeof value === 'string') return !!arithmeticFor(value)
+  return value && typeof value === 'object' && Object.values(value).some(containsCalculation)
+}
+export function checkedMathLesson(b) {
+  const spec = lessonWorkshop({ topic: b.topic, goal: b.custom })
+  if (!spec || spec.type === 'clock')
+    return (
+      !arithmeticIntent(b.topic) &&
+      !arithmeticIntent(b.custom) &&
+      !containsCalculation([b.title, b.lines, b.coach, b.tasks])
+    )
+  if (!validWorkshop(spec) || !b.tasks?.[0]?.workshop || !b.coach?.support) return false
+  if (
+    [b.title, b.lines?.[0], b.lines?.[3], b.coach.home].some(
+      (s) => typeof s !== 'string' || /\d/.test(s) || containsCalculation(s),
+    )
+  )
+    return false
+  const expected = workshopLesson(spec, b.en, {
+    title: b.title,
+    opening: b.lines[0],
+    reflection: b.lines[3],
+    home: b.coach.home,
+    cover: b.cover,
+  })
+  return ['tasks', 'lines', 'coach'].every((key) => JSON.stringify(expected[key]) === JSON.stringify(b[key]))
 }

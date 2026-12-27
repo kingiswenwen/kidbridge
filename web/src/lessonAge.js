@@ -7,6 +7,6 @@ export function lessonAge(selection, source, fallback = false) {
 
 export function lessonAgeLabel(book, en) {
   if (book.allAges) return en ? 'All ages' : '全部年龄'
-  if ([3, 4, 5, 6].includes(book.ageYears)) return en ? 'Age ' + book.ageYears : book.ageYears + ' 岁'
+  if ([3, 4, 5, 6, 7].includes(book.ageYears)) return en ? 'Age ' + book.ageYears : book.ageYears + ' 岁'
   return (book.older ? '5–6' : '3–4') + (en ? ' yrs' : ' 岁')
 }
