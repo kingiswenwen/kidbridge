@@ -29,7 +29,18 @@ import {
   NotePencil,
   CaretRight,
 } from '@phosphor-icons/react'
-import { topics, say, image, sceneNames, topicOf, goalOf, titleOf, createLesson, outline } from './lessons'
+import {
+  topics,
+  say,
+  image,
+  goalInstructions,
+  sceneNames,
+  topicOf,
+  goalOf,
+  titleOf,
+  createLesson,
+  outline,
+} from './lessons'
 
 function Selector({ value, onChange, labels, label }) {
   return (
@@ -201,7 +212,7 @@ export function Plan({ ctx, form, setForm }) {
                   'Set a goal and review both paths before play.',
                 )
               : guided
-                ? t('选择一个学习目标，或自己填写。', 'Choose one of three learning goals or write your own.')
+                ? goalInstructions(goalChoices, en)
                 : t('本机模板 · 搭配现成的故事和活动。', 'A ready-made story and activity.')}
           </p>
           {form.remix && (
@@ -230,7 +241,7 @@ export function Plan({ ctx, form, setForm }) {
             inert={waiting}
           >
             {goalChoices.map((choice, i) => {
-              const Icon = [Plant, form.topic ? Lightbulb : NumberThree, ChatCircleDots][i]
+              const Icon = [Plant, form.topic ? Lightbulb : NumberThree, ChatCircleDots][i] ?? Lightbulb
               return (
                 <label className="goal" key={i}>
                   <input

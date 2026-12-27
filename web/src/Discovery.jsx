@@ -19,7 +19,7 @@ import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice
 import { stopSpeech, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
-import { topicOf, titleOf } from './lessons'
+import { topicOf, titleOf, stepLabel } from './lessons'
 import { consolidation, distinctSupport } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
@@ -422,7 +422,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           ) : (
             <>
               <span className="stageLabel">{names[page]} </span>
-              {page + 1}/4
+              {stepLabel(page, names, en)}
             </>
           )}
         </span>

@@ -8,7 +8,7 @@ import { discussionArt } from './discussions'
 import { shuffled } from './gameRules'
 import { Art, Play as PlayTask } from './Play'
 import { ArrowRight, ArrowLeft, Lightbulb, Drop, Shovel, Leaf, Acorn } from '@phosphor-icons/react'
-import { say, image, caption, sceneNames, topicOf, goalOf, titleOf, choose } from './lessons'
+import { say, image, caption, stepLabel, sceneNames, topicOf, goalOf, titleOf, choose } from './lessons'
 
 function Challenge({ b, step, onResult }) {
   const speak = useLessonFeedback()
@@ -263,7 +263,7 @@ export function Lesson({ ctx, b, trial }) {
           {trial ? ctx.t('返回试播', 'End trial') : t('休息一下', 'Take a break')}
         </button>
         <SpeechNotice t={t} compact />
-        <strong>{step < 4 ? step + 1 + ' / 4' : t('完成', 'All done')}</strong>
+        <strong>{step < b.lines.length ? stepLabel(step, b.lines, b.en) : t('完成', 'All done')}</strong>
       </div>
       {step === 4 ? (
         <section className="center">
