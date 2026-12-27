@@ -492,7 +492,7 @@ export function Subjects({ ctx, view, id }) {
   const { t, go } = ctx
   const [turn, setTurn] = useState(0)
   const [roundStart] = useState(() => Math.floor(Math.random() * 180))
-  const [older, setOlder] = useState(olderBand(ctx.age))
+  const [older, setOlder] = useState(ctx.lessonOlder ?? olderBand(ctx.age))
   const list = view === 'subjects' ? subjects : view === 'activities' ? slides : catalogs[view]
   const current =
     view === 'subjects'
@@ -643,7 +643,9 @@ export function Subjects({ ctx, view, id }) {
               ctx.startTopic(
                 title,
                 t(description[2], description[3]),
-                view === 'math' ? older : ctx.age ? olderBand(ctx.age) : description[0] >= 5,
+                view === 'math'
+                  ? older
+                  : (ctx.sampleBand?.older ?? (ctx.age ? olderBand(ctx.age) : description[0] >= 5)),
               )
             }
           >

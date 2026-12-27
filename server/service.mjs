@@ -509,7 +509,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 const spec = requested || primary
                 if (![2, 3, 4].includes(spec.shares) || spec.target < spec.shares || spec.target > 10)
                   throw invalid()
-                const checked = verifiedSharing(lesson, spec, input.en)
+                const checked = verifiedSharing({ ...lesson, scene: data.scene }, spec, input.en, input)
                 validateTeaching(checked.lines, checked.tasks, checked.coach, input.en)
                 return checked
               }

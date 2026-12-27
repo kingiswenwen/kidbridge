@@ -119,7 +119,7 @@ export function explicitShare(text) {
         : digits.indexOf(s)
   const matches = [
     ...q.matchAll(
-      /(\d+|[一二两三四五六七八九十]+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b)\s*(?:个|颗|根|片|朵|位|只)?\s*(香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|人|朋友|小朋友|孩子|盘子|小伙伴|同学|people|friends|kids|children|plates|students|rabbits)/g,
+      /(\d+|[一二两三四五六七八九十]+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b)\s*(?:个|颗|根|片|朵|位|只)?\s*(香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|人|朋友|小朋友|孩子|盘子|小伙伴|同学|小兔子?|小动物|people|friends|kids|children|plates|students|rabbits)/g,
     ),
   ]
   if (matches.length !== 2) return
@@ -159,9 +159,66 @@ export function sharingCopy({ target, shares = 2, object }, en) {
   }
 }
 
+// Keep fictional places and characters separate from arithmetic. Only the
+// validated board supplies quantities, including on a saved lesson replay.
+export function sharingScene(text, en, scene) {
+  // Model-proposed names must occur verbatim in the brief. Never import a
+  // sentence or quantities from the model into a corrected math prompt.
+  const literal = (name) => {
+    if (typeof name !== 'string' || !text.includes(name)) return ''
+    if (en)
+      return /^[A-Za-z]+(?: [A-Za-z]+){0,3}$/.test(name) &&
+        name.length <= 30 &&
+        !/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|give|each|left|share|split|divide)\b/i.test(
+          name,
+        )
+        ? name
+        : ''
+    return /^[\p{Script=Han}]{2,12}$/u.test(name) && !/[零一二两三四五六七八九十每分剩给拿均]/.test(name)
+      ? name
+      : ''
+  }
+  const named = (choices) => choices.find(([pattern]) => pattern.test(text))?.[en ? 2 : 1] || ''
+  const place =
+    literal(scene?.place) ||
+    named([
+      [
+        /森林(?:里的|的|里)?水果(?:店|铺|摊|超市)|forest fruit (?:shop|store|stand)/i,
+        '森林水果店',
+        'the forest fruit shop',
+      ],
+      [/水果(?:店|铺|摊)|fruit (?:shop|store|stand)/i, '水果店', 'the fruit shop'],
+      [/森林|forest/i, '森林', 'the forest'],
+      [/果园|orchard/i, '果园', 'the orchard'],
+      [/幼儿园|kindergarten/i, '幼儿园', 'kindergarten'],
+      [/野餐|picnic/i, '野餐会', 'the picnic'],
+      [/农场|farm/i, '农场', 'the farm'],
+      [/花园|garden/i, '花园', 'the garden'],
+    ])
+  const hero =
+    literal(scene?.hero) ||
+    named([
+      [/小白兔|white rabbit/i, '小白兔', 'Little White Rabbit'],
+      [/小兔子|小兔|bunny|rabbit/i, '小兔子', 'Bunny'],
+      [/小松鼠|squirrel/i, '小松鼠', 'Squirrel'],
+      [/小熊|bear/i, '小熊', 'Bear'],
+      [/小猫|kitten/i, '小猫', 'Kitten'],
+      [/小刺猬|hedgehog/i, '小刺猬', 'Hedgehog'],
+      [/团团|tuantuan/i, '团团', 'Tuantuan'],
+    ])
+  return { place, hero }
+}
+export function newShareTotal(target, shares, older) {
+  const max = older || target > 5 ? 10 : 5
+  const remainder = target % shares
+  if (!remainder) return target < max ? target + 1 : target - 1
+  const next = target + shares - remainder
+  return next <= max ? next : target - remainder
+}
+
 // Apply only to validated, structured model output, never to a failed request.
 // Avoid propagating model guesses as arithmetic facts through a different path.
-export function verifiedSharing(lesson, spec, en) {
+export function verifiedSharing(lesson, spec, en, input = lesson) {
   const t = (zh, english) => (en ? english : zh)
   const { target, object, shares = 2 } = spec
   const main = sharingCopy(spec, en)
@@ -171,14 +228,22 @@ export function verifiedSharing(lesson, spec, en) {
   }
   const alt = task(target === 2 ? 4 : 2, 2)
   const next = t('如果多一件，能不能再分一整轮？', 'With one more item, could everyone get another one?')
-  const challenge = {
-    kind: 'choice',
-    options: [String(main.each), String(main.each + 1)],
-    answer: 0,
-    hint: t('只数一个盘子，盘外的先别动。', 'Count one plate. Leave the extras outside.'),
-    clues: ['', t('再多给一个，其他人也都能拿到吗？', 'Would there be enough for every other friend too?')],
-    feedback: main.feedback,
-  }
+  const challenge = task(newShareTotal(target, shares, input.older ?? input.ageGroup === '5-6'), shares)
+  const { place, hero } = sharingScene(
+    [input.topic, input.custom, input.goal].filter(Boolean).join(' '),
+    en,
+    lesson.scene,
+  )
+  const location = place ? t('在' + place + '，', 'At ' + place + ', ') : ''
+  const who = hero || t('团团', 'Tuantuan')
+  const opening =
+    place || hero
+      ? t(
+          location + who + '准备了' + main.amount + '，来了' + shares + '位朋友。',
+          location + who + ' has ' + main.amount + ' for ' + shares + ' friends.',
+        )
+      : t(`桌上有${main.amount}，来了${shares}位朋友。`, `There are ${main.amount} for ${shares} friends.`)
+  const second = sharingCopy(challenge, en)
   const open = (line) =>
     typeof line === 'string' &&
     !/[\d零一二三四五六七八九十两分剩给拿均多半少]|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|share|give|left|each|extra|rest|more|fewer|all|half|unequal|different|keep|another|none)\b/i.test(
@@ -186,12 +251,19 @@ export function verifiedSharing(lesson, spec, en) {
     )
   const result = {
     ...lesson,
+    scene: { place, hero },
     illustration: object,
-    title: t(`${main.amount}怎么平均分？`, `How can we share ${main.amount} equally?`),
+    title:
+      place || hero
+        ? t(
+            (place ? place + '的' : '') + who + '怎么分' + main.amount + '？',
+            who + ' shares ' + main.amount + (place ? ' at ' + place : ''),
+          )
+        : t(`${main.amount}怎么平均分？`, `How can we share ${main.amount} equally?`),
     lines: [
-      t(`桌上有${main.amount}，来了${shares}位朋友。`, `There are ${main.amount} for ${shares} friends.`),
+      opening,
       main.line,
-      t('每个盘子里有几个？', 'How many are on each plate?'),
+      second.line,
       t(
         '怎么知道一样多？盘外的够再分一轮吗？',
         'How do you know it is fair? Can you make another full round?',
@@ -202,6 +274,11 @@ export function verifiedSharing(lesson, spec, en) {
   if (lesson.coach) {
     // Retain the model's open-ended reflection if it contains no allocation advice.
     if (open(lesson.lines[3]) && /[?？]$/.test(lesson.lines[3])) result.lines[3] = lesson.lines[3]
+    if (hero || place)
+      result.lines[3] = t(
+        '告诉' + who + '，两次分完后剩下的一样多吗？',
+        'Tell ' + who + ' how the leftovers changed.',
+      )
     result.coach = {
       question: t('每人一样多，还会剩下吗？', 'Will any be left if everyone gets the same number?'),
       ideas: [
@@ -231,7 +308,7 @@ export function verifiedSharing(lesson, spec, en) {
           goal: t('逐个配对，比较数量', 'Pair items to check equality'),
         },
         challenge: {
-          intro: t('看看刚刚分好的盘子。', 'Look at the plates you filled.'),
+          intro: t(who + '换了总数。先猜会不会剩，再动手分。', who + ' changed the total. Will any be left?'),
           question: next,
           goal: t('判断够不够分完整的一轮', 'Decide whether a full round is possible'),
         },

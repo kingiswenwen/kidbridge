@@ -1,5 +1,4 @@
-import { sharingCopy } from '../../server/taskBrief.mjs'
-
+import { newShareTotal, sharingCopy } from '../../server/taskBrief.mjs'
 // A recall question or a scaffold is a bridge, not the end of the third scene.
 // Derive the extra activity from validated quantities, without rewriting saved lessons.
 export function consolidation(b, support) {
@@ -20,29 +19,16 @@ export function consolidation(b, support) {
         task: first,
       }
     }
-    if (previous.lab === 'share' && previous.target > total) return null
-    const max = b.older || total > 5 ? 10 : 5
-    // On an exact split introduce a leftover. Otherwise try to finish the round.
-    const extra = shares - (total % shares)
-    const target =
-      total % shares === 0
-        ? total < max
-          ? total + 1
-          : total - 1
-        : total + extra <= max
-          ? total + extra
-          : total - (total % shares)
-    if (previous.lab === 'share' && previous.target === target) return null
-    const spec = { target, shares, object: first.object }
-    const { line, hint, feedback } = sharingCopy(spec, b.en)
-    return {
-      intro: t(
-        '换个总数。先猜会不会剩，再动手验证。',
-        'Change the total. Predict whether any will be left, then test it.',
-      ),
-      line,
-      task: { kind: 'experiment', lab: 'share', ...spec, hint, feedback },
+    if (previous.kind === 'choice') {
+      const spec = { ...first, target: newShareTotal(total, shares, b.older) }
+      const { line, hint, feedback } = sharingCopy(spec, b.en)
+      return {
+        line,
+        task: { ...spec, hint, feedback },
+        intro: t('总数变了。先猜会不会剩，再动手分。', 'The total changed. Will any be left?'),
+      }
     }
+    return null
   }
   if (previous.kind !== 'choice' && !support) return null
   if (['count', 'build', 'compare'].includes(first.kind)) {

@@ -42,7 +42,7 @@ test('metered links only fetch the neighbour, leaving cancels pending book work'
   await tick()
   assert.equal(calls.length, 4)
 })
-test('verified AI division advances from recall to a new split with a different remainder', () => {
+test('verified AI division advances directly to a new split with a different remainder', () => {
   for (const en of [false, true])
     for (const older of [false, true])
       for (let shares = 2; shares <= 4; shares++)
@@ -53,7 +53,9 @@ test('verified AI division advances from recall to a new split with a different 
             en,
           )
           const before = JSON.stringify(b)
-          const { task, line } = consolidation(b, false)
+          const task = b.tasks[1],
+            line = b.lines[2]
+          assert.equal(consolidation(b, false), null)
           assert(validTask(task))
           assert.equal(task.shares, shares)
           assert.notEqual(task.target % shares, target % shares)

@@ -79,7 +79,15 @@ class RouteBoundary extends React.Component {
 }
 const initial = preferences()
 const isEnglish = localeFor(location.search, initial.language, region) === 'en'
-const seed = { index: 0, topic: '', custom: '', mode: 0, older: olderBand(initial.age), en: isEnglish }
+const initialBand = draft('lesson-band')
+const seed = {
+  index: 0,
+  topic: '',
+  custom: '',
+  mode: 0,
+  older: initialBand?.older ?? olderBand(initial.age),
+  en: isEnglish,
+}
 function loadLibrary() {
   return {
     lessons: safeList(courseKey).filter(validLesson),
@@ -90,7 +98,13 @@ export function App() {
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
-  const [sampleBand, setBand] = useState(null)
+  const [sampleBand, setBand] = useState(initialBand)
+  function chooseBand(id, older) {
+    const selected = { id, older }
+    setBand(selected)
+    remember('lesson-band', selected)
+    setForm((prev) => (prev.older === older ? prev : { ...prev, older }))
+  }
   const [form, setForm] = useState(seed)
   const [questions, setQuestions] = useState({})
   const [local, refresh] = useState(loadLibrary)
@@ -112,7 +126,7 @@ export function App() {
         typeof saved.custom === 'string' &&
         typeof saved.topic === 'string'
       ) {
-        setForm(saved)
+        setForm({ ...saved, older: sampleBand?.older ?? saved.older })
         return
       }
     }
@@ -128,14 +142,33 @@ export function App() {
   const live = !!owner.session?.ai && aiEnabled
   const books = local.lessons.filter((b) => !b.tasks || owner.session)
   const saved = books.find((b) => b.id === id)
-  // Only the playback view is normalized. Never migrate a parent's saved draft in place.
+  // Derive a corrected view for older sharing drafts. Never write during rendering.
   const active = React.useMemo(() => {
-    if (!saved?.tasks || !['trial', 'play', 'read'].includes(view)) return saved
+    if (!saved?.tasks) return saved
+    const review = ['preview', 'outline'].includes(view)
+    const legacy =
+      saved.tasks[0]?.lab === 'share' &&
+      ['每个盘子里有几个？', 'How many are on each plate?'].includes(saved.lines[2])
+    if (review && !legacy) return saved
+    if (!review && !['trial', 'play', 'read'].includes(view)) return saved
     const requested = explicitShare(saved.topic) || explicitShare(saved.custom)
     const spec = requested || saved.tasks.find((task) => task.lab === 'share')
     if (!spec || spec.target > 10 || spec.target < spec.shares || ![2, 3, 4].includes(spec.shares ?? 2))
       return saved
-    return verifiedSharing(saved, spec, saved.en)
+    const checked = verifiedSharing(saved, spec, saved.en)
+    if (review)
+      return {
+        ...saved,
+        tasks: checked.tasks,
+        coach: checked.coach,
+        lines: [
+          /^(桌上有|There are )/.test(saved.lines[0]) ? checked.lines[0] : saved.lines[0],
+          saved.lines[1],
+          checked.lines[2],
+          saved.lines[3],
+        ],
+      }
+    return checked
   }, [saved, view])
   const quick = view === 'today'
   const child = quick || (active && (view === 'trial' || (active.ready && ['play', 'read'].includes(view))))
@@ -199,7 +232,7 @@ export function App() {
       clearForms()
       prepare(null)
       setQuestions({})
-      setForm({ ...seed, en, older: olderBand(age) })
+      setForm({ ...seed, en, older: sampleBand?.older ?? olderBand(age) })
       stopSpeech()
     }
     wasOwner.current = !!owner.session
@@ -219,6 +252,7 @@ export function App() {
   }
   function setAge(value) {
     ageState(value)
+    remember('lesson-band', null)
     setBand(null)
     savePref({ age: value })
     setForm((prev) => ({ ...prev, older: olderBand(value) }))
@@ -246,9 +280,8 @@ export function App() {
       setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
     },
     sampleBand,
-    chooseBand(id, older) {
-      setBand({ id, older })
-    },
+    lessonOlder: form.older,
+    chooseBand,
     owner,
     generation,
     books,
@@ -260,7 +293,7 @@ export function App() {
     },
     isInternational: region === 'international',
     aiCapable: aiEnabled,
-    startTopic(topic, goal, older = olderBand(age), lessonEnglish = en) {
+    startTopic(topic, goal, older = form.older, lessonEnglish = en) {
       setForm({
         ...seed,
         en: lessonEnglish,
@@ -291,6 +324,7 @@ export function App() {
       setQuestions({})
       ageState(0)
       setBand(null)
+      remember('lesson-band', null)
       setForm({ ...seed, en, older: false })
       show('')
       refresh(loadLibrary())

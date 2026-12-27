@@ -57,6 +57,11 @@ const prompts = {
     ['伸出手指，数数现在有几只雨靴。', 'Count the boots on your fingers.'],
   ],
 }
+const pageMinis = import.meta.glob('./book-minis/*.webp', {
+  eager: true,
+  query: '?inline',
+  import: 'default',
+})
 export function Reader({ book, ctx, published }) {
   useEffect(() => {
     if (published) visit('stories/' + book.id)
@@ -143,10 +148,10 @@ export function Reader({ book, ctx, published }) {
   function toggleRead(cycle) {
     const now = performance.now()
     if (waitingForArt) {
-      note(t('正在等插画，暂时不用再点。', 'Waiting for the illustration. One tap is enough.'))
+      note(t('正在等插画，连点不会重复播放。', 'Waiting for the illustration. No replay queued.'))
       return
     }
-    if (audible && now - lastTap.current < 800) {
+    if (speech.status !== 'unavailable' && now - lastTap.current < 850) {
       lastTap.current = now
       tapMessage(t, speech.status)
       return
@@ -429,6 +434,7 @@ export function Reader({ book, ctx, published }) {
           <BookImage
             priority
             reader
+            thumbnail={published ? pageMinis['./book-minis/' + book.id + '-' + (index + 1) + '.webp'] : null}
             english={en}
             key={imageSource(page) + ':' + reloadArt}
             width={768}
@@ -575,7 +581,7 @@ export function Reader({ book, ctx, published }) {
               ctx.startTopic(
                 name,
                 t(experiment[2], experiment[3]),
-                ctx.age ? ctx.age >= 5 : book.age >= 5,
+                ctx.sampleBand?.older ?? (ctx.age ? ctx.age >= 5 : book.age >= 5),
                 en,
               )
             }
