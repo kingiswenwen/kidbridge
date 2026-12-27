@@ -7,7 +7,7 @@ import { Home } from './Home'
 import { Account, useOwner } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
 import { ErrorNote } from './Commons'
-import { SpeechLifecycle } from './Voice'
+import { SpeechLifecycle, ManualNarration } from './Voice'
 import { stopSpeech } from './speech'
 import {
   preferences,
@@ -508,7 +508,9 @@ export function App() {
       )}
       <div className="stage" data-view={view} data-item={id} ref={stage} tabIndex="-1">
         <RouteBoundary key={route.join('/')} t={t}>
-          <Suspense fallback={<RouteWait t={t} view={view} />}>{content()}</Suspense>
+          <ManualNarration.Provider value={['trial', 'preview', 'discover'].includes(view)}>
+            <Suspense fallback={<RouteWait t={t} view={view} />}>{content()}</Suspense>
+          </ManualNarration.Provider>
         </RouteBoundary>
       </div>
       {!immersed && <Footer ctx={ctx} />}

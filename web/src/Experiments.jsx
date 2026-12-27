@@ -1,3 +1,4 @@
+import { initialPlates } from './practiceBoard'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import {
   ArrowRight,
@@ -15,8 +16,8 @@ import {
 } from '@phosphor-icons/react'
 import { ShadowStage, ShadowEvidence } from './ShadowStage'
 import { MoonGlobe } from './Labs'
-import { Voice } from './Voice'
-import { speak, stopSpeech } from './speech'
+import { Voice, useLessonFeedback } from './Voice'
+import { stopSpeech } from './speech'
 import { nextMove, fairRound, friendName, sharingHint } from './coachSteps'
 import { Picture } from './Commons'
 import { words } from './materials'
@@ -210,10 +211,10 @@ function Share({ value, change, t, task, move, locked }) {
                 {!locked && !complete && left > 0 && <Plus weight="bold" />}
               </button>
               <button
-                disabled={locked || !n}
+                disabled={locked || n <= (task.initialEach ?? 0)}
                 className={'takeFruit' + (move === 'take-' + i ? ' nudge' : '')}
                 aria-label={t('从' + name + '拿回一个', 'Take one from ' + name)}
-                onClick={() => change(place(value, task.target, i, -1))}
+                onClick={() => change(place(value, task.target, i, -1, task.initialEach))}
               >
                 <Minus />
                 {t('拿回一个', 'Take one back')}
@@ -237,6 +238,7 @@ function Share({ value, change, t, task, move, locked }) {
 
 const labs = { moon: Moon, paint: Palette, seed: Beans, share: Share, shadow: ShadowStage }
 export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, onEvidence, returnLabel }) {
+  const speak = useLessonFeedback()
   const [value, set] = useState(
     () =>
       ({
@@ -251,7 +253,7 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
                 ? ['blue']
                 : [],
         seed: { day: 0, wet: [false, false] },
-        share: Array(task.shares || 2).fill(0),
+        share: task.lab === 'share' ? initialPlates(task) : null,
         shadow: task.oneAway ? (task.target === 'big' ? 1 : 3) : 2,
       })[task.lab],
   )

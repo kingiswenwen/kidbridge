@@ -299,3 +299,16 @@ test('recording can pause, resume and clear a missing ended event exactly once',
   assert.equal(engine.snapshot().status, 'idle')
   assert.equal(turns, 1)
 })
+
+test('only the initiating button owns playback until stop; unrelated feedback has no owner', () => {
+  const { engine } = device()
+  engine.unlock()
+  engine.speak('今天讲故事', false, { control: 'trial-1' })
+  assert.equal(engine.snapshot().control, 'trial-1')
+  engine.stop()
+  assert.equal(engine.snapshot().status, 'idle')
+  assert.equal(engine.snapshot().control, undefined)
+  engine.speak('反馈', false)
+  assert.equal(engine.snapshot().control, undefined)
+  engine.stop()
+})

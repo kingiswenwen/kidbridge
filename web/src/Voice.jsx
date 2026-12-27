@@ -3,13 +3,20 @@ import { SpeakerHigh, SpeakerSlash, StopCircle, SpinnerGap } from '@phosphor-ico
 import { words } from './materials'
 import { speak, stopSpeech, snapshot, subscribe, clipFor, unlockSpeech, warmVoices } from './speech'
 
+// Trial narration is opt-in per tap. Never persist it across reopen, reset
+// or a change of activity. Ordinary lessons keep their guided narration.
+export const ManualNarration = React.createContext(false)
+export function useLessonFeedback() {
+  return React.useContext(ManualNarration) ? stopSpeech : speak
+}
+
 export function useSpeech() {
   return useSyncExternalStore(subscribe, snapshot)
 }
 // A touch or navigation cancels the whole cue. Only a completed line can start the next one.
-export function speakStep(line, en, prelude, clip) {
-  if (!prelude) return speak(line, en, { clip })
-  const next = () => speak(line, en, { clip })
+export function speakStep(line, en, prelude, clip, control) {
+  if (!prelude) return speak(line, en, { clip, control })
+  const next = () => speak(line, en, { clip, control })
   return speak(prelude, en, { onEnd: next, onError: next })
 }
 // Keep feedback visible even if a short recording ends between taps.
@@ -49,7 +56,9 @@ export function Voice({
   onError,
 }) {
   const speech = useSpeech()
-  const same = speech.line === line && speech.en === en
+  const manual = React.useContext(ManualNarration)
+  const control = React.useId()
+  const same = speech.line === line && speech.en === en && (!speech.control || speech.control === control)
   const playing = same && speech.status === 'playing'
   const loading = same && speech.status === 'starting'
   const failed = same && speech.status === 'unavailable'
@@ -59,13 +68,14 @@ export function Voice({
     if (repeated(line)) return
     if (active) stopSpeech()
     else if (failed) speech.retry()
-    else speak(line, en, { clip, onError })
+    else speak(line, en, { clip, onError, control })
   }
   useEffect(() => {
-    if (!auto) return
-    speakStep(line, en, prelude, clip)
-    return stopSpeech
-  }, [line, en, auto, clip, prelude])
+    if (auto && !manual) speakStep(line, en, prelude, clip, control)
+    return () => {
+      if ((auto && !manual) || snapshot().control === control) stopSpeech()
+    }
+  }, [line, en, auto, clip, prelude, manual, control])
   const copy = loading
     ? speech.method === 'local'
       ? t('正在合成语音', 'Preparing local speech')
@@ -177,8 +187,10 @@ export function LessonAudioClue({ task, t, en }) {
 
 // Keep controls within the page so a status message can never steal a child's tap.
 export function SpeechNotice({ t, children = null, compact = false }) {
-  const { status, line, retry, reason } = useSpeech()
-  if (status === 'idle') return children
+  const { status, line, retry, reason, control } = useSpeech()
+  // The inline player already owns this line. Reserve the header control
+  // for standalone cues, e.g. feedback without a matching playback button.
+  if (status === 'idle' || control) return children
   if (status === 'unavailable') {
     const explanation = failureReason(reason, t)
     if (compact)

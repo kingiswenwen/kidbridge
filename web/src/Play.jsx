@@ -1,6 +1,6 @@
 import { goalName } from './experimentRules'
 import { Experiment, Swatches } from './Experiments'
-import { Voice, speakStep } from './Voice'
+import { Voice, speakStep, ManualNarration, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import { Picture } from './Commons'
 import React, { useState, useEffect } from 'react'
@@ -19,7 +19,6 @@ import {
   ArrowCounterClockwise,
 } from '@phosphor-icons/react'
 import { words, choices } from './materials'
-import { speak } from './lessons'
 import { shuffled, scramble, orderedPick, matchPick, solution } from './gameRules'
 
 export function Art({ name, alt = '' }) {
@@ -66,6 +65,7 @@ export function TaskSummary({ task, t }) {
 // Keep the answer independent of the random left/right placement. All interaction
 // state lives only in this scene. The network sees neither taps nor mistakes.
 function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) {
+  const speak = useLessonFeedback()
   const [values] = useState(() => shuffled([task.a, task.b]))
   const [count, put] = useState(0)
   const [attempt, check] = useState(null)
@@ -245,6 +245,8 @@ export function Play(props) {
 
 function StandardTask({ task, line, en, next, onHelp, standalone = false, prelude, onEvidence }) {
   const t = (zh, eng) => (en ? eng : zh)
+  const speak = useLessonFeedback()
+  const manual = React.useContext(ManualNarration)
   const [listenFirst, showSequence] = useState(task.kind === 'order')
   const spoken =
     task.kind === 'order' && listenFirst
@@ -265,9 +267,9 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
   const [numbers] = useState(() => (task.kind === 'count' ? shuffled(choices(task.amount, 0, 6)) : []))
   const [countArt] = useState(() => task.kind === 'count' && Array.from({ length: task.amount }, (_, i) => i))
   useEffect(() => {
-    speakStep(spoken, en, prelude)
+    if (!manual) speakStep(spoken, en, prelude)
     return stopSpeech
-  }, [spoken, en, prelude])
+  }, [spoken, en, prelude, manual])
   function help(option = null, requested = false) {
     onHelp?.({ type: requested ? 'hint' : 'retry' })
     const level = requested ? Math.max(2, attempts.current + 1) : attempts.current + 1
