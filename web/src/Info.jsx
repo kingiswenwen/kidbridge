@@ -409,8 +409,8 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '为便于刷新后接着上课，当前标签页会保留课内步骤。已存家庭互动课按本机代号分别保存试玩和正式课的步骤、分支与完成或跳过状态，重开可继续。不会保存猜想、逐题答案或盘面。可删除课程或清理本机数据。',
-              'To resume after a refresh, this tab keeps the current step. Saved family lessons keep trial and class progress separately per profile in this browser, including completed and skipped steps. Delete the lesson or clear local data to remove it. No individual answers, guesses or boards are saved.',
+              '为便于刷新后接着上课，当前标签页会保留课内步骤和各阶段的错法类别，关掉标签页后不再保留未主动保存的错法。已存家庭互动课按本机代号分别保存试玩和正式课的步骤、分支与完成或跳过状态，重开可继续。不会保存猜想、逐题答案或盘面。可删除课程或清理本机数据。',
+              'To resume after a refresh, this tab keeps the current step and mistake categories until closed. Saved family lessons keep trial and class progress separately per profile in this browser, including completed and skipped steps. Delete the lesson or clear local data to remove it. No individual answers, guesses or boards are saved.',
             )}
           </p>
           <p>

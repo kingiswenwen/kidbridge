@@ -1,4 +1,4 @@
-import { progressKey, courseProgress } from './courseProgress'
+import { progressKey, courseProgress, teachingState, readTeaching } from './courseProgress'
 import { SaveReport } from './LearningReport'
 import { reportFor, nextBrief, workshopReport } from './learning'
 import { LessonCover } from './LessonCover'
@@ -286,14 +286,19 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const t = (a, c) => (en ? c : a)
   const [cursorKey] = useState(() => progressKey(b, ctx.learning.index, trial))
   const [page, turn, start] = usePosition('coach', cursorKey)
-  const [events, log] = useState({})
+  const [savedTeaching] = useState(() => readTeaching(cursorKey))
+  const [events, log] = useState(savedTeaching.events)
   const [replay, replayTask] = useState(false)
   const [outcomes, record] = useState(start.outcomes)
   const [prediction, pick] = useState(null)
   const [leave, ask] = useState(false)
-  const [firstTry, updateFirst] = useState(() => ({ ...newAttempt(), hint: !!start.support }))
+  const [firstTry, updateFirst] = useState(() => ({
+    ...newAttempt(),
+    misses: events.first ? 1 : 0,
+    hint: !!start.support,
+  }))
   const [skipped, skip] = useState(start.outcomes.first === false)
-  const [secondTry, updateSecond] = useState(newAttempt)
+  const [secondTry, updateSecond] = useState(() => ({ ...newAttempt(), misses: events.test ? 1 : 0 }))
   const [alt, swap] = useState(start.page >= 2 ? start.support : null)
   const [finished, finish] = useState(start.outcomes.test === true)
   const [reflection, reflect] = useState(null)
@@ -311,8 +316,26 @@ export function CoachLesson({ ctx, b, trial = false }) {
       ? ctx.learning.records.find((r) => r.ref && r.ref === courseProgress(cursorKey)?.ref)
       : null,
   )
-  const [challenge, setChallenge] = useState(restored?.challenge ?? null)
-  const [firstIssue, observeIssue] = useState(null)
+  const [challenge, setChallenge] = useState(restored?.challenge ?? savedTeaching.challenge)
+  React.useLayoutEffect(() => {
+    if (!cursorKey) return
+    try {
+      if (!Object.keys(events).length && !challenge) sessionStorage.removeItem(cursorKey)
+      else sessionStorage.setItem(cursorKey, JSON.stringify(teachingState(events, challenge)))
+    } catch {
+      /* Per-tab recovery is optional. */
+    }
+  }, [cursorKey, events, challenge])
+  const [firstIssue, observeIssue] = useState(() => {
+    if (b.tasks[0].lab !== 'share') return null
+    const step = ['first', 'practice', 'test'].find((k) => ['compare', 'round', 'excess'].includes(events[k]))
+    if (!step) return null
+    return {
+      step,
+      type: events[step],
+      task: step === 'first' ? b.tasks[0] : step === 'practice' ? practiceBoard(b).task : b.tasks[1],
+    }
+  })
   const [shareCheck, setShareCheck] = useState(null)
   const missedBoards = useRef(new Set())
   const pausedBoards = useRef(new Map())

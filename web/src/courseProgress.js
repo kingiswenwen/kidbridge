@@ -17,6 +17,40 @@ export function clearProgress(b) {
   for (const index of [0, 1, 2])
     for (const trial of [false, true]) {
       const key = progressKey(b, index, trial)
-      if (key) localStorage.removeItem(key)
+      if (key) {
+        localStorage.removeItem(key)
+        try {
+          sessionStorage.removeItem(key)
+        } catch {
+          /* session storage unavailable */
+        }
+      }
     }
+}
+
+// A reload must retain the distinction between an early correction and a
+// later challenge. Keep only controlled categories until the tab is closed.
+// Permanently associating a summary with a profile requires a guardian save.
+export function teachingState(events = {}, challenge) {
+  const result = {}
+  for (const stage of ['first', 'practice', 'test']) {
+    const tag = events?.[stage]
+    if (['hour', 'minute', 'short', 'far', 'compare', 'round', 'excess', 'retry'].includes(tag))
+      result[stage] = tag
+  }
+  if (events?.help === true) result.help = true
+  return {
+    events: result,
+    challenge: ['independent', 'corrected', 'supported', 'skipped'].includes(challenge) ? challenge : null,
+  }
+}
+export function readTeaching(key, storage) {
+  if (key)
+    try {
+      const saved = JSON.parse((storage ?? sessionStorage).getItem(key) || 'null')
+      return teachingState(saved?.events, saved?.challenge)
+    } catch {
+      /* No persistent learner history is needed to resume a step. */
+    }
+  return teachingState()
 }
