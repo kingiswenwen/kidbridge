@@ -47,7 +47,7 @@ function familySharing(input, spec, data) {
   }
   if (!validCover(data?.cover) || data.cover.focus !== spec.object) invalid()
   const { focus, accent, palette, layout } = data.cover
-  const opening = text(data.opening),
+  const opening = text(data.opening, en ? 190 : 75),
     reflection = text(data.reflection),
     title = text(data.title, 64)
   const b = verifiedSharing(

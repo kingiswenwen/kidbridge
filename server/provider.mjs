@@ -393,6 +393,13 @@ function labPrompt(task, en) {
       'Pick two paints to make ' + task.target + '.',
     )
 }
+// The board owns quantities. Do not ask the model to recite or solve them.
+// Keep the parent’s fictional context, item and teaching objective.
+function narrativeTopic(topic) {
+  return topic
+    .replace(/(?:\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b|\d+)\s+(?=[a-z])/gi, 'some ')
+    .replace(/[0-9一二三四五六七八九十两]+(?=\s*[颗个根朵片位只人名])/gu, '几')
+}
 function sharingBrief(input, spec) {
   return [
     'Design a personal preschool sharing lesson for age ' +
@@ -407,7 +414,7 @@ function sharingBrief(input, spec) {
     'Invent a tiny engaging opening scene for the specified object and family goal. Preserve any fictional context. Do not give away any answer. End the opening with punctuation.',
     'Write a playful reflection question, a screen-free home question for an adult and child together, and two distinct brief spoken introductions. practiceIntro invites a simpler observation, challengeIntro invites an independent attempt. Keep each string under ' +
       (input.en ? 65 : 22) +
-      ' characters. No arithmetic or advice about how to divide.',
+      ' characters. No arithmetic or advice about how to divide. Never use digits or number words. Use a short single sentence for each field.',
   ].join('\n')
 }
 
@@ -936,7 +943,13 @@ export function openAI(env, request = fetch) {
           : system
       const messages = [
         { role: 'system', content: guidance },
-        { role: 'user', content: JSON.stringify({ topic: input.topic, goal: input.goal }) },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            topic: sharing ? narrativeTopic(input.topic) : input.topic,
+            goal: input.goal,
+          }),
+        },
       ]
       if (personalRequest && !family) return ownerText('lesson', messages, background)
       const data = await post(

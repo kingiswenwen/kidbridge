@@ -202,6 +202,9 @@ test('the structured sharing story cannot choose the arithmetic or override the 
     }
     assert.equal(out.state, 'done')
     assert.equal(requests[0].response_format.json_schema.strict, true)
+    const brief = JSON.parse(requests[0].messages[1].content)
+    assert.ok(brief.topic.includes('香蕉'))
+    assert.doesNotMatch(brief.topic, /[38]/)
     assert.equal(out.data.tasks[0].target, 8)
     assert.equal(out.data.tasks[0].shares, 3)
     assert.match(out.data.lines[0], /松鼠/)
