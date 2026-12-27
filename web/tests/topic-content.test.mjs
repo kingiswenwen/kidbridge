@@ -84,5 +84,5 @@ test('old prompts, repeated copies and wrong language are isolated without modif
     assert.doesNotMatch(JSON.stringify(lessonCard(old[0], en)), /请生成|JSON/)
   }
   const draft = localDraft(newBrief({ topic: prompt, custom: prompt, en: false, mode: 0, older: true }, 4))
-  assert.doesNotMatch(JSON.stringify([draft.title, draft.lines, draft.learningGoal]), /请生成|JSON/)
+  assert.doesNotMatch(JSON.stringify([draft.title, draft.lines, draft.tasks]), /请生成|JSON/)
 })

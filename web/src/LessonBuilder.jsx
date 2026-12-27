@@ -556,7 +556,7 @@ export function Plan({ ctx, form, setForm }) {
                 const name = say(form.en, item)
                 return (
                   <button key={i} onClick={() => selectTopic(name)}>
-                    <LessonCover compact book={profile(name, form.en, form.older)} />
+                    <LessonCover lang={form.en} compact book={profile(name, form.en, form.older)} />
                     {name}
                     <CaretRight />
                   </button>

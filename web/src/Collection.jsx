@@ -186,7 +186,7 @@ export function Library({ ctx, id }) {
                 return (
                   <article className="lessonItem" key={b.id}>
                     {b.cover ? (
-                      <LessonCover book={{ ...b, title: card.title, localTitle: null }} compact />
+                      <LessonCover lang={en} book={{ ...b, title: card.title, localTitle: null }} compact />
                     ) : b.tasks || discussionInventory(b) ? (
                       <LessonArt b={b} />
                     ) : (

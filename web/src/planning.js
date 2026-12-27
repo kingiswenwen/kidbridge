@@ -815,12 +815,11 @@ export function localDraft(brief, kit = profile(brief.topic, brief.en, brief.old
     ? lines[3]
     : brief.en
       ? 'Our goal was “' + goal + '”. ' + lines[3]
-      : '今天要试试「' + goal + '」。' + lines[3]
+      : '今天练习了「' + goal + '」。' + lines[3]
   return {
     ...brief,
     origin: 'local',
     subject: kit.subject,
-    learningGoal: kit.goals.includes(goal) ? goal : kit.goals[0],
     cover,
     title,
     lines: [opening, lines[1], lines[2], closing],

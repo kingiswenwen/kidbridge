@@ -30,7 +30,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
       role="img"
       aria-label={title}
     >
-      <div className="coverIllustration">
+      <div className="coverIllustration" aria-hidden="true">
         {subject ? (
           <TopicArt subject={subject} en={lang} />
         ) : share ? (
@@ -49,7 +49,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
         )}
       </div>
       {!subject && !share && (
-        <div className="coverAccent">
+        <div className="coverAccent" aria-hidden="true">
           <Art name={c.accent} />
         </div>
       )}

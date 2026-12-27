@@ -316,10 +316,11 @@ export function Lesson({ ctx, b, trial }) {
               ? t('这组亲子讨论完成啦！', 'You finished this discussion!')
               : completionText(outcomes, b.en, trial)}
           </p>
-          <p className="endGoal">
-            {t('今天一起探索了', 'We explored')} ·{' '}
-            {b.learningGoal || (b.cover || instruction(goalOf(b)) ? titleOf(b) : goalOf(b))}
-          </p>
+          {!b.cover && !instruction(goalOf(b)) && (
+            <p className="endGoal">
+              {t('今天一起探索了', 'We explored')} · {goalOf(b)}
+            </p>
+          )}
           <p className="subtitle">{b.lines[3]}</p>
           <div className="actions finishActions">
             <button
