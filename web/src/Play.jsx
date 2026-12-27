@@ -18,6 +18,7 @@ import {
   Rocket,
   Heart,
   PawPrint,
+  Train,
   Egg,
   ArrowCounterClockwise,
 } from '@phosphor-icons/react'
@@ -27,7 +28,9 @@ import { shuffled, scramble, orderedPick, matchPick, solution } from './gameRule
 export function Art({ name, alt = '' }) {
   const item = words.find((w) => w.en === name)
   const Icon =
-    { planet: Planet, star: Star, rocket: Rocket, heart: Heart, paw: PawPrint, egg: Egg }[name] || Star
+    { train: Train, planet: Planet, star: Star, rocket: Rocket, heart: Heart, paw: PawPrint, egg: Egg }[
+      name
+    ] || Star
   return item ? (
     <Picture priority className="lessonPic" alt={alt} src={item.pic} />
   ) : (

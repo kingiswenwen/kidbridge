@@ -1,3 +1,5 @@
+import { newBrief, localDraft } from './planning'
+import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint } from './lessonPosition'
 import React, { useState } from 'react'
 import { Picture, Dialog } from './Commons'
@@ -240,10 +242,20 @@ function Challenge({ b, step, onResult }) {
     </section>
   )
 }
+export function QuickLesson({ ctx, form }) {
+  const [b] = useState(() => ({
+    ...localDraft(newBrief(form, ctx.age)),
+    id: 'today',
+    ready: true,
+    quick: true,
+  }))
+  return <Lesson ctx={ctx} b={b} />
+}
 export function Lesson({ ctx, b, trial }) {
   const { go } = ctx
   const t = (zh, en) => choose(b, zh, en)
   const [step, setStep, start] = usePosition('lesson')
+  const [direction, selectDirection] = useState(null)
   const [exit, setExit] = useState(false)
   const guided = !b.tasks && !!(b.topic || b.custom)
   const line = b.lines[step]
@@ -260,6 +272,7 @@ export function Lesson({ ctx, b, trial }) {
   function advance(skipped = false) {
     if (!guided && (step === 1 || step === 2)) record((prev) => ({ ...prev, [step]: !skipped }))
     stopSpeech()
+    selectDirection(null)
     setStep(step + 1)
     window.scrollTo(0, 0)
   }
@@ -339,6 +352,8 @@ export function Lesson({ ctx, b, trial }) {
                 <Picture priority src={image(id)} key={id} alt={caption(id, b.en)} />
               ))}
             </div>
+          ) : b.cover && (step === 0 || !b.tasks) ? (
+            <LessonCover book={b} />
           ) : b.tasks || discussionInventory(b, step) ? (
             <LessonArt b={b} index={step} />
           ) : (
@@ -355,6 +370,25 @@ export function Lesson({ ctx, b, trial }) {
               <p>{t('你可以说“因为……所以……”', 'Try saying “because …”')}</p>
             )}
             {guided && step === 1 && <p>{goalOf(b)}</p>}
+            {b.prompts?.[step - 1] && (
+              <div className="discussionDirections">
+                {b.prompts[step - 1].map((label, i) => (
+                  <div key={i}>
+                    <button
+                      className="secondary"
+                      aria-pressed={direction === i}
+                      onClick={() => selectDirection(i)}
+                    >
+                      {label}
+                    </button>
+                    <Voice t={t} line={label} en={b.en} compact className="speakSmall" />
+                  </div>
+                ))}
+                {direction !== null && (
+                  <p role="status">{t('轮到你啦！和家人一起试试。', 'Your turn! Try it with a grown-up.')}</p>
+                )}
+              </div>
+            )}
             <div className="actions">
               <Voice line={line} en={b.en} t={t} auto />
               <button className="primary" onClick={() => advance()}>

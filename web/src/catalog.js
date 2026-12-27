@@ -47,6 +47,8 @@ export function problemText(err, t) {
       '无法写入本机浏览器，请检查存储权限和空间。',
       'Check your browser’s storage permissions and available space.',
     )
+  if (err?.status === 400 && err.message?.startsWith('AI 返回的内容'))
+    return t(err.message, 'The AI response or cover did not match the topic. No lesson was saved.')
   if (err?.status === 400 || err?.status === 413 || err?.status === 422)
     return t(
       err.message,

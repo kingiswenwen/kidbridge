@@ -1,6 +1,9 @@
+import { edition } from '../../server/taskBrief.mjs'
+import { profile, planTopic, newBrief, localDraft, switchTopic, presetTopics } from './planning'
+import { isLocal } from './contentPolicy'
+import { LessonCover, PlanChoices } from './LessonCover'
 import { usePosition, useCheckpoint } from './lessonPosition'
 import { lessonBlocked } from './quotaText'
-import { useDecodedImage } from './imageCache'
 import { lessonAge } from './lessonAge'
 import React, { useState } from 'react'
 import { AgeNotice, Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
@@ -8,17 +11,17 @@ import { Voice } from './Voice'
 import { stopSpeech } from './speech'
 
 import { Quota, PublicLimits } from './Quota'
-import { discussionArt, discussionInventory, topicGoal } from './discussions'
+import { discussionArt, discussionInventory } from './discussions'
 import { problemText } from './catalog'
 
 import { CoachNotes } from './Discovery'
-import { matchQuestion, sampleLesson, lessonPicture } from './discoveries'
+import { matchQuestion } from './discoveries'
 import { LessonArt, TaskSummary } from './Play'
 import {
   PencilSimple,
   Lightbulb,
   Plant,
-  NumberThree,
+  ArrowsLeftRight,
   ChatCircleDots,
   ArrowCounterClockwise,
   CaretDown,
@@ -32,10 +35,8 @@ import {
   CaretRight,
 } from '@phosphor-icons/react'
 import {
-  topics,
   say,
   image,
-  goalInstructions,
   sceneNames,
   coachStages,
   coachOverview,
@@ -44,8 +45,6 @@ import {
   topicOf,
   goalOf,
   titleOf,
-  createLesson,
-  outline,
 } from './lessons'
 
 function Selector({ value, onChange, labels, label }) {
@@ -67,74 +66,44 @@ function Selector({ value, onChange, labels, label }) {
     </label>
   )
 }
-function PlanCover({ en, t, alt }) {
-  const file = 'cover-' + (en ? 'en' : 'zh') + '.webp'
-  const [src, retry] = useDecodedImage(
-    '/static/kb2-art/' + (matchMedia('(max-width: 800px)').matches ? 'small/' : '') + file,
-    true,
-  )
-  return src ? (
-    <img className="hero" width="1165" height="1350" src={src} alt={alt} />
-  ) : (
-    <div className="hero coverWait" role="status">
-      {src === null ? (
-        <button className="link" onClick={retry}>
-          {t('重新加载封面', 'Retry cover')}
-        </button>
-      ) : (
-        t('封面加载中……', 'Loading cover…')
-      )}
-    </div>
-  )
-}
 export function Plan({ ctx, form, setForm }) {
   const { en, t, go, storeLesson } = ctx
   const [modal, setModal] = useState('')
   const [draft, setDraft] = useState('')
   const size = (text) => [...text.trim().normalize('NFKC')].length
-  const topic = topics[form.index]
+  const topic = planTopic(form)
+  const kit = React.useMemo(() => profile(topic, form.en, form.older), [topic, form.en, form.older])
+  const goalChoices = kit.goals
+  const [previousGoal, hold] = useState('')
+  const goal = form.custom.trim() || goalChoices[form.mode] || goalChoices[0]
+  const preview = localDraft({ ...form, topic, custom: goal, ready: false }, kit)
+
   const change = (patch) => {
     if (!waiting) {
       warn('')
       setForm((prev) => ({ ...prev, ...patch, older: lessonAge(ctx.sampleBand, prev) }))
     }
   }
-  const preservedGoal = () => form.custom || (!form.topic && form.goalPicked ? goalOf(form) : '')
-  const selectTopic = (index) => {
-    change({ index, topic: '', custom: preservedGoal(), mode: 0, remix: false })
+  function selectTopic(text) {
+    if (!waiting && text.trim() !== topic) {
+      hold(form.custom.trim() && !goalChoices.includes(form.custom) ? form.custom : '')
+      change(switchTopic(form, text))
+    }
     setModal('')
   }
   function apply(e) {
     e.preventDefault()
-    if (!draft.trim() || size(draft) > 110) return
-    if (modal === 'topic') {
-      const index = topics.findIndex((item) => item.name.includes(draft.trim()))
-      if (index >= 0) return selectTopic(index)
-      change({ topic: draft.trim(), custom: preservedGoal(), mode: 0, remix: false })
-    }
-    setModal('')
+    if (draft.trim() && size(draft) <= 110) selectTopic(draft)
   }
   const live = ctx.live
-  const guided = !!(form.topic || form.custom?.trim())
-  const sampleId = form.topic
-    ? matchQuestion(form.topic)
-    : !form.index && !form.mode && !form.custom
-      ? 'seed'
-      : null
-  const sample = sampleId ? sampleLesson(sampleId, form.en, form.older) : null
-  const sampleImage = sample && lessonPicture(sample)
-  const goalChoices = form.topic
-    ? [
-        topicGoal(form.topic, form.en) ||
-          sample?.goal ||
-          t('找一个能亲手验证的原因', 'Test one possible explanation'),
-        t('从生活中找一个相似的例子', 'Find another example in everyday life'),
-        t('用自己的话把发现讲出来', 'Explain the discovery in your own words'),
-      ]
-    : topic.goals.map((pair) => say(en, pair))
-  const noGoal = (!!form.topic && !form.custom.trim()) || size(form.custom) > 110 || size(form.topic) > 110
+  const sampleId = kit.kind === 'discussion' ? null : matchQuestion(topic)
+  const noGoal = !goal || size(goal) > 110 || size(topic) > 110
   const planBlock = lessonBlocked(ctx.owner.session?.quota)
-  const unavailable = live && ctx.owner.session?.quota?.guidedLessons !== true
+  const unavailable =
+    live &&
+    (ctx.owner.session?.quota?.guidedLessons !== true ||
+      ctx.owner.session?.quota?.planEdition !== edition ||
+      !ctx.owner.session?.features?.jobs)
   // A running job was explicitly approved. Restoring it never submits a second POST.
   const waiting = ctx.generation.busy('plan')
   const [approved, consent] = useState(() => waiting)
@@ -149,16 +118,17 @@ export function Plan({ ctx, form, setForm }) {
       (useModel && (!ctx.age || !live || !allow || unavailable || planBlock || ctx.owner.unreachable))
     )
       return
-    const b = createLesson({ ...form, allAges: !ctx.age, custom: form.custom.trim() })
+    const b = newBrief(form, ctx.age)
     warn('')
     if (!useModel) {
-      if (storeLesson(b)) go('outline', b.id)
+      if (storeLesson(localDraft(b))) go('outline', b.id)
       return
     }
     try {
       ctx.generation.start(
         'plan',
         {
+          edition,
           adaptive: true,
           guided: true,
           topic: topicOf(b),
@@ -208,25 +178,14 @@ export function Plan({ ctx, form, setForm }) {
       )}
       <div className="plan">
         <div className="book" inert={waiting}>
-          {form.index === 0 && !form.topic ? (
-            <PlanCover key={String(en)} en={en} t={t} alt={say(en, topic.title)} />
-          ) : (
-            <figure className={form.topic ? 'topicCover' : ''}>
-              {form.topic && sample && !sampleImage ? (
-                <LessonArt b={sample} />
-              ) : (
-                <Picture
-                  priority
-                  alt=""
-                  src={
-                    form.topic ? sampleImage || '/static/kb2-art/small/discovery.webp' : image(topic.image)
-                  }
-                />
-              )}
-              <figcaption>{form.topic || say(en, topic.title)}</figcaption>
-              {form.topic && <small>{t('自定义主题 · 示例封面', 'Custom topic · Sample cover')}</small>}
-            </figure>
-          )}
+          <div className="coverPreview">
+            <LessonCover book={preview} />
+            <small>
+              {waiting
+                ? t('AI 正在生成，封面待返回', 'Waiting for the AI cover design')
+                : t('模板封面 · 未调用 AI', 'Template cover · No AI used')}
+            </small>
+          </div>
           <button
             className="swap"
             onClick={() => {
@@ -246,9 +205,10 @@ export function Plan({ ctx, form, setForm }) {
                   '选好目标，生成后先核对孩子会遇到的两条路径。',
                   'Set a goal and review both paths before play.',
                 )
-              : guided
-                ? goalInstructions(goalChoices, en)
-                : t('本机模板 · 搭配现成的故事和活动。', 'A ready-made story and activity.')}
+              : t(
+                  '免费本机模板 · 选一个目标，展开查看本主题的内容。',
+                  'Free local template · Pick a goal and preview this topic.',
+                )}
           </p>
           {form.remix && (
             <p className="notice">
@@ -261,11 +221,11 @@ export function Plan({ ctx, form, setForm }) {
             <span>{t('主题', 'Topic')}</span>
             <button
               onClick={() => {
-                setDraft(form.topic || say(en, topic.name))
+                setDraft(topic)
                 setModal('topic')
               }}
             >
-              {form.topic || say(en, topic.name)}
+              {topic}
               <PencilSimple />
             </button>
           </div>
@@ -276,16 +236,14 @@ export function Plan({ ctx, form, setForm }) {
             inert={waiting}
           >
             {goalChoices.map((choice, i) => {
-              const Icon = [Plant, form.topic ? Lightbulb : NumberThree, ChatCircleDots][i] ?? Lightbulb
+              const Icon = [Lightbulb, ArrowsLeftRight, ChatCircleDots][i] ?? Lightbulb
               return (
                 <label className="goal" key={i}>
                   <input
                     type="radio"
                     name="goal"
-                    checked={form.topic ? form.custom === choice : !form.custom && form.mode === i}
-                    onChange={() =>
-                      change(form.topic ? { custom: choice } : { mode: i, custom: '', goalPicked: true })
-                    }
+                    checked={goal === choice}
+                    onChange={() => change({ mode: i, custom: '', goalPicked: true })}
                   />
                   <Icon className={'symbol c' + i} weight={i === 1 ? 'bold' : 'duotone'} />
                   <span>{choice}</span>
@@ -300,14 +258,26 @@ export function Plan({ ctx, form, setForm }) {
               aria-label={t('自己写目标', 'Write your own goal')}
               placeholder={t('也可以自己写一个目标', 'Or write a goal')}
               aria-invalid={size(form.custom) > 110}
-              value={form.topic && goalChoices.includes(form.custom) ? '' : form.custom}
+              value={goalChoices.includes(form.custom) ? '' : form.custom}
               onChange={(e) => change({ custom: e.target.value, goalPicked: false })}
             />
           </label>
           <small className="inputCount">
-            {size(form.topic && goalChoices.includes(form.custom) ? '' : form.custom)} / 110{' '}
+            {size(goalChoices.includes(form.custom) ? '' : form.custom)} / 110{' '}
             {size(form.custom) > 110 && t('请缩短目标', 'Shorten the goal')}
           </small>
+          {previousGoal && (
+            <button
+              className="link previousGoal"
+              disabled={waiting}
+              onClick={() => {
+                change({ custom: previousGoal })
+                hold('')
+              }}
+            >
+              {t('沿用上次手写的目标', 'Reuse my last written goal')} · {previousGoal}
+            </button>
+          )}
           <div className="picks" inert={waiting}>
             <label className="select">
               <select
@@ -354,8 +324,28 @@ export function Plan({ ctx, form, setForm }) {
             </div>
           ) : (
             <>
+              <details key={topic} className="templatePreview">
+                <summary>
+                  {kit.kind === 'discussion'
+                    ? t('查看开放讨论模板 · 无标准答案', 'Preview open discussion · No answer key')
+                    : t('查看免费模板大纲和选项', 'Preview free outline and choices')}
+                </summary>
+                <strong>{preview.title}</strong>
+                {preview.lines.map((line, i) => (
+                  <div key={i}>
+                    <p>{line}</p>
+                    <PlanChoices book={preview} index={i} t={t} />
+                  </div>
+                ))}
+              </details>
               {offerAI && (
                 <>
+                  <p className="note">
+                    {t(
+                      '确认后 AI 将重新设计标题、四步大纲、互动和封面。封面使用站内图材合成，不占插画额度。',
+                      'After confirmation, AI designs a new title, outline, activities and cover. The cover uses site artwork and no illustration credits.',
+                    )}
+                  </p>
                   <Quota ctx={ctx} kind="plan" />
                   {unavailable && (
                     <p className="notice" role="status">
@@ -388,28 +378,40 @@ export function Plan({ ctx, form, setForm }) {
                 </>
               )}
               <button
-                className="primary generate"
+                className="primary generate modelAction quotaLocked"
                 disabled={
+                  !offerAI ||
                   waiting ||
                   noGoal ||
-                  (offerAI && (!ctx.age || !allow || !!planBlock || unavailable || ctx.owner.unreachable))
+                  !ctx.age ||
+                  !allow ||
+                  !!planBlock ||
+                  unavailable ||
+                  ctx.owner.unreachable
                 }
-                onClick={() => generate(offerAI)}
+                onClick={() => generate(true)}
               >
-                {offerAI ? <Sparkle weight="fill" /> : <NotePencil />}
+                <Sparkle weight="fill" />
                 {waiting
-                  ? t('正在设计问题和两条学习路线……', 'Creating outline…')
-                  : offerAI
-                    ? t('AI 生成分支课堂', 'Create AI lesson')
-                    : guided
-                      ? t('制作亲子提问卡', 'Make a discussion card')
-                      : t('用模板备课', 'Use lesson template')}
+                  ? t('AI 正在设计课堂……', 'Creating AI lesson…')
+                  : !live
+                    ? t('AI 备课仅限站长登录后使用', 'AI lessons require owner sign-in')
+                    : freeOnly
+                      ? ctx.owner.session?.quota?.textRemaining === 0
+                        ? t('AI 不可用 · 本月文字剩余 0 次', 'AI unavailable · 0 text requests left')
+                        : t('AI 备课暂不可用', 'AI lessons unavailable')
+                      : t('AI 生成全新课堂', 'Create new AI lesson')}
+              </button>
+              <button
+                className="secondary generate localAction"
+                disabled={waiting || noGoal}
+                onClick={() => generate(false)}
+              >
+                <NotePencil />
+                {t('用模板备课', 'Use lesson template')} · {t('免费，不调用 AI', 'Free, no AI')}
               </button>
               {offerAI ? (
                 <div className="aiPlan">
-                  <button className="link" disabled={waiting || noGoal} onClick={() => generate(false)}>
-                    {t('改用本机模板，不占名额', 'Use free template instead')}
-                  </button>
                   {waiting && (
                     <p role="status">
                       {t(
@@ -473,13 +475,16 @@ export function Plan({ ctx, form, setForm }) {
         >
           {modal === 'topic' && (
             <div className="themes">
-              {topics.map((item, i) => (
-                <button key={i} onClick={() => selectTopic(i)}>
-                  <Picture src={image(item.image)} alt="" />
-                  {say(en, item.name)}
-                  <CaretRight />
-                </button>
-              ))}
+              {presetTopics.map((item, i) => {
+                const name = say(form.en, item)
+                return (
+                  <button key={i} onClick={() => selectTopic(name)}>
+                    <LessonCover compact book={profile(name, form.en, form.older)} />
+                    {name}
+                    <CaretRight />
+                  </button>
+                )
+              })}
             </div>
           )}
           <form onSubmit={apply}>
@@ -564,26 +569,33 @@ export function Outline({ ctx, b }) {
         {topicOf(b)} · {b.allAges ? t('全部年龄', 'All ages') : (b.older ? '5–6' : '3–4') + t(' 岁', ' yrs')}{' '}
         · {t('中文', 'English')}
       </p>
-      {b.tasks && titleOf(b) !== topicOf(b) && <h2>{titleOf(b)}</h2>}
+      <div className="outlineCover">
+        <LessonCover book={b} />
+        <div>
+          <h2>{titleOf(b)}</h2>
+          <p>
+            {isLocal(b)
+              ? t('免费模板 · 未调用 AI', 'Free template · No AI used')
+              : t('AI 生成 · 封面为模型选材排版', 'AI lesson · Cover designed with site artwork')}
+          </p>
+        </div>
+      </div>
       <p className="objective">
         <Plant weight="duotone" />
         {goalOf(b)}
       </p>
       <p className="note">
-        {b.tasks
+        {!isLocal(b) && b.tasks
           ? t(
               'AI 生成 · 请核对问题、选项和答案，再交给孩子。',
               'AI-generated. Check the prompts, choices and answers before use.',
             )
-          : b.topic || b.custom
+          : b.prompts
             ? t(
                 '亲子讨论课 · 使用本地模板和示例图，可修改引导语。',
                 'Discussion lesson · Local template with sample art. Edit the prompts below.',
               )
-            : t(
-                '使用本地绘本和互动活动，点击铅笔可改写每一步。',
-                'This lesson uses a story and activities on this device. Edit each step below.',
-              )}
+            : t('本机互动模板，点击铅笔可改写每一步。', 'Local activities. Edit each step below.')}
       </p>
       {b.coach && (
         <p className="note">
@@ -600,7 +612,9 @@ export function Outline({ ctx, b }) {
             tabIndex={i === 2 ? -1 : undefined}
             id={i === 2 ? 'transferScene' : undefined}
           >
-            {b.tasks || discussionInventory(b, i) ? (
+            {b.cover && !b.tasks ? (
+              <LessonCover compact book={b} />
+            ) : b.tasks || discussionInventory(b, i) ? (
               <LessonArt b={b} index={i} />
             ) : (
               <Picture
@@ -650,6 +664,7 @@ export function Outline({ ctx, b }) {
               ) : (
                 <>
                   <p>{stepPrompt(line, i)}</p>
+                  <PlanChoices book={b} index={i} t={t} />
                   {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
                 </>
               )}
@@ -699,8 +714,10 @@ export function Preview({ ctx, b }) {
       />
       <p className="subtitle">
         {t(
-          '确认内容适合孩子后再交给孩子。可以先试一试。',
-          'Check the lesson before handing it over. Try the activities first.',
+          (isLocal(b) ? '免费模板 · 未调用 AI。' : 'AI 生成。') +
+            '确认内容适合孩子后再交给孩子。可以先试一试。',
+          (isLocal(b) ? 'Free template · No AI used. ' : 'AI generated. ') +
+            'Check the lesson before handing it over. Try the activities first.',
         )}
       </p>
       {b.coach && (
@@ -731,7 +748,9 @@ export function Preview({ ctx, b }) {
         ))}
       </div>
       <section className="preview media" tabIndex={-1} id="transferScene">
-        {b.tasks || discussionInventory(b, i) ? (
+        {(i === 0 || !b.tasks) && b.cover ? (
+          <LessonCover book={b} />
+        ) : b.tasks || discussionInventory(b, i) ? (
           <LessonArt b={b} index={i} />
         ) : (
           <Picture
@@ -751,6 +770,7 @@ export function Preview({ ctx, b }) {
             {stepLabel(i, b.lines, b.en)} · {stageName}
           </p>
           <h2>{stepPrompt(b.lines[i], i)}</h2>
+          <PlanChoices book={b} index={i} t={t} />
           {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
           <Voice preview line={stepPrompt(b.lines[i], i)} en={b.en} t={t} />
         </div>

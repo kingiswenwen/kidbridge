@@ -1,0 +1,666 @@
+import { edition, layouts, palettes, verifiedSharing } from '../../server/taskBrief.mjs'
+import { discussionInventory } from './discussions.js'
+
+// Reviewed offline activities. Each pair contains the question, the answer, a distractor,
+// a first clue and a check. No model output or previous user's lesson is used to build one.
+const kits = [
+  [
+    /火车|列车|高铁|\btrains?\b/i,
+    'train',
+    'sun',
+    'lagoon',
+    'window',
+    ['沿着铁轨去旅行', 'Travel by train'],
+    ['辨认铁轨', '观察列车怎样转弯', '用积木搭一段弯道'],
+    ['Find the rails', 'Explore how a train turns', 'Build a curved track'],
+    [
+      '玩具火车开到了一个弯道前。',
+      '火车沿着什么往前开？',
+      '铁轨',
+      '斑马线',
+      '看看车轮下面有什么。',
+      '车轮沿着两条铁轨前进。',
+      '想让玩具火车拐弯，应该接哪段轨道？',
+      '弯弯的轨道',
+      '笔直的轨道',
+      '用手指沿两条路各走一次。',
+      '轨道弯了，车轮会跟着改变方向。',
+      '用手指画一条弯路，让家人跟着你的路线开火车。',
+    ],
+    [
+      'A toy train reaches a bend.',
+      'What does the train follow?',
+      'Rails',
+      'A crosswalk',
+      'Look under the wheels.',
+      'The wheels follow two rails.',
+      'Which track can make a toy train turn?',
+      'A curved track',
+      'A straight track',
+      'Trace both paths with a finger.',
+      'The wheels follow the bend in the rails.',
+      'Draw a bend with your finger. Invite someone to follow it.',
+    ],
+  ],
+
+  [
+    /交通灯|红绿灯|过马路|traffic light|cross the road/i,
+    'car',
+    'sun',
+    'berry',
+    'window',
+    ['路口的小信号', 'Signals at the crossing'],
+    ['辨认行人信号', '找出安全的等待位置', '和大人练习过街顺序'],
+    ['Recognize a walking signal', 'Find a safe place to wait', 'Practice crossing with a grown-up'],
+    [
+      '你和大人牵着手走到斑马线前，行人信号是红色。',
+      '红灯亮着，应该在哪里等？',
+      '路边的人行道上',
+      '马路中间',
+      '看看哪边有车在走。',
+      '红灯时在安全的人行道上等。',
+      '行人绿灯亮了，接下来呢？',
+      '和大人确认安全再走',
+      '马上自己跑过去',
+      '想想转弯的车。',
+      '要和大人一起观察车辆，确认安全再过街。',
+      '请和大人分角色，用玩具练习安全过街。',
+    ],
+    [
+      'You reach a crossing with a grown-up. The walking signal is red.',
+      'Where should you wait?',
+      'On the sidewalk',
+      'In the road',
+      'Think about where cars move.',
+      'Wait on the sidewalk when the signal is red.',
+      'Now the walking signal is green. What next?',
+      'Check with a grown-up',
+      'Run across alone',
+      'Think about turning cars.',
+      'Check for traffic with a grown-up before crossing.',
+      'Use toys to show a grown-up how to cross together.',
+    ],
+  ],
+  [
+    /太阳系|行星|宇宙|太空|星球|地球|solar system|planet|outer space|earth/i,
+    'planet',
+    'sun',
+    'night',
+    'orbit',
+    ['小小行星旅行', 'A tiny trip around the Sun'],
+    ['分清太阳和地球', '认识地球的公转', '用动作演示轨道'],
+    ['Tell Earth and the Sun apart', 'Explore Earth’s orbit', 'Act out an orbit'],
+    [
+      '桌上的黄球代表太阳，蓝球代表地球。',
+      '哪个球代表我们居住的星球？',
+      '蓝球',
+      '黄球',
+      '地球上有大片蓝色海洋。',
+      '我们生活在地球上，这里用蓝球代表它。',
+      '黄球留在中间，怎样演示地球绕太阳运动？',
+      '让蓝球绕黄球走',
+      '把蓝球藏起来',
+      '想想绕圈圈的动作。',
+      '地球绕太阳运行。',
+      '请和家人一人扮演太阳，一人扮演地球。',
+    ],
+    [
+      'A yellow ball stands for the Sun. A blue one stands for Earth.',
+      'Which ball stands for our home planet?',
+      'The blue one',
+      'The yellow one',
+      'Think of Earth’s blue oceans.',
+      'We live on Earth, the blue ball in this model.',
+      'How can the blue ball show Earth’s orbit?',
+      'Move it around the yellow ball',
+      'Hide it',
+      'Think about going around something.',
+      'Earth travels around the Sun.',
+      'Take turns playing Earth and the Sun with a grown-up.',
+    ],
+  ],
+  [
+    /下雨|雨滴|雨伞|雨天|rainy|raindrop|umbrella/i,
+    'umbrella',
+    'cloud',
+    'lagoon',
+    'window',
+    ['雨滴去了哪里？', 'Where did the drops go?'],
+    ['观察雨滴落下', '比较两种材料', '找出雨伞的作用'],
+    ['Watch falling drops', 'Compare two materials', 'Find out how an umbrella works'],
+    [
+      '下雨了，雨滴落在打开的雨伞上。',
+      '想让头发少淋雨，伞应该放在哪里？',
+      '头顶上方',
+      '脚边',
+      '想想雨从哪里落下来。',
+      '伞面在头顶上方能挡住雨滴。',
+      '比较防水伞布和纸巾，哪一种更容易吸水？',
+      '纸巾',
+      '防水伞布',
+      '擦水时你会用什么？',
+      '纸巾容易吸水，防水伞布能让水滴滑走。',
+      '给家人画一把能挡雨的伞。',
+    ],
+    [
+      'Rain lands on an open umbrella.',
+      'Where should the umbrella go to keep hair dry?',
+      'Over the head',
+      'Beside the shoes',
+      'Where does rain come from?',
+      'The umbrella above your head catches the drops.',
+      'Which soaks up water more easily?',
+      'A paper towel',
+      'Waterproof umbrella fabric',
+      'What would you use to wipe up a spill?',
+      'Paper towels soak up water. Drops roll off waterproof fabric.',
+      'Draw an umbrella that keeps a friend dry.',
+    ],
+  ],
+
+  [
+    /发芽|种子|种树|幼苗|seeds?|sprout|plants? a tree|germinat/i,
+    'tree',
+    'leaf',
+    'meadow',
+    'hills',
+    ['种子醒来的早晨', 'When a seed wakes up'],
+    ['找出水分对发芽的影响', '比较两杯豆子的变化', '说出怎样照料小芽'],
+    ['Find out why seeds need water', 'Compare two cups of beans', 'Explain how to care for a sprout'],
+    [
+      '两杯相同的豆子放在同一扇窗边。一杯纸巾湿润，一杯是干的。',
+      '哪一杯更可能先冒出小芽？',
+      '湿纸巾那杯',
+      '干纸巾那杯',
+      '摸一摸两张纸巾，有什么不同？',
+      '种子需要吸收水分，湿纸巾能提供水。',
+      '如果只想比较水分，该怎样放两杯豆子？',
+      '放在同一处',
+      '一杯放冰箱',
+      '想想两杯豆子还需要哪些相同条件。',
+      '放在一起，温度和光照才更接近。',
+      '教家人准备这两杯豆子，说说明天要观察什么。',
+    ],
+    [
+      'Two cups hold the same beans by one window. One towel is damp and one is dry.',
+      'Which cup is more likely to sprout first?',
+      'The damp towel',
+      'The dry towel',
+      'What feels different about the towels?',
+      'A seed needs water. The damp towel supplies it.',
+      'How can we test only the effect of water?',
+      'Keep the cups together',
+      'Chill one cup',
+      'What else should stay the same?',
+      'Keeping the cups together gives them similar light and warmth.',
+      'Tell someone how to set up the cups and what to look for tomorrow.',
+    ],
+  ],
+  [
+    /月亮|月球|月相|弯月|moon|lunar/i,
+    'moon',
+    'star',
+    'night',
+    'orbit',
+    ['月亮的亮面去哪了？', 'The Moon’s bright side'],
+    ['分清月球的形状和亮面', '比较弯月与满月', '用球和灯解释月相'],
+    ['Tell shape from light', 'Compare a crescent and a full moon', 'Explain phases with a ball and a lamp'],
+    [
+      '窗外的弯月像小船。几夜前，看到的亮面更大。',
+      '弯月时，月球本身是什么形状？',
+      '仍然是球形',
+      '变成了小船',
+      '想想暗的部分还在不在。',
+      '月球还是球形，看到的亮面变了。',
+      '灯照着一个球。走到球的另一边，什么会变？',
+      '看到的亮面',
+      '球的大小',
+      '灯不动，球也不动，只换看球的位置。',
+      '换个角度，看到的亮面会不同。',
+      '用手比出弯月和满月，解释月球有没有变小。',
+    ],
+    [
+      'A crescent hangs outside like a tiny boat. A few nights ago we saw more light.',
+      'What shape is the Moon itself during a crescent?',
+      'Still a ball',
+      'A tiny boat',
+      'Is the dark part still there?',
+      'The Moon stays round. Our view of its lit side changes.',
+      'A lamp lights a ball. What changes when you walk around it?',
+      'The bright part we see',
+      'The size of the ball',
+      'Keep the lamp and ball still. Move only yourself.',
+      'From another angle we see a different part of the lit half.',
+      'Show a crescent and a full moon with your hands. Did the Moon shrink?',
+    ],
+  ],
+  [
+    /调色|混色|颜料|颜色|色彩|蓝.*黄|黄.*蓝|paint|colou?r|blue.*yellow|yellow.*blue/i,
+    'leaf',
+    'sun',
+    'sunrise',
+    'window',
+    ['给叶子调一碟绿', 'A puddle of green'],
+    ['预测蓝黄颜料混合的结果', '找出调绿色的两种颜料', '比较两次调色的变化'],
+    [
+      'Predict what blue and yellow paints make',
+      'Find two paints for a green leaf',
+      'Compare two paint mixtures',
+    ],
+    [
+      '画纸上只差一片绿叶。盘里有蓝色和黄色颜料。',
+      '把这两种颜料混在一起，通常会出现哪种颜色？',
+      '绿色',
+      '紫色',
+      '想想春天刚长出的叶子。',
+      '蓝色和黄色颜料混合，通常能调出绿色。',
+      '换一张画纸，要调绿色，应该拿哪两管？',
+      '黄和蓝',
+      '红和黄',
+      '回想刚才用过的两种颜色。',
+      '黄和蓝能调绿，红和黄通常调出橙色。',
+      '说说你用了哪两种颜料，还想给什么涂上绿色？',
+    ],
+    [
+      'A painting needs a green leaf. There is blue paint and yellow paint.',
+      'What color do these two paints usually make together?',
+      'Green',
+      'Purple',
+      'Think about a fresh spring leaf.',
+      'Blue and yellow paints usually mix to make green.',
+      'For a new green leaf, which paint tubes would you pick?',
+      'Yellow and blue',
+      'Red and yellow',
+      'Recall the two paints on the first tray.',
+      'Yellow and blue make green. Red and yellow usually make orange.',
+      'Tell someone how you mixed the paint and what else you could paint green.',
+    ],
+  ],
+  [
+    /影子|光影|shadow/i,
+    'car',
+    'sun',
+    'night',
+    'window',
+    ['小车的大影子', 'The car’s big shadow'],
+    ['找出影子出现的条件', '比较车影大小', '说出光源在哪里'],
+    ['Find out what makes a shadow', 'Compare shadow sizes', 'Locate the light source'],
+    [
+      '小车停在台灯和墙之间。',
+      '打开灯，墙上为什么有车影？',
+      '小车挡住了光',
+      '小车在发光',
+      '沿着灯光看，谁在中间？',
+      '小车挡住部分灯光，墙上就有了影子。',
+      '灯和墙不动，小车移到灯边，车影通常怎样变？',
+      '变大',
+      '变小',
+      '想想小车靠近灯时挡住的光。',
+      '靠近小光源，墙上的车影会变大。',
+      '用手和灯演示，怎样把手影变小？',
+    ],
+    [
+      'A toy car stands between a small lamp and a wall.',
+      'Why does a shadow appear on the wall?',
+      'The car blocks light',
+      'The car shines',
+      'What is between the light and the wall?',
+      'The car blocks some of the light.',
+      'Keep the lamp and wall still. Move the car closer to the lamp. What happens to the shadow?',
+      'It grows',
+      'It shrinks',
+      'Picture the light spreading out.',
+      'Near the small lamp the car makes a larger shadow on the wall.',
+      'Show how you could make a hand shadow smaller.',
+    ],
+  ],
+  [
+    /恐龙|dinosaur|\bdino\b/i,
+    'paw',
+    'leaf',
+    'meadow',
+    'window',
+    ['小恐龙的第一声你好', 'A dinosaur says hello'],
+    ['练习向新朋友问好', '听懂朋友的回答', '试着轮流玩'],
+    ['Greet a new friend', 'Listen to a friend’s reply', 'Take turns playing'],
+    [
+      '小恐龙看见一位新朋友在用树叶搭桥。',
+      '想一起搭桥，怎么开口？',
+      '我可以加入吗？',
+      '把树叶给我！',
+      '先问问朋友愿不愿意。',
+      '邀请给了朋友选择的机会。',
+      '朋友说还要等一会儿。小恐龙可以怎么做？',
+      '先等一等',
+      '抢走树叶',
+      '听听朋友刚才怎么回答。',
+      '等一等，再问什么时候可以轮到自己。',
+      '请你扮小恐龙，邀请家人一起搭桥。',
+    ],
+    [
+      'A little dinosaur sees a new friend building a bridge with leaves.',
+      'How could the dinosaur join in?',
+      'May I help?',
+      'Give me those leaves!',
+      'Give the friend a choice.',
+      'An invitation lets the other person decide.',
+      'The friend asks for a moment. What could the dinosaur do?',
+      'Wait a little',
+      'Grab the leaves',
+      'Listen to the reply.',
+      'Wait and ask when it will be your turn.',
+      'Pretend to be the dinosaur and invite someone to build with you.',
+    ],
+  ],
+  [
+    /海洋|海底|小鱼|ocean|underwater|fish/i,
+    'fish',
+    'sun',
+    'lagoon',
+    'hills',
+    ['小鱼的水下旅行', 'A fish goes exploring'],
+    ['辨认鱼鳍', '观察尾巴的作用', '区分水上和水下'],
+    ['Find the fins', 'Watch the moving tail', 'Compare above and below water'],
+    [
+      '小鱼游过石头，尾巴左右摆动。',
+      '小鱼在水里靠什么帮助转向？',
+      '鱼鳍',
+      '鸟翅膀',
+      '看看小鱼身体两边。',
+      '鱼鳍可以帮助小鱼保持平衡和转向。',
+      '小鱼要向前游，身体和尾巴怎样动？',
+      '左右摆动',
+      '一动不动',
+      '想象尾巴把水推开。',
+      '身体和尾巴摆动，把水推向后方。',
+      '用手模仿一条游动的小鱼。',
+    ],
+    [
+      'A fish swims past a rock, moving its tail from side to side.',
+      'What helps a fish steer underwater?',
+      'Fins',
+      'Bird wings',
+      'Look at the sides of the fish.',
+      'Fins help the fish balance and turn.',
+      'How can this fish push forward?',
+      'Move its tail side to side',
+      'Keep perfectly still',
+      'Imagine pushing water behind you.',
+      'The moving tail and body push water back.',
+      'Use your hand to show a fish swimming.',
+    ],
+  ],
+  [
+    /秋天|落叶|autumn|fall leaves/i,
+    'leaf',
+    'tree',
+    'sunrise',
+    'hills',
+    ['秋风送来的信', 'A letter from autumn'],
+    ['辨认叶子的颜色', '对比两片树叶', '描述秋风里的变化'],
+    ['Name leaf colors', 'Compare two leaves', 'Describe a change in autumn'],
+    [
+      '一片黄叶和一片绿叶落在小路上。',
+      '哪一片更像熟香蕉的颜色？',
+      '黄叶',
+      '绿叶',
+      '回想熟香蕉的外皮。',
+      '黄叶和黄色的香蕉皮颜色相近。',
+      '要比较两片叶子的大小，怎么做更清楚？',
+      '并排放好',
+      '分到两个房间',
+      '怎样能同时看到两片？',
+      '并排摆放更容易比较。',
+      '挑两片安全的落叶，说说哪里不同。',
+    ],
+    [
+      'A yellow leaf and a green leaf lie on the path.',
+      'Which looks like the skin of a ripe yellow banana?',
+      'Yellow leaf',
+      'Green leaf',
+      'Picture the banana skin.',
+      'The yellow leaf matches the yellow skin.',
+      'How can we compare the sizes?',
+      'Put them side by side',
+      'Leave them in different rooms',
+      'Can we see both together?',
+      'Side by side we can compare both leaves.',
+      'Describe two differences between the leaves.',
+    ],
+  ],
+  [
+    /围巾|scarf/i,
+    'rabbit',
+    'cloud',
+    'berry',
+    'orbit',
+    ['团团的暖围巾', 'A warm scarf for Bunny'],
+    ['说出围巾的用途', '判断冷暖', '练习关心朋友'],
+    ['Explain what a scarf does', 'Compare cold and warm', 'Care for a friend'],
+    [
+      '冷风吹来，团团摸了摸脖子。',
+      '怎样让脖子暖一点？',
+      '围上围巾',
+      '换双凉鞋',
+      '想一想哪里觉得冷。',
+      '围巾能让脖子暖和些。',
+      '进了暖屋，团团觉得太热，怎么办？',
+      '解下围巾',
+      '再围一条',
+      '屋里和屋外一样冷吗？',
+      '穿戴可以跟着冷暖调整。',
+      '问问家人，今天出门要准备什么？',
+    ],
+    [
+      'A cold wind blows. Bunny rubs a chilly neck.',
+      'What could warm Bunny’s neck?',
+      'A scarf',
+      'Sandals',
+      'Which part feels cold?',
+      'A scarf helps keep a neck warm.',
+      'Bunny feels too warm inside. What could help?',
+      'Take off the scarf',
+      'Add a second scarf',
+      'Is it still cold indoors?',
+      'We adjust what we wear as the temperature changes.',
+      'Ask a grown-up what you need for the weather today.',
+    ],
+  ],
+]
+export const presetTopics = [
+  ['种子怎么发芽？', 'How does a seed sprout?'],
+  ['为什么月亮会变瘦？', 'Why does the Moon get thinner?'],
+  ['蓝色和黄色混在一起会变成什么颜色？', 'What color do blue and yellow make together?'],
+]
+export function planTopic(form) {
+  return form.topic?.trim() || presetTopics[0][+form.en]
+}
+const short = (s, n = 38) =>
+  Array.from(s).length > n
+    ? Array.from(s)
+        .slice(0, n - 1)
+        .join('') + '…'
+    : s
+export function profile(topic, en, older) {
+  const t = (zh, english) => (en ? english : zh)
+  const name = short(topic.replace(/[?？!！。]+$/u, '') || topic, en ? 48 : 24)
+  const spec = discussionInventory({ topic })
+  if (spec) {
+    const b = verifiedSharing({}, spec, en, { topic, older })
+    return {
+      kind: 'share',
+      cover: { focus: spec.object, accent: 'rabbit', palette: 'sunrise', layout: 'hills' },
+      title: b.title,
+      goals: t(
+        ['把物品轮流分给每位朋友', '判断还够不够分一轮', '比较两次分完后的剩余'],
+        ['Give each friend a turn', 'Decide if another round is possible', 'Compare leftovers in two rounds'],
+      ),
+      lines: b.lines,
+      tasks: b.tasks,
+      scene: b.scene,
+    }
+  }
+  const mismatch =
+    /红.*黄|黄.*红|红.*蓝|蓝.*红|rainbow|彩虹|red.*(?:blue|yellow)|(?:blue|yellow).*red|恐龙.*(?:吃|灭绝)|dinosaur.*(?:eat|extinct)/i.test(
+      topic,
+    )
+  const kit = !mismatch && kits.find(([pattern]) => pattern.test(topic))
+  if (kit) {
+    const [, focus, accent, palette, layout, titles, zh, enGoals, cn, eng] = kit
+    const [start, q1, a1, b1, h1, f1, q2, a2, b2, h2, f2, end] = t(cn, eng)
+    const choice = (answer, other, hint, feedback) => ({
+      kind: 'choice',
+      options: [answer, other],
+      answer: 0,
+      hint,
+      feedback,
+    })
+    return {
+      kind: 'lesson',
+      title: presetTopics.some((t) => t.includes(topic)) ? titles[+en] : titles[+en] + ' · ' + name,
+      goals: t(zh, enGoals),
+      cover: { focus, accent, palette, layout },
+      lines: [start, q1, q2, end],
+      tasks: [choice(a1, b1, h1, f1), choice(a2, b2, h2, f2)],
+    }
+  }
+  const isWhy = /为什么|怎么|如何|为啥|why|how/i.test(topic)
+  const seed = Array.from(topic).reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 7)
+  const icons = ['book', 'pencil', 'heart', 'star', 'paw', 'backpack']
+  const subjectIcon = [
+    [/龙|dino/i, 'paw'],
+    [/彩虹|rainbow/i, 'cloud'],
+    [/火箭|rocket/i, 'rocket'],
+    [/兔|bunny|rabbit/i, 'rabbit'],
+    [/猫|cat|kitten/i, 'cat'],
+    [/狗|dog|puppy/i, 'dog'],
+    [/苹果|apple/i, 'apple'],
+    [/车|car|train/i, 'car'],
+    [/鸟|bird/i, 'bird'],
+    [/太阳|sun/i, 'sun'],
+    [/星星|stars?/i, 'star'],
+  ].find(([re]) => re.test(topic))?.[1]
+  const focus = subjectIcon || icons[seed % 6]
+  const cover = {
+    focus,
+    accent: icons.filter((x) => x !== focus)[(seed + 1) % 5],
+    palette: palettes[seed % palettes.length],
+    layout: layouts[seed % layouts.length],
+  }
+  return {
+    kind: 'discussion',
+    title: t('一起探索', 'Let’s explore') + ' · ' + name,
+    cover,
+    goals: t(
+      [
+        '观察「' + name + '」的细节',
+        '比较两种关于「' + name + '」的想法',
+        '讲一个关于「' + name + '」的故事',
+      ],
+      ['Notice details about ' + name, 'Compare two ideas about ' + name, 'Tell a story about ' + name],
+    ),
+    lines: isWhy
+      ? t(
+          [
+            '听听这个问题：「' + topic + '」你怎么想？',
+            '关于「' + name + '」，你想先画出哪种猜想？',
+            '请大人陪你从书里找一条线索。它和你画的一样吗？',
+            '说说找到的线索。关于「' + name + '」，还有什么要查？',
+          ],
+          [
+            'Here is our question. ' + topic,
+            'Draw one idea you have about “' + name + '”.',
+            'Look for a clue in a book with a grown-up. Does it match the drawing?',
+            'Tell someone what you found. What else do you want to find out about “' + name + '”?',
+          ],
+        )
+      : t(
+          [
+            '关于「' + topic + '」，你最想知道什么？',
+            '画一画「' + name + '」，指出你最想给家人看的细节。',
+            '如果「' + name + '」的故事换个地方发生，会有什么新发现？',
+            '请把你对「' + name + '」的新想法告诉家人。',
+          ],
+          [
+            'What would you like to know about ' + topic + '?',
+            'Draw ' + name + ' and point out one detail.',
+            'What might change if the story of ' + name + ' happened somewhere else?',
+            'Tell a grown-up one new idea about ' + name + '.',
+          ],
+        ),
+    prompts: isWhy
+      ? t(
+          [
+            ['画出我对「' + name + '」的猜想', '问家人怎么看「' + name + '」'],
+            ['找支持「' + name + '」的线索', '找一个不同的例子'],
+          ],
+          [
+            ['Draw my idea about ' + name, 'Ask someone about ' + name],
+            ['Find a clue about ' + name, 'Look for a different example'],
+          ],
+        )
+      : t(
+          [
+            ['画出「' + name + '」', '用动作演一演「' + name + '」'],
+            ['说说「' + name + '」的不同之处', '想象「' + name + '」的另一种结局'],
+          ],
+          [
+            ['Draw ' + name, 'Act out ' + name],
+            ['Compare two versions of ' + name, 'Imagine another ending for ' + name],
+          ],
+        ),
+  }
+}
+export function switchTopic(form, topic) {
+  const same = planTopic(form) === topic.trim()
+  return {
+    ...form,
+    index: 0,
+    topic: topic.trim(),
+    mode: same ? form.mode : 0,
+    custom: same ? form.custom : '',
+    goalPicked: same && form.goalPicked,
+    remix: false,
+  }
+}
+export function newBrief(form, age) {
+  const topic = planTopic(form),
+    kit = profile(topic, form.en, form.older)
+  const goal = form.custom?.trim() || kit.goals[form.mode] || kit.goals[0]
+  return {
+    id: crypto.randomUUID(),
+    topic,
+    custom: goal,
+    mode: form.mode,
+    index: 0,
+    en: form.en,
+    older: form.older,
+    allAges: !age,
+    art: [1, 2, 3, 4],
+    edition,
+    ready: false,
+  }
+}
+export function localDraft(brief, kit = profile(brief.topic, brief.en, brief.older)) {
+  const { lines, tasks, cover, title, scene, prompts } = kit
+  const opening =
+    (brief.en ? 'Our topic is “' + brief.topic + '”. ' : '一起探索「' + brief.topic + '」。') + lines[0]
+  const goal = brief.custom
+  const closing =
+    kit.kind === 'discussion'
+      ? lines[3]
+      : brief.en
+        ? 'Our goal was “' + goal + '”. ' + lines[3]
+        : '今天要试试「' + goal + '」。' + lines[3]
+  return {
+    ...brief,
+    origin: 'local',
+    cover,
+    title,
+    lines: [kit.kind === 'discussion' ? lines[0] : opening, lines[1], lines[2], closing],
+    tasks,
+    scene,
+    prompts,
+    illustration: cover.focus,
+  }
+}

@@ -232,7 +232,7 @@ export function lessonCard(b, en) {
     ? (!foreign(b.title) && b.title) || activity || (b.en ? 'Family lesson' : 'Mandarin lesson')
     : name
   const description =
-    foreign(goal) || (b.tasks && b.custom)
+    foreign(goal) || (b.tasks && b.custom && b.origin !== 'local')
       ? summary ||
         (b.tasks
           ? 'Make a prediction, try an activity and explain the result.'

@@ -14,7 +14,10 @@ const shadow = [
   ],
   ['团团来敲门。“能带我一起玩吗？”', 'Tuantuan stopped by. “Can I join in?”'],
   ['两只小爪挥一挥，墙上的小爪也挥一挥。', 'Two paws waved. Two shadows waved back.'],
-  ['小猫和小兔的影子，轻轻碰了碰鼻尖。', 'The kitten and bunny shadows touched noses.'],
+  [
+    '墙上出现了小猫和小兔的影子。猜猜哪一个有长耳朵？',
+    'A kitten and a bunny appeared on the wall. Which shadow has long ears?',
+  ],
   ['灯关了。“晚安，小影子。明天见。”', 'The light went out. “Good night, little shadow. See you tomorrow.”'],
 ]
 const phases = [
@@ -49,7 +52,10 @@ const mix = [
   ['再画一汪蓝水，给小芽照镜子。', 'Then came a blue puddle, a mirror for the sprout.'],
   ['画笔从黄色滑进蓝色。咦，绿色跑出来了！', 'The brush slipped from yellow into blue. Out popped green!'],
   ['刷，刷！两片小叶子伸了个懒腰。', 'Swish, swish! Two little green leaves stretched out.'],
-  ['小狐狸带来一碟红颜料，添上一朵小红花。', 'Fox brought red paint and added a little red flower.'],
+  [
+    '小狐狸带来了红颜料。瞧，画里的草地上开满了花！',
+    'Fox brought red paint. Look at all the flowers in the meadow!',
+  ],
   [
     '“原来你躲在两种颜色中间呀！”朵朵对小绿叶说。',
     '“So you were hiding between two colors!” Dot whispered to the leaves.',
@@ -64,7 +70,7 @@ function edition(id, title, english, lab, age, about, pairs) {
     lab,
     age,
     about,
-    cover: base + '0.webp',
+    cover: base + (id === 'mix' ? '2' : id === 'luna' ? '1' : '0') + '.webp',
     pages: pairs.map(([zh, en], i) => ({ zh, en, imageUrl: base + (i + 1) + '.webp' })),
   }
 }

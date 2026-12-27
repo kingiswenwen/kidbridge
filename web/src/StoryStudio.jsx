@@ -12,7 +12,7 @@ import {
   ImageSquare,
 } from '@phosphor-icons/react'
 import { title, request, problemText, reasonText } from './catalog'
-import { shelf, finished, isComplete, writeBook, mergeImages } from './library'
+import { shelf, finished, isComplete, approvedBook, writeBook, mergeImages } from './library'
 import { AgeNotice, Back, CreationLinks, Picture, ErrorNote, Dialog } from './Commons'
 import { remember, draft, trackImages, finishImages } from './Generation'
 import { Quota } from './Quota'
@@ -453,6 +453,7 @@ export function StoryEditor({ ctx, saved }) {
   const timer = useRef()
   const locked = !!saved.started || finished(saved) > 0
   const all = isComplete(saved)
+  const approved = approvedBook(saved)
   const account = owner.session
   const stop = busy || state.checking || state.running
   const canPaint = live && !stop && !blocked && !owner.unreachable && !account.quota?.imageReason && agreed
@@ -619,7 +620,7 @@ export function StoryEditor({ ctx, saved }) {
       <div className="sectionBar">
         <h1>{name}</h1>
         {all && (
-          <button className="primary" onClick={() => go('stories', index)}>
+          <button className="primary" disabled={!approved} onClick={() => go('stories', index)}>
             <BookOpen />
             {t('阅读绘本', 'Read story')}
           </button>
@@ -628,8 +629,12 @@ export function StoryEditor({ ctx, saved }) {
       <p className="subtitle">
         {all ? (
           t(
-            'AI 生成 · 所有页面已完成。仅自己可见。',
-            'AI-generated · All pages ready. Your book stays private.',
+            approved
+              ? 'AI 生成 · 图文已逐页核对，仅自己可见。'
+              : '插图已齐，仍需逐页核对图文并确认后才能阅读。',
+            approved
+              ? 'AI-generated · All pages reviewed. Private to you.'
+              : 'Illustrations complete. Check and confirm every page before reading.',
           )
         ) : (
           <>
@@ -892,7 +897,7 @@ export function StoryEditor({ ctx, saved }) {
       )}
       <div className="actions tailTools">
         {all ? (
-          <button className="primary" onClick={() => go('stories', index)}>
+          <button className="primary" disabled={!approved} onClick={() => go('stories', index)}>
             <BookOpen />
             {t('阅读绘本', 'Read story')}
           </button>

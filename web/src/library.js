@@ -1,3 +1,4 @@
+import { edition } from '../../server/taskBrief.mjs'
 import { bookKey, courseKey, preferenceKey, favoriteKey, updateItem, safeList } from './guide.js'
 
 export const isBookId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id)
@@ -20,6 +21,11 @@ export function validBook(b) {
 }
 export const shelf = () => safeList(bookKey).filter(validBook)
 export const finished = (b) => b.pages.filter((p) => p.imageUrl).length
+export const currentBook = (b) => b?.edition === edition && !!b.generationId && !b.erased
+export const approvedBook = (b) =>
+  currentBook(b) &&
+  isComplete(b) &&
+  b.pages.every((p) => p.zh?.trim() && (!b.bilingual || p.en?.trim()) && p.checkedVersion === imageSource(p))
 export const isComplete = (b) => finished(b) === b.pages.length
 export function writeBook(book, { create = false, remove = false } = {}) {
   if (!validBook(book)) throw new Error('invalid')

@@ -1,3 +1,7 @@
+import { LegacyShelf } from './LegacyShelf'
+import { LessonCover } from './LessonCover'
+import { isLocal } from './contentPolicy'
+import { currentBook } from './library'
 import { recent, activityName, clearRecent } from './activityLog'
 import { discussionArt, discussionInventory } from './discussions'
 import React, { useState } from 'react'
@@ -18,7 +22,9 @@ export function Library({ ctx, id }) {
   const [editing, rename] = useState(null)
   const [name, set] = useState('')
   const [history, updateHistory] = useState(recent)
-  const privateBooks = owner.session ? shelf() : []
+  const stored = owner.session ? shelf() : []
+  const privateBooks = stored.filter(currentBook)
+  const legacyBooks = stored.filter((b) => !currentBook(b))
   const favorites = ctx.favorites
   const sections = [
     ['all', t('全部', 'All')],
@@ -120,6 +126,11 @@ export function Library({ ctx, id }) {
           </button>
         ))}
       </div>
+      <LegacyShelf
+        ctx={ctx}
+        lessons={has('lessons') ? ctx.legacyLessons : []}
+        books={has('books') ? legacyBooks : []}
+      />
       <ErrorNote>{error}</ErrorNote>
       {owner.pending ? (
         <div role="status" className="skeleton loadingPanel">
@@ -137,7 +148,7 @@ export function Library({ ctx, id }) {
                   ? t('还没有保存课程', 'No saved lessons')
                   : page === 'saved'
                     ? t('还没有收藏', 'No favorites yet')
-                    : t('这里等着你的第一份作品', 'Ready for your first creation')}
+                    : t('暂无新版作品', 'No current drafts')}
           </h2>
           <p>
             {owner.unreachable && !owner.session && page !== 'saved'
@@ -171,7 +182,9 @@ export function Library({ ctx, id }) {
                 const card = lessonCard(b, en)
                 return (
                   <article className="lessonItem" key={b.id}>
-                    {b.tasks || discussionInventory(b) ? (
+                    {b.cover ? (
+                      <LessonCover book={{ ...b, title: card.title, localTitle: null }} compact />
+                    ) : b.tasks || discussionInventory(b) ? (
                       <LessonArt b={b} />
                     ) : (
                       <Picture
@@ -183,8 +196,11 @@ export function Library({ ctx, id }) {
                       <h3>{card.title}</h3>
                       <p>{card.description}</p>
                       <small>
-                        {b.tasks ? t('AI 生成', 'AI generated') : t('本机模板', 'Local template')} ·{' '}
-                        {b.tasks &&
+                        {!isLocal(b)
+                          ? t('AI 生成', 'AI generated')
+                          : t('本机模板 · 无 AI', 'Local template · No AI')}{' '}
+                        ·{' '}
+                        {!isLocal(b) &&
                           (b.generationId
                             ? '#' +
                               b.generationId.slice(0, 8) +
