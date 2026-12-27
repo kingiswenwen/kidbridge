@@ -1,3 +1,4 @@
+import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
 import { practiceBoard } from './practiceBoard'
@@ -59,6 +60,7 @@ function Character() {
   return <Picture className="mentorFace" src={artPath('1')} alt="" />
 }
 function SceneImage({ b }) {
+  if (b.cover) return <LessonCover book={b} />
   if (b.tasks?.[0]?.lab === 'share') return <LessonArt b={b} />
   const src = lessonPicture(b)
   return src ? (

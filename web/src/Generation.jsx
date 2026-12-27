@@ -1,3 +1,4 @@
+import { edition, validCover } from '../../server/taskBrief.mjs'
 import React, { useState, useEffect, useRef } from 'react'
 import { request, problemText } from './catalog'
 import { validLesson, courseKey, safeList, updateItem } from './guide'
@@ -40,7 +41,7 @@ export function finishImages(id, info) {
     })
 }
 export function clearForms() {
-  for (const k of ['plan', 'story']) remember(k, null)
+  for (const k of ['plan', 'current-plan', 'story']) remember(k, null)
 }
 function save(job, data) {
   if (job.kind === 'story') {
@@ -51,6 +52,7 @@ function save(job, data) {
         {
           id,
           generationId: job.id,
+          edition: job.edition,
           title: data.title,
           english: data.english,
           name: form.name,
@@ -67,8 +69,16 @@ function save(job, data) {
     }
     return id
   }
+  if (
+    job.form.edition === edition &&
+    (data.edition !== edition || data.origin !== 'model' || !validCover(data.cover) || !data.title)
+  )
+    throw Error('Model result was not verified')
   const b = {
     ...job.form,
+    origin: data.origin,
+    edition: data.edition,
+    cover: data.cover,
     generationId: job.id,
     createdAt: job.at,
     coach: data.coach,
@@ -175,7 +185,7 @@ export function useGeneration(owner, go, view, item) {
     if (!owner.isCurrent() || !owner.session.features?.jobs) throw Error('incompatible')
     if (draft('job-' + kind)?.state === 'running') return
     const id = crypto.randomUUID()
-    record(kind, { kind, id, form, route: location.hash, state: 'running', at: Date.now() })
+    record(kind, { kind, id, form, edition, route: location.hash, state: 'running', at: Date.now() })
     // Only this deliberate action may start work. A lost reply only triggers status reads.
     request('jobs', { id, kind, input }, 20000)
       .then(() => latest.current.refresh())

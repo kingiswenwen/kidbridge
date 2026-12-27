@@ -9,7 +9,8 @@ import {
   BookOpen,
   GraduationCap,
 } from '@phosphor-icons/react'
-import { contact, region, preferences } from './guide'
+import { contact, region, preferences, courseKey, bookKey } from './guide'
+import { currentBook } from './library'
 import { clearLocal, shelf } from './library'
 import { Back, Confirm, ErrorNote } from './Commons'
 import { Quota } from './Quota'
@@ -87,7 +88,8 @@ export function Footer({ ctx, compact = false }) {
   )
 }
 export function DataControls({ ctx }) {
-  const { t, go, books, owner } = ctx
+  const { t, go, owner } = ctx
+  const books = [...ctx.books, ...ctx.legacyLessons]
   const [notice, set] = useState('')
   const [ask, open] = useState(false)
   const signed = !!owner.session
@@ -97,7 +99,16 @@ export function DataControls({ ctx }) {
   function exportLocal() {
     try {
       const data = JSON.stringify(
-        { version: 1, lessons: books, books: list, favorites: ctx.favorites, preferences: preferences() },
+        {
+          version: 2,
+          lessons: books,
+          books: list,
+          favorites: ctx.favorites,
+          preferences: preferences(),
+          ...(signed && {
+            originals: { courses: localStorage.getItem(courseKey), books: localStorage.getItem(bookKey) },
+          }),
+        },
         null,
         2,
       )
@@ -129,6 +140,16 @@ export function DataControls({ ctx }) {
           '这里只管理当前浏览器、当前站点的数据。换设备、切换国内站与国际站，或清除站点数据后，清单不会自动带过去。',
           'This page only manages this site in this browser. Data does not move to a different browser, device or region.',
         )}
+      </p>
+      <p className="note">
+        {t(
+          '备份含此浏览器可见的新版与旧版原件。私人插图保留在本站服务器，导出文件仅包含图片地址。',
+          'Export includes current and earlier records visible in this browser. Private images stay on this server. The backup contains their addresses only.',
+        )}
+      </p>
+      <p className="note">
+        {t('旧版隔离清单', 'Earlier records in review')} · {ctx.legacyLessons.length} {t('节课', 'lessons')}
+        {signed && ' · ' + list.filter((b) => !currentBook(b)).length + t(' 本绘本', ' books')}
       </p>
       <ul>
         <li>

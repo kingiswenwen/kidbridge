@@ -1,7 +1,9 @@
+import { currentLesson, isLocal } from './contentPolicy'
+import { LegacyShelf } from './LegacyShelf'
+import { edition } from '../../server/taskBrief.mjs'
 import { lessonBlocked, storyBlocked } from './quotaText'
 import { resumePage } from './readingProgress'
 import { lessonAge } from './lessonAge'
-import { explicitShare, verifiedSharing, sharingPractice } from '../../server/taskBrief.mjs'
 import { forgetImages, warmImage, pageFor } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
@@ -27,9 +29,9 @@ import {
 } from './guide'
 import { catalogs, slides } from './materials'
 import { featured, aiEnabled } from './catalog'
-import { shelf, isComplete } from './library'
+import { shelf, approvedBook } from './library'
 import { Globe } from '@phosphor-icons/react'
-import { outline, stepPrompt } from './lessons'
+import { stepPrompt } from './lessons'
 
 const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
 const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
@@ -60,6 +62,7 @@ function RouteWait({ t, view }) {
 }
 const Sample = lazy(() => import('./Discovery').then((m) => ({ default: m.Sample })))
 const CoachLesson = lazy(() => import('./Discovery').then((m) => ({ default: m.CoachLesson })))
+const QuickLesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.QuickLesson })))
 const Lesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.Lesson })))
 
 class RouteBoundary extends React.Component {
@@ -134,7 +137,7 @@ export function App() {
     if (!owner.session) return
     if (!restored.current) {
       restored.current = true
-      const saved = draft('plan')
+      const saved = draft('current-plan')
       if (
         view === 'plan' &&
         form === seed &&
@@ -147,7 +150,7 @@ export function App() {
         return
       }
     }
-    if (view === 'plan') remember('plan', form)
+    if (view === 'plan') remember('current-plan', form)
   }, [!!owner.session, form, view])
   const readNext = useRef(null)
   const [storySeed, prepare] = useState(null)
@@ -157,47 +160,11 @@ export function App() {
   const stage = useRef(null)
   const t = (zh, eng) => (en ? eng : zh)
   const live = !!owner.session?.ai && aiEnabled
-  const books = local.lessons.filter((b) => !b.tasks || owner.session)
-  const saved = books.find((b) => b.id === id)
-  // Derive a corrected view for older sharing drafts. Never write during rendering.
-  const active = React.useMemo(() => {
-    if (!saved?.tasks) return saved
-    const review = ['preview', 'outline'].includes(view)
-    const legacy =
-      saved.tasks[0]?.lab === 'share' &&
-      ['每个盘子里有几个？', 'How many are on each plate?'].includes(saved.lines[2])
-    if (review && !legacy) {
-      const [first, transfer] = saved.tasks
-      if (first.lab !== 'share' || saved.coach?.support?.task?.lab !== 'share') return saved
-      // Adapt old drafts for review without changing saved scenes or custom prompts.
-      const support = sharingPractice(first, transfer, saved.en)
-      const paths = saved.coach.paths
-      const practice = paths && {
-        ...paths.practice,
-        intro: saved.en ? 'Try one round, then count what is left.' : '先分一轮，再看看盘外剩下多少。',
-      }
-      return { ...saved, coach: { ...saved.coach, support, paths: paths && { ...paths, practice } } }
-    }
-    if (!review && !['trial', 'play', 'read'].includes(view)) return saved
-    const requested = explicitShare(saved.topic) || explicitShare(saved.custom)
-    const spec = requested || saved.tasks.find((task) => task.lab === 'share')
-    if (!spec || spec.target > 10 || spec.target < spec.shares || ![2, 3, 4].includes(spec.shares ?? 2))
-      return saved
-    const checked = verifiedSharing(saved, spec, saved.en)
-    if (review)
-      return {
-        ...saved,
-        tasks: checked.tasks,
-        coach: checked.coach,
-        lines: [
-          /^(桌上有|There are )/.test(saved.lines[0]) ? checked.lines[0] : saved.lines[0],
-          saved.lines[1],
-          checked.lines[2],
-          saved.lines[3],
-        ],
-      }
-    return checked
-  }, [saved, view])
+  const accessible = local.lessons.filter((b) => owner.session || isLocal(b) || (!b.tasks && !b.generationId))
+  const books = accessible.filter(currentLesson)
+  const legacyLessons = accessible.filter((b) => !currentLesson(b))
+  const archived = legacyLessons.find((b) => b.id === id)
+  const active = books.find((b) => b.id === id)
   const quick = view === 'today'
   const child = quick || (active && (view === 'trial' || (active.ready && ['play', 'read'].includes(view))))
   const publicStory = featured.find((b) => b.id === id)
@@ -208,7 +175,7 @@ export function App() {
   }, [view, publicStory, readOnOpen])
   const reader =
     view === 'stories' &&
-    (publicStory || (owner.session && shelf().some((b) => b.id === id && isComplete(b))))
+    (publicStory || (owner.session && shelf().some((b) => b.id === id && approvedBook(b))))
   const practice =
     view === 'activities'
       ? id === 'sequence' || slides.some(([key]) => key === id)
@@ -351,10 +318,13 @@ export function App() {
       (owner.unreachable ||
         !owner.session.quota ||
         lessonBlocked(owner.session.quota) ||
-        owner.session.quota.guidedLessons !== true),
+        owner.session.quota.guidedLessons !== true ||
+        owner.session.quota.planEdition !== edition ||
+        !owner.session.features?.jobs),
     noStories: live && (owner.unreachable || storyBlocked(owner.session.quota)),
     generation,
     books,
+    legacyLessons,
     live,
     libraryTrial: view === 'trial' && !!history.state?.kbTrialLibrary,
     endTrial(lessonId) {
@@ -474,8 +444,7 @@ export function App() {
     if (view === 'home') return <Home ctx={ctx} />
     if (view === 'inquiry' || view === 'discover')
       return <Sample ctx={ctx} id={id} playing={view === 'discover'} />
-    if (quick)
-      return <Lesson ctx={ctx} b={{ ...demo, ...outline(demo), id: 'today', ready: true, quick: true }} />
+    if (quick) return <QuickLesson ctx={ctx} form={demo} />
     if (view === 'library') return <Library ctx={ctx} id={id} />
     if (['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view))
       return <Subjects ctx={ctx} view={view} id={id} />
@@ -493,6 +462,16 @@ export function App() {
     if (['privacy', 'terms', 'data', 'about'].includes(view)) return <Info ctx={ctx} view={view} />
     if (view === 'plan') return <Builder view="plan" ctx={ctx} form={form} setForm={setForm} />
     if (view === 'create') return <CreateHub ctx={ctx} />
+    if (review && archived)
+      return (
+        <main className="sheet">
+          <h1>{t('此课已移出课堂', 'Lesson withdrawn')}</h1>
+          <LegacyShelf ctx={ctx} lessons={[archived]} expanded />
+          <button className="secondary" onClick={() => go('library')}>
+            {t('回到我的内容', 'My content')}
+          </button>
+        </main>
+      )
     if (review && active) {
       if (view === 'outline') return <Builder view="outline" ctx={ctx} b={active} />
       if (view === 'preview' || !child) return <Builder view="preview" ctx={ctx} b={active} />

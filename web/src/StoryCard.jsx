@@ -5,12 +5,12 @@ import { recording } from './narration'
 import React from 'react'
 import { ArrowRight, BookOpen, PencilSimple, Trash } from '@phosphor-icons/react'
 import { Favorite, Picture } from './Commons'
-import { isComplete, finished, imageSource } from './library'
+import { approvedBook, finished, imageSource } from './library'
 import { fileBase, ageHint } from './guide'
 import { title } from './catalog'
 export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
   const { t, en, go } = ctx
-  const complete = isComplete(b)
+  const complete = published || approvedBook(b)
   const name = title(b, en)
   const cover = published ? coverFor(b) : imageSource(b.pages[0])
   return (
@@ -49,9 +49,11 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
             {t('AI 创作 · 本机', 'AI · This browser')} ·{' '}
             {complete
               ? t('可阅读', 'Ready')
-              : b.started
-                ? t('绘制中或待续', 'In progress')
-                : t('待编辑', 'Draft')}{' '}
+              : finished(b) === b.pages.length
+                ? t('待逐页核对', 'Review every page')
+                : b.started
+                  ? t('绘制中或待续', 'In progress')
+                  : t('待编辑', 'Draft')}{' '}
             {finished(b)} / {b.pages.length}
           </span>
         )}

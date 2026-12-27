@@ -20,7 +20,7 @@
         }
       }
       if (location.hash==='#stories') {
-        for (const id of ['boots-0','0','mix-0','moon-0','luna-0']) {
+        for (const id of ['boots-0','0','mix-2','moon-0','luna-1']) {
           const cover=document.createElement('link')
           cover.rel='preload'
           cover.as='fetch'
@@ -45,7 +45,7 @@
           link.as = 'fetch'
           link.crossOrigin='anonymous'
           link.fetchPriority = 'high'
-          link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/' + (matchMedia('(max-width: 800px)').matches ? 'small/' : '') + 'cover-' + language + '.webp'
+          link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/fast/page-3.webp'
           document.head.appendChild(link)
         }
       }

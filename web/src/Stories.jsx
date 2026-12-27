@@ -1,10 +1,11 @@
+import { LegacyShelf } from './LegacyShelf'
 import { readingAction } from './readingProgress'
 import { BookImage, coverFor, warmImage } from './BookImage'
 import React, { useState } from 'react'
 import { ArrowRight, BookOpen, Sparkle, Cloud, SpeakerHigh } from '@phosphor-icons/react'
 import { descriptions } from './guide'
 import { featured, title } from './catalog'
-import { shelf, isComplete } from './library'
+import { shelf, currentBook, approvedBook } from './library'
 import { AgePick, Picture, Favorite } from './Commons'
 import { GuideCard } from './GuideCards'
 import { sequences } from './materials'
@@ -57,7 +58,9 @@ function StoriesHome({ ctx, mine }) {
   React.useEffect(() => {
     if (!mine) featured.forEach((b) => warmImage(coverFor(b)))
   }, [mine])
-  const privateBooks = owner.session ? shelf() : []
+  const stored = owner.session ? shelf() : []
+  const privateBooks = stored.filter(currentBook)
+  const legacyBooks = stored.filter((b) => !currentBook(b))
   const lead = featured.find((b) => b.id === 'boots')
   const recommended = featured.filter((b) => b !== lead && (!age || b.age <= age))
 
@@ -106,6 +109,7 @@ function StoriesHome({ ctx, mine }) {
               'Text is saved here. Private illustrations require sign-in to this site.',
             )}
           </p>
+          <LegacyShelf ctx={ctx} books={legacyBooks} />
           {privateBooks.length ? (
             books(privateBooks, false)
           ) : (
@@ -164,8 +168,18 @@ export function Stories({ ctx, id, edit }) {
     if (id === 'mine') return <StoriesHome ctx={ctx} mine />
     if (id === 'new' && live) return <NewStory ctx={ctx} />
     const saved = shelf().find((b) => b.id === id)
+    if (saved && !currentBook(saved))
+      return (
+        <main className="sheet">
+          <h1>{t('此书已移出书架', 'Book withdrawn')}</h1>
+          <LegacyShelf ctx={ctx} books={[saved]} expanded />
+          <button className="secondary" onClick={() => go('stories', 'mine')}>
+            {t('我的创作', 'My books')}
+          </button>
+        </main>
+      )
     if (saved)
-      return !edit && isComplete(saved) ? (
+      return !edit && approvedBook(saved) ? (
         <Reader key={saved.id} ctx={ctx} book={saved} />
       ) : (
         <StoryEditor ctx={ctx} saved={saved} />

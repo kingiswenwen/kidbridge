@@ -6,7 +6,11 @@ import { imageSource } from './library'
 import { useDecodedImage, previewSource, isPrivate } from './imageCache'
 export { warmImage, imageReady, forgetImages } from './imageCache'
 const root = '/static/kb2-art/fast/'
-export const coverFor = (book) => root + (book.id === 'tree' ? '' : book.id + '-') + '0.webp'
+export const coverFor = (book) =>
+  root +
+  (book.id === 'tree' ? '' : book.id + '-') +
+  (book.id === 'mix' ? '2' : book.id === 'luna' ? '1' : '0') +
+  '.webp'
 export function pageFor(book, i) {
   const page = book.pages[i]
   return ['tree', 'boots'].includes(book.id)

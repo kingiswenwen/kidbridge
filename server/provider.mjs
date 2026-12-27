@@ -1,7 +1,7 @@
 import { inflateSync, crc32 } from 'node:zlib'
 import { randomInt, randomUUID } from 'node:crypto'
 import { request as localRequest } from 'node:http'
-import { taskBrief, coachingBrief, guidedBrief } from './taskBrief.mjs'
+import { taskBrief, coachingBrief, guidedBrief, designBrief, edition } from './taskBrief.mjs'
 export class ServiceError extends Error {
   constructor(status, message) {
     super(message)
@@ -738,6 +738,7 @@ export function openAI(env, request = fetch) {
         taskBrief,
         input.adaptive ? coachingBrief : '',
         input.guided ? guidedBrief : '',
+        input.edition === edition ? designBrief : '',
         rewrite ? 'Rewrite the whole response and strictly check safety and the requested JSON schema.' : '',
       ].join('\n')
       const messages = [

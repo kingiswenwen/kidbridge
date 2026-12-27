@@ -344,3 +344,86 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
   }
   return result
 }
+
+// Shared wire format. The model origin is set only after server validation.
+export const edition = 'topic-20261227'
+export const palettes = ['meadow', 'night', 'sunrise', 'lagoon', 'berry']
+export const layouts = ['window', 'orbit', 'hills']
+export const designBrief = [
+  'Design a new lesson for this particular topic. Never copy unrelated examples or use a stock introduction.',
+  'Also return topicAnchor, a literal short meaningful word or phrase copied from the input topic, and concept, its name in the lesson language.',
+  'Put concept verbatim in the title and in at least one spoken line. Use specific topic objects in the predictions and games.',
+  'Design a cover: return cover as {focus,accent,palette,layout}. Select two different picture IDs from the illustration vocabulary. Focus depicts the topic; accent is a relevant supporting object.',
+  'Use moon for lunar topics, tree or leaf for germination, fish for underwater topics, and leaf or sun for blue and yellow paint. Match the cover to the topic rather than showing a generic guide.',
+  'For the same input and lesson language, use topicAnchor itself in the title or opening. Include a key subject word in the activities as well.',
+  'palette is one of ' +
+    palettes.join(', ') +
+    '. layout is one of ' +
+    layouts.join(', ') +
+    '. The app renders the title and selected artwork. No URLs, HTML or external resources.',
+  'When a numeric sharing activity is requested, use the specified item for focus. Otherwise do not choose a sharing game unless the topic is about sharing.',
+].join(' ')
+export function validCover(cover) {
+  return (
+    !!cover &&
+    (pictures.includes(cover.focus) || cover.focus === 'train') &&
+    pictures.includes(cover.accent) &&
+    cover.focus !== cover.accent &&
+    palettes.includes(cover.palette) &&
+    layouts.includes(cover.layout)
+  )
+}
+const norm = (s) => (typeof s === 'string' ? s.normalize('NFKC').toLowerCase().trim() : '')
+const themes = [
+  [
+    /种子|发芽|种树|\b(?:sprout\w*|seeds?|germinat\w*)\b/i,
+    /种子|发芽|豆|幼苗|芽|seeds?|bean|sprout|seedling|germinat/i,
+  ],
+  [/月亮|月相|\b(?:moon|lunar)\b/i, /月亮|月相|月球|月牙|弯月|moon|lunar/i],
+  [
+    /混色|调色|颜料|混在一起.*色|\b(?:paints?|mix\w*.*colou?rs?|blue.*yellow)\b/i,
+    /颜料|色|蓝|黄|绿|paint|colou?r|blue|yellow|green|mix/i,
+  ],
+  [/影子|影长|shadow/i, /影|shadow/i],
+  [/恐龙|dinosaur/i, /恐龙|龙|dinosaur|dino\b/i],
+  [/香蕉|banana/i, /香蕉|banana/i],
+  [/海底|海洋|ocean|underwater/i, /海|鱼|ocean|underwater|fish|sea/i],
+]
+export function acceptsDesign(input, data) {
+  if (
+    !Array.isArray(data?.tasks) ||
+    !Array.isArray(data?.coach?.ideas) ||
+    !validCover(data?.cover) ||
+    !norm(data.title) ||
+    !Array.isArray(data.lines)
+  )
+    return false
+  const anchor = norm(data.topicAnchor),
+    concept = norm(data.concept)
+  if (
+    !/[a-z0-9\p{Script=Han}]/iu.test(anchor) ||
+    !/[a-z0-9\p{Script=Han}]/iu.test(concept) ||
+    !norm(input.topic).includes(anchor) ||
+    !norm(data.title).includes(concept)
+  )
+    return false
+  if (!data.lines.some((line) => norm(line).includes(concept))) return false
+  const art = [
+    [/月亮|月相|\b(?:lunar|moon)\b/i, ['moon']],
+    [/发芽|种子|\bseeds?\b|germinat/i, ['tree', 'leaf', 'flower']],
+    [/蓝.*黄|黄.*蓝|blue.*yellow|yellow.*blue/i, ['leaf', 'sun']],
+    [/海洋|海底|underwater|ocean/i, ['fish']],
+  ].find(([re]) => re.test(input.topic))
+  if (art && !art[1].includes(data.cover.focus) && !art[1].includes(data.cover.accent)) return false
+  const rule = themes.find(([key]) => key.test(input.topic))
+  const interaction = [
+    data.coach?.question,
+    ...(data.coach?.ideas || []).map((i) => i?.label),
+    ...data.lines.slice(1, 3),
+    ...data.tasks.flatMap((t) => [t?.hint, t?.feedback, ...(Array.isArray(t?.options) ? t.options : [])]),
+  ].join(' ')
+  const sameLanguage = /\p{Script=Han}/u.test(anchor) !== input.en
+  if (sameLanguage && !norm(data.title + ' ' + data.lines.join(' ')).includes(anchor)) return false
+  if (rule && (!rule[1].test(data.title + ' ' + data.lines[0]) || !rule[1].test(interaction))) return false
+  return data.lines.length === 4 && new Set(data.lines.map(norm)).size === 4
+}

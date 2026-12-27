@@ -1,4 +1,4 @@
-import { explicitShare, verifiedSharing } from './taskBrief.mjs'
+import { explicitShare, verifiedSharing, edition, acceptsDesign } from './taskBrief.mjs'
 import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
@@ -320,6 +320,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       // starting a paid adaptive request during a staggered upgrade.
       adaptiveLessons: true,
       guidedLessons: true,
+      planEdition: edition,
       ...(personal && { ownerPlan: { ...personal, active: usePlan(apiReason) }, textOnly }),
       ledger: db
         .prepare(
@@ -456,6 +457,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const invalid = () => new ServiceError(400, '请检查课程主题、年龄和语言')
     if (typeof body.en !== 'boolean' || !['3-4', '5-6'].includes(body.ageGroup)) throw invalid()
     const input = {
+      ...(body.edition === edition && body.adaptive === true && body.guided === true && { edition }),
       topic: clean(body.topic, 110),
       goal: clean(body.goal, 110),
       ...(body.adaptive === true && { adaptive: true }),
@@ -504,12 +506,36 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 ? validateCoach(data.coach, tasks, input.ageGroup, input.en, input.guided)
                 : null
               const lesson = { lines, tasks, ...lessonMeta(data), ...(coach && { coach }) }
+              if (input.edition === edition) {
+                if (
+                  !acceptsDesign(input, { ...data, ...lesson }) ||
+                  (requested && data.cover.focus !== requested.object)
+                )
+                  throw new ServiceError(400, 'AI 返回的内容或封面与主题不符，未保存为课程。')
+                const { focus, accent, palette, layout } = data.cover
+                Object.assign(lesson, {
+                  edition,
+                  cover: { focus, accent, palette, layout },
+                  illustration: focus,
+                  origin: 'model',
+                })
+              }
               const primary = tasks.find((task) => task.lab === 'share')
               if (input.adaptive && (primary || requested)) {
                 const spec = requested || primary
                 if (![2, 3, 4].includes(spec.shares) || spec.target < spec.shares || spec.target > 10)
                   throw invalid()
                 const checked = verifiedSharing({ ...lesson, scene: data.scene }, spec, input.en, input)
+                if (input.edition === edition) {
+                  if (
+                    !requested &&
+                    !/分给|均分|平分|怎么分|share|split|divid|among|evenly|equal/i.test(
+                      input.topic + ' ' + input.goal,
+                    )
+                  )
+                    throw invalid()
+                  checked.title = lesson.title
+                }
                 validateTeaching(checked.lines, checked.tasks, checked.coach, input.en)
                 return checked
               }
