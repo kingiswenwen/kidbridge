@@ -1,3 +1,4 @@
+import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -14,8 +15,8 @@ import {
   Sun,
 } from '@phosphor-icons/react'
 import { Dialog, Picture } from './Commons'
-import { Voice, SpeechNotice, LessonAudioClue } from './Voice'
-import { stopSpeech, speak, clipFor } from './speech'
+import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice'
+import { stopSpeech, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { topicOf, titleOf } from './lessons'
@@ -104,6 +105,7 @@ function ExtraStep({ b, t, support = false }) {
 }
 export function CoachNotes({ b, t, showTransfer }) {
   const { coach } = b
+  const practice = practiceBoard(b)
   return (
     <div className="coachNotes">
       <h2>{t('团团会怎么接话？', 'How will Tuantuan respond?')}</h2>
@@ -128,9 +130,9 @@ export function CoachNotes({ b, t, showTransfer }) {
             <Lightbulb weight="duotone" />
             {t('如果需要帮忙', 'With a little help')}
           </h3>
-          {coach.paths && <p className="beforeTask">{coach.paths.practice.intro}</p>}
-          <p>{coach.support.line}</p>
-          <TaskSummary task={coach.support.task} t={t} />
+          {practice.intro && <p className="beforeTask">{practice.intro}</p>}
+          <p>{practice.line}</p>
+          <TaskSummary task={practice.task} t={t} />
           <ExtraStep b={b} t={t} support />
           <PathNotes path={coach.paths?.practice} t={t} />
         </article>
@@ -268,6 +270,7 @@ export function Sample({ id, ctx, playing }) {
 export function CoachLesson({ ctx, b, trial = false }) {
   const { go } = ctx
   const { coach, en } = b
+  const speak = useLessonFeedback()
   const t = (a, c) => (en ? c : a)
   const [page, turn] = useState(0)
   const [prediction, pick] = useState(null)
@@ -292,7 +295,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const scene = nextScene(b, page >= 2 ? 1 : 0, canScaffold && (alt ?? didHelp), false)
   const extra = page >= 2 && consolidation(b, scene.support, trial)
   const applyingNow = applying && extra
-  const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : scene
+  const guided = scene.support ? { ...scene, ...practiceBoard(b) } : scene
+  const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : guided
   const source = b.book || labBook[b.tasks[0].lab]
   const book = featured.find((x) => x.id === source)
   const share = t('交给家长', 'Hand to a grown-up')
@@ -319,7 +323,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
   const follow = edits[nextPath] ?? chosen?.question ?? coach.next
-  const bridge = applyingNow ? extra.intro : coach.paths?.[activeKey]?.intro
+  const bridge = task.intro ?? coach.paths?.[activeKey]?.intro
   const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =

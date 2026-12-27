@@ -50,13 +50,13 @@ export function blend(chosen) {
     [...chosen].sort().join(',')
   ]
 }
-export function place(plates, target, index, delta) {
+export function place(plates, target, index, delta, minimum = 0) {
   if (
     !Number.isInteger(index) ||
     index < 0 ||
     index >= plates.length ||
     ![-1, 1].includes(delta) ||
-    plates[index] + delta < 0 ||
+    plates[index] + delta < minimum ||
     plates.reduce((a, b) => a + b, 0) + delta > target
   )
     return plates

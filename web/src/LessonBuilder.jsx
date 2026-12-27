@@ -1,7 +1,7 @@
 import { lessonAge } from './lessonAge'
 import React, { useState } from 'react'
 import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
-import { Voice, SpeechNotice } from './Voice'
+import { Voice } from './Voice'
 
 import { Quota, PublicLimits } from './Quota'
 import { discussionArt, topicGoal } from './discussions'
@@ -657,7 +657,6 @@ export function Preview({ ctx, b }) {
           <h2>{b.lines[i]}</h2>
           {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
           <Voice line={b.lines[i]} en={b.en} t={t} />
-          <SpeechNotice t={t} compact />
         </div>
       </section>
       <div className="actions">

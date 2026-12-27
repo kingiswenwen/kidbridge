@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Picture, Dialog } from './Commons'
-import { Voice, SpeechNotice } from './Voice'
+import { Voice, SpeechNotice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 
 import { discussionArt } from './discussions'
@@ -8,9 +8,10 @@ import { discussionArt } from './discussions'
 import { shuffled } from './gameRules'
 import { Art, Play as PlayTask } from './Play'
 import { ArrowRight, ArrowLeft, Lightbulb, Drop, Shovel, Leaf, Acorn } from '@phosphor-icons/react'
-import { say, image, caption, sceneNames, topicOf, goalOf, titleOf, choose, speak } from './lessons'
+import { say, image, caption, sceneNames, topicOf, goalOf, titleOf, choose } from './lessons'
 
 function Challenge({ b, step, onResult }) {
+  const speak = useLessonFeedback()
   const t = (zh, en) => choose(b, zh, en)
   const [hint, setHint] = useState(false)
   const [won, setWon] = useState(false)

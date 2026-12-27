@@ -105,7 +105,7 @@ export function createSpeaker(host) {
     const source = options.clip || clipFor(line, en)
     const token = (current = { attempt: 0 })
     const lang = en ? 'en-US' : 'zh-CN'
-    const change = (status, method) => publish({ line, en, status, method })
+    const change = (status, method) => publish({ line, en, status, method, control: options.control })
     function end(ok, reason) {
       if (current !== token) return
       release()
@@ -117,8 +117,9 @@ export function createSpeaker(host) {
           line,
           en,
           status: 'unavailable',
+          control: options.control,
           reason,
-          retry: () => speak(line, en, { clip: options.clip, systemDefault: true }),
+          retry: () => speak(line, en, { clip: options.clip, systemDefault: true, control: options.control }),
         })
         options.onError?.()
       }
