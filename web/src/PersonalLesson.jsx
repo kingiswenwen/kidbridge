@@ -273,10 +273,10 @@ export function PersonalLesson({ ctx, topic, close }) {
   )
 }
 
-export function DeviceLesson({ ctx, topic, close, focus }) {
+export function DeviceLesson({ ctx, topic, close }) {
   const { learning, t, age } = ctx
   const en = topicLanguage(topic, ctx.en)
-  const [choice, pick] = useState(focus || null)
+  const [choice, pick] = useState(null)
   const [pref, choose] = useState(null)
   const [failed, fail] = useState(false)
   const history = learning.records
@@ -294,28 +294,30 @@ export function DeviceLesson({ ctx, topic, close, focus }) {
       className="personalDialog"
     >
       <p className="demoLabel">
-        {t('本机智能组课 · 免费，不上传问题', 'Free on-device planning · Your question stays here')}
+        {t('免费 · 问题不上传，大纲存本机', 'Free · Your question and draft stay here')}
       </p>
-      <LearnerSelect
-        ctx={ctx}
-        onChange={() => {
-          pick(null)
-          choose(null)
-        }}
-      />
-      <label className="learnerSelect">
-        {t('年龄', 'Age')}
-        <select value={age} onChange={(e) => ctx.setAge(+e.target.value)}>
-          <option value={0} disabled>
-            {t('请选择', 'Choose')}
-          </option>
-          {[3, 4, 5, 6].map((n) => (
-            <option key={n} value={n}>
-              {n}
+      <div className="planSelectors">
+        <LearnerSelect
+          ctx={ctx}
+          onChange={() => {
+            pick(null)
+            choose(null)
+          }}
+        />
+        <label className="learnerSelect">
+          {t('年龄', 'Age')}
+          <select value={age} onChange={(e) => ctx.setAge(+e.target.value)}>
+            <option value={0} disabled>
+              {t('请选择', 'Choose')}
             </option>
-          ))}
-        </select>
-      </label>
+            {[3, 4, 5, 6].map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <strong>
         {choice
           ? t('这次重点练', 'Your focus')
@@ -353,8 +355,8 @@ export function DeviceLesson({ ctx, topic, close, focus }) {
       </div>
       <p className="note">
         {t(
-          '本机小模型识别分盘困惑，程序按所选重点和本机摘要编排题目。没有调用云端生成。大纲仅存本浏览器。',
-          'A small local model suggests a sharing focus. The app builds exercises from your selection and local summaries. No cloud generation. Drafts stay in this browser.',
+          '本机小模型建议重点，程序结合档案编题。',
+          'A local model suggests a focus. Saved summaries guide the exercises.',
         )}
       </p>
       {failed && (

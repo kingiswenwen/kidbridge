@@ -19,7 +19,7 @@ import { AgeNotice, Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice } from './Voice'
 import { stopSpeech } from './speech'
 
-import { Quota, PublicLimits } from './Quota'
+import { Quota } from './Quota'
 import { discussionArt, discussionInventory } from './discussions'
 import { problemText } from './catalog'
 
@@ -180,16 +180,6 @@ export function Plan({ ctx, form, setForm }) {
               {t('回首页定制专属课', 'Personalize on Home')}
             </button>
           </div>
-          <details>
-            <summary>{t('AI 备课和绘本内测 · 查看额度', 'AI lessons and stories · Beta limits')}</summary>
-            <p>
-              {t(
-                '站长可预览两条教学路线，并逐页审核双语绘本。',
-                'Owners can preview both learning paths and review bilingual books page by page.',
-              )}
-            </p>
-            <PublicLimits t={t} />
-          </details>
         </aside>
       )}
       {freeOnly && (
@@ -438,31 +428,45 @@ export function Plan({ ctx, form, setForm }) {
                   </p>
                 </>
               )}
-              <button
-                className="primary generate modelAction quotaLocked"
-                disabled={
-                  !offerAI ||
-                  waiting ||
-                  noGoal ||
-                  !ctx.age ||
-                  !allow ||
-                  !!planBlock ||
-                  unavailable ||
-                  ctx.owner.unreachable
-                }
-                onClick={() => generate(true)}
-              >
-                <Sparkle weight="fill" />
-                {waiting
-                  ? t('AI 正在设计课堂……', 'Creating AI lesson…')
-                  : !live
-                    ? t('家庭 AI 试用请回首页', 'Family AI trial on Home')
+              {!live ? (
+                <button
+                  className="primary generate"
+                  disabled={waiting}
+                  onClick={() => {
+                    ctx.setQuestion(topic)
+                    ctx.go('home')
+                  }}
+                >
+                  <Sparkle />
+                  {ctx.familyTrial.state === 'ready'
+                    ? t('去首页免费定制 AI 课', 'Start free AI lesson on Home')
+                    : t('去首页按难点组课', 'Plan by difficulty on Home')}
+                </button>
+              ) : (
+                <button
+                  className="primary generate modelAction quotaLocked"
+                  disabled={
+                    !offerAI ||
+                    waiting ||
+                    noGoal ||
+                    !ctx.age ||
+                    !allow ||
+                    !!planBlock ||
+                    unavailable ||
+                    ctx.owner.unreachable
+                  }
+                  onClick={() => generate(true)}
+                >
+                  <Sparkle weight="fill" />
+                  {waiting
+                    ? t('AI 正在设计课堂……', 'Creating AI lesson…')
                     : freeOnly
                       ? ctx.owner.session?.quota?.textRemaining === 0
                         ? t('AI 不可用 · 本月文字剩余 0 次', 'AI unavailable · 0 text requests left')
                         : t('AI 备课暂不可用', 'AI lessons unavailable')
                       : t('AI 生成全新课堂', 'Create new AI lesson')}
-              </button>
+                </button>
+              )}{' '}
               <button
                 className="secondary generate localAction"
                 disabled={waiting || (supported && noGoal)}

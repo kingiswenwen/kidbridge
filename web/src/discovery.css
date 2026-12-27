@@ -2448,3 +2448,19 @@ dialog.personalDialog {
   aspect-ratio: 1;
   border-radius: 50%;
 }
+.planSelectors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 12px;
+}
+.planSelectors .learnerSelect {
+  display: grid;
+  margin: 4px 0 14px;
+  gap: 4px;
+  min-width: 0;
+  font-size: 15px;
+}
+.planSelectors select {
+  width: 100%;
+  min-width: 0;
+}

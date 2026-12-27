@@ -471,7 +471,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
           {trial ? ctx.t('结束试玩', 'End trial') : nav}
         </button>
         <span className="lessonSource">
-          {b.sample ? t('互动样课', 'Sample') : t('AI 定制课', 'AI lesson')}
+          {b.sample
+            ? t('互动样课', 'Sample')
+            : b.origin === 'adaptive'
+              ? t('本机组课', 'On device')
+              : t('AI 定制课', 'AI lesson')}
         </span>
         <span className="progressText" role="status" aria-atomic="true">
           {!stepNumber ? (
