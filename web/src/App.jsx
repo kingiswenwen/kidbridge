@@ -223,6 +223,14 @@ export function App() {
     else {
       // Do not leave audio playing until the asynchronous hashchange event.
       stopSpeech()
+      if (history.state?.kbStep) {
+        try {
+          const { kbStep, ...rest } = history.state
+          history.replaceState(rest, '', location.href)
+        } catch {
+          // Navigation still works if this browser limits history edits.
+        }
+      }
       location.hash = dest
     }
   }
@@ -588,7 +596,7 @@ export function App() {
           </ManualNarration.Provider>
         </RouteBoundary>
       </div>
-      {!immersed && <Footer ctx={ctx} />}
+      <Footer ctx={ctx} compact={immersed} />
       <SpeechLifecycle />
     </div>
   )

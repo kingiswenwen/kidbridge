@@ -82,7 +82,13 @@
       .waitRows i:last-child { width:68% }
       @keyframes kbLoad { from { background-position:100% } to { background-position:0 } }
       @media(prefers-reduced-motion:reduce) { .waitRows i { animation:none } }
-      #kbLaunch { display:none }
+      /* Keep the shell and the legal footer below the fold during initial hydration. */
+      #root { min-height:100vh;min-height:100svh }
+      #kbLaunch { display:none;box-sizing:border-box;min-height:78svh }
+      #root .stage { min-height:calc(100svh - 76px) }
+      #root .stage:first-child { min-height:100svh }
+      .siteFooter { min-height:200px }
+      @media(max-width:760px){.siteFooter{ min-height:280px }}
       html[data-loading] #kbLaunch { display:block }
       html[data-loading=en] #kbLaunch [lang=zh-CN],html[data-loading=zh] #kbLaunch [lang=en] { display:none }
     </style>

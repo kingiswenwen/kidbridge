@@ -1,4 +1,4 @@
-import { initialPlates } from './practiceBoard'
+import { initialPlates, practiceResult } from './practiceBoard'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import {
   ArrowRight,
@@ -15,7 +15,7 @@ import {
   CaretRight,
 } from '@phosphor-icons/react'
 import { ShadowStage, ShadowEvidence } from './ShadowStage'
-import { MoonGlobe } from './Labs'
+import { MoonGlobe, MoonScale, phases } from './Labs'
 import { checkedBoard } from './shareReview'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
@@ -66,7 +66,27 @@ function Palette({ value, change, t, task, move, help, locked }) {
     </div>
   )
 }
-export function Moon({ value, change, t, task, move, help, locked, opening }) {
+export function Moon({
+  value: submitted,
+  change: update,
+  t,
+  task,
+  move,
+  help,
+  locked,
+  opening,
+  explore = false,
+}) {
+  // A separate cursor lets the child explore without replacing the checked answer.
+  const [cursor, inspect] = useState(null)
+  const value = explore ? (cursor ?? submitted) : submitted
+  const change = explore
+    ? (v) => {
+        stopSpeech()
+        inspect(v)
+      }
+    : update
+  const disabled = locked && !explore
   const phase = phaseType(value)
   const label = {
     new: t('几乎看不见', 'New moon'),
@@ -82,7 +102,7 @@ export function Moon({ value, change, t, task, move, help, locked, opening }) {
       <div className="orbitRow">
         <button
           className={'moonArrow' + (move === 'earlier' ? ' nudge' : '')}
-          disabled={locked}
+          disabled={disabled}
           aria-label={t('往前看', 'Earlier')}
           onClick={older}
         >
@@ -93,33 +113,38 @@ export function Moon({ value, change, t, task, move, help, locked, opening }) {
         </div>
         <button
           className={'moonArrow' + (move === 'later' ? ' nudge' : '')}
-          disabled={locked}
+          disabled={disabled}
           aria-label={t('往后看', 'Later')}
           onClick={later}
         >
           <CaretRight weight="bold" />
         </button>
       </div>
-      <strong>{label}</strong>
+      <strong aria-live="polite">{explore ? t(...phases[value]) : label}</strong>
       <div className="moonTrack">
         <input
           type="range"
           min={0}
           max={7}
           step={1}
-          disabled={locked}
+          disabled={disabled}
           value={value}
           onChange={(e) => change(Number(e.target.value))}
-          aria-valuetext={label}
+          aria-valuetext={value + 1 + ' / 8 · ' + t(...phases[value])}
           aria-label={t('转动月历', 'Move through the moon phases')}
         />
-        <div aria-hidden>
-          {Array.from({ length: 8 }, (_, i) => (
-            <i key={i} className={help && phaseType(i) === task.target ? 'guideTick' : ''} />
-          ))}
-        </div>
+        <MoonScale value={value} target={help && !explore ? task.target : null} />
       </div>
-      <p>{t('拖动月历，每一格隔几晚。', 'Slide to move a few nights at a time.')}</p>
+      {explore ? (
+        <div className="exploreMoon">
+          {t(
+            '答对了，可以继续拖动月历。回顾时会保留刚才的月相。',
+            'Keep exploring. Your checked phase stays in the recap.',
+          )}
+        </div>
+      ) : (
+        <p>{t('拖动月历，每一格隔几晚。', 'Slide to move a few nights at a time.')}</p>
+      )}
     </div>
   )
 }
@@ -278,6 +303,7 @@ export function Experiment({
   const Scene = labs[task.lab]
   const sharing = task.lab === 'share'
   const check = sharing && checkedBoard({ task, value }, en)
+  const practice = check && practiceResult(task, en)
   const move = sharing ? fairRound(task, value, t) : nextMove(task, value, t)
   const controls = useRef(null)
   const back = useRef(null)
@@ -362,8 +388,11 @@ export function Experiment({
     } else {
       win(true)
       nudge(false)
-      if (check) {
-        reply(check.per + (en ? ', ' : '，') + check.left + (en ? '. ' : '。') + check.equation)
+      if (practice) {
+        reply(practice.detail)
+        speak(practice.spoken, en)
+      } else if (check) {
+        reply(check.per + (en ? ', ' : '，') + check.left + (en ? '.' : '。'))
         speak(check.spoken, en)
       } else speakLine(task.feedback)
     }
@@ -443,6 +472,7 @@ export function Experiment({
           stopSpeech()
         }}
         locked={won || demo}
+        explore={won && task.lab === 'moon'}
       />
       {misses >= 2 && !won && move && !demo && (
         <div className="moveGuide">
@@ -458,8 +488,13 @@ export function Experiment({
         </div>
       )}
       <p className="labFeedback" role="status">
-        {response}
-        {won && check && <Voice t={t} en={en} line={check.spoken} compact className="speakSmall" />}
+        {response}{' '}
+        {won && check && (
+          <span className="checkEquation">
+            {practice?.equation ?? check.equation}
+            <Voice t={t} en={en} line={practice?.spoken ?? check.spoken} compact className="speakSmall" />
+          </span>
+        )}
       </p>
       <div className="actions" ref={controls}>
         {demo ? (

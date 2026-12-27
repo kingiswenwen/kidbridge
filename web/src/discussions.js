@@ -1,4 +1,4 @@
-import { newShareTotal } from '../../server/taskBrief.mjs'
+import { newShareTotal, explicitShare } from '../../server/taskBrief.mjs'
 import { artPath, matchQuestion, sampleRef, portion } from './discoveries.js'
 
 // Small activities for families without a model connection. Every custom card
@@ -20,6 +20,26 @@ export function topicGoal(topic, en) {
     share: ['轮流分，检查每份是否一样多', 'Take turns and check for equal shares'],
   }[discussionKind(topic)]
   return goal?.[+en] || ''
+}
+// Old local discussion cards have no structured tasks. Only use an unambiguous quantity.
+export function discussionInventory(b, index = 0) {
+  if (b.tasks || !b.topic) return null
+  const ref = sampleRef(matchQuestion(b.topic))
+  const original =
+    ref?.kind === 'share' && ref.count
+      ? { target: ref.count, shares: ref.shares, object: ref.object }
+      : explicitShare(b.topic)
+  if (
+    !original ||
+    ![2, 3, 4].includes(original.shares) ||
+    !Number.isInteger(original.target) ||
+    original.target < original.shares ||
+    original.target > 10
+  )
+    return null
+  if (index < 2) return original
+  if (ref?.kind !== 'share') return null
+  return { ...original, target: newShareTotal(original.target, original.shares, b.older) }
 }
 export function discussionArt(b, step = 0) {
   const kind = discussionKind(b.topic || '')

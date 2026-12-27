@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { practiceBoard, initialPlates } from '../src/practiceBoard.js'
+import { practiceBoard, practiceResult, initialPlates } from '../src/practiceBoard.js'
 import { sampleLesson, shareId, items } from '../src/discoveries.js'
 import { fairRound, sharingHint } from '../src/coachSteps.js'
 import { place, sharesMatch } from '../src/experimentRules.js'
@@ -23,7 +23,11 @@ test('8 bananas continue from one each, leaving 5 outside, then 2 each and 2 lef
       for (let i = 0; i < 3; i++) p = place(p, task.target, i, 1)
       assert(sharesMatch(p, 8))
       assert.equal(fairRound(task, p, t), null)
-      assert.match(task.feedback, /3 × 2 \+ 2 = 8/)
+      const result = practiceResult(task, en)
+      assert.equal(result.equation, '3 × 1 + 2 = 5')
+      assert.equal(result.total, 2)
+      assert.match(task.feedback, /3 × 1 \+ 2 = 5/)
+      assert.match(result.spoken, en ? /3 times 1 plus 2 equals 5/ : /3乘1加2等于5/)
       assert.deepEqual(initialPlates(b.tasks[1]), [0, 0, 0])
       assert.equal(b.coach.support.task.target, 5)
     }

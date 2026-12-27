@@ -38,7 +38,7 @@ export const topics = [
 export const say = (en, words) => words[+en]
 export const image = (n) => '/static/kb2-art/' + n + '.webp'
 export const caption = (n, en) => story[n - 1][en ? 'en' : 'zh']
-// Practice and the follow-up test belong to the same stage, even on the guided path.
+// Count screens the learner actually visits, including a separate guided practice board.
 export const coachStages = [
   ['猜一猜', 'Guess'],
   ['试一试', 'Try'],
@@ -71,21 +71,18 @@ export function stepPrompt(line, index) {
   if (+n !== index + 1 && n !== '一二三四五六'[index] && n !== '①②③④⑤⑥'[index]) return line
   return line.slice(match[0].length) || line
 }
-// The extra practice board prepares the test. It does not advance the four main steps.
-export function coachProgress(page, en, practice = false) {
-  const support = page === 2 && practice
-  const name =
-    page === 4
-      ? en
-        ? 'Family time'
-        : '亲子时间'
-      : support
-        ? en
-          ? 'Practice'
-          : '分步练习'
-        : say(en, coachStages[page])
-  const number = page === 4 || support ? '' : stepLabel(page, coachStages, en)
-  return { name, number, active: support ? 2 : page + 1 }
+export function coachProgress(page, en, hasPractice = false, applying = false) {
+  const stages = hasPractice
+    ? [...coachStages.slice(0, 2), ['分步练习', 'Practice'], ...coachStages.slice(2)]
+    : coachStages
+  const index = hasPractice && (page > 2 || (page === 2 && applying)) ? page + 1 : page
+  const family = page === 4
+  return {
+    name: family ? (en ? 'Family time' : '亲子时间') : say(en, stages[index]),
+    number: family ? '' : stepLabel(index, stages, en),
+    active: family ? stages.length : index + 1,
+    stages,
+  }
 }
 export function boardTitle(task, en) {
   if (task?.lab !== 'share') return ''

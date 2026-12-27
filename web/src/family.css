@@ -2449,16 +2449,32 @@ button.speechInline {
 }
 
 .app .ageNotice {
-  display: flex;
-  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
   line-height: 1.45;
   color: #475f50;
   font-size: 14px;
   margin: 8px 0;
 }
+.ageNotice [role='status'] {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 650;
+}
+.ageNotice .ageRule {
+  min-height: 2.9em;
+  grid-row: 2;
+  grid-column: 1/-1;
+}
+.ageNotice .undoAge {
+  grid-row: 1;
+  grid-column: 2;
+}
 .app .ageControl {
+  width: min(100%, 470px);
   max-width: 100%;
   min-width: 0;
 }

@@ -997,3 +997,33 @@
     border-radius: 10px;
   }
 }
+
+.library article.lessonItem > .countedArt {
+  align-self: center;
+  width: 100%;
+  padding: 5px;
+  border-radius: 14px;
+  gap: 2px;
+}
+.library article.lessonItem > .countedArt img.lessonPic {
+  margin: 0;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  border-radius: 0;
+}
+@media (max-width: 760px) {
+  .library article.lessonItem > .countedArt {
+    grid-area: 1/1;
+    width: 128px;
+    justify-self: start;
+    margin: 0;
+  }
+}
+.labFeedback .checkEquation {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  margin-inline-start: 0.4em;
+  font-variant-numeric: tabular-nums;
+}

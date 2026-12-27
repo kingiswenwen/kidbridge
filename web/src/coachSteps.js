@@ -68,16 +68,29 @@ export function sharePraise(task, { solved, corrected, assisted }, t) {
       : assisted
         ? t('你分对了！', 'You got it!')
         : t('这道题一次就分对了！', 'You got this one on your first try!'),
-    detail: t(
-      '每人 ' +
-        portion(each, task.object, false) +
-        '，' +
-        (remainder ? '还剩 ' + portion(remainder, task.object, false) + '。' : '正好分完。'),
-      'Each friend gets ' +
-        portion(each, task.object, true) +
-        '. ' +
-        (remainder ? remainder + ' left over.' : 'None left over.'),
-    ),
+    detail: task.initialEach
+      ? t(
+          '每人原来有 ' +
+            portion(task.initialEach, task.object, false) +
+            '，现在有 ' +
+            portion(each, task.object, false) +
+            '。',
+          'Each friend started with ' +
+            portion(task.initialEach, task.object, true) +
+            ' and now has ' +
+            each +
+            '.',
+        )
+      : t(
+          '每人 ' +
+            portion(each, task.object, false) +
+            '，' +
+            (remainder ? '还剩 ' + portion(remainder, task.object, false) + '。' : '正好分完。'),
+          'Each friend gets ' +
+            portion(each, task.object, true) +
+            '. ' +
+            (remainder ? remainder + ' left over.' : 'None left over.'),
+        ),
   }
 }
 export function describeFirst(reason, t) {
