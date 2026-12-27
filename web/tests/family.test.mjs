@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { catalogs, slides, words, initials, vowels, tones, subjects } from '../src/materials.js'
 import {
-  ageOrder,
+  forAge,
   descriptions,
   parseRoute,
   localeFor,
@@ -37,10 +37,10 @@ test('public catalog has distinct practice, exploration and story routes with ag
       routes.add(slug)
       assert.deepEqual(parseRoute('#/' + name + '/' + slug), [name, slug])
     }
-    const sorted = ageOrder(list, 3)
+    const sorted = forAge(list, 3)
     assert.deepEqual(
       sorted,
-      list.filter(([s]) => descriptions[s][0] <= 3).concat(list.filter(([s]) => descriptions[s][0] > 3)),
+      list.filter(([s]) => descriptions[s][0] <= 3),
     )
   }
   assert.deepEqual(parseRoute(''), ['home', ''])

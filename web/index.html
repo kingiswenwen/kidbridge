@@ -13,7 +13,8 @@
         for (const id of ['luna-1', 'mix-2']) {
           const art = document.createElement('link')
           art.rel = 'preload'
-          art.as = 'image'
+          art.as = 'fetch'
+          art.crossOrigin='anonymous'
           art.href = '/static/kb2-art/fast/' + id + '.webp'
           document.head.appendChild(art)
         }
@@ -41,7 +42,8 @@
         if (home || location.hash === '#plan') {
           const link = document.createElement('link')
           link.rel = 'preload'
-          link.as = 'image'
+          link.as = 'fetch'
+          link.crossOrigin='anonymous'
           link.fetchPriority = 'high'
           link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
           document.head.appendChild(link)

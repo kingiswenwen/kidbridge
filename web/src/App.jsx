@@ -1,6 +1,7 @@
+import { resumePage } from './readingProgress'
 import { lessonAge } from './lessonAge'
 import { explicitShare, verifiedSharing, sharingPractice } from '../../server/taskBrief.mjs'
-import { forgetImages } from './BookImage'
+import { forgetImages, warmImage, pageFor } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
 import { Home } from './Home'
@@ -194,6 +195,11 @@ export function App() {
   const quick = view === 'today'
   const child = quick || (active && (view === 'trial' || (active.ready && ['play', 'read'].includes(view))))
   const publicStory = featured.find((b) => b.id === id)
+  // Fetch the exact current page in parallel with the reader bundle.
+  useEffect(() => {
+    if (view === 'stories' && publicStory)
+      warmImage(pageFor(publicStory, readOnOpen ? 0 : resumePage(publicStory, true)), 'high')
+  }, [view, publicStory, readOnOpen])
   const reader =
     view === 'stories' &&
     (publicStory || (owner.session && shelf().some((b) => b.id === id && isComplete(b))))

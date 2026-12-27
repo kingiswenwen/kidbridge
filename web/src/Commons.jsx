@@ -1,3 +1,5 @@
+import { thumbnail, displaySource } from './artPreviews'
+import { useDecodedImage } from './imageCache'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft,
@@ -16,22 +18,8 @@ import { subjectIntro } from './guide'
 
 // A tiny rendition travels with the app, so the first paint and a failed
 // full-size download both show the actual icon rather than a broken glyph.
-const inline = import.meta.glob('./inline-art/*.webp', { eager: true, query: '?inline', import: 'default' })
 function InlineFirst({ src, mini, priority, className, width, height, alt, ...props }) {
-  const [full, show] = useState(false)
-  useEffect(() => {
-    let active = true
-    const img = new Image()
-    img.fetchPriority = priority ? 'high' : 'auto'
-    img.onload = () => {
-      if (active) show(true)
-    }
-    img.src = src
-    return () => {
-      active = false
-      img.onload = null
-    }
-  }, [src, priority])
+  const [full] = useDecodedImage(src, priority)
   return (
     <img
       {...props}
@@ -39,8 +27,8 @@ function InlineFirst({ src, mini, priority, className, width, height, alt, ...pr
       height={height}
       className={className + ' artReady'}
       alt={alt}
-      src={full ? src : mini}
-      onError={() => show(false)}
+      data-preview={full ? undefined : 'inline'}
+      src={full || mini}
     />
   )
 }
@@ -54,9 +42,8 @@ export function Picture({
   height = 400,
   ...props
 }) {
-  const mini =
-    src?.startsWith('/static/kb2-art/') &&
-    inline['./inline-art/' + src.slice('/static/kb2-art/'.length).replace('/', '-')]
+  const mini = thumbnail(src) || thumbnail(displaySource(src))
+  src = displaySource(src)
   if (mini)
     return <InlineFirst key={src} {...{ src, mini, priority, className, width, height, alt }} {...props} />
   return <PictureSource key={src} {...{ src, alt, priority, className, width, height }} {...props} />
@@ -211,7 +198,15 @@ export function SubjectCards({ ctx }) {
           <Picture src={spot(num)} width={224} height={224} priority />
           <span>
             <strong>{t(zh, en)}</strong>
-            <small>{t(...subjectIntro[slug])}</small>
+            <small>
+              {slug === 'math' && !ctx.en ? (
+                <>
+                  点数、比较、<b className="keepWord">分一分</b>
+                </>
+              ) : (
+                t(...subjectIntro[slug])
+              )}
+            </small>
           </span>
           <CaretRight />
         </button>

@@ -1,3 +1,4 @@
+import './activityArt'
 import React from 'react'
 import {
   Basket,
@@ -19,7 +20,7 @@ import {
   MicrophoneStage,
 } from '@phosphor-icons/react'
 import { Picture, Meta, Favorite } from './Commons'
-import { descriptions, spot, ageOrder } from './guide'
+import { descriptions, spot, forAge } from './guide'
 import { words, catalogs, slides, sequences, groups } from './materials'
 const icons = {
   Scales,
@@ -77,9 +78,7 @@ export function GuideCard({ row, ctx, slug }) {
 }
 export function GuideGroup({ view, ctx, list }) {
   const { age, t } = ctx
-  const rows = ageOrder(list, age)
-  const main = rows.filter((r) => !age || descriptions[r[0]][0] <= age)
-  const more = rows.slice(main.length)
+  const main = forAge(list, age)
   const cards = (items) => (
     <div className="shelves">
       {items.map((row) => (
@@ -105,14 +104,6 @@ export function GuideGroup({ view, ctx, list }) {
         </>
       ) : (
         cards(main)
-      )}
-      {more.length > 0 && (
-        <details className="later">
-          <summary>
-            {t('还可以挑战', 'More to try together')} · {more.length}
-          </summary>
-          {cards(more)}
-        </details>
       )}
     </>
   )

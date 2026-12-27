@@ -40,7 +40,7 @@ import { ShareSetup } from './ShareSetup'
 import { Evidence } from './Experiments'
 
 function Character() {
-  return <img className="mentorFace" src={artPath('1')} alt="" />
+  return <Picture className="mentorFace" src={artPath('1')} alt="" />
 }
 function SceneImage({ b }) {
   const src = lessonPicture(b)

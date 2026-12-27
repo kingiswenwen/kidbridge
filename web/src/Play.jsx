@@ -1,3 +1,4 @@
+import './activityArt'
 import { goalName } from './experimentRules'
 import { Experiment, Swatches } from './Experiments'
 import { Voice, speakStep, ManualNarration, useLessonFeedback } from './Voice'
@@ -364,7 +365,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
       help()
       return
     }
-    speak(task.matchEnglish === false ? task.options[i] : task.matches[i], task.matchEnglish ?? en)
+    if (task.matchEnglish !== false) speak(task.matches[i], task.matchEnglish ?? en)
     wrongPick(null)
     record(after)
     attempts.current = 0
@@ -460,6 +461,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
                 disabled={done.includes(i)}
                 aria-pressed={selected === i}
                 onClick={() => {
+                  if (selected === i && task.matchEnglish === false) return
                   pick(i)
                   wrongPick(null)
                   setTip(t('再选右边的伙伴。', 'Now choose its partner on the right.'))

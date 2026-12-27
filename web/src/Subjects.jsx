@@ -1,7 +1,8 @@
+import { warmArt } from './artPreviews'
 import { visit } from './activityLog'
 import { phoneticClip } from './speech'
 import { Voice, SpeechNotice, useReadTap } from './Voice'
-import { stopSpeech } from './speech'
+import { stopSpeech, snapshot } from './speech'
 import { Listening } from './ListenGame'
 import { Picture as ArtImage, AgePick, Favorite, Meta } from './Commons'
 import { GuideGroup } from './GuideCards'
@@ -53,8 +54,8 @@ function PatternItem({ id, t }) {
     </span>
   )
 }
-function Listen({ ctx, line, en = ctx.en }) {
-  return <Voice t={ctx.t} line={line} en={en} label={ctx.t('听一听', 'Listen')} />
+function Listen({ ctx, line, en = ctx.en, controlId }) {
+  return <Voice controlId={controlId} t={ctx.t} line={line} en={en} label={ctx.t('听一听', 'Listen')} />
 }
 function Answer({ ctx, state, restart, next }) {
   const { t } = ctx
@@ -333,6 +334,10 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
 function Pages({ ctx, items, render }) {
   const [i, set] = useState(0)
   const { t } = ctx
+  const nextPic = items[(i + 1) % items.length]?.pic
+  useEffect(() => {
+    if (nextPic) warmArt(nextPic)
+  }, [nextPic])
   useEffect(() => stopSpeech, [i])
   return (
     <>
@@ -357,11 +362,14 @@ function WordCard({ ctx, w, kind }) {
   const repeated = useReadTap(ctx.t)
   const { t } = ctx
   const [flip, toggle] = useState(false)
+  const controlId = React.useId()
   const spelling = kind === 'spell'
   const line = spelling ? w.zh : kind === 'sentence' ? w.sentence : w.en
   function read() {
     if (repeated(line)) return
-    speak(line, !spelling)
+    const active = snapshot()
+    if (active.line === line && ['starting', 'playing'].includes(active.status)) return
+    speak(line, !spelling, { control: controlId })
     toggle(true)
   }
   return (
@@ -400,8 +408,16 @@ function WordCard({ ctx, w, kind }) {
             )}
           </>
         )}
+        {!spelling && (
+          <p className="note repeatHelp">
+            {t(
+              '先听一遍，再自己跟读。点“听一听”可重播，不录音、不打分。',
+              'Listen, then say it aloud. Tap Listen to replay. No recording or scoring.',
+            )}
+          </p>
+        )}
         <div className="actions">
-          <Listen ctx={ctx} line={line} en={!spelling} />
+          <Listen controlId={controlId} ctx={ctx} line={line} en={!spelling} />
         </div>
       </div>
     </div>

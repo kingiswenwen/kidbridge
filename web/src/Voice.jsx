@@ -58,6 +58,7 @@ export function Voice({
   t,
   auto = false,
   preview = false,
+  controlId,
   prelude,
   label,
   compact = false,
@@ -67,7 +68,8 @@ export function Voice({
 }) {
   const speech = useSpeech()
   const manual = React.useContext(ManualNarration)
-  const control = React.useId()
+  const generated = React.useId()
+  const control = controlId ?? generated
   const same = speech.line === line && speech.en === en && (!speech.control || speech.control === control)
   const playing = same && speech.status === 'playing'
   const loading = same && speech.status === 'starting'
