@@ -1,3 +1,4 @@
+import { lessonAgeLabel } from './lessonAge'
 import { teachingLanguage } from './topicSubjects'
 import { LegacyShelf } from './LegacyShelf'
 import { LessonCover } from './LessonCover'
@@ -222,8 +223,7 @@ export function Library({ ctx, id }) {
                         {teachingLanguage(b)
                           ? t('授课语言为英语', 'Taught in English')
                           : t('授课语言为中文', 'Taught in Mandarin')}{' '}
-                        ·{' '}
-                        {b.allAges ? t('全部年龄', 'All ages') : (b.older ? '5–6' : '3–4') + t(' 岁', ' yrs')}
+                        · {lessonAgeLabel(b, en)}
                       </small>
                       <div className="actions">
                         <button className="primary" onClick={() => go('trial', b.id)}>

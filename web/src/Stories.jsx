@@ -172,7 +172,7 @@ export function Stories({ ctx, id, edit }) {
       return (
         <main className="sheet">
           <h1>{t('此书已移出书架', 'Book withdrawn')}</h1>
-          <LegacyShelf ctx={ctx} books={[saved]} expanded />
+          <LegacyShelf ctx={ctx} books={[saved]} />
           <button className="secondary" onClick={() => go('stories', 'mine')}>
             {t('我的创作', 'My books')}
           </button>

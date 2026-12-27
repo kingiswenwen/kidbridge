@@ -1,3 +1,4 @@
+import { topicLanguage } from './lessonLanguage'
 import { subjectOf } from './topicSubjects'
 import { homeChoice } from './access'
 import { thumbnail } from './artPreviews'
@@ -120,7 +121,54 @@ function QuestionDesk({ ctx }) {
   const action = homeChoice({ live, blocked, tailored })
   const direct = action === 'sample'
   const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
-  const open = () => ctx.startTopic(value, tailored ? sample.goal : '', ctx.lessonOlder, en)
+  const teaching = topicLanguage(value, en)
+  const [lookup, setLookup] = React.useState(null)
+  const checkTemplate = !!value && size <= 110 && !tailored && action !== 'ai'
+  React.useEffect(() => {
+    if (!checkTemplate || lookup) return
+    let active = true
+    import('./planning')
+      .then(({ profile }) => {
+        if (active) setLookup(() => profile)
+      })
+      .catch(() => {
+        if (active) setLookup(() => () => ({ kind: 'offline' }))
+      })
+    return () => {
+      active = false
+    }
+  }, [checkTemplate, lookup])
+  const matched = checkTemplate && lookup ? lookup(value, teaching, ctx.lessonOlder) : null
+  const missing = matched?.kind === 'unavailable' || matched?.kind === 'offline'
+  function matchHint() {
+    if (!value) return t('写下一个想探索的问题。', 'Type a question to begin.')
+    if (size > 110) return t('请先缩短问题。', 'Shorten the question first.')
+    if (needCounts)
+      return t('分盘需选择物品、总数和人数。', 'Choose the item, total and number of friends below.')
+    if (checkTemplate && !matched) return t('正在查找模板……', 'Checking templates…')
+    if (matched?.kind === 'offline')
+      return t(
+        '模板加载失败，请检查网络后刷新。',
+        'Templates could not load. Check your connection and refresh.',
+      )
+    if (missing)
+      return t('暂无匹配模板。AI 定制暂不可用。', 'No matching template. Custom AI lessons are unavailable.')
+    if (matched) return t('免费模板', 'Free template') + ' · ' + matched.title
+    if (direct)
+      return blocked
+        ? t('样课免费，不占额度', 'Samples are free')
+        : active >= 0
+          ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
+          : t('本机匹配 · ', 'Local match · ') + sample.title
+    return t('家长预览后再开始', 'Review before play')
+  }
+  const open = () =>
+    ctx.startTopic(
+      value,
+      tailored ? sampleLesson(ref, teaching, ctx.lessonOlder).goal : '',
+      ctx.lessonOlder,
+      teaching,
+    )
   return (
     <section className="wonderHero">
       <div className="storybook">
@@ -148,10 +196,10 @@ function QuestionDesk({ ctx }) {
           {t(
             action === 'ai'
               ? '你选目标，AI 设计两种教法。孩子先猜，再动手，最后当小老师。'
-              : '先猜一猜，再动手试。最后请孩子讲给你听。',
+              : '免费样课和模板只覆盖部分主题。输入后可查看匹配结果。',
             action === 'ai'
               ? 'Choose a goal. AI prepares two paths for your review. Your child can guess, try and explain.'
-              : 'Make a guess, try it out, then let your child teach you.',
+              : 'Free lessons and templates cover selected topics. Type to check for a match.',
           )}
         </p>
         <form
@@ -174,6 +222,7 @@ function QuestionDesk({ ctx }) {
               }}
               aria-invalid={size > 110}
               aria-label={t('孩子的提问', 'Child’s question')}
+              aria-describedby="homeMatch"
               placeholder={t(
                 '比如，7 个草莓，两个人怎么分？',
                 'How can two friends share seven strawberries?',
@@ -195,6 +244,7 @@ function QuestionDesk({ ctx }) {
           <div className="questActions">
             <label className="kidAge">
               <select
+                autoComplete="off"
                 aria-label={t('孩子的年龄', 'Child’s age')}
                 value={age}
                 onChange={(e) => ctx.setAge(+e.target.value)}
@@ -224,11 +274,13 @@ function QuestionDesk({ ctx }) {
               ) : (
                 <>
                   <Sparkle weight="fill" />
-                  {blocked
-                    ? t('使用免费模板', 'Free template')
-                    : live
-                      ? t('用 AI 设计这节课', 'Plan with AI')
-                      : t('设置学习目标', 'Set a goal')}
+                  {checkTemplate && (!matched || missing)
+                    ? t('查看可用主题', 'View topics')
+                    : blocked
+                      ? t('使用免费模板', 'Free template')
+                      : live
+                        ? t('用 AI 设计这节课', 'Plan with AI')
+                        : t('设置学习目标', 'Set a goal')}
                 </>
               )}
               <ArrowRight />
@@ -237,30 +289,8 @@ function QuestionDesk({ ctx }) {
         </form>
         <AgeNotice ctx={ctx} />
         <div className="modeHint">
-          <span aria-live="polite">
-            {!value
-              ? t('写下一个想探索的问题。', 'Type a question to begin.')
-              : blocked
-                ? direct
-                  ? t('样课免费，不占额度', 'Samples are free')
-                  : t('免费模板，保存在本机', 'Free template · Saved here')
-                : live
-                  ? t('家长预览后再开始', 'Review before play')
-                  : sample
-                    ? active >= 0
-                      ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
-                      : tailored
-                        ? t('本机匹配 · ', 'Local match · ') + sample.title
-                        : t('相关样课 · ', 'Related lesson · ') + sample.title
-                    : needCounts
-                      ? t(
-                          '分盘需要确认物品、总数和人数。',
-                          'Choose the item, total and number of friends below.',
-                        )
-                      : t(
-                          '先查看有没有匹配的免费模板。请勿填写个人信息。',
-                          'Check for a matching template. Leave out personal details.',
-                        )}
+          <span aria-live="polite" id="homeMatch">
+            {matchHint()}
           </span>
           {sample && (
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>

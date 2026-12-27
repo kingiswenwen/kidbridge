@@ -1,11 +1,11 @@
 import React from 'react'
 import { archiveGroups } from './contentPolicy'
 
-export function LegacyShelf({ ctx, lessons = [], books = [], expanded = false }) {
+export function LegacyShelf({ ctx, lessons = [], books = [] }) {
   const { en, t, go } = ctx
   if (!lessons.length && !books.length) return null
   return (
-    <details className="legacyShelf" open={expanded || undefined}>
+    <details className="legacyShelf" key={lessons.length + '-' + books.length}>
       <summary>
         {t('旧版原件 · 已移出课堂', 'Earlier copies · Off the active shelf')} ({lessons.length + books.length}
         )

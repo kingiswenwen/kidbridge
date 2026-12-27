@@ -1,8 +1,10 @@
+import { draftInventory, inventoryLabel } from './draftInventory'
+import { bookKey } from './guide'
 import { forgetImages } from './BookImage'
 import React, { useState, useEffect } from 'react'
 import { Trash } from '@phosphor-icons/react'
 import { title, request, problemText } from './catalog'
-import { shelf, writeBook } from './library'
+import { shelf, writeBook, validBook } from './library'
 import { Dialog, ErrorNote } from './Commons'
 export function DeleteBook({ ctx, book, close, onDone, remoteOnly = false }) {
   const { t, en, owner } = ctx
@@ -102,6 +104,7 @@ export function ServerFiles({ ctx }) {
     if (!owner.session?.features?.assets) return
     let active = true
     warn('')
+    set(null)
     request('assets', undefined, 15000)
       .then((data) => {
         if (active) set(data)
@@ -114,7 +117,31 @@ export function ServerFiles({ ctx }) {
     }
   }, [revision, !!owner.session?.features?.assets])
   if (!owner.session?.features?.assets) return null
-  const local = shelf()
+  let local
+  try {
+    const raw = JSON.parse(localStorage.getItem(bookKey) ?? '[]')
+    if (Array.isArray(raw) && raw.every(validBook)) local = raw
+  } catch {
+    /* Unreadable storage cannot establish an orphan. */
+  }
+  const inventory = draftInventory(list || [], local)
+  const review = inventory.filter((row) => row.review)
+  function download() {
+    const report = {
+      site: location.hostname,
+      checkedAt: new Date().toISOString(),
+      scope: 'current browser only',
+      items: inventory,
+    }
+    const href = URL.createObjectURL(
+      new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+    )
+    const link = document.createElement('a')
+    link.href = href
+    link.download = 'kidbridge-drafts-' + location.hostname + '.json'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(href), 20000)
+  }
   return (
     <section className="remoteList">
       <div className="sectionBar">
@@ -131,27 +158,82 @@ export function ServerFiles({ ctx }) {
       </p>
       <ErrorNote>{error}</ErrorNote>
       {!list && !error ? <p role="status">{t('读取中……', 'Loading…')}</p> : null}
+      {list?.length > 0 && (
+        <section className="draftChecklist">
+          <h3>{t('服务器草稿清理清单', 'Server draft review')}</h3>
+          <strong>
+            {t(
+              '共 ' + inventory.length + ' 份 · 待核对 ' + review.length + ' 份',
+              inventory.length + ' total · ' + review.length + ' to review',
+            )}
+          </strong>
+          <p>
+            {t(
+              '仅列本机未匹配或插画未齐的草稿。其他浏览器可能仍有原稿，请先比对并备份。清单不会删除任何文件。',
+              'Review drafts missing here or with incomplete illustrations. Check other browsers and back up originals first. This list never deletes files.',
+            )}
+          </p>
+          {!local && (
+            <p role="alert">
+              {t(
+                '本机记录无法完整读取，不能判断是否缺少原稿。',
+                'Local records could not be read completely. Matching is unavailable.',
+              )}
+            </p>
+          )}
+          {review.length > 0 && (
+            <ul>
+              {review.map((row, i) => (
+                <li key={i}>
+                  <strong>
+                    {row.reference} · {row.day}
+                  </strong>
+                  <small>
+                    {row.images} / {row.pages} {t('张图', 'images')} · {inventoryLabel(row.state, t)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          )}
+          <button className="secondary" onClick={download}>
+            {t('导出服务器清单', 'Export server inventory')}
+          </button>
+          <small>
+            {t(
+              '包含全部草稿的编号前缀、日期、图片数和核对状态，不含私人正文或插画。',
+              'Includes all draft ID prefixes, dates, image counts and review status. Excludes private text and images.',
+            )}
+          </small>
+        </section>
+      )}
       {list?.length === 0 ? (
         <p>{t('当前没有服务器草稿。', 'No server drafts.')}</p>
       ) : (
-        list?.map((item) => {
-          const match = local.find((b) => b.id === item.id)
-          return (
-            <article key={item.id}>
-              <div>
-                <strong>{match ? title(match, ctx.en) : item.id.slice(0, 8)}</strong>
-                <small>
-                  {item.day} · {item.images} / {item.pages} {t('张图', 'images')}
-                  {item.running ? t(' · 正在绘制', ' · In progress') : ''}
-                </small>
-              </div>
-              <button className="link dangerLink" disabled={item.running} onClick={() => select(item)}>
-                <Trash />
-                {t('删服务器文件', 'Erase server files')}
-              </button>
-            </article>
-          )
-        })
+        !!list && (
+          <details>
+            <summary>{t('逐项管理服务器文件', 'Manage individual server files')}</summary>
+            {list.map((item, i) => {
+              const row = inventory[i]
+              return (
+                <article key={item.id}>
+                  <div>
+                    <strong>
+                      {row.reference} · {inventoryLabel(row.state, t)}
+                    </strong>
+                    <small>
+                      {item.day} · {item.images} / {item.pages} {t('张图', 'images')}
+                      {item.running ? t(' · 正在绘制', ' · In progress') : ''}
+                    </small>
+                  </div>
+                  <button className="link dangerLink" disabled={item.running} onClick={() => select(item)}>
+                    <Trash />
+                    {t('删服务器文件', 'Erase server files')}
+                  </button>
+                </article>
+              )
+            })}
+          </details>
+        )
       )}
       {remove && (
         <DeleteBook
@@ -160,7 +242,7 @@ export function ServerFiles({ ctx }) {
           close={() => select(null)}
           remoteOnly
           onDone={() => {
-            const match = local.find((b) => b.id === remove.id)
+            const match = shelf().find((b) => b.id === remove.id)
             if (match)
               writeBook({
                 ...match,
