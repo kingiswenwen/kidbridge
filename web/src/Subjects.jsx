@@ -38,6 +38,7 @@ import {
   initials,
   vowels,
   roundFor,
+  mathFeedback,
   choices,
 } from './materials'
 import { speak } from './lessons'
@@ -57,7 +58,7 @@ function PatternItem({ id, t }) {
 function Listen({ ctx, line, en = ctx.en, controlId }) {
   return <Voice controlId={controlId} t={ctx.t} line={line} en={en} label={ctx.t('听一听', 'Listen')} />
 }
-function Answer({ ctx, state, restart, next }) {
+function Answer({ ctx, state, restart, next, explanation }) {
   const { t } = ctx
   return (
     <div
@@ -68,7 +69,7 @@ function Answer({ ctx, state, restart, next }) {
         <>
           <strong>
             <Check />
-            {t('做到了！', 'You did it!')}
+            {explanation || t('做到了！', 'You did it!')}
           </strong>
           <button className="primary" onClick={next}>
             {t('再来一个', 'Next one')}
@@ -117,6 +118,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
     compare: t('点一点数量更多的那组。', 'Tap the group with more items.'),
   }
   const action = ['split', 'minus'].includes(mode)
+  const correctText = mathFeedback(mode, { a, b, answer }, patternIcons, t)
   function pick(n) {
     if (state === true) return
     choose(n)
@@ -131,12 +133,12 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
             : t('左边', 'left')
           : answer
     const msg = ok
-      ? t('做到了！', 'You did it!')
+      ? correctText
       : misses >= 2
         ? t('一起试试选' + example + '，再说说为什么。', 'Try ' + example + '. Can you explain why?')
         : misses === 1
           ? mode === 'pattern'
-            ? t('用拍手和跺脚读出规律。', 'Clap for A and stomp for B.')
+            ? t('看到 A 就拍手，看到 B 就跺脚，再接着试。', 'Clap for A and stomp for B.')
             : {
                 count: t(
                   '找最后一个点过的图，读出它身上的数字。',
@@ -315,6 +317,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
       )}
       <Answer
         ctx={ctx}
+        explanation={correctText}
         state={state}
         next={next}
         restart={

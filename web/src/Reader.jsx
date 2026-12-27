@@ -121,7 +121,7 @@ export function Reader({ book, ctx, published }) {
   const [auto, continuous] = useState(false)
   const sequence = useRef(0)
   const [waitingForArt, waiting] = useState(false)
-  const [artFailed, failedArt] = useState(false)
+  const [failedPage, failedArt] = useState(null)
   const [reloadArt, refreshArt] = useState(0)
   const [silent, showSilent] = useState(false)
   const track = (i) => (published ? recording(book.id, i, en) : null)
@@ -152,6 +152,12 @@ export function Reader({ book, ctx, published }) {
   }, [speech.status])
   function toggleRead(cycle) {
     const now = performance.now()
+    if (waitingForArt && !cycle) {
+      stop()
+      lastTap.current = now
+      read(index, false)
+      return
+    }
     if (waitingForArt) {
       note(t('正在等插画，连点不会重复播放。', 'Waiting for the illustration. No replay queued.'))
       return
@@ -174,6 +180,7 @@ export function Reader({ book, ctx, published }) {
     }
     note('')
     lastTap.current = now
+    if (audible) stopSpeech()
     read(index, cycle)
   }
   function readIcon(cycle) {
@@ -190,7 +197,7 @@ export function Reader({ book, ctx, published }) {
   function stop() {
     sequence.current++
     waiting(false)
-    failedArt(false)
+    failedArt(null)
     note('')
     continuous(false)
     stopSpeech()
@@ -203,20 +210,20 @@ export function Reader({ book, ctx, published }) {
   }
   async function read(i, cycle, token = ++sequence.current) {
     showSilent(false)
-    if (artFailed) refreshArt((n) => n + 1)
-    failedArt(false)
+    if (failedPage === index && cycle) refreshArt((n) => n + 1)
+    failedArt(null)
     continuous(cycle)
-    // Do not turn or start the next narration until its illustration is decoded.
+    // Auto-turn waits for decoded art. A manual single-page request can play immediately.
     // Manual turns, language changes, stopping and leaving invalidate the wait.
     const url = pageFor(book, i)
-    if (!imageReady(url)) {
+    if (cycle && !imageReady(url)) {
       waiting(true)
       const ready = await warmImage(url, 'high')
       if (!alive.current || sequence.current !== token) return
       waiting(false)
       note('')
       if (!ready) {
-        failedArt(true)
+        failedArt(i)
         continuous(false)
         return
       }
@@ -439,6 +446,9 @@ export function Reader({ book, ctx, published }) {
           <BookImage
             priority
             reader
+            onRetryArt={() => {
+              if (failedPage === index) failedArt(null)
+            }}
             thumbnail={published ? pageMinis['./book-minis/' + book.id + '-' + (index + 1) + '.webp'] : null}
             english={en}
             key={imageSource(page) + ':' + reloadArt}
@@ -510,13 +520,16 @@ export function Reader({ book, ctx, published }) {
               {t('停止', 'Stop')}
             </button>
           </div>
-          {artFailed && (
-            <p role="alert" className="readerAlert">
+          {failedPage !== null && failedPage !== index && (
+            <div role="alert" className="readerAlert">
               {t(
-                '插画加载失败，朗读已暂停。请检查网络后重试。',
-                'Image unavailable. Reading stopped. Check the connection and try again.',
+                '下一页的插图没有加载好，连续听已暂停。',
+                'Read aloud paused because the next picture didn’t load.',
               )}
-            </p>
+              <button type="button" className="link" onClick={() => read(failedPage, true)}>
+                {t('重试并继续听', 'Retry and continue')}
+              </button>
+            </div>
           )}
           {(audible || waitingForArt) && (
             <div role="status" className="readState">

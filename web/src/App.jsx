@@ -5,7 +5,7 @@ import { forgetImages, warmImage, pageFor } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
 import { useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
 import { Home } from './Home'
-import { Account, useOwner } from './Owner'
+import { Account, useOwner, ConnectionNotice } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
 import { ErrorNote } from './Commons'
 import { SpeechLifecycle, ManualNarration } from './Voice'
@@ -229,6 +229,7 @@ export function App() {
     if (!history.state?.kbLanguage) stampLanguage(isEnglish ? 'en' : 'zh')
     function nav() {
       if (location.href === lastURL.current) return
+      const [previous, filter] = parseRoute(new URL(lastURL.current).hash)
       lastURL.current = location.href
       const language = localeFor(location.search, history.state?.kbLanguage || preferences().language, region)
       if (!history.state?.kbLanguage) stampLanguage(language)
@@ -240,6 +241,13 @@ export function App() {
       }
       stopSpeech()
       const [page, item] = parseRoute(location.hash)
+      if (page === 'trial' && previous === 'library') {
+        history.replaceState(
+          { ...history.state, kbTrialLibrary: filter === 'lessons' ? 'lessons' : 'all' },
+          '',
+          location.href,
+        )
+      }
       const auto = page === 'stories' && !!item && readNext.current === item
       readNext.current = null
       setRoute([page, item, auto])
@@ -320,6 +328,12 @@ export function App() {
     generation,
     books,
     live,
+    libraryTrial: view === 'trial' && !!history.state?.kbTrialLibrary,
+    endTrial(lessonId) {
+      const from = history.state?.kbTrialLibrary
+      if (from) go('library', from === 'lessons' ? 'lessons' : undefined)
+      else go('preview', lessonId)
+    },
     readOnOpen,
     listenBook(bookId) {
       readNext.current = bookId
@@ -424,7 +438,7 @@ export function App() {
     if (
       owner.pending &&
       (['create', 'account', 'data'].includes(view) ||
-        (owner.remembered && ['home', 'plan', 'stories', 'studio'].includes(view)))
+        (owner.remembered && ['plan', 'studio'].includes(view)))
     )
       return <RouteWait t={t} view={view} />
     if (view === 'home') return <Home ctx={ctx} />
@@ -436,6 +450,15 @@ export function App() {
     if (['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view))
       return <Subjects ctx={ctx} view={view} id={id} />
     if (view === 'stories' || view === 'studio') return <Stories ctx={ctx} id={id} edit={view === 'studio'} />
+    if (owner.unreachable && !owner.session && ((review && !active) || view === 'account' || view === 'data'))
+      return (
+        <main className="sheet">
+          <h1>{t('等待连接', 'Waiting for a connection')}</h1>
+          <button className="secondary" onClick={() => go('home')}>
+            {t('回首页', 'Home')}
+          </button>
+        </main>
+      )
     if (view === 'account') return <Account ctx={ctx} />
     if (['privacy', 'terms', 'data', 'about'].includes(view)) return <Info ctx={ctx} view={view} />
     if (view === 'plan') return <Builder view="plan" ctx={ctx} form={form} setForm={setForm} />
@@ -461,6 +484,11 @@ export function App() {
               'Use the original browser. AI creations require owner sign-in.',
             )}
           </p>
+        )}
+        {review && !owner.session && aiEnabled && (
+          <button className="secondary" onClick={() => owner.showLogin(true)}>
+            {t('站长登录后重试', 'Owner sign-in')}
+          </button>
         )}
         <button className="primary" onClick={() => go(review ? 'library' : 'home')}>
           {review ? t('我的内容', 'My content') : t('返回首页', 'Home')}
@@ -494,6 +522,11 @@ export function App() {
             <Globe />
             {t('EN', '中文')}
           </button>
+          {aiEnabled && owner.pending && owner.remembered && (
+            <span className="accountPending skeleton" role="status">
+              {t('核对中……', 'Checking…')}
+            </span>
+          )}
           {aiEnabled &&
             !owner.pending &&
             (owner.session ? (
@@ -507,6 +540,7 @@ export function App() {
             ))}
         </header>
       )}
+      {!immersed && <ConnectionNotice ctx={ctx} />}
       {!immersed && owner.session && <JobNotice ctx={ctx} />}
       {error && (
         <div className="saveError">

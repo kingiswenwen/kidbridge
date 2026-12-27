@@ -243,7 +243,7 @@ export function Lesson({ ctx, b, trial }) {
   }
   function handOver() {
     if (trial) {
-      go('preview', b.id)
+      ctx.endTrial(b.id)
       return
     }
     go(b.quick ? 'home' : 'library')
@@ -260,7 +260,7 @@ export function Lesson({ ctx, b, trial }) {
           }}
         >
           <ArrowLeft />
-          {trial ? ctx.t('返回试播', 'End trial') : t('休息一下', 'Take a break')}
+          {trial ? ctx.t('结束试玩', 'End trial') : t('休息一下', 'Take a break')}
         </button>
         <SpeechNotice t={t} compact />
         <strong>{step < b.lines.length ? stepLabel(step, b.lines, b.en) : t('完成', 'All done')}</strong>
@@ -326,10 +326,7 @@ export function Lesson({ ctx, b, trial }) {
       {exit && (
         <Dialog t={t} title={t('现在离开课堂？', 'Leave this lesson?')} close={() => setExit(false)}>
           <div className="actions">
-            <button
-              className="secondary"
-              onClick={() => go(trial ? 'preview' : b.quick ? 'home' : 'library', trial ? b.id : undefined)}
-            >
+            <button className="secondary" onClick={handOver}>
               {t('离开', 'Leave')}
             </button>
             <button className="primary" onClick={() => setExit(false)}>

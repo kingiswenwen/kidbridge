@@ -16,23 +16,13 @@ export function pageFor(book, i) {
 export function BookImage({ src, ...props }) {
   return <Cached key={src} src={src} {...props} />
 }
-function Cached({ src, priority, english, reader, thumbnail, ...props }) {
+function Cached({ src, priority, english, reader, thumbnail, onRetryArt, ...props }) {
   const [miniFailed, noMini] = useState(false)
   const mini =
     thumbnail || publicMini(src) || (isPrivate(src) && src + (src.includes('?') ? '&' : '?') + 'preview=tiny')
   const [ready, retry] = useDecodedImage(src, priority)
-  if (ready === null) {
-    if (!reader) return <Picture {...props} priority src={previewSource(src)} />
-    return (
-      <button className="bookSkeleton secondary" onClick={retry}>
-        {english ? 'Retry illustration' : '重新加载插画'}
-      </button>
-    )
-  }
-  // Let the browser start the small version at mount, before the full fetch.
-  // Only the decoded reading image can unlock continuous narration.
-  if (!ready && mini && !miniFailed)
-    return (
+  const preview =
+    mini && !miniFailed ? (
       <img
         {...props}
         className={(props.className || '') + ' artReady'}
@@ -41,7 +31,31 @@ function Cached({ src, priority, english, reader, thumbnail, ...props }) {
         fetchPriority={priority ? 'high' : 'auto'}
         onError={() => noMini(true)}
       />
+    ) : null
+  if (ready === null) {
+    if (!reader) return preview || <Picture {...props} priority src={previewSource(src)} />
+    return (
+      <div className="readerImageRetry">
+        {preview}
+        <p role="status">
+          {english
+            ? 'The full picture didn’t load. You can still read this page.'
+            : '清晰插图未载入，仍可朗读本页。'}
+        </p>
+        <button
+          className="secondary"
+          onClick={() => {
+            onRetryArt?.()
+            noMini(false)
+            retry()
+          }}
+        >
+          {english ? 'Retry illustration' : '重新加载插画'}
+        </button>
+      </div>
     )
+  }
+  if (!ready && preview) return preview
   if (!ready)
     return (
       <span role="status" className="bookSkeleton skeleton">

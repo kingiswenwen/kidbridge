@@ -1,3 +1,4 @@
+import { homeChoice } from './access'
 import { useDecodedImage } from './imageCache'
 import { lessonBlocked } from './quotaText'
 import { reasonText } from './catalog'
@@ -51,9 +52,12 @@ function HeroArt({ t }) {
   )
 }
 
+const topicsForAge = (age) =>
+  topicsToTry.filter((topic) => !age || (featured.find((b) => b.id === topic.book)?.age ?? 3) <= age)
 function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
-  const question = ctx.question ?? t(...topicsToTry[0].name)
+  const suggestions = topicsForAge(age)
+  const question = ctx.question ?? t(...suggestions[0].name)
   const set = ctx.setQuestion
   const value = question.trim()
   const size = [...value.normalize('NFKC')].length
@@ -65,19 +69,19 @@ function QuestionDesk({ ctx }) {
       value,
     )
   const sample = ref && sampleLesson(ref, en, ctx.lessonOlder)
-  const active = topicsToTry.findIndex((o) => o.name.includes(value))
+  const active = suggestions.findIndex((o) => o.name.includes(value))
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const quota = ctx.owner.session?.quota
-  const blocked = live && lessonBlocked(quota)
+  const blocked = live && (ctx.owner.unreachable || !quota || lessonBlocked(quota))
   const blockMessage =
     blocked &&
-    (quota.textRemaining === 0
-      ? t(
-          '本月文字请求已用完，可使用免费模板或已有课程。',
-          'No text requests left this month. Use a free template or an existing lesson.',
-        )
-      : reasonText(quota.planReason, t) || t('今日备课名额已用完。', 'No lesson slots left today.'))
-  const direct = tailored && !live
+    (ctx.owner.unreachable || !quota
+      ? t('暂时无法核对可用名额。', 'Availability could not be checked.')
+      : quota.textRemaining === 0
+        ? t('本月文字额度已用完。', 'No text requests left this month.')
+        : reasonText(quota.planReason, t) || t('今日备课名额已用完。', 'No lesson slots left today.'))
+  const action = homeChoice({ live, blocked, tailored })
+  const direct = action === 'sample'
   const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
   const open = () => ctx.startTopic(value, tailored ? sample.goal : '', ctx.lessonOlder, en)
   return (
@@ -98,17 +102,17 @@ function QuestionDesk({ ctx }) {
       <div className="askDesk">
         <div className="littleLabel">
           <Sparkle weight="fill" />{' '}
-          {live
+          {action === 'ai'
             ? t('团团的 AI 亲子课堂', 'AI lessons with Tuantuan')
             : t('团团陪你做实验', 'Explore with Tuantuan')}
         </div>
         <h1>{prompt}</h1>
         <p>
           {t(
-            live
+            action === 'ai'
               ? '你选目标，AI 设计两种教法。孩子先猜，再动手，最后当小老师。'
-              : '先猜一猜，再动手试一试。最后，换孩子当小老师。',
-            live
+              : '先猜一猜，再动手试。最后请孩子讲给你听。',
+            action === 'ai'
               ? 'Choose a goal. AI prepares two paths for your review. Your child can guess, try and explain.'
               : 'Make a guess, try it out, then let your child teach you.',
           )}
@@ -116,7 +120,7 @@ function QuestionDesk({ ctx }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!value || size > 110 || blocked) return
+            if (!value || size > 110) return
             if (direct) go('inquiry', ref)
             else open()
           }}
@@ -142,7 +146,7 @@ function QuestionDesk({ ctx }) {
               type="button"
               aria-label={t('换个问题', 'Another question')}
               className="shuffleQuestion"
-              onClick={() => set(t(...topicsToTry[(active + 1) % topicsToTry.length].name))}
+              onClick={() => set(t(...suggestions[(active + 1) % suggestions.length].name))}
             >
               <Shuffle weight="bold" />
               {t('换一个', 'Shuffle')}
@@ -170,7 +174,7 @@ function QuestionDesk({ ctx }) {
             <button
               type="submit"
               className="primary"
-              disabled={!value || size > 110 || blocked}
+              disabled={!value || size > 110}
               aria-describedby={blocked ? 'homeLimit' : undefined}
             >
               {direct ? (
@@ -181,27 +185,25 @@ function QuestionDesk({ ctx }) {
               ) : (
                 <>
                   <Sparkle weight="fill" />
-                  {live ? t('用 AI 设计这节课', 'Plan with AI') : t('设置学习目标', 'Set a goal')}
+                  {blocked
+                    ? t('使用免费模板', 'Free template')
+                    : live
+                      ? t('用 AI 设计这节课', 'Plan with AI')
+                      : t('设置学习目标', 'Set a goal')}
                 </>
               )}
               <ArrowRight />
             </button>
           </div>
         </form>
-        {blocked && (
-          <p id="homeLimit" role="status" className="notice">
-            {blockMessage}{' '}
-            <button type="button" className="link" onClick={open} disabled={!value || size > 110}>
-              {t('使用免费模板', 'Use a free template')}
-            </button>
-          </p>
-        )}
         <div className="modeHint">
           <span aria-live="polite">
             {!value
               ? t('写下一个想探索的问题。', 'Type a question to begin.')
               : blocked
-                ? t('公开样课不占额度', 'Samples use no credits')
+                ? direct
+                  ? t('样课免费，不占额度', 'Samples are free')
+                  : t('免费模板，保存在本机', 'Free template · Saved here')
                 : live
                   ? t('家长预览后再开始', 'Review before play')
                   : sample
@@ -223,12 +225,25 @@ function QuestionDesk({ ctx }) {
           {sample && (
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
               {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
-              {!direct ? t('先看互动样课', 'See a sample') : t('家长备课', 'Plan a lesson')}
+              {!direct
+                ? t('先看互动样课', 'See a sample')
+                : blocked
+                  ? t('使用免费模板', 'Free template')
+                  : t('家长备课', 'Plan a lesson')}
               <ArrowUpRight />
             </button>
           )}
         </div>
-        {!live && ctx.aiCapable && (
+        {blocked && (
+          <div id="homeLimit" className="aiUnavailable">
+            <button type="button" disabled>
+              <Sparkle />
+              {t('AI 备课', 'Plan with AI')}
+            </button>
+            <span role="status">{blockMessage}</span>
+          </div>
+        )}
+        {!live && ctx.aiCapable && !ctx.owner.pending && (
           <button className="link" onClick={() => go('plan')}>
             {t(
               'AI 创作内测中 · 了解分支备课和双语绘本',
@@ -249,16 +264,23 @@ function QuestionDesk({ ctx }) {
 }
 export function Home({ ctx }) {
   const { t, en, go } = ctx
-  const labels = [
-    t('转动月历', 'Move the Moon'),
-    t('混合颜料', 'Mix paints'),
-    t('公平分配', 'Share equally'),
-    t('对比实验', 'Compare seeds'),
-    t('光影剧场', 'Shadow theater'),
-  ]
+  const labels = {
+    moon: t('转动月历', 'Move the Moon'),
+    paint: t('混合颜料', 'Mix paints'),
+    share: t('公平分配', 'Share equally'),
+    seed: t('对比实验', 'Compare seeds'),
+    shadow: t('光影剧场', 'Shadow theater'),
+  }
   return (
     <main className="landing curiosityHome">
       <QuestionDesk key={String(en)} ctx={ctx} />
+      <div className="familyShortcut">
+        <button className="link" onClick={() => go('about')}>
+          <BookOpen />
+          {t('家长指南 · 怎样陪孩子玩？', 'Family guide · How to play together')}
+          <ArrowRight />
+        </button>
+      </div>
       <section className="questionShelf">
         <div className="sectionBar">
           <h2>{t('还想知道什么？', 'More to explore')}</h2>
@@ -268,7 +290,7 @@ export function Home({ ctx }) {
           </button>
         </div>
         <div className="questionGrid">
-          {topicsToTry.map((o, i) => (
+          {topicsForAge(ctx.age).map((o, i) => (
             <button
               className={'questionCard topic-' + o.id}
               key={o.id}
@@ -281,7 +303,7 @@ export function Home({ ctx }) {
                 height={460}
               />
               <span className="shelfCopy">
-                <small>{labels[i]}</small>
+                <small>{labels[o.id]}</small>
                 <strong>
                   {en
                     ? o.name[1]

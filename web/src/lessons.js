@@ -143,7 +143,24 @@ export function lessonCard(b, en) {
   const defaultTitle = say(en, topic.title)
   const name = b.localTitle || b.title || (!b.topic ? defaultTitle : b.topic)
   const goal = goalOf(b)
-  if (!en) return { title: name, description: goal }
+  if (!en) {
+    // Never replace authored lesson content. Only localize the catalog label.
+    if (!b.en) return { title: name, description: goal }
+    const share = task?.lab === 'share'
+    const title =
+      b.localTitle ||
+      (share
+        ? portion(task.target, task.object, false) + '，' + (task.shares ?? 2) + ' 人怎么分？'
+        : b.title || b.topic || defaultTitle)
+    return {
+      title,
+      description: share
+        ? '轮流分，看看盘外还剩多少。'
+        : b.custom || b.topic
+          ? '英文课 · 先试玩，再讲给家人听。'
+          : say(false, topic.goals[b.mode]),
+    }
+  }
   const summary = {
     share: 'Practise sharing equally and checking leftovers.',
     paint: 'Mix colors and test a prediction.',

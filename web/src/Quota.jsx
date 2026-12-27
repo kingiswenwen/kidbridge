@@ -5,6 +5,7 @@ import { reasonText, request } from './catalog'
 
 export function PublicLimits({ t }) {
   const [limits, set] = useState()
+  const [attempt, retry] = useState(0)
   useEffect(() => {
     let alive = true
     request('limits', undefined, 8000)
@@ -17,13 +18,25 @@ export function PublicLimits({ t }) {
     return () => {
       alive = false
     }
-  }, [])
+  }, [attempt])
   if (!limits)
     return (
       <p>
         {limits === null
           ? t('名额暂时无法读取。', 'Limits unavailable.')
           : t('正在查看内测上限……', 'Loading limits…')}
+        {limits === null && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              set(undefined)
+              retry((n) => n + 1)
+            }}
+          >
+            {t('重新读取名额', 'Retry limits')}
+          </button>
+        )}
       </p>
     )
   const { dailyLessons, dailyBooks, monthlyBooks, monthlyText, monthlyImages } = limits

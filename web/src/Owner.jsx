@@ -1,3 +1,4 @@
+import { resumeAfterLogin } from './access'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   UserCircle,
@@ -23,12 +24,14 @@ function lastOwner() {
 }
 export function useOwner() {
   const [status, setStatus] = useState({ pending: true, session: null, unreachable: false })
+  const [checking, markChecking] = useState(false)
   const [login, showLogin] = useState(false)
   const counter = useRef(0)
   const epoch = useRef(0)
   const currentEpoch = epoch.current
   const channel = useRef(null)
   function set(session) {
+    markChecking(false)
     if (!session) epoch.current++
     counter.current++
     try {
@@ -57,11 +60,14 @@ export function useOwner() {
   }
   async function refresh() {
     const revision = ++counter.current
+    if (status.unreachable) markChecking(true)
     try {
       const data = await request('session', undefined, 9500)
       if (revision !== counter.current) return
+      if (typeof data?.authenticated !== 'boolean') throw Error('Invalid session response')
       set(data.authenticated ? data : null)
     } catch {
+      if (revision === counter.current) markChecking(false)
       // A temporary connection failure must not wipe a form or grant new access.
       if (revision === counter.current) setStatus((old) => ({ ...old, pending: false, unreachable: true }))
     }
@@ -83,12 +89,14 @@ export function useOwner() {
     }
     const tick = setInterval(visible, 60000)
     window.addEventListener('kb-expired', expire)
+    window.addEventListener('online', visible)
     window.addEventListener('focus', visible)
     document.addEventListener('visibilitychange', visible)
     return () => {
       counter.current++
       clearInterval(tick)
       window.removeEventListener('kb-expired', expire)
+      window.removeEventListener('online', visible)
       window.removeEventListener('focus', visible)
       document.removeEventListener('visibilitychange', visible)
       channel.current?.close()
@@ -96,6 +104,7 @@ export function useOwner() {
   }, [])
   return {
     ...status,
+    checking,
     applyQuota(quota) {
       if (!quota || epoch.current !== currentEpoch) return
       setStatus((old) =>
@@ -141,6 +150,32 @@ function SecretInput({ t, id, label, autoComplete = 'current-password', inputRef
     </div>
   )
 }
+export function ConnectionNotice({ ctx }) {
+  const { owner, t } = ctx
+  if (!ctx.aiCapable || !owner.unreachable) return null
+  return (
+    <aside className="connectionNotice" role="status">
+      <div>
+        <strong>{t('暂时连不上站点服务', 'Connection interrupted')}</strong>
+        <p>
+          {owner.session
+            ? t(
+                '用量还未更新，AI 创作已暂停。已有课程可以继续使用。',
+                'Limits may be out of date. AI creation is paused. Saved lessons still work.',
+              )
+            : t(
+                '暂时无法确认登录状态，私有作品已隐藏。本机内容没有被删除。',
+                'We can’t check your sign-in. Private work is hidden. Your saved items are still here.',
+              )}
+        </p>
+      </div>
+      <button className="secondary" onClick={owner.refresh} disabled={owner.checking}>
+        {owner.checking ? t('正在重连……', 'Reconnecting…') : t('重新连接', 'Reconnect')}
+      </button>
+    </aside>
+  )
+}
+
 export function OwnerMenu({ ctx }) {
   const { t, owner, go } = ctx
   const password = useRef(null)
@@ -162,7 +197,7 @@ export function OwnerMenu({ ctx }) {
       const data = await request('login', body, 15000)
       form.reset()
       owner.accept(data)
-      if (location.hash !== '#plan') go(ctx.aiCapable && data.ai ? 'create' : 'account')
+      if (!resumeAfterLogin(location.hash)) go(ctx.aiCapable && data.ai ? 'create' : 'account')
     } catch (e) {
       show(
         e.status === 401

@@ -12,8 +12,8 @@ import {
   Sparkle,
   X,
 } from '@phosphor-icons/react'
-import { ageHint, lengthLabel, showAge, spot } from './guide'
-import { subjects } from './materials'
+import { forAge, ageHint, lengthLabel, showAge, spot } from './guide'
+import { subjects, catalogs } from './materials'
 import { subjectIntro } from './guide'
 
 // A tiny rendition travels with the app, so the first paint and a failed
@@ -201,6 +201,11 @@ export function SubjectCards({ ctx }) {
           <Picture src={spot(num)} width={224} height={224} priority />
           <span>
             <strong>{t(zh, en)}</strong>
+            {ctx.age > 0 && (
+              <small className="ageCount">
+                {forAge(catalogs[slug], ctx.age).length} {t('项适龄活动', 'activities')}
+              </small>
+            )}
             <small>
               {slug === 'math' && !ctx.en ? (
                 <>

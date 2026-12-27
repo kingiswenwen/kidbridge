@@ -84,6 +84,15 @@ export function useDecodedImage(src, priority) {
       if (entry) entry.users--
     }
   }, [src, priority, attempt])
+  useEffect(() => {
+    if (ready !== null || !src.startsWith('/static/')) return
+    const reconnect = () => {
+      set(undefined)
+      retry((n) => n + 1)
+    }
+    window.addEventListener('online', reconnect)
+    return () => window.removeEventListener('online', reconnect)
+  }, [ready, src])
   return [
     ready,
     () => {

@@ -369,7 +369,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const talk = retell
     ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
     : b.lines[3]
-  const home = () => (trial ? go('preview', b.id) : b.sample ? go('home') : go('library'))
+  const home = () => (trial ? ctx.endTrial(b.id) : b.sample ? go('home') : go('library'))
   function reflectNow(choice) {
     reflect(choice)
     if (revisit) speak(revisit, en)
@@ -411,7 +411,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           }}
         >
           <ArrowLeft />
-          {trial ? ctx.t('返回试播', 'End trial') : nav}
+          {trial ? ctx.t('结束试玩', 'End trial') : nav}
         </button>
         <span className="lessonSource">
           {b.sample ? t('互动样课', 'Sample') : t('AI 定制课', 'AI lesson')}
@@ -778,7 +778,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <button className="link" onClick={home}>
               <House />
               {trial
-                ? ctx.t('返回审核', 'Back to review')
+                ? ctx.libraryTrial
+                  ? ctx.t('回到我的内容', 'Back to my content')
+                  : ctx.t('返回审核', 'Back to review')
                 : b.sample
                   ? t('回首页', 'Home')
                   : t('我的内容', 'My content')}
