@@ -20,8 +20,11 @@ import { subjectIntro } from './guide'
 // full-size download both show the actual icon rather than a broken glyph.
 function InlineFirst({ src, mini, priority, className, width, height, alt, ...props }) {
   const [full] = useDecodedImage(src, priority)
+  // A src change rejects pending decode() calls on the old DOM image.
+  // Replace the node only after the full-size blob has decoded.
   return (
     <img
+      key={full || 'preview'}
       {...props}
       width={width}
       height={height}
