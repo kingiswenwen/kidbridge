@@ -37,12 +37,48 @@ export function pathMessage(reason, t) {
 // doesn't establish that the child tried a different sharing strategy.
 export function challengeIntro(task, intro, en) {
   if (
+    task?.lab === 'share' &&
+    !en &&
+    /一次就|第一次就|一遍就|你(?:又|已经)?换了(?:一种|个|种)?(?:分法|方法)/.test(intro || '')
+  )
+    return '这一次，分完还会有剩余吗？'
+  if (
     en &&
     task?.lab === 'share' &&
     /\byou(?:'ve|’ve| have)? (?:tried|used|found) (?:another|a different) way\b/i.test(intro || '')
   )
     return 'Will there be any left this time?'
   return intro
+}
+// Keep the current board's feedback separate from the attempt that selected
+// this teaching path. Moving pieces alone never counts as a submitted error.
+export function sharePraise(task, { solved, corrected, assisted }, t) {
+  if (!solved)
+    return {
+      heading: t('再核对一下吧。', 'Let’s check the plates.'),
+      detail: t(
+        '每盘一样多吗？盘外还够分一轮吗？',
+        'Do the plates match? Is there enough for another round?',
+      ),
+    }
+  const { each, remainder } = division(task.target, task.shares ?? 2)
+  return {
+    heading: corrected
+      ? t('调整后，你分对了！', 'You fixed it!')
+      : assisted
+        ? t('你分对了！', 'You got it!')
+        : t('这道题一次就分对了！', 'You got this one on your first try!'),
+    detail: t(
+      '每人 ' +
+        portion(each, task.object, false) +
+        '，' +
+        (remainder ? '还剩 ' + portion(remainder, task.object, false) + '。' : '正好分完。'),
+      'Each friend gets ' +
+        portion(each, task.object, true) +
+        '. ' +
+        (remainder ? remainder + ' left over.' : 'None left over.'),
+    ),
+  }
 }
 export function describeFirst(reason, t) {
   return {

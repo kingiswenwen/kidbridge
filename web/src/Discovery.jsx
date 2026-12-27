@@ -28,6 +28,7 @@ import {
   pathReason,
   needsSupport,
   pathMessage,
+  sharePraise,
   challengeIntro,
   describeFirst,
   correctConclusions,
@@ -294,12 +295,22 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(false)
+  const [shareCheck, setShareCheck] = useState(null)
+  const missedBoards = useRef(new Set())
   const canScaffold = distinctSupport(b)
   const scene = nextScene(b, page >= 2 ? 1 : 0, canScaffold && (alt ?? didHelp), false)
   const extra = page >= 2 && consolidation(b, scene.support, trial)
   const applyingNow = applying && extra
   const guided = scene.support ? { ...scene, ...practiceBoard(b) } : scene
   const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : guided
+  const boardKey = page + String(task.support) + String(applying)
+  const praise = shareCheck?.key === boardKey ? sharePraise(task.task, shareCheck, t) : null
+  function checkSharing(result) {
+    // Revisiting the same challenge after a smaller exercise isn't a first try.
+    const role = page === 1 ? 'first' : task.support ? 'support' : 'challenge'
+    if (!result.solved) missedBoards.current.add(role)
+    setShareCheck({ ...result, corrected: result.corrected || missedBoards.current.has(role), key: boardKey })
+  }
   const source = b.book || labBook[b.tasks[0].lab]
   const book = featured.find((x) => x.id === source)
   const share = t('交给家长', 'Hand to a grown-up')
@@ -328,6 +339,27 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const follow = edits[nextPath] ?? chosen?.question ?? coach.next
   const intro = task.intro ?? coach.paths?.[activeKey]?.intro
   const bridge = task.support ? intro : challengeIntro(task.task, intro, en)
+  // Keep the automatic prelude stable while the manual read button follows
+  // the visible feedback. A check must not restart the opening narration.
+  const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
+  function cueHeading() {
+    if (praise) return praise.heading
+    if (page === 1)
+      return guess
+        ? t('你选了「' + guessLabel + '」', 'You chose “' + guess.label + '”')
+        : t('和团团一起找证据', 'Look for clues with me')
+    if (applyingNow)
+      return extra.transfer
+        ? t('换个例子，自己试一试', 'Try a new example on your own')
+        : t('动手验证', 'Test it')
+    if (alt !== null)
+      return task.support
+        ? t('一起拆成小步骤', 'Let’s try smaller steps')
+        : t('来试试挑战', 'Let’s try a challenge')
+    if (task.task.lab === 'share' && !task.support) return t('来试试新题吧。', 'Try a new example.')
+    if (!canScaffold && didHelp) return t('换个例子试试看。', 'Try a new example.')
+    return pathMessage(reason, t)
+  }
   const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =
@@ -353,6 +385,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   }, [page])
   function reset() {
     apply(false)
+    setShareCheck(null)
+    missedBoards.current.clear()
     remember(null)
     pick(null)
     updateFirst(newAttempt())
@@ -457,28 +491,10 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <div className="teacher cue" role="status">
             <Character />
             <div>
-              <strong>
-                {page === 1
-                  ? guess
-                    ? t('你选了「' + guessLabel + '」', 'You chose “' + guess.label + '”')
-                    : t('和团团一起找证据', 'Look for clues with me')
-                  : applyingNow
-                    ? extra.transfer
-                      ? t('换个例子，自己试一试', 'Try a new example on your own')
-                      : t('动手验证', 'Test it')
-                    : alt !== null
-                      ? task.support
-                        ? t('一起拆成小步骤', 'Let’s try smaller steps')
-                        : t('来试试挑战', 'Let’s try a challenge')
-                      : !canScaffold && didHelp
-                        ? t('换个例子试试看。', 'Try a new example.')
-                        : pathMessage(reason, t)}
-              </strong>
-              {(page === 1 || bridge) && <p>{page === 1 ? reply : bridge}</p>}
+              <strong>{cueHeading()}</strong>
+              {cueLine && <p>{praise?.detail ?? cueLine}</p>}
             </div>
-            {(page === 1 || bridge) && (
-              <Voice line={page === 1 ? reply : bridge} en={en} t={t} compact className="speakSmall" />
-            )}
+            {cueLine && <Voice line={cueLine} en={en} t={t} compact className="speakSmall" />}
           </div>
           {page === 2 && !applyingNow && b.sample && b.id === 'moon' && !task.support && (
             <Picture
@@ -492,7 +508,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <Evidence {...evidence} t={t} hideAnswer />
           )}
           <Play
-            key={page + String(task.support) + String(applying)}
+            key={boardKey}
+            onShareCheck={checkSharing}
             task={task.task}
             en={en}
             line={task.line}
@@ -529,6 +546,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               onClick={() => {
                 stopSpeech()
                 updateSecond(newAttempt())
+                setShareCheck(null)
                 apply(false)
                 swap(!task.support)
                 stage.current?.focus({ preventScroll: true })

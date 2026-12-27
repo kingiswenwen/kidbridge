@@ -237,7 +237,19 @@ function Share({ value, change, t, task, move, locked }) {
 }
 
 const labs = { moon: Moon, paint: Palette, seed: Beans, share: Share, shadow: ShadowStage }
-export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, onEvidence, returnLabel }) {
+export function Experiment({
+  task,
+  line,
+  t,
+  en,
+  next,
+  onHelp,
+  opening,
+  prelude,
+  onEvidence,
+  onShareCheck,
+  returnLabel,
+}) {
   const speak = useLessonFeedback()
   const [value, set] = useState(
     () =>
@@ -262,6 +274,7 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
   const [help, nudge] = useState(false)
   const [won, win] = useState(false)
   const [misses, miss] = useState(0)
+  const uneven = useRef(false)
   const Scene = labs[task.lab]
   const sharing = task.lab === 'share'
   const move = sharing ? fairRound(task, value, t) : nextMove(task, value, t)
@@ -310,6 +323,12 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
   }
   function tryIt() {
     if (demo || won) return
+    if (sharing)
+      onShareCheck?.({
+        solved: !move,
+        corrected: misses > 0 || uneven.current,
+        assisted: help || !!task.initialEach,
+      })
     if (move) {
       onHelp?.({ type: 'retry', observation: move.observation })
       miss(misses + 1)
@@ -409,6 +428,10 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
         help={help}
         value={demo ? move.value : value}
         change={(v) => {
+          // A completed, uneven split may be fixed before the first check.
+          // Don't count the normal, temporary differences within a round.
+          if (sharing && v.reduce((sum, n) => sum + n, 0) === task.target && new Set(v).size > 1)
+            uneven.current = true
           set(v)
           reply('')
           stopSpeech()
