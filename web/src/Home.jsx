@@ -410,7 +410,7 @@ function QuestionDesk({ ctx }) {
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
               {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
               {!direct
-                ? t('先看互动样课', 'See a sample')
+                ? t('预览互动样课', 'Preview sample')
                 : blocked
                   ? t('使用免费模板', 'Free template')
                   : t('家长备课', 'Plan a lesson')}
