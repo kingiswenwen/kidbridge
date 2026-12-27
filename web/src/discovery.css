@@ -2077,3 +2077,316 @@ dialog.bookTry {
     margin-top: 4px;
   }
 }
+
+/* Keep the teaching preview next to the parent question on small screens. */
+.parentEntry {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  margin: 20px auto 12px;
+}
+.parentEntry button {
+  border: 1px solid #d5dfc9;
+  border-radius: 16px;
+  padding: 12px;
+  color: var(--pine);
+}
+.demoEntry {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #edf3e5;
+  text-align: left;
+}
+.demoEntry strong,
+.demoEntry small {
+  display: block;
+  line-height: 1.4;
+}
+.demoEntry small {
+  font-size: 13px;
+  color: #53634a;
+  margin-top: 3px;
+}
+.openProfiles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 650;
+  gap: 6px;
+}
+.openProfiles svg {
+  font-size: 25px;
+}
+.pairGlyph {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 4px;
+}
+.pairGlyph i {
+  background: #5d966c;
+  border-radius: 6px;
+  width: 8px;
+  height: 100%;
+}
+.pairGlyph i:last-child {
+  height: 66%;
+  background: #d18029;
+}
+.resumeFocus {
+  font-size: 15px;
+  margin: 6px 0;
+}
+dialog.personalDialog {
+  width: min(540px, 94vw);
+  padding: clamp(16px, 4vw, 26px);
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  max-height: 92svh;
+}
+.personalDialog .dialogTop h2 {
+  font-size: clamp(20px, 4vw, 25px);
+  line-height: 1.35;
+}
+.personalDialog h3 {
+  margin: 14px 0 5px;
+  color: var(--pine);
+  font-size: 19px;
+}
+.personalDialog p,
+.learningReport p {
+  margin: 10px 0;
+}
+.personalDialog .demoLabel {
+  color: #635841;
+  font-size: 14px;
+}
+.personalDialog > .primary {
+  width: 100%;
+  margin-top: 12px;
+  min-height: 50px;
+}
+.learnerSelect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+  font-weight: 600;
+  font-size: 16px;
+}
+.learnerSelect select {
+  display: block;
+  width: auto;
+  min-width: 112px;
+  border: 1px solid #a9bfa6;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 5px 14px;
+  background: #fffefb;
+  color: #214f37;
+  appearance: auto;
+}
+.stylePicks {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.stylePicks button {
+  border-radius: 14px;
+  min-height: 44px;
+  flex: 1;
+  min-width: 80px;
+  font-size: 15px;
+  font-weight: 650;
+  padding: 8px;
+  color: #33543b;
+  background: #f4f0e6;
+  border: 1px solid #dfdccb;
+}
+.stylePicks button[aria-pressed='true'] {
+  color: white;
+  background: #214f37;
+  border-color: #214f37;
+}
+.shareTutor,
+.briefGoal,
+.learningReport {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: #ecf3e5;
+  color: #244937;
+  border: 1px solid #d5dfcc;
+  line-height: 1.55;
+  text-align: left;
+  max-width: 100%;
+  margin: 14px auto;
+}
+.fieldGame .shareTutor {
+  width: min(540px, 100%);
+  font-size: 16px;
+}
+.shareTutor p {
+  margin: 4px 0 10px;
+  font-size: 15px;
+}
+.shareTutor small {
+  display: block;
+  margin-top: 9px;
+  font-size: 14px;
+}
+.matchRows,
+.turnSlots {
+  display: grid;
+  gap: 6px;
+}
+.turnSlots {
+  grid-template-columns: repeat(auto-fit, minmax(min(79px, 100%), 1fr));
+}
+.shareTutor button {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 10px;
+  min-height: 44px;
+  min-width: 0;
+  font-size: 15px;
+  color: #2a4936;
+  background: #fffdf8;
+  border: 1.5px solid #3d724c;
+  border-radius: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.shareTutor button:disabled {
+  opacity: 1;
+  background: #ffffff65;
+  border-color: transparent;
+  color: #526455;
+}
+.shareTutor button:not(:disabled) b {
+  background: #235e44;
+  color: white;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+.turnSlots button {
+  flex-direction: column;
+  justify-content: center;
+}
+.dotRail {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.dotRail i {
+  width: 14px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #418764;
+}
+.dotRail i.extraDot {
+  background: #e4a642;
+  border-radius: 4px;
+}
+.matchRows button > span:first-child {
+  min-width: 58px;
+  text-align: left;
+}
+.familyHub {
+  max-width: 720px;
+  margin: auto;
+  padding-bottom: 40px;
+}
+.familyHub h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  margin: 20px 0;
+}
+.familyHub details {
+  border-top: 1px solid #d9dbcc;
+  padding: 12px;
+}
+.familyHub summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.learningReport h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 21px;
+  line-height: 1.35;
+  margin-bottom: 10px;
+}
+.learningReport .secondary {
+  background: white;
+  white-space: normal;
+  height: auto;
+  padding-block: 12px;
+}
+.reportText strong {
+  display: block;
+  font-size: 14px;
+  color: #366046;
+}
+.reportText p {
+  font-size: 16px;
+  line-height: 1.55;
+}
+.demoOutcome {
+  border-left: 4px solid #dca441;
+  padding-left: 14px;
+}
+.personalDialog .consentLine {
+  font-size: 15px;
+  align-items: flex-start;
+}
+@media (max-width: 580px) {
+  .parentEntry {
+    margin-top: 16px;
+    gap: 7px;
+  }
+  .parentEntry button {
+    padding: 10px;
+    gap: 7px;
+  }
+  .demoEntry strong {
+    font-size: 15px;
+  }
+  .demoEntry small {
+    font-size: 12px;
+  }
+  .openProfiles {
+    font-size: 13px;
+  }
+  .shareTutor,
+  .learningReport,
+  .briefGoal {
+    padding: 13px;
+  }
+  .familyRecap .learningReport {
+    width: 100%;
+  }
+  .personalDialog .stylePicks button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 390px) {
+  .pairGlyph {
+    display: none;
+  }
+}

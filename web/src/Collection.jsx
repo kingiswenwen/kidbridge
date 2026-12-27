@@ -67,6 +67,9 @@ export function Library({ ctx, id }) {
           {t('备一节课', 'Plan a lesson')}
         </button>
       </div>
+      <button className="link" onClick={() => go('family')}>
+        {t('学习档案与练习建议', 'Learning profiles and recommendations')} <ArrowRight />
+      </button>
       <p className="note storageNote">
         {t(
           '只保存在当前站点的本机浏览器中，不会随账号同步。',

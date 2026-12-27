@@ -1,3 +1,5 @@
+import { Notebook } from '@phosphor-icons/react'
+import { directions } from './learning'
 import { topicLanguage } from './lessonLanguage'
 import { subjectOf } from './topicSubjects'
 import { homeChoice } from './access'
@@ -82,12 +84,23 @@ function HeroAttempt({ t, attempt, retry }) {
   )
 }
 
+const PersonalLesson = React.lazy(() =>
+  import('./PersonalLesson').then((m) => ({ default: m.PersonalLesson })),
+)
+const TutorDemo = React.lazy(() => import('./PersonalLesson').then((m) => ({ default: m.TutorDemo })))
 const topicsForAge = (age) =>
   topicsToTry.filter((topic) => !age || (featured.find((b) => b.id === topic.book)?.age ?? 3) <= age)
 function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
   const suggestions = topicsForAge(age)
-  const question = ctx.question ?? t(...suggestions[0].name)
+  const [panel, openPanel] = React.useState('')
+  const latest = ctx.learning.records[0]
+  const busy = ctx.generation.busy('plan')
+  const question =
+    ctx.question ??
+    (age && age < 5
+      ? t('5 个苹果分给 2 位朋友，剩下的怎么办？', 'How can two friends share five apples?')
+      : t('8 根香蕉分给 3 位朋友，剩下的也要分吗？', 'How can 3 friends share 8 bananas equally?'))
   const set = ctx.setQuestion
   // Keep even the first displayed question stable when the family changes age elsewhere.
   React.useEffect(() => {
@@ -120,7 +133,7 @@ function QuestionDesk({ ctx }) {
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
   const action = homeChoice({ live, blocked, tailored })
   const direct = action === 'sample'
-  const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
+  const prompt = t('孩子卡在哪一步？', 'Where does your child get stuck?')
   const teaching = topicLanguage(value, en)
   const [lookup, setLookup] = React.useState(null)
   const checkTemplate = !!value && size <= 110 && !tailored && action !== 'ai'
@@ -188,24 +201,30 @@ function QuestionDesk({ ctx }) {
         <div className="littleLabel">
           <Sparkle weight="fill" />{' '}
           {action === 'ai'
-            ? t('团团的 AI 亲子课堂', 'AI lessons with Tuantuan')
-            : t('团团陪你做实验', 'Explore with Tuantuan')}
+            ? t('AI 专属课', 'Personal AI lesson')
+            : blocked
+              ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
+              : t('AI 专属课 · 站长内测', 'AI lessons · Owner beta')}
         </div>
         <h1>{prompt}</h1>
         <p>
           {t(
             action === 'ai'
-              ? '你选目标，AI 设计两种教法。孩子先猜，再动手，最后当小老师。'
-              : '免费样课和模板只覆盖部分主题。输入后可查看匹配结果。',
+              ? '写一句困惑，AI 设计练习和两种教法。请勿填写孩子的姓名或隐私。'
+              : 'AI 根据困惑定制练习。免费样课可体验错法不同，教法不同。',
             action === 'ai'
-              ? 'Choose a goal. AI prepares two paths for your review. Your child can guess, try and explain.'
-              : 'Free lessons and templates cover selected topics. Type to check for a match.',
+              ? 'Describe one difficulty. AI designs an activity and two paths. Leave out personal details.'
+              : 'AI builds lessons around a difficulty. Try different ways to help in a free sample.',
           )}
         </p>
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (checking || !value || size > 110) return
+            if (action === 'ai') {
+              if (!busy) openPanel('ai')
+              return
+            }
             if (direct) go('inquiry', ref)
             else open()
           }}
@@ -218,7 +237,7 @@ function QuestionDesk({ ctx }) {
               value={question}
               onChange={(e) => set(e.target.value)}
               onFocus={(e) => {
-                if (active >= 0) e.currentTarget.select()
+                if (active >= 0 || tailored) e.currentTarget.select()
               }}
               aria-invalid={size > 110}
               aria-label={t('孩子的提问', 'Child’s question')}
@@ -261,10 +280,12 @@ function QuestionDesk({ ctx }) {
             <button
               type="submit"
               className="primary"
-              disabled={checking || !value || size > 110}
+              disabled={checking || busy || !value || size > 110}
               aria-describedby={blocked ? 'homeLimit' : undefined}
             >
-              {checking ? (
+              {busy ? (
+                t('AI 设计中……', 'Creating…')
+              ) : checking ? (
                 t('核对中……', 'Checking…')
               ) : direct ? (
                 <>
@@ -279,7 +300,7 @@ function QuestionDesk({ ctx }) {
                     : blocked
                       ? t('使用免费模板', 'Free template')
                       : live
-                        ? t('用 AI 设计这节课', 'Plan with AI')
+                        ? t('设计 AI 专属课', 'Design AI lesson')
                         : t('设置学习目标', 'Set a goal')}
                 </>
               )}
@@ -287,6 +308,40 @@ function QuestionDesk({ ctx }) {
             </button>
           </div>
         </form>
+        <div className="parentEntry">
+          <button className="demoEntry" onClick={() => openPanel('demo')}>
+            <span className="pairGlyph" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+            <span>
+              <strong>{t('平均分，错法不同怎么教？', 'Try adaptive sharing')}</strong>
+              <small>{t('30 秒互动演示 · 不调用 AI', '30-second demo · No AI call')}</small>
+            </span>
+            <ArrowRight />
+          </button>
+          <button className="openProfiles" onClick={() => go('family')}>
+            <Notebook weight="duotone" />
+            {t('学习档案', 'Profiles')}
+          </button>
+        </div>
+        {latest && (
+          <button className="link resumeFocus" onClick={() => go('family')}>
+            {t('上次建议', 'Last suggestion')} ·{' '}
+            {latest.issue ? t(...directions[latest.issue]) : t('再练平均分', 'Practise sharing')}{' '}
+            <ArrowRight />
+          </button>
+        )}
+        {panel && (
+          <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
+            {panel === 'demo' ? (
+              <TutorDemo topic={value} ctx={ctx} close={() => openPanel('')} />
+            ) : (
+              <PersonalLesson ctx={ctx} topic={value} close={() => openPanel('')} />
+            )}
+          </React.Suspense>
+        )}
         <AgeNotice ctx={ctx} />
         <div className="modeHint">
           <span aria-live="polite" id="homeMatch">

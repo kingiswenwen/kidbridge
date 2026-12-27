@@ -1,3 +1,5 @@
+import { SaveReport } from './LearningReport'
+import { reportFor } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
@@ -299,6 +301,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(!!start.applying)
+  const [firstIssue, observeIssue] = useState(null)
   const [shareCheck, setShareCheck] = useState(null)
   const missedBoards = useRef(new Set())
   const pausedBoards = useRef(new Map())
@@ -324,6 +327,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
   function checkSharing(result) {
     // Revisiting the same challenge after a smaller exercise isn't a first try.
     const role = page === 1 ? 'first' : task.support ? 'support' : 'challenge'
+    if (result.issue)
+      observeIssue(
+        (old) =>
+          old || {
+            type: result.issue,
+            task: task.task,
+            step: page === 1 ? 'first' : extra && !applying ? 'practice' : 'test',
+          },
+      )
     if (!result.solved) missedBoards.current.add(role)
     setShareCheck({ ...result, corrected: result.corrected || missedBoards.current.has(role), key: boardKey })
   }
@@ -413,7 +425,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
       advance(1)
     } else advance(2)
   }
+  const report =
+    !trial &&
+    reportFor(
+      firstIssue?.task || b.tasks[0],
+      firstIssue?.type,
+      firstTry.hint || firstTry.demo || firstTry.misses > 0,
+      outcomes,
+      firstIssue?.step,
+    )
   function reset() {
+    observeIssue(null)
     record({})
     pausedBoards.current.clear()
     apply(false)
@@ -536,6 +558,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <Play
             key={boardKey}
             onShareCheck={checkSharing}
+            firstTool={page === 1 ? b.firstTool : null}
             moonTest={moon && { ...moon, guided: scene.support }}
             resume={pausedBoards.current.get(boardKey)}
             task={giver && task.task.lab === 'share' ? { ...task.task, giver } : task.task}
@@ -727,12 +750,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <p className="littleLabel">
             {trial
               ? t('家长试播 · 本次为模拟体验', 'Parent preview · Trial only')
-              : t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}
+              : report
+                ? t('给家长 · 可选择保存在本机', 'For grown-ups · Save locally if you wish')
+                : t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}
           </p>
           <h1>{t('把刚才的发现带回家', 'Take the discovery home')}</h1>
           <p role="status" className="lessonCompletion">
             {completionText(outcomes, en, trial)}
           </p>
+          {report && <SaveReport ctx={ctx} report={report} />}
           <div className="recapNote">
             <Character />
             <div>

@@ -1,3 +1,6 @@
+import { useLearning } from './useLearning'
+import { practiceFor } from './learning'
+import { sampleLesson } from './discoveries'
 import { translatePlan, topicLanguage } from './lessonLanguage'
 import { currentLesson, isLocal } from './contentPolicy'
 import { LegacyShelf } from './LegacyShelf'
@@ -34,6 +37,7 @@ import { shelf, approvedBook } from './library'
 import { Globe } from '@phosphor-icons/react'
 import { stepPrompt } from './lessons'
 
+const Family = lazy(() => import('./LearningReport').then((m) => ({ default: m.Family })))
 const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
 const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
 const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories })))
@@ -139,6 +143,7 @@ export function App() {
     restoreOpeningFooter()
   }, [])
   const owner = useOwner()
+  const learning = useLearning()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
   const [previousAge, setPreviousAge] = useState(null)
@@ -338,6 +343,12 @@ export function App() {
     age,
     setAge,
     previousAge,
+    learning,
+    continueLearning(report) {
+      const question = sampleLesson(practiceFor(report), en, !age || olderBand(age)).topic
+      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: question }))
+      go('home')
+    },
     question: questions[en ? 'en' : 'zh'],
     setQuestion(value) {
       setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
@@ -396,6 +407,7 @@ export function App() {
       go('stories', 'new')
     },
     resetDevice() {
+      learning.reset()
       forgetImages()
       clearForms()
       prepare(null)
@@ -477,6 +489,7 @@ export function App() {
     if (view === 'inquiry' || view === 'discover')
       return <Sample ctx={ctx} id={id} playing={view === 'discover'} />
     if (quick) return <QuickLesson ctx={ctx} form={demo} />
+    if (view === 'family') return <Family ctx={ctx} />
     if (view === 'library') return <Library ctx={ctx} id={id} />
     if (['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view))
       return <Subjects ctx={ctx} view={view} id={id} />

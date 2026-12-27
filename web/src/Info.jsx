@@ -95,7 +95,11 @@ export function DataControls({ ctx }) {
   const signed = !!owner.session
   const list = signed ? shelf() : []
   const hasData =
-    books.length + list.length + ctx.favorites.length + Number(!!ctx.age || !!preferences().language)
+    books.length +
+    list.length +
+    ctx.favorites.length +
+    Number(!!ctx.age || !!preferences().language) +
+    Number(!!ctx.learning.data?.some((rows) => rows.length))
   function exportLocal() {
     try {
       const data = JSON.stringify(
@@ -104,6 +108,7 @@ export function DataControls({ ctx }) {
           lessons: books,
           books: list,
           favorites: ctx.favorites,
+          learning: ctx.learning.data,
           preferences: preferences(),
           ...(signed && {
             originals: { courses: localStorage.getItem(courseKey), books: localStorage.getItem(bookKey) },
@@ -179,17 +184,20 @@ export function DataControls({ ctx }) {
           {t('逐项管理', 'Manage items')}
         </button>
       </div>
+      <button className="link" onClick={() => go('family')}>
+        {t('管理学习档案', 'Manage learning profiles')}
+      </button>
       <ServerFiles ctx={ctx} />
       <h2>{t('清理此浏览器', 'Clear this browser')}</h2>
       <p>
         {signed
           ? t(
-              '删除本站本机的课程、绘本、收藏和偏好。不会删除账号、服务器插画或其他设备的数据。',
-              'Remove lessons, books, bookmarks and preferences here. The account, server illustrations and other devices are unaffected.',
+              '删除本站本机的课程、绘本、学习摘要、收藏和偏好。不会删除账号、服务器插画或其他设备的数据。',
+              'Remove lessons, books, practice summaries, bookmarks and preferences here. The account, server illustrations and other devices are unaffected.',
             )
           : t(
-              '只清除本机模板课、收藏和偏好。站长的私有作品与旧版数据不会被删除。',
-              'Remove local template lessons, favorites and preferences. Private owner content and earlier site data stay intact.',
+              '只清除本机模板课、学习摘要、收藏和偏好。站长的私有作品与旧版数据不会被删除。',
+              'Remove local template lessons, practice summaries, favorites and preferences. Private owner content and earlier site data stay intact.',
             )}
       </p>
       <button className="link dangerLink" onClick={() => open(true)}>
@@ -379,6 +387,12 @@ export function Info({ ctx, view }) {
             {t(
               '本机保留最近打开的 12 项公开练习、实验和绘本及时间，可在“我的内容”清除。',
               'This browser keeps the last 12 public activities and books opened and their visit times. Clear them in My content.',
+            )}
+          </p>
+          <p>
+            {t(
+              '家长可在平均分课堂结束后手动保存本机摘要。每个代号保留最近 5 次的年龄选项、教法偏好、题量、分配人数、错法类型和完成情况，直到清除或被新摘要替换。共用设备可见。可在学习档案清除，或在本机数据导出。仅当监护人选择使用建议并确认生成时，显示的教学目标才随请求发送。',
+              'Guardians may save up to five sharing summaries per profile here, including age and style preferences, totals, group sizes, error categories and completion. They are visible on shared devices until replaced or cleared. Clear them in Profiles or export under Device data. A suggested teaching goal is sent only if selected and confirmed by a guardian.',
             )}
           </p>
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>
