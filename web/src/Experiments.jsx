@@ -1,3 +1,5 @@
+import { ShareTutor } from './ShareTutor'
+import { sharingIssue } from './learning'
 import { initialPlates, practiceResult } from './practiceBoard'
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react'
 import {
@@ -267,6 +269,7 @@ export function Experiment({
   prelude,
   onEvidence,
   onShareCheck,
+  firstTool,
   resume,
   returnLabel,
 }) {
@@ -291,6 +294,7 @@ export function Experiment({
       }[task.lab],
   )
   const [demo, preview] = useState(false)
+  const [method, teach] = useState(null)
   const [response, reply] = useState('')
   const [help, nudge] = useState(false)
   const [won, win] = useState(false)
@@ -346,12 +350,16 @@ export function Experiment({
   }
   function tryIt() {
     if (demo || won) return
-    if (sharing)
+    if (sharing) {
+      const issue = sharingIssue(task, value)
+      teach(issue)
       onShareCheck?.({
+        issue,
         solved: !move,
         corrected: misses > 0 || uneven.current,
         assisted: help || !!task.initialEach,
       })
+    }
     if (move) {
       onHelp?.({ type: 'retry', observation: move.observation })
       miss(misses + 1)
@@ -395,6 +403,7 @@ export function Experiment({
   }
   function hint() {
     if (move) {
+      if (sharing && firstTool && !method) teach(firstTool)
       onHelp?.({ type: 'hint' })
       nudge(true)
     }
@@ -470,17 +479,24 @@ export function Experiment({
         locked={won || demo}
         explore={won && task.lab === 'moon'}
       />
-      {misses >= 2 && !won && move && !demo && (
+      {sharing && method && !won && !demo && (
+        <ShareTutor
+          t={t}
+          task={task}
+          values={value}
+          method={method}
+          change={(v) => {
+            set(v)
+            reply('')
+            stopSpeech()
+          }}
+        />
+      )}
+      {misses >= 2 && !sharing && !won && move && !demo && (
         <div className="moveGuide">
-          {task.lab === 'share'
-            ? value.map((n, i) => (
-                <div key={i}>
-                  {friendName(i, t, task)} · {'●'.repeat(n) || '○'} ({n})
-                </div>
-              ))
-            : misses >= 3
-              ? t('跟着标记操作，或点“演一步”看示范。', 'Follow the highlighted control or choose Show me.')
-              : move.observation}
+          {misses >= 3
+            ? t('跟着标记操作，或点“演一步”看示范。', 'Follow the highlighted control or choose Show me.')
+            : move.observation}
         </div>
       )}
       <p className="labFeedback" role="status">

@@ -676,10 +676,16 @@ export function Outline({ ctx, b }) {
           <p>
             {isLocal(b)
               ? t('免费模板 · 未调用 AI', 'Free template · No AI used')
-              : t('AI 生成 · 封面为模型选材排版', 'AI lesson · Cover designed with site artwork')}
+              : b.tasks?.[0]?.lab === 'share'
+                ? t(
+                    'AI 设计课题与情境 · 题量、答案和分步由程序验算',
+                    'AI lesson design · Sharing steps and results use verified arithmetic',
+                  )
+                : t('AI 生成 · 封面为模型选材排版', 'AI lesson · Cover designed with site artwork')}
           </p>
         </div>
       </div>
+      {b.oneSentence && <strong>{t('本次教学目标', 'Your teaching goal')}</strong>}
       <p className="objective">
         <Plant weight="duotone" />
         {goalOf(b)}

@@ -1,0 +1,229 @@
+import React, { useState } from 'react'
+import { ArrowRight, Notebook, CheckCircle } from '@phosphor-icons/react'
+import { showAge } from './guide'
+import { learners, directions, practiceFor, styles } from './learning'
+import { Back, Confirm } from './Commons'
+
+export function LearnerSelect({ ctx, onChange }) {
+  const { t, learning } = ctx
+  return (
+    <label className="learnerSelect">
+      {t('本机学习档案', 'Local learner')}
+      <select
+        value={learning.index}
+        onChange={(e) => {
+          learning.select(+e.target.value)
+          onChange?.(+e.target.value)
+        }}
+      >
+        {learners.map((pair, i) => (
+          <option key={i} value={i}>
+            {t(...pair)}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+export function ReportText({ report: r, t }) {
+  const each = Math.floor(r.total / r.people),
+    remainder = r.total % r.people
+  return (
+    <div className="reportText">
+      <p>
+        <strong>{t('这次观察', 'What happened')}</strong>
+        {r.issue
+          ? {
+              compare: t(
+                '检查时每份数量不同，课堂换成了对齐比较。',
+                'The groups differed at check time. We switched to matching rows.',
+              ),
+              round: t(
+                '每份已经一样多，盘外还够再分一轮。课堂改用轮流送。',
+                'The groups matched with another round available. We switched to taking turns.',
+              ),
+              excess: t(
+                '零头也进了盘子。课堂把每份排齐，帮助找出多出的部分。',
+                'Leftovers went onto plates. Lining up rows helped reveal extras.',
+              ),
+            }[r.issue]
+          : r.helped
+            ? t('练习中使用过引导。', 'The activity used guidance.')
+            : t('这次没有记录到具体错法。', 'No specific error was recorded.')}
+      </p>
+      <p>
+        <strong>
+          {r.step === 'test'
+            ? t('后续题核对', 'Follow-up result')
+            : r.step === 'practice'
+              ? t('分步题核对', 'Practice result')
+              : t('核对结果', 'Result')}
+        </strong>
+        {r.done
+          ? t(
+              r.total + ' 个分给 ' + r.people + ' 人，每人 ' + each + ' 个，剩 ' + remainder + ' 个。',
+              r.total + ' shared by ' + r.people + ' gives ' + each + ' each with ' + remainder + ' left.',
+            )
+          : t('这道题未完成。', 'This task was not completed.')}
+        {t('', ' ')}
+        {r.step !== 'test' &&
+          (r.transfer
+            ? t('后续任务已完成。', 'The follow-up was completed.')
+            : t('后续任务还要再试。', 'Try the follow-up again.'))}
+      </p>
+      <p>
+        <strong>{t('下次可以问', 'Ask next')}</strong>
+        {r.issue === 'round'
+          ? t('剩下的够每人再拿一个吗？', 'Could everyone get one more?')
+          : r.issue === 'excess'
+            ? t('为什么这几个要留在外面？', 'Why should these stay outside?')
+            : t('怎么让每一排一样长？', 'How can we make every row the same length?')}
+      </p>
+    </div>
+  )
+}
+export function SaveReport({ ctx, report }) {
+  const { t, learning } = ctx
+  const [saved, mark] = useState(null)
+  const [style, choose] = useState(learning.records[0]?.style ?? 0)
+  return (
+    <section className="learningReport">
+      <h2>
+        <Notebook />
+        {t('家长报告 · 平均分', 'Family report · Sharing')}
+      </h2>
+      <ReportText report={report} t={t} />
+      {saved === null ? (
+        <>
+          <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
+          <label className="learnerSelect">
+            {t('下次想怎么学', 'Next time')} · {showAge(ctx.age, ctx.en)}
+            <select value={style} onChange={(e) => choose(+e.target.value)}>
+              {styles.map((pair, i) => (
+                <option value={i} key={i}>
+                  {t(...pair)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="note">
+            {t(
+              '由监护人选择保存。只在本浏览器保留最近 5 次摘要，共用设备可见。不会保存逐题答案。',
+              'A guardian can save the last five summaries in this browser. Others on this device can see them. No individual answers are kept.',
+            )}
+          </p>
+          <button
+            className="secondary"
+            disabled={learning.failed && !learning.data}
+            onClick={() => {
+              if (learning.save({ ...report, style, age: ctx.age })) mark(learning.index)
+            }}
+          >
+            {t('保存摘要，安排下次练习', 'Save and plan the next practice')}
+          </button>
+        </>
+      ) : (
+        <p role="status">
+          <CheckCircle /> {t('已保存到', 'Saved to')} {t(...learners[saved])}{' '}
+          <button className="link" onClick={() => ctx.go('family')}>
+            {t('查看档案', 'View profile')}
+          </button>
+        </p>
+      )}
+      {learning.failed && (
+        <p role="alert">{t('本机保存不可用，原记录保留。', 'Storage unavailable. Existing records kept.')}</p>
+      )}
+    </section>
+  )
+}
+export function Family({ ctx }) {
+  const { t, learning, go } = ctx
+  const [ask, set] = useState(false)
+  const recent = learning.records[0]
+  return (
+    <main className="sheet familyHub">
+      <Back ctx={ctx} />
+      <h1>{t('学习档案', 'Learning profiles')}</h1>
+      <p>
+        {t(
+          '为孩子选一个代号，不用填写姓名。仅在监护人保存后记录平均分练习摘要。',
+          'Choose a nickname instead of a real name. Sharing summaries are recorded only when a guardian saves them.',
+        )}
+      </p>
+      <LearnerSelect ctx={ctx} />
+      {learning.failed && (
+        <p role="alert">
+          {t('本机数据不可用。请保留原浏览器数据。', 'Local storage unavailable. Keep the original data.')}
+        </p>
+      )}
+      {recent ? (
+        <>
+          <section className="learningReport">
+            <h2>
+              {t('最近一次', 'Latest practice')} ·{' '}
+              {recent.issue ? t(...directions[recent.issue]) : t('平均分', 'Equal shares')}
+            </h2>
+            {recent.style !== undefined && (
+              <p>
+                {showAge(recent.age, ctx.en)} · {t(...styles[recent.style])}
+              </p>
+            )}
+            {recent.age !== undefined && recent.age !== ctx.age && (
+              <button className="link" onClick={() => ctx.setAge(recent.age)}>
+                {t('全站切换到', 'Use this age across the site')} · {showAge(recent.age, ctx.en)}
+              </button>
+            )}
+            <ReportText t={t} report={recent} />
+            <div className="actions">
+              <button className="primary" onClick={() => go('discover', practiceFor(recent))}>
+                {t('用新题再练一次', 'Try a new problem')}
+                <ArrowRight />
+              </button>
+              <button className="link" onClick={() => ctx.continueLearning(recent)}>
+                {t('带着建议去设计下一课', 'Plan the next lesson')}
+              </button>
+            </div>
+          </section>
+          {learning.records.slice(1).map((record, i) => (
+            <details key={i}>
+              <summary>{t('前 ' + (i + 1) + ' 次练习', 'Previous practice ' + (i + 1))}</summary>
+              <ReportText report={record} t={t} />
+            </details>
+          ))}
+          <button className="link" onClick={() => set(true)}>
+            {t('清除此档案的摘要', 'Clear this profile’s summaries')}
+          </button>
+        </>
+      ) : (
+        <section className="learningReport">
+          <h2>{t('从一次分水果开始', 'Start by sharing fruit')}</h2>
+          <p>
+            {t(
+              '完成后点“交给家长”，看看孩子在哪一步需要帮助，再决定是否保存。',
+              'Finish the activity and choose “Hand to a grown-up” to review the support used before saving.',
+            )}
+          </p>
+          <button className="primary" onClick={() => go('discover', 'share-8-banana-3')}>
+            {t('开始免费练习', 'Start free practice')}
+          </button>
+        </section>
+      )}
+      {ask && (
+        <Confirm
+          ctx={ctx}
+          title={t('清除当前摘要？', 'Clear summaries?')}
+          message={t(
+            '只清除本机当前代号的练习摘要，无法恢复。',
+            'This permanently removes only the selected profile’s summaries on this device.',
+          )}
+          confirm={() => {
+            learning.save(null)
+            set(false)
+          }}
+          close={() => set(false)}
+          label={t('清除', 'Clear')}
+        />
+      )}
+    </main>
+  )
+}
