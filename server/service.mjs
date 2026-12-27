@@ -54,6 +54,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       id TEXT PRIMARY KEY, device TEXT, kind TEXT, fingerprint TEXT, created INTEGER,
       state TEXT, result TEXT
     );
+    CREATE TABLE IF NOT EXISTS generationReceipts (
+      jobId TEXT PRIMARY KEY, eventId INTEGER UNIQUE, finished INTEGER, failure TEXT, route TEXT
+    );
     CREATE TABLE IF NOT EXISTS calls (time INTEGER, type TEXT, pages INTEGER, success INTEGER DEFAULT 0);
     DELETE FROM books WHERE character IS NULL;
   `)
@@ -71,13 +74,25 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       page,
     ).lastInsertRowid
   const settle = (id, state) => run('UPDATE usageEvents SET state=? WHERE eventId=?', state, id)
+  function beginText(device, kind, jobId) {
+    const event = reserve(device, kind)
+    if (jobId) run('INSERT INTO generationReceipts(jobId,eventId) VALUES(?,?)', jobId, event)
+    return event
+  }
+  function receipt(device, id) {
+    return get(
+      'SELECT e.eventId,e.requests,e.state AS settlement,r.failure,r.route,r.finished-e.at AS durationMs FROM generationReceipts r JOIN usageEvents e ON e.eventId=r.eventId WHERE e.device=? AND r.jobId=?',
+      device,
+      id,
+    )
+  }
   run("UPDATE usageEvents SET state='interrupted' WHERE state='reserved'")
   const textJobs = new Set()
   // Restart cannot safely replay an upstream call. Preserve its ID and expose the interruption.
   run("UPDATE generationJobs SET state='interrupted' WHERE state='running'")
   function expireJobs() {
     run(
-      "UPDATE generationJobs SET result=NULL, state='expired' WHERE created<? AND result IS NOT NULL",
+      "UPDATE generationJobs SET result=NULL, state=CASE WHEN state='failed' THEN 'failed' ELSE 'expired' END WHERE created<? AND result IS NOT NULL",
       now() - 3600000,
     )
   }
@@ -91,12 +106,24 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       id,
     )
     if (!row) throw new ServiceError(404, '未找到这次生成任务')
-    if (row.result && (ack || row.created < now() - 3600000)) {
-      row.state = ack ? 'saved' : 'expired'
+    const saved = ack && row.state === 'done'
+    if (row.result && (saved || row.created < now() - 3600000)) {
+      row.state = saved ? 'saved' : row.state === 'failed' ? 'failed' : 'expired'
       run('UPDATE generationJobs SET result=NULL,state=? WHERE id=?', row.state, id)
       row.result = null
     }
-    return { id, kind: row.kind, state: row.state, ...(row.result ? JSON.parse(row.result) : {}) }
+    const charge = receipt(device, id)
+    const terminal =
+      row.state === 'failed' && !row.result && charge?.failure === 'timeout'
+        ? { error: { status: 504, message: '生成服务等待超时' } }
+        : {}
+    return {
+      id,
+      kind: row.kind,
+      state: row.state,
+      charge,
+      ...(row.result ? JSON.parse(row.result) : terminal),
+    }
   }
   function submit(device, { id, kind, input }) {
     if (
@@ -116,23 +143,51 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     }
     if (writing >= 4) throw new ServiceError(429, '生成繁忙，请稍后再试')
     run("INSERT INTO generationJobs VALUES(?,?,?,?,?,'running',NULL)", id, device, kind, fingerprint, now())
-    const complete = (state, payload) => {
+    const complete = (state, payload, failure = null) => {
       try {
+        db.exec('BEGIN IMMEDIATE')
+        if (state === 'done' && kind === 'plan') {
+          run(
+            "UPDATE usageEvents SET state='spent' WHERE eventId=(SELECT eventId FROM generationReceipts WHERE jobId=?)",
+            id,
+          )
+        }
+        run('UPDATE generationReceipts SET finished=?,failure=? WHERE jobId=?', now(), failure, id)
         run('UPDATE generationJobs SET state=?,result=? WHERE id=?', state, JSON.stringify(payload), id)
+        db.exec('COMMIT')
       } catch {
+        if (db.isTransaction) db.exec('ROLLBACK')
         alert('任务结果暂存失败', kind)
+        run("UPDATE generationJobs SET state='interrupted' WHERE id=?", id)
+        run(
+          "UPDATE usageEvents SET state='interrupted' WHERE state='reserved' AND eventId=(SELECT eventId FROM generationReceipts WHERE jobId=?)",
+          id,
+        )
       }
     }
-    const task = (kind === 'plan' ? plan : story)(device, input)
+    const task = (kind === 'plan' ? plan : story)(device, input, id)
       .then(
         (data) => complete('done', { data }),
         (error) =>
-          complete('failed', {
-            error: {
-              status: error.status || 503,
-              message: error instanceof ServiceError ? error.message : '生成服务中断',
+          complete(
+            'failed',
+            {
+              error: {
+                status: error.status || 503,
+                message: error instanceof ServiceError ? error.message : '生成服务中断',
+              },
             },
-          }),
+            error.category ||
+              {
+                400: 'validation',
+                422: 'validation',
+                504: 'timeout',
+                429: 'limit',
+                402: 'limit',
+                502: 'upstream',
+              }[error.status] ||
+              'service',
+          ),
       )
       .finally(() => textJobs.delete(task))
     textJobs.add(task)
@@ -144,6 +199,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   const currentPages = new Map()
   let writing = 0
   function cleanup() {
+    run(
+      'DELETE FROM generationReceipts WHERE jobId IN (SELECT id FROM generationJobs WHERE created<=?)',
+      now() - 29 * dayMs,
+    )
     run('DELETE FROM usageEvents WHERE at <= ?', now() - 29 * dayMs)
     run('DELETE FROM generationJobs WHERE created <= ?', now() - 29 * dayMs)
     // Historical daily aggregates back the same 29-day usage window. Only
@@ -188,7 +247,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (
       type === 'image' ? used.image >= limit(env.IMAGE_MONTH_LIMIT) : used.text >= limit(env.TEXT_MONTH_LIMIT)
     )
-      return exhausted
+      return type === 'image' ? '本月插画请求已用完' : '本月共享文字请求已用完'
     const reason = apiGate(used)
     if (type === 'text' && planState()?.mode === 'plan_first') {
       if (planEnabled()) return ''
@@ -239,11 +298,13 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     const textRemaining = Math.max(0, limit(env.TEXT_MONTH_LIMIT) - usage.text)
     const reason =
       gate('text') ||
-      (!monthly || (!textOnly && requestRemaining < 6)
-        ? exhausted
+      (!monthly
+        ? '本月绘本本数已用完'
         : !daily
           ? '今天的绘本名额已用完，明天再来吧'
-          : '')
+          : !textOnly && requestRemaining < 6
+            ? '插画不足六页'
+            : '')
     const plansToday = get('SELECT count FROM plans WHERE device=? AND day=?', device, day())?.count || 0
     const planReason =
       gate('text') || (plansToday >= limit(env.DAILY_PLAN_LIMIT ?? 2) ? '今天的备课名额已用完' : '')
@@ -262,7 +323,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ...(personal && { ownerPlan: { ...personal, active: usePlan(apiReason) }, textOnly }),
       ledger: db
         .prepare(
-          'SELECT eventId,at,kind,page,state,requests FROM usageEvents WHERE device=? ORDER BY eventId DESC LIMIT 30',
+          `SELECT e.eventId,e.at,e.kind,e.page,e.state,e.requests,substr(r.jobId,1,8) AS ref,r.failure,r.route,r.finished-e.at AS durationMs,j.state AS delivery
+          FROM usageEvents e LEFT JOIN generationReceipts r ON r.eventId=e.eventId
+          LEFT JOIN generationJobs j ON j.id=r.jobId AND j.device=e.device
+          WHERE e.device=? ORDER BY e.eventId DESC LIMIT 30`,
         )
         .all(device),
       accounting: {
@@ -327,6 +391,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       // One admitted operation, at most one provider switch. Keep the site budget,
       // owner login, character rules and content validation identical on both paths.
       const firstPlan = type === 'text' && usePlan(apiGate())
+      if (type === 'text')
+        run('UPDATE generationReceipts SET route=? WHERE eventId=?', firstPlan ? 'plan' : 'api', event)
       const policy = planState()?.mode
       const apiAttempt = async () => {
         try {
@@ -351,9 +417,11 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
           // Only explicit plan exhaustion authorizes API use. Never retry ambiguous failures.
           if (policy !== 'plan_first' || planState()?.mode !== 'plan_first' || !error.planLimit || apiGate())
             throw error
+          run("UPDATE generationReceipts SET route='api' WHERE eventId=?", event)
           result = await apiAttempt()
         } else {
           if (policy !== 'auto' || !planEnabled() || (!error.invalidKey && error.status !== 402)) throw error
+          run("UPDATE generationReceipts SET route='plan' WHERE eventId=?", event)
           result = await send(true)
         }
       }
@@ -364,10 +432,26 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       if (type === 'image')
         run('INSERT INTO imageReturns VALUES(?,1) ON CONFLICT(month) DO UPDATE SET credits=credits+1', period)
       if (error instanceof ServiceError) throw error
-      throw new ServiceError(503, '生成超时或网络异常，请稍后继续')
+      const code = error?.cause?.code || error?.code
+      const timeout =
+        ['TimeoutError', 'AbortError'].includes(error?.name) ||
+        ['UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'ETIMEDOUT'].includes(code)
+      const connect = [
+        'EAI_AGAIN',
+        'UND_ERR_CONNECT_TIMEOUT',
+        'ECONNREFUSED',
+        'ENETUNREACH',
+        'ENOTFOUND',
+      ].includes(code)
+      const failure = new ServiceError(
+        timeout ? 504 : 503,
+        timeout ? '生成服务等待超时' : connect ? '无法连接生成服务' : '生成连接中断或响应异常',
+      )
+      failure.category = timeout ? 'timeout' : connect ? 'connect' : 'network'
+      throw failure
     }
   }
-  async function plan(device, body) {
+  async function plan(device, body, jobId) {
     check(quota(device).planReason)
     const invalid = () => new ServiceError(400, '请检查课程主题、年龄和语言')
     if (typeof body.en !== 'boolean' || !['3-4', '5-6'].includes(body.ageGroup)) throw invalid()
@@ -381,7 +465,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     }
     if (writing >= 4) throw new ServiceError(429, '请稍后再试')
     const today = day()
-    const event = reserve(device, 'plan')
+    const event = beginText(device, 'plan', jobId)
     run('INSERT INTO plans VALUES(?,?,1) ON CONFLICT(device,day) DO UPDATE SET count=count+1', device, today)
     writing++
     try {
@@ -391,7 +475,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             'text',
             4,
             async (viaPlan) => {
-              const data = await provider.generatePlan(input, rewrite, viaPlan)
+              const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId)
               if (
                 !Array.isArray(data?.lines) ||
                 data.lines.length !== 4 ||
@@ -436,7 +520,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             },
             event,
           )
-          settle(event, 'spent')
+          if (!jobId) settle(event, 'spent')
           return planResult
         } catch (error) {
           if (rewrite || error.status !== 400) throw error
@@ -450,14 +534,14 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       writing--
     }
   }
-  async function story(device, body) {
+  async function story(device, body, jobId) {
     const input = validateInput(body)
     const remaining = quota(device)
     check(remaining.reason)
-    if (!remaining.textOnly && input.pages > remaining.requestRemaining) check(exhausted)
+    if (!remaining.textOnly && input.pages > remaining.requestRemaining) check('插画名额不足')
     if (writing >= 4) throw new ServiceError(429, '故事生成繁忙，请稍后再试')
     const id = randomUUID()
-    const event = reserve(device, 'story')
+    const event = beginText(device, 'story', jobId)
     run(
       'INSERT INTO books(id,device,day,pages,ageGroup,style,bilingual) VALUES(?,?,?,?,?,?,?)',
       id,
@@ -476,7 +560,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
             'text',
             input.pages,
             async (viaPlan) => {
-              const raw = await provider.generateStory(input, rewrite, viaPlan)
+              const raw = await provider.generateStory(input, rewrite, viaPlan, !!jobId)
               return {
                 title: chinese(raw?.title, 24),
                 english: raw?.english ? clean(raw.english, 80) : undefined,

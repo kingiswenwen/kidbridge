@@ -17,7 +17,7 @@ import { ShadowStage, ShadowEvidence } from './ShadowStage'
 import { MoonGlobe } from './Labs'
 import { Voice } from './Voice'
 import { speak, stopSpeech } from './speech'
-import { nextMove, fairRound, friendName } from './coachSteps'
+import { nextMove, fairRound, friendName, sharingHint } from './coachSteps'
 import { Picture } from './Commons'
 import { words } from './materials'
 import { blend, phaseType, place, changePaint } from './experimentRules'
@@ -314,10 +314,17 @@ export function Experiment({ task, line, t, en, next, onHelp, opening, prelude, 
       nudge(misses >= 1)
       speakLine(
         misses === 0
-          ? move.observation || t('再看看，哪里和目标不一样？', 'Look again. What differs from the goal?')
+          ? sharing
+            ? (new Set(value).size > 1
+                ? t('还没有分得一样多。', 'The plates are not equal yet. ')
+                : t(
+                    '每盘一样多，但还能再分一轮。',
+                    'The plates match, but another full round is possible. ',
+                  )) + move.observation
+            : move.observation || t('再看看，哪里和目标不一样？', 'Look again. What differs from the goal?')
           : misses === 1
             ? sharing
-              ? t('把每盘排成一行比较。只分完整的一轮。', 'Line up the rows. Only deal complete rounds.')
+              ? sharingHint(task, value, t)
               : task.hint === move.label
                 ? {
                     moon: t('比较亮面和暗面各占多少。', 'Compare the bright and dark parts.'),

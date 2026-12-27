@@ -82,3 +82,18 @@ class PrivateApiRelease(unittest.TestCase):
             with self.assertRaises(ValueError):
                 api.install_modules(self.stage, digest)
         self.assertEqual(api.checksums(self.app), before)
+
+    def test_can_install_and_roll_back_the_first_preview_worker(self):
+        backup = self.base / 'before-preview'
+        backup.mkdir()
+        for name in api.MODULES - {'preview.cjs'}:
+            (backup / name).write_text('old')
+        self.archive(api.MODULES)
+        after = api.unpack(self.bundle, self.stage)
+        before = api.checksums(backup)
+        with patch.object(api, 'INSTALL', self.base), patch.object(api, 'APP', self.app):
+            api.install_modules(self.stage, after)
+            self.assertTrue((self.app / 'preview.cjs').exists())
+            api.install_modules(backup, before)
+            self.assertFalse((self.app / 'preview.cjs').exists())
+            self.assertEqual(api.checksums(self.app), before)

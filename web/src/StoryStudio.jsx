@@ -333,8 +333,8 @@ function PageReview({ book, i, t, flag, approve, approved, disabled }) {
     [
       t('物品或印迹不符', 'Objects or tracks'),
       t(
-        '逐一补齐本页实物，句末物品也要可见。动物脚印是小爪印，只有原文明说鞋印才画鞋纹。',
-        'Show every visible object, including the last one. Use small animal paw prints, not human shoe treads.',
+        '补全实物。动物爪印每枚为一块大肉垫和四颗分开的小圆趾，禁止鞋底防滑纹。',
+        'Include every item. Each paw print has a soft central pad and four round toes. Remove all shoe tread.',
       ),
     ],
   ]
@@ -353,8 +353,8 @@ function PageReview({ book, i, t, flag, approve, approved, disabled }) {
       </summary>
       <p>
         {t(
-          '看清主角和伙伴了吗？有没有提前登场？逐一数清物品，核对颜色和印迹。',
-          'Check who is here, who should still be hidden, object counts, colors and tracks.',
+          '检查角色、数量和印迹。动物小爪印应有肉垫和圆趾。旧图保留原样，只有确认重绘并成功后才替换。',
+          'Check characters, counts and tracks. Look for paw pads and round toes. Existing art stays until a confirmed redraw succeeds.',
         )}
       </p>
       <p>

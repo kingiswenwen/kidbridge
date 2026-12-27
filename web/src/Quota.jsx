@@ -135,7 +135,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           {data.planReason ? (
             <small>{reasonText(data.planReason, t)}</small>
           ) : (
-            <small>
+            <small className="bookLimit">
               {t(
                 `每日剩余 ${daily} 节，本月备课和故事共用的文字请求还剩 ${data.textRemaining} 次。可用量取较小值，重试也使用文字请求。`,
                 `${daily} daily slots and ${data.textRemaining} monthly text requests left across lessons and stories. The lower limit applies. Retries also use requests.`,
@@ -154,7 +154,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
               </strong>
               <span>
                 {t(
-                  '今天最多还可写 ' + (data.availableBooks ?? data.daily) + ' 本',
+                  '今天最多还可新建 ' + (data.availableBooks ?? data.daily) + ' 本',
                   'Up to ' + (data.availableBooks ?? data.daily) + ' more books today',
                 )}
               </span>
@@ -164,8 +164,8 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
             {t('本月还可请求插画 ' + images + ' 次', images + ' illustration requests available this month')}
           </strong>
           {explain && (
-            <small>
-              <WarningCircle />
+            <small className={explain === '插画不足六页' ? 'bookLimit' : ''}>
+              {explain !== '插画不足六页' && <WarningCircle />}
               {reasonText(explain, t)}
             </small>
           )}
@@ -176,7 +176,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
           <summary>{t('消耗流水 · 北京时间', 'Usage history · UTC+8')}</summary>
           <p>
             {t(
-              '本次更新起最近 30 笔。失败或取消会释放作品名额，已发出的请求仍计入月上限。',
+              '本次更新起最近 30 笔。失败或取消会释放作品名额，已发出的请求仍计入月上限。新任务编号与“我的内容”对应。',
               'Last 30 entries since this update. A failed or cancelled job releases the item. Sent requests still count toward the monthly limit.',
             )}
           </p>
@@ -195,6 +195,7 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                   redraw: t('重绘', 'Redraw'),
                 }[row.kind]
               }
+              {row.ref && ' #' + row.ref}
               {row.page ? t('第 ' + row.page + ' 页', ' p. ' + row.page) : ''}
               {' · '}
               {
@@ -208,9 +209,25 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
               }
               {' · '}
               {t(
-                '请求 ' + row.requests + ' 次',
+                (['story', 'plan'].includes(row.kind) ? '文字请求 ' : '插画请求 ') + row.requests + ' 次',
                 row.requests + (row.requests === 1 ? ' request' : ' requests'),
               )}
+              {row.failure &&
+                ' · ' +
+                  {
+                    timeout: t('模型超时', 'Model timeout'),
+                    connect: t('连接失败', 'Connection failed'),
+                    network: t('网络中断', 'Network error'),
+                    validation: t('内容校验失败', 'Validation failed'),
+                    limit: t('服务限额', 'Service limit'),
+                    upstream: t('上游异常', 'Upstream error'),
+                    service: t('服务异常', 'Service error'),
+                  }[row.failure]}
+              {row.delivery === 'saved' && t(' · 已存本机', ' · Saved locally')}
+              {row.delivery === 'done' && t(' · 等待本机保存', ' · Awaiting local save')}
+              {row.delivery === 'expired' && row.state === 'spent' && t(' · 暂存已过期', ' · Result expired')}
+              {row.state === 'returned' && row.ref && t(' · 无新草稿', ' · No new draft')}
+              {Number.isFinite(row.durationMs) && ' · ' + Math.ceil(row.durationMs / 1000) + t(' 秒', ' s')}
             </p>
           ))}
         </details>

@@ -2173,3 +2173,7 @@ button.speechInline {
   cursor: pointer;
   color: var(--pine);
 }
+.allowance .bookLimit {
+  color: var(--pine);
+  font-weight: 500;
+}

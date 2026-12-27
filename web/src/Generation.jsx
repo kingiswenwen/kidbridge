@@ -50,6 +50,7 @@ function save(job, data) {
       writeBook(
         {
           id,
+          generationId: job.id,
           title: data.title,
           english: data.english,
           name: form.name,
@@ -68,6 +69,8 @@ function save(job, data) {
   }
   const b = {
     ...job.form,
+    generationId: job.id,
+    createdAt: job.at,
     coach: data.coach,
     tasks: data.tasks,
     title: data.title,
@@ -130,10 +133,14 @@ export function useGeneration(owner, go, view, item) {
           error((old) => (old[id] ? { ...old, [id]: false } : old))
           latest.current.applyQuota(info.quota)
           if (info.state === 'running') return later(1300)
+          if (info.id !== id || info.kind !== kind) throw Error('Mismatched job')
           if (info.state === 'done') {
+            if (info.charge && info.charge.settlement !== 'spent') throw Error('Unsettled result')
             const target = save(job, info.data)
             record(kind, { kind, id, state: 'done', target, at: Date.now() })
-            request('ack', { id }).catch(() => {})
+            request('ack', { id }, 12000)
+              .then(() => latest.current.refresh())
+              .catch(() => {})
             if (kind === 'story') remember('story', null)
             if (location.hash === job.route) go(kind === 'story' ? 'studio' : 'outline', target)
           } else if (info.state === 'saved') record(kind, null)
@@ -142,6 +149,7 @@ export function useGeneration(owner, go, view, item) {
               kind,
               id,
               state: 'failed',
+              charge: info.charge,
               error: info.error || { status: 503, message: '生成已中断或结果已过期，请检查已有作品。' },
             })
         }
@@ -171,7 +179,12 @@ export function useGeneration(owner, go, view, item) {
     request('jobs', { id, kind, input }, 20000)
       .then(() => latest.current.refresh())
       .catch((e) => {
-        if (!owner.isCurrent() || draft('job-' + kind)?.id !== id) return
+        if (
+          !owner.isCurrent() ||
+          draft('job-' + kind)?.id !== id ||
+          draft('job-' + kind)?.state !== 'running'
+        )
+          return
         if (e.status >= 400 && e.status < 500 && e.status !== 401)
           record(kind, { kind, id, state: 'failed', error: { status: e.status, message: e.message } })
       })
@@ -212,7 +225,8 @@ export function JobNotice({ ctx }) {
       return (
         <div role="status" key={j.id} className="jobNotice">
           <strong>
-            {name} ·{' '}
+            {name}
+            {j.kind !== 'images' ? ' #' + j.id.slice(0, 8) : ''} ·{' '}
             {problem
               ? t('暂时无法核对或保存，未重复提交', 'Could not check or save. No duplicate request sent.')
               : busy
@@ -223,6 +237,18 @@ export function JobNotice({ ctx }) {
                     ? t('待续画或核对', 'Review remaining pages')
                     : t('已保存', 'Saved')}
           </strong>{' '}
+          {j.state === 'failed' && j.charge?.settlement === 'returned' && (
+            <p>
+              {t(
+                '本次未生成新草稿。作品名额已释放，已计 ' +
+                  j.charge.requests +
+                  ' 次文字请求。重新生成将发起新请求。',
+                'No new draft. Slot released. Text requests counted: ' +
+                  j.charge.requests +
+                  '. Generating again makes a new request.',
+              )}
+            </p>
+          )}
           {problem && (
             <button className="link" onClick={g.check}>
               {t('再查进度', 'Check again')}

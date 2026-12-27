@@ -70,6 +70,35 @@ export const shadowGoal = (task) => (task.target === 'big' ? 0 : shadowStops.len
 
 // The cue and the demonstration are computed from the same legal move.
 // A preview never mutates the learner's tray or wins the task for them.
+export function sharingHint(task, plates, t) {
+  const { each } = division(task.target, plates.length)
+  const high = Math.max(...plates),
+    low = Math.min(...plates)
+  const more = friendName(plates.indexOf(high), t)
+  const less = friendName(plates.indexOf(low), t)
+  if (high > each)
+    return t(
+      more + '的盘子多了。先拿回一个，再比每行最后一颗点。',
+      more + ' has too many. Take one back and compare the ends of the rows.',
+    )
+  if (low < high)
+    return t(
+      less + '的盘子比' + more + '少。先给' + less + '补一个。',
+      less + ' has fewer than ' + more + '. Give one to ' + less + ' first.',
+    )
+  return t(
+    '盘外还有 ' +
+      (task.target - low * plates.length) +
+      ' 个。先圈出 ' +
+      plates.length +
+      ' 个，每盘再放一个。',
+    task.target -
+      low * plates.length +
+      ' remain. Make a group of ' +
+      plates.length +
+      ' and give one to each plate.',
+  )
+}
 export function fairRound(task, value, t) {
   const { each, plates, remainder } = division(task.target, task.shares ?? value.length)
   if (sharesMatch(value, task.target)) return null
