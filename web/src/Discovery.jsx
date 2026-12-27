@@ -1,5 +1,6 @@
+import { progressKey, courseProgress } from './courseProgress'
 import { SaveReport } from './LearningReport'
-import { reportFor, nextBrief } from './learning'
+import { reportFor, nextBrief, workshopReport } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
@@ -283,7 +284,10 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const { coach, en } = b
   const speak = useLessonFeedback()
   const t = (a, c) => (en ? c : a)
-  const [page, turn, start] = usePosition('coach')
+  const [cursorKey] = useState(() => progressKey(b, ctx.learning.index, trial))
+  const [page, turn, start] = usePosition('coach', cursorKey)
+  const [events, log] = useState({})
+  const [replay, replayTask] = useState(false)
   const [outcomes, record] = useState(start.outcomes)
   const [prediction, pick] = useState(null)
   const [leave, ask] = useState(false)
@@ -302,7 +306,12 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(!!start.applying)
-  const [challenge, setChallenge] = useState(null)
+  const [restored, forgetSaved] = useState(() =>
+    start.page === 4 && !trial && cursorKey
+      ? ctx.learning.records.find((r) => r.ref && r.ref === courseProgress(cursorKey)?.ref)
+      : null,
+  )
+  const [challenge, setChallenge] = useState(restored?.challenge ?? null)
   const [firstIssue, observeIssue] = useState(null)
   const [shareCheck, setShareCheck] = useState(null)
   const missedBoards = useRef(new Set())
@@ -320,7 +329,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
       ? { ...scene, ...practiceBoard(b) }
       : scene
   const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : guided
-  useCheckpoint('coach', page, { support, applying, outcomes })
+  useCheckpoint('coach', page, { support, applying, outcomes }, cursorKey)
+  const phase = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
+  function observe(event) {
+    if (event.type === 'retry' || event.type === 'hint' || event.type === 'demo')
+      log((prev) => ({
+        ...prev,
+        help: true,
+        [phase]: prev[phase] || event.issue || (event.type === 'retry' ? 'retry' : undefined),
+      }))
+    ;(page === 1 ? updateFirst : updateSecond)((previous) => markAttempt(previous, event))
+  }
   const [evidence, remember] = useState(() =>
     recapFromCursor(start.outcomes, b.tasks[0], guided.task, moon ? moon.task : task.task),
   )
@@ -329,6 +348,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
   function checkSharing(result) {
     // Revisiting the same challenge after a smaller exercise isn't a first try.
     const role = page === 1 ? 'first' : task.support ? 'support' : 'challenge'
+    if (result.issue)
+      log((prev) => ({
+        ...prev,
+        [phase]: prev[phase] && prev[phase] !== 'retry' ? prev[phase] : result.issue,
+      }))
     if (result.issue)
       observeIssue(
         (old) =>
@@ -365,10 +389,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const suggested = needsSupport(secondReason) || retell || scene.support ? 'practice' : activeKey
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
-  const suggestedBrief =
-    !trial && b.tasks[0].lab === 'share' && (!selectedPath || selectedPath === suggested)
+  const workshop = b.tasks[0].workshop
+  const skillReport = workshop && (restored || workshopReport(workshop, events, outcomes, challenge))
+  const suggestedBrief = skillReport
+    ? nextBrief(skillReport, en)
+    : b.tasks[0].lab === 'share' && (!selectedPath || selectedPath === suggested)
       ? nextBrief(
-          {
+          restored || {
             total: firstIssue?.task?.target ?? b.tasks[0].target,
             people: firstIssue?.task?.shares ?? b.tasks[0].shares ?? 2,
             issue: firstIssue?.type,
@@ -444,7 +471,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
     } else advance(2)
   }
   const report =
-    !trial &&
+    restored ||
+    skillReport ||
     reportFor(
       firstIssue?.task || b.tasks[0],
       firstIssue?.type,
@@ -453,6 +481,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
       firstIssue?.step,
     )
   function reset() {
+    log({})
+    forgetSaved(null)
     setChallenge(null)
     observeIssue(null)
     record({})
@@ -594,9 +624,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             opening={page === 1 && b.sample ? prediction : null}
             prelude={page === 1 ? reply : bridge}
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
-            onHelp={(event) =>
-              (page === 1 ? updateFirst : updateSecond)((previous) => markAttempt(previous, event))
-            }
+            onHelp={observe}
             next={(didSkip, progress) => {
               const activity = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
               if (activity === 'test')
@@ -788,11 +816,73 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 ? t('给家长 · 可选择保存在本机', 'For grown-ups · Save locally if you wish')
                 : t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}
           </p>
+          {cursorKey && (
+            <button className="link" onClick={reset}>
+              {t('重新开始这节课', 'Restart lesson')}
+            </button>
+          )}
           <h1>{t('把刚才的发现带回家', 'Take the discovery home')}</h1>
           <p role="status" className="lessonCompletion">
             {completionText(outcomes, en, trial)}
           </p>
-          {report && <SaveReport ctx={ctx} report={{ ...report, challenge }} />}
+          {report && (
+            <SaveReport
+              ctx={ctx}
+              cursorKey={cursorKey}
+              trial={trial}
+              age={b.ageYears || ctx.age}
+              report={{
+                ...report,
+                challenge,
+                steps:
+                  report.steps ||
+                  ['first', 'practice', 'test']
+                    .filter((k) => ['excess', 'compare', 'round'].includes(events[k]))
+                    .map((step) => ({ step, issue: events[step] })),
+              }}
+            />
+          )}
+          {!report && (
+            <section className="learningReport">
+              <h2>{t('这节课的练习', 'Practice this lesson')}</h2>
+              {['first', 'practice', 'test']
+                .filter((k) => Object.hasOwn(outcomes, k))
+                .map((k) => (
+                  <p key={k}>
+                    {
+                      {
+                        first: t('起始题', 'First activity'),
+                        practice: t('分步题', 'Guided practice'),
+                        test: t('新题', 'Challenge'),
+                      }[k]
+                    }{' '}
+                    ·{' '}
+                    {events[k]
+                      ? t('检查后有过调整', 'Needed a correction')
+                      : t('本次未记录错法', 'No error recorded')}{' '}
+                    · {outcomes[k] ? t('完成', 'Completed') : t('跳过', 'Skipped')}
+                  </p>
+                ))}
+              <button className="primary" onClick={() => replayTask(true)}>
+                {t('直接练习推荐题', 'Play recommended activity')}
+              </button>
+              {replay && (
+                <Dialog
+                  className="personalDialog"
+                  title={t('再练一次', 'Practice again')}
+                  close={() => replayTask(false)}
+                  t={t}
+                >
+                  <Play
+                    task={suggested === 'practice' ? coach.support.task : b.tasks[1]}
+                    line={suggested === 'practice' ? coach.support.line : b.lines[2]}
+                    en={en}
+                    next={() => replayTask(false)}
+                  />
+                </Dialog>
+              )}
+            </section>
+          )}
           <div className="recapNote">
             <Character />
             <div>
@@ -903,6 +993,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                   goal: theme,
                   en: b.en,
                   issue: suggestedBrief?.topic === follow ? suggestedBrief.issue : null,
+                  workshop: suggestedBrief?.workshop,
                 })
               }
             >
@@ -945,7 +1036,14 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {leave && (
         <Dialog title={t('现在离开课堂？', 'Leave this lesson?')} t={t} close={() => ask(false)}>
-          <p>{t('这次的作答不会保存。', 'These answers won’t be stored.')}</p>
+          <p>
+            {cursorKey
+              ? t(
+                  '在本机保留步骤和完成状态，不保存逐题答案。',
+                  'This browser keeps progress, not individual answers.',
+                )
+              : t('这次的作答不会保存。', 'These answers won’t be stored.')}
+          </p>
           <div className="actions">
             <button className="secondary" onClick={home}>
               {t('离开', 'Leave')}

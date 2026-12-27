@@ -72,15 +72,154 @@ export function Dial({ hour, minute, t, focus }) {
     </svg>
   )
 }
-export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence }) {
+function NumberBoard({ b, jumps, move, assist, won, t }) {
+  const minus = b.type === 'subtraction'
+  const value = b.a + (minus ? -jumps : jumps)
+  const max = minus ? b.a : Math.min(20 - b.a, b.b + 2)
+  const base = minus ? 0 : b.a
+  const labels = Array.from({ length: max + 1 }, (_, i) => base + i)
+  const steps = minus ? b.a : Math.min(20, b.a + max)
+  return (
+    <>
+      <div className="numberBoard">
+        <div className="ruler">
+          <svg viewBox="0 0 320 38" aria-hidden="true">
+            <line x1="10" x2="310" y1="14" y2="14" stroke="#7a907d" strokeWidth="2" />
+            {labels.map((n, i) => (
+              <g key={n} transform={'translate(' + (10 + (i * 300) / max) + ',0)'}>
+                <line y1={n % 5 === 0 ? 4 : 9} y2="19" x1="0" x2="0" stroke="#416548" strokeWidth="1.5" />
+                {(n % 5 === 0 || n === value || n === b.a) && (
+                  <text
+                    y="33"
+                    x="0"
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight={value === n ? 800 : 500}
+                    fill="#214e39"
+                  >
+                    {n}
+                  </text>
+                )}
+              </g>
+            ))}
+            <circle cx={10 + ((value - base) * 300) / max} cy="14" r="6" fill="#e28532" stroke="#704215" />
+          </svg>
+          <input
+            type="range"
+            min={base}
+            max={base + max}
+            step="1"
+            value={value}
+            disabled={won}
+            aria-label={t('沿数轴移动', 'Move on the number line')}
+            onChange={(e) => move(Math.abs(+e.target.value - b.a))}
+          />
+        </div>
+        <div className="numberTrack" role="group" aria-label={t('可点选的数轴', 'Interactive number line')}>
+          {labels.map((n) => (
+            <button
+              key={n}
+              disabled={won}
+              aria-pressed={value === n}
+              className={
+                value === n
+                  ? 'here'
+                  : n === b.a
+                    ? 'start'
+                    : minus
+                      ? n > value
+                        ? 'passed'
+                        : ''
+                      : n < value
+                        ? 'passed'
+                        : ''
+              }
+              onClick={() => move(Math.abs(b.a - n))}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+        <div className="jumpCount">
+          {t(
+            '起点 ' + b.a + ' · 已' + (minus ? '退' : '跳') + ' ' + jumps + ' 步',
+            'Start ' + b.a + ' · ' + (minus ? 'Steps back ' : 'Jumps forward ') + jumps,
+          )}
+        </div>
+        {assist && (
+          <section className="frameGuide">
+            <strong>{t('换个办法 · 十格框', 'Try a ten-frame')}</strong>
+            <p>
+              {minus
+                ? t(
+                    '每点一个圆点就拿走或放回一个。数数还有多少亮着。',
+                    'Tap a counter to take one away or put one back. Count what is left.',
+                  )
+                : t(
+                    '从深色圆点接着数，点空格加一个。',
+                    'Count on from the dark counters. Tap an empty space to add one.',
+                  )}
+            </p>
+            <div className="tenFrames">
+              {Array.from({ length: Math.ceil(steps / 10) }, (_, r) => (
+                <div key={r} className="tenFrame">
+                  {Array.from({ length: 10 }, (_, i) => {
+                    const n = 10 * r + i,
+                      filled = n < value
+                    const can = n < steps && (minus || n >= b.a)
+                    return (
+                      <button
+                        key={n}
+                        disabled={!can || won}
+                        className={
+                          filled ? (!minus && n >= b.a ? 'added' : 'filled') : minus && can ? 'removed' : ''
+                        }
+                        aria-label={
+                          (filled ? t('拿走一个', 'Take one') : t('放一个', 'Put one')) + ' · ' + (n + 1)
+                        }
+                        onClick={() => move(jumps + (minus === filled ? 1 : -1))}
+                      >
+                        <i />
+                      </button>
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+            {minus && b.a > 10 && b.a - b.b < 10 && (
+              <p>
+                {t(
+                  '先从 ' + b.a + ' 退到 10，用掉 ' + (b.a - 10) + ' 步。再看还要退几步。',
+                  'Move from ' + b.a + ' to 10 in ' + (b.a - 10) + ' steps. How many more steps back?',
+                )}
+              </p>
+            )}
+          </section>
+        )}
+        <div className="actions">
+          <button className="secondary" disabled={won || jumps === 0} onClick={() => move(jumps - 1)}>
+            {minus ? t('放回一个', 'Put one back') : t('退一步', 'Step back')}
+          </button>
+          <button className="primary" disabled={won || jumps >= max} onClick={() => move(jumps + 1)}>
+            {minus ? t('拿走一个', 'Take one away') : t('向前跳一步', 'Jump one')}
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}
+
+export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence, firstTool }) {
   const b = task.workshop
   const clock = b.type === 'clock'
+  const minus = b.type === 'subtraction'
   const [hour, H] = useState(b.h === 12 ? 11 : 12)
   const [minute, M] = useState(0)
   const [jumps, J] = useState(0)
   const [won, win] = useState(false)
   const [hint, show] = useState('')
-  const [focus, point] = useState('')
+  const [focus, point] = useState(firstTool === 'hour' ? 'h' : firstTool === 'minute' ? 'm' : '')
+  const [assisted, assist] = useState(['far', 'short'].includes(firstTool))
   const speak = useLessonFeedback()
   function adjust(fn, value) {
     if (won) return
@@ -91,6 +230,7 @@ export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence 
   function guide(request) {
     const hand = hour !== b.h ? 'h' : 'm'
     point(hand)
+    assist(true)
     const aim = clock
       ? hand === 'h'
         ? t('先看蓝色短针。整点时它指向几？', 'Look at the short blue hand. Which hour do you need?')
@@ -98,14 +238,22 @@ export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence 
             '小时对了，转动红色长针。看看短针也在慢慢走。',
             'The hour is right. Move the long red hand and watch the short hand move too.',
           )
-      : jumps > b.b
-        ? t('跳得太远了。回退几步，再数一数。', 'Too far. Step back and count the jumps.')
-        : t(
-            '不用从 1 开始。起点是 ' + b.a + '，再往右跳。',
-            'Start at ' + b.a + ' instead of one. Jump to the right.',
-          )
+      : minus
+        ? jumps > b.b
+          ? t('拿多了，试着把多拿的放回来。', 'Too many taken. Try putting some back.')
+          : t(
+              '还没拿够。数一数空格，看看还差几步。',
+              'Not enough taken. Count the empty spots to see how far to go.',
+            )
+        : jumps > b.b
+          ? t('跳得太远了。回退几步，再数一数。', 'Too far. Step back and count the jumps.')
+          : t(
+              '不用从 1 开始。起点是 ' + b.a + '，再往右跳。',
+              'Start at ' + b.a + ' instead of one. Jump to the right.',
+            )
     const message = request ? task.hint : aim
-    onHelp?.({ type: request ? 'hint' : 'retry', observation: message })
+    const issue = clock ? (hand === 'h' ? 'hour' : 'minute') : jumps > b.b ? 'far' : 'short'
+    onHelp?.({ type: request ? 'hint' : 'retry', issue: request ? null : issue, observation: message })
     show(message)
     speak(message, en)
   }
@@ -173,30 +321,7 @@ export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence 
           </div>
         </div>
       ) : (
-        <>
-          <div className="jumpTrail">
-            {Array.from({ length: Math.min(20 - b.a, b.b + 2) + 1 }, (_, i) => (
-              <span key={i} className={jumps === i ? 'here' : i < jumps ? 'passed' : ''}>
-                {b.a + i}
-              </span>
-            ))}
-          </div>
-          <div className="actions">
-            <button className="secondary" disabled={won || jumps === 0} onClick={() => adjust(J, jumps - 1)}>
-              {t('退一步', 'Step back')}
-            </button>
-            <button
-              className="primary"
-              disabled={won || jumps >= Math.min(20 - b.a, b.b + 2)}
-              onClick={() => adjust(J, jumps + 1)}
-            >
-              {t('向前跳一步', 'Jump one')}
-            </button>
-          </div>
-          <p>
-            {t('从 ' + b.a + ' 出发，跳了 ' + jumps + ' 步。', 'From ' + b.a + ' · Jumps taken ' + jumps)}
-          </p>
-        </>
+        <NumberBoard b={b} jumps={jumps} move={(n) => adjust(J, n)} assist={assisted} won={won} t={t} />
       )}
       <p role="status" className="labFeedback">
         {hint}

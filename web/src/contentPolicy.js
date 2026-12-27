@@ -1,5 +1,11 @@
 import { subjectOf, subjectName, teachingLanguage, instruction } from './topicSubjects.js'
-import { edition, validCover, workshopFor } from '../../server/taskBrief.mjs'
+import {
+  edition,
+  validCover,
+  workshopFor,
+  arithmeticIntent,
+  checkedMathLesson,
+} from '../../server/taskBrief.mjs'
 export function isLocal(b) {
   return b?.edition === edition && b.origin === 'local' && !b.generationId
 }
@@ -13,6 +19,12 @@ export function currentLesson(b) {
     workshopFor(b.topic)?.type === 'clock' &&
     !b.tasks?.[0]?.workshop &&
     b.tasks?.[0]?.lab !== 'share'
+  )
+    return false
+  if (
+    b.origin === 'model' &&
+    (b.tasks?.[0]?.lab !== 'share' || arithmeticIntent(b.topic)) &&
+    !checkedMathLesson(b)
   )
     return false
   const subject = subjectOf(b.topic)
@@ -34,6 +46,7 @@ export function currentLesson(b) {
   }
   if (
     subject &&
+    !b.tasks?.[0]?.workshop &&
     b.tasks?.[0]?.lab !== 'share' &&
     subjectOf([b.title, ...(b.lines || [])].join(' ')) !== subject
   )

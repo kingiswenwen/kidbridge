@@ -75,7 +75,7 @@ export function lengthLabel(min, en) {
   return en ? '~' + min + ' min' : '约 ' + min + ' 分钟'
 }
 export function ageHint(min, en) {
-  return en ? 'Ages ' + min + '–6' : min + '–6 岁'
+  return en ? 'Ages ' + min + '–7' : min + '–7 岁'
 }
 export function forAge(list, age) {
   return age ? list.filter((row) => descriptions[row[0]][0] <= age) : list
@@ -110,7 +110,7 @@ export function preferences() {
   try {
     const p = JSON.parse(localStorage.getItem(preferenceKey) || '{}')
     return {
-      age: [3, 4, 5, 6].includes(p.age) ? p.age : 0,
+      age: [3, 4, 5, 6, 7].includes(p.age) ? p.age : 0,
       language: ['zh', 'en'].includes(p.language) ? p.language : undefined,
     }
   } catch {

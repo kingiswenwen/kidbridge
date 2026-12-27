@@ -1,3 +1,4 @@
+import { courseProgress } from './courseProgress.js'
 import { useLayoutEffect, useState } from 'react'
 import { division } from '../../server/taskBrief.mjs'
 
@@ -34,20 +35,34 @@ export function readCursor(kind, cursor) {
     applying: cursor.page >= 2 && cursor.applying === true,
   }
 }
-export function usePosition(kind) {
+export function usePosition(kind, key = null) {
   const [start] = useState(() =>
     readCursor(
       kind,
-      performance.getEntriesByType?.('navigation')[0]?.type === 'reload' ? history.state?.kbStep : null,
+      key
+        ? courseProgress(key)
+        : performance.getEntriesByType?.('navigation')[0]?.type === 'reload'
+          ? history.state?.kbStep
+          : null,
     ),
   )
   const [page, setPage] = useState(start.page)
   return [page, setPage, start]
 }
-export function useCheckpoint(kind, page, details) {
+export function useCheckpoint(kind, page, details, key = null) {
   const { support, applying, outcomes } = details ?? {}
   useLayoutEffect(() => {
     try {
+      if (key) {
+        const saved = page === 4 ? courseProgress(key)?.ref : null
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            ...stepCursor(kind, page, { support, applying, outcomes }),
+            ...(saved && { ref: saved }),
+          }),
+        )
+      }
       history.replaceState(
         { ...history.state, kbStep: stepCursor(kind, page, { support, applying, outcomes }) },
         '',
@@ -56,7 +71,7 @@ export function useCheckpoint(kind, page, details) {
     } catch {
       /* Private browsing can disable history updates. The lesson still works. */
     }
-  }, [kind, page, support, applying, outcomes])
+  }, [kind, page, support, applying, outcomes, key])
 }
 
 // Only a screen left via the success button can contribute to the recap.

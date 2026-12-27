@@ -174,8 +174,8 @@ export function AgeNotice({ ctx }) {
       <span className="ageRule">
         {age
           ? t(
-              '显示建议年龄包含 ' + age + ' 岁的内容，例如 3–6 岁。',
-              'Shows ranges that include age ' + age + ', such as ages 3–6.',
+              '显示建议年龄包含 ' + age + ' 岁的内容，例如 3–7 岁。',
+              'Shows ranges that include age ' + age + ', such as ages 3–7.',
             )
           : t(
               '显示所有年龄段的活动和绘本。卡片标注建议年龄范围。',
@@ -194,7 +194,7 @@ export function AgePick({ ctx, small = false }) {
         role="group"
         aria-label={t('适合年龄', 'Suggested age')}
       >
-        {[0, 3, 4, 5, 6].map((year) => (
+        {[0, 3, 4, 5, 6, 7].map((year) => (
           <button key={year} aria-pressed={age === year} onClick={() => setAge(year)}>
             {showAge(year, en)}
           </button>
