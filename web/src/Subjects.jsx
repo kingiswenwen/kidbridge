@@ -1,6 +1,6 @@
 import { visit } from './activityLog'
 import { phoneticClip } from './speech'
-import { Voice, SpeechNotice } from './Voice'
+import { Voice, SpeechNotice, useReadTap } from './Voice'
 import { stopSpeech } from './speech'
 import { Listening } from './ListenGame'
 import { Picture as ArtImage, AgePick, Favorite, Meta } from './Commons'
@@ -354,11 +354,13 @@ function Pages({ ctx, items, render }) {
   )
 }
 function WordCard({ ctx, w, kind }) {
+  const repeated = useReadTap(ctx.t)
   const { t } = ctx
   const [flip, toggle] = useState(false)
   const spelling = kind === 'spell'
   const line = spelling ? w.zh : kind === 'sentence' ? w.sentence : w.en
   function read() {
+    if (repeated(line)) return
     speak(line, !spelling)
     toggle(true)
   }
@@ -375,7 +377,7 @@ function WordCard({ ctx, w, kind }) {
             <div className="formula">
               {w.initial} + {w.final} → {w.initial + w.final}
             </div>
-            <button className="link" onClick={() => speak(w.character, false)}>
+            <button className="link" onClick={() => !repeated(w.character) && speak(w.character, false)}>
               <SpeakerHigh />
               {w.character}
             </button>{' '}
@@ -391,7 +393,7 @@ function WordCard({ ctx, w, kind }) {
                 : t('点图片，看中文意思。', 'Tap the picture to see the Chinese meaning.')}
             </p>
             {kind !== 'sentence' && (
-              <button className="link" onClick={() => speak(w.sentence, true)}>
+              <button className="link" onClick={() => !repeated(w.sentence) && speak(w.sentence, true)}>
                 <SpeakerHigh />
                 {w.sentence}
               </button>
@@ -406,6 +408,7 @@ function WordCard({ ctx, w, kind }) {
   )
 }
 function SoundBoard({ ctx, mode }) {
+  const repeated = useReadTap(ctx.t)
   const { t } = ctx
   const items = mode === 'tone' ? tones : mode === 'initials' ? initials : vowels
   const [i, set] = useState(0)
@@ -456,6 +459,7 @@ function SoundBoard({ ctx, mode }) {
                 key={k}
                 aria-pressed={i === k}
                 onClick={() => {
+                  if (repeated(mode + k)) return
                   set(k)
                   speak(mode === 'tone' ? v[0] : mode === 'initials' ? v[1] : v[2], false, { clip: clip(k) })
                 }}
@@ -652,6 +656,7 @@ export function Subjects({ ctx, view, id }) {
   )
 }
 function ColorCards({ ctx }) {
+  const repeated = useReadTap(ctx.t)
   const { t } = ctx
   return (
     <Pages
@@ -666,7 +671,7 @@ function ColorCards({ ctx }) {
       ]}
       render={([i, color, zh]) => (
         <div className="wordCard">
-          <button aria-label={color} onClick={() => speak(color, true)}>
+          <button aria-label={color} onClick={() => !repeated(color) && speak(color, true)}>
             <Picture id={i} />
           </button>
           <div>

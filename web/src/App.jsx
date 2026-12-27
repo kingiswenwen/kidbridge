@@ -31,9 +31,21 @@ import { outline } from './lessons'
 const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
 const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
 const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories })))
-const Plan = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Plan })))
-const Outline = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Outline })))
-const Preview = lazy(() => import('./LessonBuilder').then((m) => ({ default: m.Preview })))
+// A single lazy boundary for all three views. An already loaded planner
+// can render its outline synchronously without suspending again.
+const Builder = lazy(() => import('./LessonBuilder'))
+function RouteWait({ t, label }) {
+  const [visible, show] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => show(true), 220)
+    return () => clearTimeout(timer)
+  }, [])
+  return visible ? (
+    <div className="loadingPanel skeleton" role="status">
+      {label || t('正在准备…', 'Loading…')}
+    </div>
+  ) : null
+}
 const Sample = lazy(() => import('./Discovery').then((m) => ({ default: m.Sample })))
 const CoachLesson = lazy(() => import('./Discovery').then((m) => ({ default: m.CoachLesson })))
 const Lesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.Lesson })))
@@ -362,11 +374,11 @@ export function App() {
     if (view === 'stories' || view === 'studio') return <Stories ctx={ctx} id={id} edit={view === 'studio'} />
     if (view === 'account') return <Account ctx={ctx} />
     if (['privacy', 'terms', 'data', 'about'].includes(view)) return <Info ctx={ctx} view={view} />
-    if (view === 'plan') return <Plan ctx={ctx} form={form} setForm={setForm} />
+    if (view === 'plan') return <Builder view="plan" ctx={ctx} form={form} setForm={setForm} />
     if (view === 'create') return <CreateHub ctx={ctx} />
     if (review && active) {
-      if (view === 'outline') return <Outline ctx={ctx} b={active} />
-      if (view === 'preview' || !child) return <Preview ctx={ctx} b={active} />
+      if (view === 'outline') return <Builder view="outline" ctx={ctx} b={active} />
+      if (view === 'preview' || !child) return <Builder view="preview" ctx={ctx} b={active} />
       if (view === 'read' && !active.tasks && !active.index && !active.custom && !active.topic)
         return <Stories ctx={ctx} id="tree" />
       if (active.coach) return <CoachLesson ctx={ctx} b={active} trial={view === 'trial'} />
@@ -375,9 +387,7 @@ export function App() {
     if (review && owner.pending)
       return (
         <main className="sheet">
-          <div className="skeleton loadingPanel" role="status">
-            {t('正在读取课程…', 'Loading your lesson…')}
-          </div>
+          <RouteWait t={t} label={t('正在读取课程…', 'Loading your lesson…')} />
         </main>
       )
     return (
@@ -449,15 +459,7 @@ export function App() {
       )}
       <div className="stage" data-view={view} data-item={id} ref={stage} tabIndex="-1">
         <RouteBoundary key={route.join('/')} t={t}>
-          <Suspense
-            fallback={
-              <div className="loadingPanel skeleton" role="status">
-                {t('正在准备…', 'Loading…')}
-              </div>
-            }
-          >
-            {content()}
-          </Suspense>
+          <Suspense fallback={<RouteWait t={t} />}>{content()}</Suspense>
         </RouteBoundary>
       </div>
       {!immersed && <Footer ctx={ctx} />}

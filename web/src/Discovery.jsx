@@ -19,6 +19,7 @@ import { stopSpeech, speak, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { topicOf, titleOf } from './lessons'
+import { consolidation } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
   newAttempt,
@@ -87,6 +88,19 @@ function ResultScene({ evidence, b, t }) {
   )
 }
 
+function ExtraStep({ b, t, support = false }) {
+  const extra = consolidation(b, support)
+  return (
+    extra && (
+      <>
+        <p>
+          <b>{t('再动手验证', 'Then test it')}</b> · {extra.line}
+        </p>
+        <TaskSummary task={extra.task} t={t} />
+      </>
+    )
+  )
+}
 export function CoachNotes({ b, t }) {
   const { coach } = b
   return (
@@ -116,6 +130,7 @@ export function CoachNotes({ b, t }) {
           {coach.paths && <p className="beforeTask">{coach.paths.practice.intro}</p>}
           <p>{coach.support.line}</p>
           <TaskSummary task={coach.support.task} t={t} />
+          <ExtraStep b={b} t={t} support />
           <PathNotes path={coach.paths?.practice} t={t} />
         </article>
         <article>
@@ -126,6 +141,7 @@ export function CoachNotes({ b, t }) {
           {coach.paths && <p className="beforeTask">{coach.paths.challenge.intro}</p>}
           <p>{b.lines[2]}</p>
           <TaskSummary task={b.tasks[1]} t={t} />
+          <ExtraStep b={b} t={t} />
           <PathNotes path={coach.paths?.challenge} t={t} />
         </article>
       </div>
@@ -254,7 +270,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const guess = coach.ideas[prediction]
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
-  const task = nextScene(b, page >= 2 ? 1 : 0, alt ?? didHelp, false)
+  const [applying, apply] = useState(false)
+  const scene = nextScene(b, page >= 2 ? 1 : 0, alt ?? didHelp, false)
+  const extra = page === 2 && consolidation(b, scene.support)
+  const applyingNow = applying && extra
+  const task = applyingNow ? { ...extra, support: scene.support } : scene
   const source = b.book || labBook[b.tasks[0].lab]
   const book = featured.find((x) => x.id === source)
   const share = t('交给家长', 'Hand to a grown-up')
@@ -262,7 +282,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const names = [
     t('说说猜想', 'Make a guess'),
     t('动手试试', 'Try it'),
-    t('再试一次', 'Try again'),
+    extra ? (applyingNow ? t('验证 ②', 'Test ②') : t('练习 ①', 'Try ①')) : t('再试一次', 'Try again'),
     t('教教团团', 'Teach me'),
   ]
   const reply =
@@ -273,7 +293,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
   const follow = edits[nextPath] ?? chosen?.question ?? coach.next
-  const bridge = coach.paths?.[activeKey]?.intro
+  const bridge = applyingNow ? extra.intro : coach.paths?.[activeKey]?.intro
   const theme = chosen && follow.trim() === chosen.question ? chosen.goal : topicGoal(follow, b.en)
   const related = matchQuestion(follow)
   const canTry =
@@ -298,6 +318,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     return stopSpeech
   }, [page])
   function reset() {
+    apply(false)
     remember(null)
     pick(null)
     updateFirst(newAttempt())
@@ -407,11 +428,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
                   ? guess
                     ? t('你选了「' + guess.label + '」', 'You chose “' + guess.label + '”')
                     : t('和团团一起找证据', 'Look for clues with me')
-                  : alt !== null
-                    ? task.support
-                      ? t('一起拆成小步骤', 'Let’s try smaller steps')
-                      : t('来试试挑战', 'Let’s try a challenge')
-                    : pathMessage(reason, t)}
+                  : applyingNow
+                    ? t('动手验证', 'Test it')
+                    : alt !== null
+                      ? task.support
+                        ? t('一起拆成小步骤', 'Let’s try smaller steps')
+                        : t('来试试挑战', 'Let’s try a challenge')
+                      : pathMessage(reason, t)}
               </strong>
               {(page === 1 || bridge) && <p>{page === 1 ? reply : bridge}</p>}
             </div>
@@ -419,7 +442,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               <Voice line={page === 1 ? reply : bridge} en={en} t={t} compact className="speakSmall" />
             )}
           </div>
-          {page === 2 && b.sample && b.id === 'moon' && !task.support && (
+          {page === 2 && !applyingNow && b.sample && b.id === 'moon' && !task.support && (
             <Picture
               className="transferPic"
               priority
@@ -431,7 +454,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <Evidence {...evidence} t={t} hideAnswer />
           )}
           <Play
-            key={page + String(task.support)}
+            key={page + String(task.support) + String(applying)}
             task={task.task}
             en={en}
             line={task.line}
@@ -445,6 +468,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
               if (page === 1) {
                 skip(didSkip === true)
                 advance(2)
+              } else if (!didSkip && extra && !applying) {
+                stopSpeech()
+                apply(true)
+                stage.current?.focus({ preventScroll: true })
+                window.scrollTo(0, 0)
               } else {
                 finish(didSkip !== true)
                 advance(3)
@@ -463,6 +491,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               onClick={() => {
                 stopSpeech()
                 updateSecond(newAttempt())
+                apply(false)
                 swap(!task.support)
                 stage.current?.focus({ preventScroll: true })
                 window.scrollTo(0, 0)
@@ -479,6 +508,22 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <ResultScene evidence={evidence} b={b} t={t} />
           <div className="conversation">
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
+            {finished &&
+              evidence?.task.lab === 'share' &&
+              evidence.second?.task.lab === 'share' &&
+              evidence.task.target !== evidence.second.task.target && (
+                <p>
+                  {t('比一比两次盘外剩下的数量。', 'Compare the leftovers.')}{' '}
+                  {[evidence.task, evidence.second.task]
+                    .map(({ target, shares = 2 }) =>
+                      t(
+                        target + '个分给' + shares + '人，剩' + (target % shares) + '。',
+                        target + ' shared by ' + shares + ' leaves ' + (target % shares) + '.',
+                      ),
+                    )
+                    .join(' ')}
+                </p>
+              )}
             {guess && (
               <p className="firstIdea">
                 {t(

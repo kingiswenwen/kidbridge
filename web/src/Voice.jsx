@@ -12,6 +12,30 @@ export function speakStep(line, en, prelude, clip) {
   const next = () => speak(line, en, { clip })
   return speak(prelude, en, { onEnd: next, onError: next })
 }
+// Keep feedback visible even if a short recording ends between taps.
+export function tapMessage(t, status = snapshot().status) {
+  const detail =
+    status === 'starting'
+      ? t('正在准备朗读，点一次即可，请稍等。', 'Preparing audio. One tap is enough.')
+      : status === 'playing'
+        ? t('正在朗读，点一次即可，不用重复点。', 'Already reading. One tap is enough.')
+        : status === 'paused'
+          ? t('已暂停，点“继续朗读”即可。', 'Paused. Tap Resume to continue.')
+          : t('已收到朗读请求，点一次即可。', 'Audio requested. One tap is enough.')
+  window.dispatchEvent(new CustomEvent('kb-read-tap', { detail }))
+}
+export function useReadTap(t) {
+  const last = useRef({})
+  return (key) => {
+    const now = performance.now()
+    const rapid = last.current.key === key && now - last.current.at < 850
+    last.current = { key, at: now }
+    const state = snapshot()
+    if (!rapid || state.status === 'unavailable') return false
+    tapMessage(t)
+    return true
+  }
+}
 export function Voice({
   line,
   en,
@@ -30,19 +54,9 @@ export function Voice({
   const loading = same && speech.status === 'starting'
   const failed = same && speech.status === 'unavailable'
   const active = loading || playing
-  const lastTap = useRef(-Infinity)
-  const [rapid, notify] = useState(false)
-  useEffect(() => {
-    if (!active) notify(false)
-  }, [active])
+  const repeated = useReadTap(t)
   function tap() {
-    const now = performance.now()
-    if (active && now - lastTap.current < 800) {
-      lastTap.current = now
-      notify(true)
-      return
-    }
-    lastTap.current = now
+    if (repeated(line) && active) return
     if (active) stopSpeech()
     else if (failed) speech.retry()
     else speak(line, en, { clip, onError })
@@ -73,18 +87,32 @@ export function Voice({
       onClick={tap}
     >
       <Icon weight="duotone" className={loading ? 'spinning' : ''} />
-      {rapid && active ? (
-        <span role="status" className="rapidTap">
-          {t('正在播放，点一次即可', 'One tap is enough')}
-        </span>
-      ) : (
-        !compact && copy
-      )}
+      {!compact && copy}
     </button>
   )
 }
 
 export function SpeechLifecycle() {
+  const [notice, setNotice] = useState('')
+  useEffect(() => {
+    let timer
+    const clear = () => {
+      clearTimeout(timer)
+      setNotice('')
+    }
+    const show = ({ detail }) => {
+      clearTimeout(timer)
+      setNotice(detail)
+      timer = setTimeout(clear, 2200)
+    }
+    window.addEventListener('kb-read-tap', show)
+    window.addEventListener('hashchange', clear)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('kb-read-tap', show)
+      window.removeEventListener('hashchange', clear)
+    }
+  }, [])
   useEffect(() => {
     const hidden = () => {
       if (document.hidden) stopSpeech()
@@ -103,7 +131,11 @@ export function SpeechLifecycle() {
       document.removeEventListener('visibilitychange', hidden)
     }
   }, [])
-  return null
+  return notice ? (
+    <div className="readTapNotice" role="status">
+      {notice}
+    </div>
+  ) : null
 }
 
 export function failureReason(reason, t) {

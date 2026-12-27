@@ -654,3 +654,9 @@ export function Preview({ ctx, b }) {
     </main>
   )
 }
+
+export default function Builder({ view, ...props }) {
+  if (view === 'plan') return <Plan {...props} />
+  if (view === 'outline') return <Outline {...props} />
+  return <Preview {...props} />
+}
