@@ -59,6 +59,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
 }
 export function PlanChoices({ book, index, t }) {
   const task = book.tasks?.[index - 1]
+  if (task?.workshop) return null
   const labels = task?.options || book.prompts?.[index - 1]
   if (!labels) return null
   return (

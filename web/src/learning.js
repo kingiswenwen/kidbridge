@@ -1,6 +1,6 @@
 import { sharesMatch, validExperiment } from './experimentRules.js'
 import { shareId, matchQuestion, sampleRef } from './discoveries.js'
-import { edition } from '../../server/taskBrief.mjs'
+import { edition, workshopFor } from '../../server/taskBrief.mjs'
 
 export const profileKey = 'kb-family-learning-v1'
 export const learners = [
@@ -124,6 +124,21 @@ export function personalGoal(topic, en, style, report) {
       ['先猜结果，操作后再比较。', 'Predict, test, then compare.'],
     ][style],
   )
+  const tool = workshopFor(topic)
+  if (tool)
+    return (
+      method +
+      (en ? ' ' : '') +
+      (tool.type === 'clock'
+        ? t(
+            '拨动分针，观察短时针在两个数字间怎样移动。',
+            'Move the minute hand and watch the hour hand move between numbers.',
+          )
+        : t(
+            '把大数当起点，每次跳一步，数清跳了几次。',
+            'Start at the larger number and count each jump forward.',
+          ))
+    )
   const kind =
     sampleRef(matchQuestion(topic))?.kind ||
     (/蓝.*黄|黄.*蓝|blue.*yellow|yellow.*blue/i.test(topic) ? 'paint' : null)

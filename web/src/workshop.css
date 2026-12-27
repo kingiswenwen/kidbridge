@@ -1,0 +1,86 @@
+.clockFace {
+  width: min(235px, 61vw);
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+.clockGame {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px 28px;
+}
+.clockGame > div {
+  min-width: min(245px, 100%);
+  display: grid;
+  gap: 8px;
+}
+.clockGame label {
+  font-size: 15px;
+  display: grid;
+  gap: 4px;
+}
+.clockGame input {
+  width: 100%;
+  accent-color: #b44125;
+  min-height: 32px;
+}
+.turnDial {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+}
+.turnDial button {
+  width: 52px;
+  min-height: 48px;
+  color: white;
+  border-radius: 16px;
+  font-size: 26px;
+}
+.shortHand {
+  color: #204c7a;
+}
+.shortHand button {
+  background: #204c7a;
+}
+.longHand {
+  color: #ae3920;
+}
+.longHand button {
+  background: #ae3920;
+}
+.jumpTrail {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-block: 24px 14px;
+}
+.jumpTrail span {
+  display: grid;
+  place-items: center;
+  border: 2px solid #e7dac1;
+  background: #fff9ef;
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  font-size: 20px;
+  font-weight: 700;
+}
+.jumpTrail .passed {
+  background: #d8ebcf;
+  border-color: #6e9864;
+}
+.jumpTrail .here {
+  background: #21513a;
+  color: white;
+  border-color: #21513a;
+  box-shadow: 0 0 0 4px #ffcf6e;
+}
+.workshop .labFeedback {
+  max-width: 550px;
+  margin: 10px auto;
+}

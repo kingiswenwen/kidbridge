@@ -427,3 +427,158 @@ export function acceptsDesign(input, data) {
   if (rule && (!rule[1].test(data.title + ' ' + data.lines[0]) || !rule[1].test(interaction))) return false
   return data.lines.length === 4 && new Set(data.lines.map(norm)).size === 4
 }
+
+// A fixed interactive board carries the mathematical claims. The API supplies
+// the fictional setting and reflection, never a clock position or answer key.
+export function workshopFor(topic) {
+  if (typeof topic !== 'string') return null
+  const q = topic.normalize('NFKC')
+  if (/时针|分针|钟面|钟表|认钟|认时间|\b(?:clock|hour hands?|minute hands?)\b/i.test(q)) {
+    const parts = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|[0-5]\d)(?!\d)/)
+    const exact = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?:点整|o.clock)/i)
+    if (!parts && /\d\s*:\s*\d/.test(q)) return null
+    const h = parts ? +parts[1] : exact ? +exact[1] : 3,
+      m = parts ? (parts[2] === '半' ? 30 : +parts[2]) : exact ? 0 : 30
+    return { type: 'clock', h, m }
+  }
+  if (/接着数|往后数|从大数|\bcount(?:ing)? on\b/i.test(q)) {
+    const numbers = q.match(/(\d+)\s*(?:\+|加上?|plus)\s*(\d+)/i)
+    const a = numbers ? +numbers[1] : 5,
+      b = numbers ? +numbers[2] : 2
+    if (a < 1 || b < 1 || a + b > 20) return null
+    return { type: 'addition', a: Math.max(a, b), b: Math.min(a, b) }
+  }
+  return null
+}
+export function clockAngles(h, m) {
+  return { short: (h % 12) * 30 + m / 2, long: m * 6 }
+}
+export function validWorkshop(b) {
+  if (!b) return false
+  if (b.type === 'clock')
+    return Number.isInteger(b.h) && b.h >= 1 && b.h <= 12 && Number.isInteger(b.m) && b.m >= 0 && b.m < 60
+  return (
+    b.type === 'addition' &&
+    Number.isInteger(b.a) &&
+    Number.isInteger(b.b) &&
+    b.a >= b.b &&
+    b.b >= 1 &&
+    b.a + b.b <= 20
+  )
+}
+export function workshopLesson(spec, en, story) {
+  if (!validWorkshop(spec)) throw RangeError('Invalid board')
+  const t = (zh, eng) => (en ? eng : zh)
+  const clock = spec.type === 'clock'
+  const nextHour = (h) => (h % 12) + 1
+  const activity = (workshop) => {
+    const { h, m, a, b } = workshop
+    const time = h + ':' + String(m).padStart(2, '0')
+    const line = clock
+      ? t('把钟拨到 ' + time + '。', 'Set the clock to ' + time + '.')
+      : t(
+          '从 ' + a + ' 出发，加 ' + b + '，会到哪里？',
+          'Start at ' + a + ' and add ' + b + '. Where will you land?',
+        )
+    const answer = clock ? time : String(a + b)
+    const position =
+      m === 0
+        ? t('正指 ' + h, 'points to ' + h)
+        : t(
+            '在 ' + h + ' 和 ' + nextHour(h) + ' 之间' + (m === 30 ? '的正中间' : ''),
+            'is ' + (m === 30 ? 'halfway ' : '') + 'between ' + h + ' and ' + nextHour(h),
+          )
+    const minute =
+      m % 5 === 0
+        ? t('指向 ' + (m / 5 || 12), 'points to ' + (m / 5 || 12))
+        : t('指在第 ' + m + ' 分钟的刻度', 'is on minute mark ' + m)
+    const feedback = clock
+      ? t(
+          time + '，长分针' + minute + '，短时针' + position + '。',
+          time + '. The long minute hand ' + minute + '. The short hour hand ' + position + '.',
+        )
+      : t(
+          '从 ' + a + ' 往后数 ' + b + ' 步，' + a + ' + ' + b + ' = ' + (a + b) + '。',
+          'Count on ' + b + ' steps from ' + a + '. ' + a + ' + ' + b + ' = ' + (a + b) + '.',
+        )
+    const hint = clock
+      ? t(
+          '先看短时针刚过哪个数，再看长分针走了几小格。',
+          'Read the short hand first. Count the small marks for the long hand.',
+        )
+      : t('起点不算一步。每往右跳一格，就加一。', 'Do not count the starting spot. Each jump right adds one.')
+    const alternative = clock ? nextHour(h) + ':' + String(m).padStart(2, '0') : String(a + b - 1)
+    return {
+      line,
+      task: { kind: 'choice', workshop, options: [answer, alternative], answer: 0, hint, feedback },
+    }
+  }
+  const first = activity(spec)
+  const support = activity(
+    clock ? { type: 'clock', h: spec.h, m: spec.m ? 0 : 30 } : { type: 'addition', a: spec.a, b: 1 },
+  )
+  const independent = activity(
+    clock
+      ? { ...spec, h: nextHour(nextHour(spec.h)) }
+      : {
+          ...spec,
+          a: spec.a + spec.b < 20 ? spec.a + 1 : spec.a - 1,
+          b: spec.a === 10 && spec.b === 10 ? 9 : spec.b,
+        },
+  )
+  const next = t(
+    ...(clock
+      ? ['再过半小时，两根针怎么走？', 'Where will the hands be half an hour later?']
+      : ['再多加一个，要多跳几步？', 'How many more jumps if we add one more?']),
+  )
+  const goal = clock
+    ? t('分清时针与分针', 'Read both clock hands')
+    : t('从较大的数接着数', 'Count on from the larger number')
+  const ideas = clock
+    ? [
+        [
+          t('先找短针', 'Short hand first'),
+          t('看看它刚走过哪个数字。', 'Look at the last number it passed.'),
+        ],
+        [t('先找长针', 'Long hand first'), t('看看它离最上面有几小格。', 'Count the ticks from the top.')],
+      ]
+    : [
+        [t('从头数', 'Count from the start'), t('看看起点已经有多少。', 'Look at the amount already there.')],
+        [t('接着数', 'Count on'), t('每跳一次，听听数变了多少。', 'Notice what changes after each jump.')],
+      ]
+  const practice = t(
+    ...(clock
+      ? ['短针怎样跟着长针移动？', 'How does the short hand move with the long hand?']
+      : ['哪一格才算第一步？', 'Which spot counts as the first step?']),
+  )
+  return {
+    origin: 'model',
+    edition,
+    title: story.title,
+    cover: story.cover,
+    illustration: story.cover.focus,
+    lines: [story.opening, first.line, independent.line, story.reflection],
+    tasks: [first.task, independent.task],
+    coach: {
+      question: clock
+        ? t('你会先看哪根针？', 'Which hand would you look at first?')
+        : t('你打算怎么数？', 'How will you count?'),
+      ideas: ideas.map(([label, reply], i) => ({ label, reply, revisit: i ? next : practice })),
+      support,
+      home: story.home,
+      next,
+      paths: {
+        practice: {
+          intro: t('慢一点，只看一步。', 'Slow down and watch one move.'),
+          question: practice,
+          goal,
+        },
+        challenge: {
+          intro: t('换个例子，自己动手试。', 'Try a new example on your own.'),
+          question: next,
+          goal: t('换个例子说出理由', 'Explain a new example'),
+        },
+      },
+    },
+  }
+}
