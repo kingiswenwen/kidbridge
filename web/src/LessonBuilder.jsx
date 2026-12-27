@@ -1,10 +1,19 @@
 import { edition } from '../../server/taskBrief.mjs'
-import { profile, planTopic, newBrief, localDraft, switchTopic, pickerTopics } from './planning'
+import {
+  profile,
+  planTopic,
+  newBrief,
+  localDraft,
+  switchTopic,
+  pickerTopics,
+  topicLanguage,
+  translatePlan,
+} from './planning'
 import { isLocal } from './contentPolicy'
 import { LessonCover, PlanChoices } from './LessonCover'
 import { usePosition, useCheckpoint } from './lessonPosition'
 import { lessonBlocked } from './quotaText'
-import { lessonAge } from './lessonAge'
+import { lessonAge, lessonAgeLabel } from './lessonAge'
 import React, { useState } from 'react'
 import { AgeNotice, Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice } from './Voice'
@@ -73,7 +82,12 @@ export function Plan({ ctx, form, setForm }) {
   const size = (text) => [...text.trim().normalize('NFKC')].length
   const topic = planTopic(form)
   const kit = React.useMemo(() => profile(topic, form.en, form.older), [topic, form.en, form.older])
-  const supported = kit.kind !== 'discussion'
+  const supported = kit.kind !== 'unavailable'
+  const draftLanguage = draft.trim() === topic ? form.en : topicLanguage(draft, en)
+  const match =
+    modal === 'topic' && draft.trim() && size(draft) <= 110
+      ? profile(draft.trim(), draftLanguage, form.older)
+      : null
   const goalChoices = supported ? kit.goals : []
   const [previousGoal, hold] = useState('')
   const goal = form.custom.trim() || goalChoices[form.mode] || goalChoices[0] || ''
@@ -85,10 +99,15 @@ export function Plan({ ctx, form, setForm }) {
       setForm((prev) => ({ ...prev, ...patch, older: lessonAge(ctx.sampleBand, prev) }))
     }
   }
-  function selectTopic(text) {
+  function selectTopic(text, language = en) {
     if (!waiting && text.trim() !== topic) {
-      hold(form.custom.trim() && !goalChoices.includes(form.custom) ? form.custom : '')
-      change(switchTopic(form, text))
+      hold(
+        form.en === topicLanguage(text, language) && form.custom.trim() && !goalChoices.includes(form.custom)
+          ? form.custom
+          : '',
+      )
+      setForm((prev) => switchTopic(prev, text, language))
+      warn('')
     }
     setModal('')
   }
@@ -339,11 +358,8 @@ export function Plan({ ctx, form, setForm }) {
               value={form.en}
               onChange={(en) => {
                 consent(false)
-                change({
-                  en,
-                  custom: goalChoices.includes(form.custom) ? '' : form.custom,
-                  topic: pickerTopics.find((pair) => pair.includes(topic))?.[+en] ?? topic,
-                })
+                change(translatePlan(form, en, goalChoices))
+                hold('')
               }}
             />
           </div>
@@ -372,7 +388,7 @@ export function Plan({ ctx, form, setForm }) {
                   {preview.lines.map((line, i) => (
                     <div key={i}>
                       <p>{line}</p>
-                      <PlanChoices book={preview} index={i} t={t} />
+                      <PlanChoices book={preview} index={i} t={(zh, english) => (form.en ? english : zh)} />
                     </div>
                   ))}
                 </details>
@@ -521,12 +537,28 @@ export function Plan({ ctx, form, setForm }) {
           close={() => setModal('')}
         >
           <form onSubmit={apply}>
+            <p className="templateScope" id="topicScope">
+              {t(
+                '免费模板仅覆盖部分主题，题目固定。',
+                'Free templates cover selected topics and have fixed questions.',
+              )}{' '}
+              {offerAI
+                ? t(
+                    '其他主题可填写目标后用 AI 定制。',
+                    'For other topics, write a goal to request an AI lesson.',
+                  )
+                : t(
+                    'AI 定制暂不可用。可从下方选题。',
+                    'Custom AI lessons are unavailable. Choose a topic below.',
+                  )}
+            </p>
             <label>
               {modal === 'topic'
                 ? t('自定义主题', 'Your own topic')
                 : t('希望孩子能做到什么？', 'What will your child be able to do?')}
               <input
                 data-first
+                aria-describedby="topicScope topicMatch"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 aria-invalid={size(draft) > 110}
@@ -543,11 +575,33 @@ export function Plan({ ctx, form, setForm }) {
                 'Use a fictional topic or character. Leave out personal details.',
               )}
             </p>
+            <div id="topicMatch" className="topicMatch" role="status">
+              {match &&
+                (match.kind === 'unavailable' ? (
+                  t(
+                    '没有匹配的免费模板，不会生成示例课。',
+                    'No matching template. No sample lesson will be created.',
+                  )
+                ) : (
+                  <>
+                    <strong>
+                      {t('匹配模板', 'Matching template')} · {match.title}
+                    </strong>
+                    <span>{match.goals[0]}</span>
+                  </>
+                ))}
+              <span>
+                {lessonAgeLabel({ allAges: !ctx.age, ageYears: ctx.age }, en)} ·{' '}
+                {draftLanguage ? t('英文授课', 'Taught in English') : t('中文授课', 'Taught in Mandarin')}
+              </span>
+            </div>
             <small className="inputCount">
               {size(draft)} / 110 {size(draft) > 110 && t('请缩短主题', 'Shorten the topic')}
             </small>
             <button className="primary" disabled={!draft.trim() || size(draft) > 110}>
-              {t('确定', 'Apply')}
+              {match?.kind === 'unavailable' && !offerAI
+                ? t('保留主题，不生成', 'Keep topic only')
+                : t('确定', 'Apply')}
             </button>
           </form>
           {modal === 'topic' && (
@@ -555,7 +609,7 @@ export function Plan({ ctx, form, setForm }) {
               {pickerTopics.map((item, i) => {
                 const name = say(form.en, item)
                 return (
-                  <button key={i} onClick={() => selectTopic(name)}>
+                  <button key={i} onClick={() => selectTopic(name, form.en)}>
                     <LessonCover lang={form.en} compact book={profile(name, form.en, form.older)} />
                     {name}
                     <CaretRight />
@@ -613,8 +667,7 @@ export function Outline({ ctx, b }) {
         title={t('课程大纲', 'Lesson outline')}
       />
       <p className="subtitle">
-        {topicOf(b)} · {b.allAges ? t('全部年龄', 'All ages') : (b.older ? '5–6' : '3–4') + t(' 岁', ' yrs')}{' '}
-        · {t('中文', 'English')}
+        {topicOf(b)} · {lessonAgeLabel(b, b.en)} · {t('中文', 'English')}
       </p>
       <div className="outlineCover">
         <LessonCover book={b} />

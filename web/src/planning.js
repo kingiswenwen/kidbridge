@@ -1,5 +1,7 @@
-import { subjectOf, subjectNames, subjectName } from './topicSubjects.js'
-import { edition, layouts, palettes, verifiedSharing } from '../../server/taskBrief.mjs'
+import { planTopic, topicLanguage, presetTopics } from './lessonLanguage.js'
+export { planTopic, topicLanguage, presetTopics, pickerTopics, translatePlan } from './lessonLanguage.js'
+import { subjectOf } from './topicSubjects.js'
+import { edition, verifiedSharing } from '../../server/taskBrief.mjs'
 import { discussionInventory } from './discussions.js'
 
 // Reviewed offline activities. Each pair contains the question, the answer, a distractor,
@@ -622,26 +624,8 @@ const kits = [
     ],
   ],
 ]
-export const presetTopics = [
-  ['种子怎么发芽？', 'How does a seed sprout?'],
-  ['为什么月亮会变瘦？', 'Why does the Moon get thinner?'],
-  ['蓝色和黄色混在一起会变成什么颜色？', 'What color do blue and yellow make together?'],
-]
-export const pickerTopics = [...presetTopics, ...subjectNames]
-export function planTopic(form) {
-  if (!form.topic?.trim() && form.index === 1) return subjectName('autumn', form.en)
-  if (!form.topic?.trim() && form.index === 2) return form.en ? 'A yellow scarf' : '团团的黄围巾'
-  return form.topic?.trim() || presetTopics[0][+form.en]
-}
-const short = (s, n = 38) =>
-  Array.from(s).length > n
-    ? Array.from(s)
-        .slice(0, n - 1)
-        .join('') + '…'
-    : s
 export function profile(topic, en, older) {
   const t = (zh, english) => (en ? english : zh)
-  const name = short(topic.replace(/[?？!！。]+$/u, '') || topic, en ? 48 : 24)
   const subject = subjectOf(topic)
   const spec = subject === 'peel' ? null : discussionInventory({ topic })
   if (spec) {
@@ -686,99 +670,18 @@ export function profile(topic, en, older) {
       tasks: [choice(a1, b1, h1, f1), choice(a2, b2, h2, f2)],
     }
   }
-  const isWhy = /为什么|怎么|如何|为啥|why|how/i.test(topic)
-  const seed = Array.from(topic).reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 7)
-  const icons = ['book', 'pencil', 'heart', 'star', 'paw', 'backpack']
-  const subjectIcon = [
-    [/龙|dino/i, 'paw'],
-    [/彩虹|rainbow/i, 'cloud'],
-    [/火箭|rocket/i, 'rocket'],
-    [/兔|bunny|rabbit/i, 'rabbit'],
-    [/猫|cat|kitten/i, 'cat'],
-    [/狗|dog|puppy/i, 'dog'],
-    [/苹果|apple/i, 'apple'],
-    [/车|car|train/i, 'car'],
-    [/鸟|bird/i, 'bird'],
-    [/太阳|sun/i, 'sun'],
-    [/星星|stars?/i, 'star'],
-  ].find(([re]) => re.test(topic))?.[1]
-  const focus = subjectIcon || icons[seed % 6]
-  const cover = {
-    focus,
-    accent: icons.filter((x) => x !== focus)[(seed + 1) % 5],
-    palette: palettes[seed % palettes.length],
-    layout: layouts[seed % layouts.length],
-  }
-  return {
-    kind: 'discussion',
-    title: t('一起探索', 'Let’s explore') + ' · ' + name,
-    cover,
-    goals: t(
-      [
-        '观察「' + name + '」的细节',
-        '比较两种关于「' + name + '」的想法',
-        '讲一个关于「' + name + '」的故事',
-      ],
-      ['Notice details about ' + name, 'Compare two ideas about ' + name, 'Tell a story about ' + name],
-    ),
-    lines: isWhy
-      ? t(
-          [
-            '听听这个问题：「' + topic + '」你怎么想？',
-            '关于「' + name + '」，你想先画出哪种猜想？',
-            '请大人陪你从书里找一条线索。它和你画的一样吗？',
-            '说说找到的线索。关于「' + name + '」，还有什么要查？',
-          ],
-          [
-            'Here is our question. ' + topic,
-            'Draw one idea you have about “' + name + '”.',
-            'Look for a clue in a book with a grown-up. Does it match the drawing?',
-            'Tell someone what you found. What else do you want to find out about “' + name + '”?',
-          ],
-        )
-      : t(
-          [
-            '关于「' + topic + '」，你最想知道什么？',
-            '画一画「' + name + '」，指出你最想给家人看的细节。',
-            '如果「' + name + '」的故事换个地方发生，会有什么新发现？',
-            '请把你对「' + name + '」的新想法告诉家人。',
-          ],
-          [
-            'What would you like to know about ' + topic + '?',
-            'Draw ' + name + ' and point out one detail.',
-            'What might change if the story of ' + name + ' happened somewhere else?',
-            'Tell a grown-up one new idea about ' + name + '.',
-          ],
-        ),
-    prompts: isWhy
-      ? t(
-          [
-            ['画出我对「' + name + '」的猜想', '问家人怎么看「' + name + '」'],
-            ['找支持「' + name + '」的线索', '找一个不同的例子'],
-          ],
-          [
-            ['Draw my idea about ' + name, 'Ask someone about ' + name],
-            ['Find a clue about ' + name, 'Look for a different example'],
-          ],
-        )
-      : t(
-          [
-            ['画出「' + name + '」', '用动作演一演「' + name + '」'],
-            ['说说「' + name + '」的不同之处', '想象「' + name + '」的另一种结局'],
-          ],
-          [
-            ['Draw ' + name, 'Act out ' + name],
-            ['Compare two versions of ' + name, 'Imagine another ending for ' + name],
-          ],
-        ),
-  }
+  // No invented goals, images or lines. A custom AI request needs a written goal.
+  return { kind: 'unavailable', goals: [] }
 }
-export function switchTopic(form, topic) {
+export function switchTopic(form, topic, fallback = form.en) {
   const same = planTopic(form) === topic.trim()
   return {
     ...form,
     index: 0,
     topic: topic.trim(),
+    en: same ? form.en : topicLanguage(topic, fallback),
+    languagePicked: same && form.languagePicked,
+    notes: same ? form.notes : undefined,
     mode: same ? form.mode : 0,
     custom: same ? form.custom : '',
     goalPicked: same && form.goalPicked,
@@ -786,9 +689,10 @@ export function switchTopic(form, topic) {
   }
 }
 export function newBrief(form, age) {
+  const older = age ? age >= 5 : form.older
   const topic = planTopic(form),
-    kit = profile(topic, form.en, form.older)
-  const goal = form.custom?.trim() || kit.goals[form.mode] || kit.goals[0]
+    kit = profile(topic, form.en, older)
+  const goal = form.custom?.trim() || kit.goals[form.mode] || kit.goals[0] || ''
   return {
     id: crypto.randomUUID(),
     topic,
@@ -796,7 +700,8 @@ export function newBrief(form, age) {
     mode: form.mode,
     index: 0,
     en: form.en,
-    older: form.older,
+    older,
+    ageYears: age || 0,
     allAges: !age,
     art: [1, 2, 3, 4],
     edition,
@@ -804,7 +709,7 @@ export function newBrief(form, age) {
   }
 }
 export function localDraft(brief, kit = profile(brief.topic, brief.en, brief.older)) {
-  if (kit.kind === 'discussion') return null
+  if (kit.kind === 'unavailable') return null
   const { lines, tasks, cover, title, scene } = kit
   const includeTopic = presetTopics.some((pair) => pair[+brief.en] === brief.topic)
   const opening = !includeTopic

@@ -1,3 +1,4 @@
+import { translatePlan, topicLanguage } from './lessonLanguage'
 import { currentLesson, isLocal } from './contentPolicy'
 import { LegacyShelf } from './LegacyShelf'
 import { edition } from '../../server/taskBrief.mjs'
@@ -173,7 +174,11 @@ export function App() {
         typeof saved.custom === 'string' &&
         typeof saved.topic === 'string'
       ) {
-        setForm({ ...saved, older: lessonAge(sampleBand, saved, olderBand(age)) })
+        const restoredPlan =
+          saved.languagePicked || saved.remix
+            ? saved
+            : translatePlan(saved, topicLanguage(saved.topic, saved.en))
+        setForm({ ...restoredPlan, older: lessonAge(sampleBand, saved, olderBand(age)) })
         return
       }
     }
@@ -252,7 +257,7 @@ export function App() {
         lastQuery.current = location.search
         const english = language === 'en'
         setEn(english)
-        setForm((old) => (old.remix || old.en === english ? old : { ...old, en: english }))
+        setForm((old) => (old.remix ? old : translatePlan(old, english)))
       }
       stopSpeech()
       const [page, item] = parseRoute(location.hash)
@@ -324,7 +329,7 @@ export function App() {
     stopSpeech()
     savePref({ language: code })
     setEn(!en)
-    if (!form.remix) setForm({ ...form, en: !en })
+    if (!form.remix) setForm(translatePlan(form, !en))
   }
   const ctx = {
     t,
@@ -493,7 +498,7 @@ export function App() {
       return (
         <main className="sheet">
           <h1>{t('此课已移出课堂', 'Lesson withdrawn')}</h1>
-          <LegacyShelf ctx={ctx} lessons={[archived]} expanded />
+          <LegacyShelf ctx={ctx} lessons={[archived]} />
           <button className="secondary" onClick={() => go('library')}>
             {t('回到我的内容', 'My content')}
           </button>

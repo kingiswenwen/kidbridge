@@ -3130,3 +3130,45 @@ button.speechInline {
   padding: 8px 0;
   border-top: 1px solid #74512b26;
 }
+
+.templateScope,
+.topicMatch,
+.draftChecklist {
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: #edf3e8;
+  color: #244735;
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 10px 0 14px;
+}
+.topicMatch {
+  display: grid;
+  gap: 3px;
+  margin: 8px 0 4px;
+  background: #fbf2df;
+  color: #654321;
+}
+.topicMatch span:last-child {
+  font-size: 14px;
+}
+.draftChecklist h3 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.draftChecklist ul {
+  padding: 0;
+  list-style: none;
+}
+.draftChecklist li {
+  border-top: 1px solid #becdbb;
+  padding: 9px 0;
+}
+.draftChecklist small {
+  display: block;
+}
+.remoteList summary {
+  cursor: pointer;
+  font-weight: 650;
+  padding: 14px 0;
+}

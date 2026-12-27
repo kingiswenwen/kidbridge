@@ -45,17 +45,15 @@ for (const en of [false, true])
     ])
       assert.equal(new Set(results.map((b) => JSON.stringify(select(b)))).size, 3)
   })
-test('unknown topics become editable prompts instead of unrelated or scored lessons', () => {
-  const a = profile('小小邮局是怎么工作的？', false, true)
-  const b = profile('风筝为什么飞起来了？', false, true)
-  for (const k of [a, b]) {
-    assert.equal(k.kind, 'discussion')
-    assert(!k.tasks)
-    assert.equal(k.prompts.length, 2)
+test('unmatched topics have no fabricated activity, cover or default AI goal', () => {
+  for (const topic of ['小小邮局是怎么工作的？', '风筝为什么飞起来了？', '红色和黄色混合']) {
+    const form = { topic, en: false, older: true, mode: 0, custom: '' }
+    assert.deepEqual(profile(topic, false, true), { kind: 'unavailable', goals: [] })
+    const brief = newBrief(form, 5)
+    assert.equal(brief.custom, '')
+    assert.equal(localDraft(brief), null)
+    assert.equal(newBrief({ ...form, custom: '家长指定的目标' }, 5).custom, '家长指定的目标')
   }
-  assert.notDeepEqual(a.prompts, b.prompts)
-  assert.notDeepEqual(a.goals, b.goals)
-  assert.equal(profile('红色和黄色混合', false, true).kind, 'discussion')
 })
 test('template feedback and answers match the three verified topics', () => {
   for (const en of [true, false]) {
