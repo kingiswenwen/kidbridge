@@ -309,8 +309,8 @@ export function Plan({ ctx, form, setForm }) {
                   </label>
                   <p className="note">
                     {t(
-                      '结果暂存服务器约一小时，保存到本机后清除暂存。生成内容需家长核对。',
-                      'The server buffers the result until saved locally or for about an hour. Review all AI output.',
+                      '超时不重复发送。失败释放课名额，已用文字请求不退。结果暂存约一小时，本机保存后清除暂存。',
+                      'No replay on timeout. Failed lessons release the slot, but used text requests still count. Results are buffered for up to an hour or until saved.',
                     )}
                   </p>
                 </>

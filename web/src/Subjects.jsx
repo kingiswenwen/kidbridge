@@ -136,7 +136,32 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
         : misses === 1
           ? mode === 'pattern'
             ? t('用拍手和跺脚读出规律。', 'Clap for A and stomp for B.')
-            : t('换个办法，用手指比一比。', 'Show the amounts on your fingers.')
+            : {
+                count: t(
+                  '找最后一个点过的图，读出它身上的数字。',
+                  'Find the last picture you tapped and read its number.',
+                ),
+                compare: t(
+                  '把两组一一配对，哪一组还有多的？',
+                  'Pair the two groups. Which group still has extras?',
+                ),
+                plus: t(
+                  '从 ' + a + ' 接着往后数 ' + b + ' 次。',
+                  'Start at ' + a + ' and count on ' + b + ' times.',
+                ),
+                minus: t(
+                  '伸出 ' + a + ' 根手指，收起 ' + b + ' 根，数还伸着的。',
+                  'Show ' + a + ' fingers, fold ' + b + ' down and count the rest.',
+                ),
+                split: t(
+                  '把右边的 ' + b + ' 个遮住，只数左边。',
+                  'Cover the ' + b + ' on the right. Count the left side.',
+                ),
+                neighbor: t(
+                  '指着 ' + a + '，沿数列向右走一格。',
+                  'Point to ' + a + ' and move one place to the right.',
+                ),
+              }[mode]
           : mode === 'pattern'
             ? t('先找一找重复的小组。', 'Look for a repeating group.')
             : mode === 'compare'

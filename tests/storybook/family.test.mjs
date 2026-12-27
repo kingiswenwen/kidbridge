@@ -378,7 +378,7 @@ test('animal tracks remain visible on page 3 and the apple is visible in the clo
     '朋友们围成圈，分享红苹果。',
   ].map((zh) => ({ zh }))
   const cue = (i) => pageConstraints(scenes, i, '小兔')
-  assert.match(cue(2), /必须画出.*小爪印.*末端完整.*禁止人类足印和鞋底纹/)
+  assert.match(cue(2), /必须画出.*小爪印.*末端完整.*四枚.*小圆趾垫.*不要脚掌轮廓、鞋底纹、防滑横条/)
   assert.doesNotMatch(cue(1), /必须清晰可见的实物：苹果/)
   assert.match(cue(5), /结尾.*苹果/)
   assert.match(pageConstraints([{ zh: '雨靴留下两个鞋印。' }], 0, '小兔'), /鞋底纹/)
@@ -399,4 +399,77 @@ test('usable quota takes the lower daily or monthly limit, separate from public 
   api.start('owner', { ...b, page: 0 })
   await waiting(api, b.storyId)
   assert.equal(api.quota('owner').availableImages, 12)
+})
+
+test('timeout releases the lesson, retains request and receipt, never returns a draft or replays a submitted job', async (t) => {
+  let calls = 0
+  const { api } = isolated(t, {
+    provider: {
+      ...fixture,
+      generatePlan: async () => {
+        calls++
+        throw new DOMException('timeout', 'TimeoutError')
+      },
+    },
+  })
+  const args = {
+    id: 'd'.repeat(36),
+    kind: 'plan',
+    input: { en: false, ageGroup: '3-4', topic: '小树', goal: '认识种子' },
+  }
+  const before = api.quota('owner')
+  api.submit('owner', args)
+  await sleep(10)
+  const job = api.submit('owner', args)
+  assert.equal(calls, 1)
+  assert.equal(job.state, 'failed')
+  assert.equal(job.data, undefined)
+  assert.equal(job.error.status, 504)
+  assert.equal(job.charge.failure, 'timeout')
+  assert.equal(job.charge.requests, 1)
+  const after = api.quota('owner')
+  assert.equal(after.ledger[0].ref, args.id.slice(0, 8))
+  assert.equal(after.ledger[0].delivery, 'failed')
+  assert.equal(after.ledger[0].state, 'returned')
+  assert.equal(after.dailyLessonRemaining, before.dailyLessonRemaining)
+  assert.equal(after.textRemaining, before.textRemaining - 1)
+  assert.equal(api.jobStatus('owner', args.id, true).state, 'failed')
+  assert.equal(api.quota('owner').ledger[0].delivery, 'failed')
+})
+test('only pre-send errors retry automatically and an eventual success links one local receipt', async (t) => {
+  let calls = 0
+  const provider = openAI(config(), async () => {
+    if (++calls === 1)
+      throw Object.assign(new Error('connect'), { cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } })
+    const data = await fixture.generatePlan({ topic: '天平小商店' })
+    return Response.json({ choices: [{ message: { content: JSON.stringify(data) } }] })
+  })
+  const { api } = isolated(t, { provider })
+  const job = {
+    id: 'e'.repeat(36),
+    kind: 'plan',
+    input: { topic: '天平小商店', goal: '比较水果', en: false, ageGroup: '5-6' },
+  }
+  api.submit('owner', job)
+  for (let i = 0; i < 100 && api.jobStatus('owner', job.id).state === 'running'; i++) await sleep(10)
+  const done = api.jobStatus('owner', job.id)
+  assert.equal(done.state, 'done')
+  assert.equal(done.charge.settlement, 'spent')
+  assert.equal(calls, 2)
+  assert.equal(api.quota('owner').ledger[0].requests, 1)
+  api.jobStatus('owner', job.id, true)
+  assert.equal(api.quota('owner').ledger[0].delivery, 'saved')
+})
+
+test('low image headroom is scoped to new books and does not block lessons or the last single images', async (t) => {
+  for (const slots of [1, 2]) {
+    const { api } = isolated(t, { env: { ...config(), IMAGE_MONTH_LIMIT: slots } })
+    const q = api.quota('owner')
+    assert.equal(q.reason, '插画不足六页')
+    assert.equal(q.imageReason, '')
+    assert.equal(q.availableImages, slots)
+    assert.equal(q.availableBooks, 0)
+    assert.equal(q.planReason, '')
+    assert(q.planRemaining > 0)
+  }
 })

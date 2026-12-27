@@ -158,6 +158,21 @@ export function Library({ ctx, id }) {
                     <p>{goalOf(b)}</p>
                     <small>
                       {b.tasks ? t('AI 生成', 'AI generated') : t('本机模板', 'Local template')} ·{' '}
+                      {b.tasks &&
+                        (b.generationId
+                          ? '#' +
+                            b.generationId.slice(0, 8) +
+                            ' · ' +
+                            new Date(b.createdAt).toLocaleString(en ? 'en-GB' : 'zh-CN', {
+                              timeZone: 'Asia/Shanghai',
+                              month: '2-digit',
+                              day: '2-digit',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: false,
+                            }) +
+                            ' · '
+                          : t('历史作品 · ', 'Earlier work · '))}
                       {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} ·{' '}
                       {b.en ? t('英语', 'English') : t('中文', 'Chinese')} · {b.older ? '5–6' : '3–4'}{' '}
                       {t('岁', 'yrs')}

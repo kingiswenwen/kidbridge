@@ -22,6 +22,7 @@ MODULES = {
     "provider.mjs",
     "activity.mjs",
     "taskBrief.mjs",
+    "preview.cjs",
 }
 ORIGINS = {
     "domestic": "kidbridge.wynsunny.cn",
@@ -34,10 +35,14 @@ APP = INSTALL / "app"
 
 
 def checksums(root):
-    if any(not (root / f).is_file() or (root / f).is_symlink() for f in MODULES):
+    modules = MODULES
+    # The pre-preview release has seven modules. Back it up as-is.
+    if not (root / 'preview.cjs').exists() and not (root / 'preview.cjs').is_symlink():
+        modules = MODULES - {'preview.cjs'}
+    if any(not (root / f).is_file() or (root / f).is_symlink() for f in modules):
         raise ValueError("Unexpected module layout")
     return {
-        f: hashlib.sha256((root / f).read_bytes()).hexdigest() for f in sorted(MODULES)
+        f: hashlib.sha256((root / f).read_bytes()).hexdigest() for f in sorted(modules)
     }
 
 
@@ -97,12 +102,14 @@ def install_modules(source, expected):
     # provisioned account, site configuration, database and image directory.
     with tempfile.TemporaryDirectory(dir=INSTALL) as temp:
         pending = Path(temp)
-        for filename in MODULES:
+        for filename in expected:
             dest = pending / filename
             shutil.copyfile(source / filename, dest)
             dest.chmod(0o644)
-        for filename in sorted(MODULES):
+        for filename in sorted(expected):
             os.replace(pending / filename, APP / filename)
+        if 'preview.cjs' not in expected:
+            (APP / 'preview.cjs').unlink(missing_ok=True)
     if checksums(APP) != expected:
         raise RuntimeError("Installation verification failed")
 
@@ -150,8 +157,9 @@ def main():
         new.mkdir()
         before = checksums(APP)
         after = unpack(archive, new)
-        for name in MODULES:
+        for name in before:
             shutil.copyfile(APP / name, old / name)
+        for name in MODULES:
             subprocess.run([NODE, "--check", new / name], check=True)
         if checksums(old) != before:
             raise RuntimeError("Incomplete backup")

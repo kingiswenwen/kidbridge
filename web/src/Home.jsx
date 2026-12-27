@@ -223,7 +223,12 @@ export function Home({ ctx }) {
               key={o.id}
               onClick={() => go('inquiry', matchQuestion(t(...o.name)))}
             >
-              <Picture src={artPath('fast/' + o.image.replace('/', '-'))} width={460} height={460} />
+              <Picture
+                priority={i < 2}
+                src={artPath('fast/' + o.image.replace('/', '-'))}
+                width={460}
+                height={460}
+              />
               <span className="shelfCopy">
                 <small>{labels[i]}</small>
                 <strong>

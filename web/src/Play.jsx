@@ -95,7 +95,20 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
     level === 1
       ? t('逐个点着数，再和要求比一比。', 'Count one at a time. Compare with the goal.')
       : level === 2
-        ? task.hint
+        ? building
+          ? count < target
+            ? t(
+                '篮子里有 ' + count + ' 个，先添一个再数。',
+                'There are ' + count + ' items. Add one, then count again.',
+              )
+            : t(
+                '篮子里有 ' + count + ' 个，先拿走一个再数。',
+                'There are ' + count + ' items. Take one out and count again.',
+              )
+          : t(
+              '左右各取一个配成对，看看哪边有剩下的。',
+              'Pair one from each basket. Which side still has extras?',
+            )
         : building
           ? t('对照目标 ' + target + ' 个。', 'Compare with the target of ' + target + '. ') + explanation
           : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
@@ -268,9 +281,31 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
             pair: t('先看左边，再找它的伙伴。', 'Look on the left, then find its partner.'),
           }[task.kind] || t('再听一次问题，找找关键的词。', 'Listen again. Which words matter?')
         : level === 2
-          ? task.kind === 'choice' && task.options.some((v) => v === task.hint)
-            ? t('排除刚选的，再比较其他选项。', 'Rule out your last pick and compare the others.')
-            : task.hint
+          ? {
+              order: t(
+                '已排好 ' + done.length + ' 步。找第 ' + (done.length + 1) + ' 步发生的事。',
+                'You placed ' + done.length + ' steps. What happens at step ' + (done.length + 1) + '?',
+              ),
+              count: t(
+                '从第一颗点开始，逐个指着读，记住最后一个数。',
+                'Point at every dot in order. Remember the last number.',
+              ),
+              pair:
+                selected === null
+                  ? t(
+                      '选左边还没有配对的第一项，再找右边相符的一项。',
+                      'Choose the first unpaired item on the left and look for its match.',
+                    )
+                  : t(
+                      '先读左边的“' + task.options[selected] + '”，再比右边剩下的选项。',
+                      'Read “' +
+                        task.options[selected] +
+                        '” on the left, then compare the remaining choices.',
+                    ),
+            }[task.kind] ||
+            (task.options.some((v) => v === task.hint)
+              ? t('排除刚选的，再比较其他选项。', 'Rule out your last pick and compare the others.')
+              : task.hint)
           : (task.clues?.[option] && task.clues[option] !== task.hint ? task.clues[option] + ' ' : '') +
             t('看这一步：', 'Try this step: ') +
             (task.kind === 'order'

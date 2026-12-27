@@ -1,4 +1,4 @@
-import { BookImage, pageFor, warmImage } from './BookImage'
+import { BookImage, pageFor, warmImage, imageReady } from './BookImage'
 import { sampleLesson } from './discoveries'
 import { Experiment } from './Experiments'
 import { recording } from './narration'
@@ -108,6 +108,10 @@ export function Reader({ book, ctx, published }) {
     investigate(false)
   }
   const [auto, continuous] = useState(false)
+  const sequence = useRef(0)
+  const [waitingForArt, waiting] = useState(false)
+  const [artFailed, failedArt] = useState(false)
+  const [reloadArt, refreshArt] = useState(0)
   const [silent, showSilent] = useState(false)
   const track = (i) => (published ? recording(book.id, i, en) : null)
   const [status, report] = useState('')
@@ -137,7 +141,12 @@ export function Reader({ book, ctx, published }) {
   }, [speech.status])
   function toggleRead(cycle) {
     const now = performance.now()
-    if (audible && now - lastTap.current < 600) {
+    if (waitingForArt) {
+      note(t('正在等插画，暂时不用再点。', 'Waiting for the illustration. One tap is enough.'))
+      return
+    }
+    if (audible && now - lastTap.current < 800) {
+      lastTap.current = now
       note(t('已经收到，轻点一次即可。', 'One tap is enough. The player is responding.'))
       return
     }
@@ -168,6 +177,10 @@ export function Reader({ book, ctx, published }) {
   }
   const back = () => go('stories', published ? undefined : 'mine')
   function stop() {
+    sequence.current++
+    waiting(false)
+    failedArt(false)
+    note('')
     continuous(false)
     stopSpeech()
   }
@@ -177,16 +190,34 @@ export function Reader({ book, ctx, published }) {
     stop()
     show(i)
   }
-  function read(i, cycle) {
+  async function read(i, cycle, token = ++sequence.current) {
     showSilent(false)
+    if (artFailed) refreshArt((n) => n + 1)
+    failedArt(false)
     continuous(cycle)
+    // Do not turn or start the next narration until its illustration is decoded.
+    // Manual turns, language changes, stopping and leaving invalidate the wait.
+    const url = pageFor(book, i)
+    if (!imageReady(url)) {
+      waiting(true)
+      const ready = await warmImage(url, 'high')
+      if (!alive.current || sequence.current !== token) return
+      waiting(false)
+      note('')
+      if (!ready) {
+        failedArt(true)
+        continuous(false)
+        return
+      }
+    }
+    if (!alive.current || sequence.current !== token) return
+    show(i)
     speak(en ? pages[i].en : pages[i].zh, en, {
       clip: track(i),
       onEnd() {
-        if (!alive.current) return
+        if (!alive.current || sequence.current !== token) return
         if (cycle && i < pages.length - 1) {
-          show(i + 1)
-          read(i + 1, true)
+          read(i + 1, true, token)
         } else continuous(false)
       },
       onError: () => {
@@ -197,9 +228,15 @@ export function Reader({ book, ctx, published }) {
   }
   useEffect(() => {
     alive.current = true
+    const hidden = () => {
+      if (document.hidden) stop()
+    }
+    document.addEventListener('visibilitychange', hidden)
     if (ctx.readOnOpen && published) read(0, true)
     return () => {
       alive.current = false
+      sequence.current++
+      document.removeEventListener('visibilitychange', hidden)
       stopSpeech()
     }
   }, [])
@@ -214,11 +251,11 @@ export function Reader({ book, ctx, published }) {
   }, [index, print])
   useEffect(() => {
     if (!last) {
-      // Prioritize the very next page and let a second public page follow
+      // Prioritize the very next page and let a second page follow
       // once decoded. Never preload a different private book.
       let active = true
       warmImage(pageFor(book, index + 1), 'high').then(() => {
-        if (active && published && index + 2 < pages.length && !navigator.connection?.saveData)
+        if (active && index + 2 < pages.length && !navigator.connection?.saveData)
           warmImage(pageFor(book, index + 2))
       })
       return () => {
@@ -397,8 +434,9 @@ export function Reader({ book, ctx, published }) {
         <div className="readerArt">
           <BookImage
             priority
+            reader
             english={en}
-            key={imageSource(page)}
+            key={imageSource(page) + ':' + reloadArt}
             width={768}
             height={768}
             src={pageFor(book, index)}
@@ -458,14 +496,24 @@ export function Reader({ book, ctx, published }) {
               {readLabel(true)}
             </button>
           </div>
-          {audible && (
+          {artFailed && (
+            <p role="alert" className="readerAlert">
+              {t(
+                '插画加载失败，朗读已暂停。请检查网络后重试。',
+                'Image unavailable. Reading stopped. Check the connection and try again.',
+              )}
+            </p>
+          )}
+          {(audible || waitingForArt) && (
             <div role="status" className="readState">
               {tapTip ||
-                (speech.status === 'paused'
-                  ? t('已暂停', 'Paused')
-                  : speech.status === 'starting'
-                    ? t('正在准备朗读', 'Preparing audio')
-                    : t('正在朗读', 'Playing'))}
+                (waitingForArt
+                  ? t('正在准备插画…', 'Preparing illustration…')
+                  : speech.status === 'paused'
+                    ? t('已暂停', 'Paused')
+                    : speech.status === 'starting'
+                      ? t('正在准备朗读', 'Preparing audio')
+                      : t('正在朗读', 'Playing'))}
               <button className="link" onClick={stop}>
                 <StopCircle />
                 {t('停止', 'Stop')}
@@ -549,17 +597,16 @@ export function Reader({ book, ctx, published }) {
           </button>
         )}
       </div>
-      <p className="note">
-        <span>
-          {label +
-            ' ' +
-            (track(index)
-              ? t('本页含 AI 朗读。', 'Includes AI narration.')
-              : t(
-                  '优先使用设备语音，必要时由浏览器本地合成。',
-                  'Uses your device voice with a local backup.',
-                ))}
-        </span>
+      <p className="note readerCredits">
+        {track(index)
+          ? t(
+              'AI 生成内容，请家长先预览。本页含 AI 朗读。',
+              'AI-generated content. Please review together. Includes AI narration.',
+            )
+          : t(
+              'AI 生成内容，请家长先预览。优先使用设备语音，必要时由浏览器本地合成。',
+              'AI-generated content. Please review together. Uses your device voice with a local backup.',
+            )}
       </p>
       <ErrorNote>{status}</ErrorNote>
       {file && (

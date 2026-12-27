@@ -60,6 +60,11 @@ export function problemText(err, t) {
   if (err?.status === 409)
     return t(err.message, 'The draft changed or is busy. Check the current version first.')
   if (err?.status === 429 || err?.status === 402) return reasonText(err.message, t)
+  if (err?.status === 504)
+    return t(
+      '等待模型响应超时，为避免重复扣次，未自动重发。',
+      'The model timed out. No automatic replay to avoid duplicate usage.',
+    )
   if (err?.status === 503)
     return t(
       err.message === 'offline' ? '服务暂不可用。' : err.message,
@@ -82,6 +87,19 @@ export function reasonText(msg, t) {
     return t('今日 AI 课次已用完，明天可再创作。', 'No AI lessons left today. Try again tomorrow.')
   if (/今天.*绘本/.test(msg))
     return t('今日绘本名额已用完，明天可再创作。', 'No new books left today. Try again tomorrow.')
+  if (/插画不足六页/.test(msg))
+    return t(
+      '新绘本至少需要 6 次插画请求，当前不足。已有绘本可按剩余次数单页绘制。',
+      'A new book needs at least 6 image requests. Use remaining requests for individual pages of existing books.',
+    )
+  if (/本月插画请求/.test(msg))
+    return t('本月插画请求已用完。', 'No illustration requests remain this month.')
+  if (/本月共享文字/.test(msg))
+    return t(
+      '本月备课和绘本共用的文字请求已用完。',
+      'This month’s text requests for lessons and books are used up.',
+    )
+  if (/本月绘本本数/.test(msg)) return t('本月的新绘本本数已用完。', 'No new book slots remain this month.')
   if (/插画名额/.test(msg))
     return t(
       '插画名额不足，请减少页数或稍后再试。',
@@ -89,8 +107,8 @@ export function reasonText(msg, t) {
     )
   if (/本月/.test(msg))
     return t(
-      '本月内测额度已用完，已保存的内容仍可使用。',
-      'Monthly pilot limit reached. Saved content is still available.',
+      '此项生成服务暂不可用，请查看对应的用量和授权状态。',
+      'This generation service is unavailable. Check its limits and access.',
     )
   if (/未开放|停用|暂未开放/.test(msg))
     return t('当前未开放实时生成，可继续使用公开内容。', 'Live creation is off. Public content is available.')

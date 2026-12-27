@@ -220,3 +220,10 @@ test('every sharing preview shows only equal rounds, even after the learner over
   assert.deepEqual(fairRound(task, [3, 2, 2], t).value, [2, 2, 2])
   assert.equal(fairRound(task, [2, 2, 2], t), null)
 })
+
+test('second cue names the plate to fix and never starts another partial round', async () => {
+  const { sharingHint } = await import('../src/coachSteps.js')
+  assert.match(sharingHint({ target: 8 }, [3, 2, 2], t), /团团.*拿回/)
+  assert.match(sharingHint({ target: 9 }, [3, 3, 2], t), /小鸭.*补/)
+  assert.match(sharingHint({ target: 8 }, [1, 1, 1], t), /圈出 3 个/)
+})

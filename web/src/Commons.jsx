@@ -14,6 +14,36 @@ import { ageHint, lengthLabel, showAge, spot } from './guide'
 import { subjects } from './materials'
 import { subjectIntro } from './guide'
 
+// A tiny rendition travels with the app, so the first paint and a failed
+// full-size download both show the actual icon rather than a broken glyph.
+const inline = import.meta.glob('./inline-art/*.webp', { eager: true, query: '?inline', import: 'default' })
+function InlineFirst({ src, mini, priority, className, width, height, alt, ...props }) {
+  const [full, show] = useState(false)
+  useEffect(() => {
+    let active = true
+    const img = new Image()
+    img.fetchPriority = priority ? 'high' : 'auto'
+    img.onload = () => {
+      if (active) show(true)
+    }
+    img.src = src
+    return () => {
+      active = false
+      img.onload = null
+    }
+  }, [src, priority])
+  return (
+    <img
+      {...props}
+      width={width}
+      height={height}
+      className={className + ' artReady'}
+      alt={alt}
+      src={full ? src : mini}
+      onError={() => show(false)}
+    />
+  )
+}
 // Explicit dimensions keep the text in place on slow connections.
 export function Picture({
   src,
@@ -24,6 +54,11 @@ export function Picture({
   height = 400,
   ...props
 }) {
+  const mini =
+    src?.startsWith('/static/kb2-art/') &&
+    inline['./inline-art/' + src.slice('/static/kb2-art/'.length).replace('/', '-')]
+  if (mini)
+    return <InlineFirst key={src} {...{ src, mini, priority, className, width, height, alt }} {...props} />
   return <PictureSource key={src} {...{ src, alt, priority, className, width, height }} {...props} />
 }
 function PictureSource({ src, alt, priority, className, width, height, ...props }) {

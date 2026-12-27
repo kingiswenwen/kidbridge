@@ -37,7 +37,8 @@ export function Voice({
   }, [active])
   function tap() {
     const now = performance.now()
-    if (active && now - lastTap.current < 600) {
+    if (active && now - lastTap.current < 800) {
+      lastTap.current = now
       notify(true)
       return
     }

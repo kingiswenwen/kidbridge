@@ -1,7 +1,8 @@
 import { createPublicKey, verify } from 'node:crypto'
 import { createServer } from 'node:http'
 import { ownerSessions } from './owner.mjs'
-import { createReadStream, existsSync } from 'node:fs'
+import { Worker } from 'node:worker_threads'
+import { createReadStream, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { service } from './service.mjs'
 import { ServiceError } from './provider.mjs'
@@ -84,6 +85,55 @@ export function createApp(options) {
   const checkConsole = modelControl(options.env)
   const api = service(options)
   const sessions = ownerSessions(options)
+  // Bounded, private, per-process cache. Coalesce concurrent requests for a
+  // version. No permanent derivatives, no public or proxy caching.
+  const previews = new Map()
+  let queue = Promise.resolve()
+  function readerImage(file) {
+    const version = statSync(file, { bigint: true }).mtimeNs
+    const cached = previews.get(file)
+    if (cached?.version === version) {
+      previews.delete(file)
+      previews.set(file, cached)
+      return cached.result
+    }
+    const result = queue.then(
+      () =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker(new URL('./preview.cjs', import.meta.url), {
+            workerData: file,
+            execArgv: [],
+            env: {},
+            resourceLimits: { maxOldGenerationSizeMb: 128 },
+          })
+          const timer = setTimeout(() => {
+            worker.terminate()
+            reject(Error('Preview timed out'))
+          }, 8000)
+          worker.once('message', (bytes) => {
+            clearTimeout(timer)
+            resolve(bytes)
+          })
+          worker.once('error', (err) => {
+            clearTimeout(timer)
+            reject(err)
+          })
+          worker.once('exit', () => {
+            clearTimeout(timer)
+            reject(Error('Preview not available'))
+          })
+        }),
+    )
+    queue = result.then(
+      () => {},
+      () => {
+        if (previews.get(file)?.result === result) previews.delete(file)
+      },
+    )
+    previews.set(file, { version, result })
+    if (previews.size > 32) previews.delete(previews.keys().next().value)
+    return result
+  }
   const device = 'owner'
   const snapshotQuota = () => ({ ...api.quota(device), asOf: Date.now() })
   let checkUntil = 0,
@@ -189,6 +239,18 @@ export function createApp(options) {
         if (!existsSync(file)) throw new ServiceError(404, '图片不存在')
         res.setHeader('Content-Type', 'image/png')
         res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+        if (url.searchParams.get('preview') === 'read') {
+          try {
+            const bytes = await readerImage(file)
+            if (!existsSync(file)) throw new ServiceError(404, '图片不存在')
+            res.setHeader('Content-Type', 'image/jpeg')
+            res.setHeader('Content-Length', bytes.length)
+            return res.end(bytes)
+          } catch (error) {
+            if (error instanceof ServiceError) throw error
+            // Keep old or unusual PNGs readable if conversion isn't possible.
+          }
+        }
         const stream = createReadStream(file)
         stream.on('error', () => res.destroy())
         stream.pipe(res)
@@ -204,7 +266,12 @@ export function createApp(options) {
           result = await sessions.password(req, res, await json(req), token)
           break
         case 'POST /api/storybook/erase':
-          result = api.erase(device, await json(req))
+          {
+            const input = await json(req)
+            result = api.erase(device, input)
+            const dir = join(options.root, 'images', input.storyId) + '/'
+            for (const path of previews.keys()) if (path.startsWith(dir)) previews.delete(path)
+          }
           break
         case 'GET /api/storybook/assets':
           result = api.assets(device)

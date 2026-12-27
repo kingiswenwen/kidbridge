@@ -3,6 +3,13 @@ import { Picture } from './Commons'
 import { imageSource } from './library'
 
 const cache = new Map()
+const isPrivate = (url) => url.startsWith('/storybook-images/')
+export function previewSource(url) {
+  return isPrivate(url) ? url + (url.includes('?') ? '&' : '?') + 'preview=read' : url
+}
+export function imageReady(url) {
+  return !!cache.get(url)?.decoded
+}
 const root = '/static/kb2-art/fast/'
 export const coverFor = (book) => root + (book.id === 'tree' ? '' : book.id + '-') + '0.webp'
 export function pageFor(book, i) {
@@ -33,13 +40,14 @@ export function warmImage(url, priority = 'low') {
   const timer = setTimeout(() => controller.abort(), 14000)
   entry = { controller }
   cache.set(url, entry)
-  entry.ready = fetch(url, {
+  entry.ready = fetch(previewSource(url), {
     signal: controller.signal,
     priority,
     credentials: 'same-origin',
     cache: url.startsWith('/static/') ? 'force-cache' : 'no-store',
   })
     .then(async (res) => {
+      if (res.status === 401 && isPrivate(url)) window.dispatchEvent(new Event('kb-expired'))
       if (!res.ok) throw Error('image')
       const bytes = await res.blob()
       if (cache.get(url) !== entry) return
@@ -48,6 +56,7 @@ export function warmImage(url, priority = 'low') {
       const img = new Image()
       img.src = blob
       await img.decode?.()
+      if (cache.get(url) !== entry) return null
       entry.decoded = blob
       for (const [key, old] of cache) {
         if (cache.size <= 18) break
@@ -66,7 +75,7 @@ export function warmImage(url, priority = 'low') {
     .catch(() => {
       if (cache.get(url) === entry) cache.delete(url)
       if (entry.blob) URL.revokeObjectURL(entry.blob)
-      return url
+      return null
     })
     .finally(() => clearTimeout(timer))
   return entry.ready
@@ -74,8 +83,9 @@ export function warmImage(url, priority = 'low') {
 export function BookImage({ src, ...props }) {
   return <Cached key={src} src={src} {...props} />
 }
-function Cached({ src, priority, english, ...props }) {
+function Cached({ src, priority, english, reader, ...props }) {
   const [ready, set] = useState(() => cache.get(src)?.decoded)
+  const [attempt, retry] = useState(0)
   useEffect(() => {
     let active = true
     warmImage(src, priority ? 'high' : 'auto').then((url) => {
@@ -87,7 +97,21 @@ function Cached({ src, priority, english, ...props }) {
       active = false
       if (entry) entry.users--
     }
-  }, [src, priority])
+  }, [src, priority, attempt])
+  if (ready === null) {
+    if (!reader) return <Picture {...props} priority src={previewSource(src)} />
+    return (
+      <button
+        className="bookSkeleton secondary"
+        onClick={() => {
+          set(undefined)
+          retry((n) => n + 1)
+        }}
+      >
+        {english ? 'Retry illustration' : '重新加载插画'}
+      </button>
+    )
+  }
   if (!ready)
     return (
       <span role="status" className="bookSkeleton skeleton">

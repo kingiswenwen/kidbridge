@@ -112,7 +112,11 @@ export function pageConstraints(scenes, index, character) {
     '小鸟',
     '小鹿',
   ]
-  const tracks = /脚印|爪印|足迹|脚丫印/.test(text)
+  const tracks = /脚印|爪印|足迹|脚丫印|爪痕|足印/.test(text)
+  const hiddenTracks =
+    /(?:消失|不见|没有|看不见|抹去|冲走).{0,4}(?:脚印|爪印|足迹)|(?:脚印|爪印|足迹).{0,3}(?:消失|不见|被冲走)/.test(
+      text,
+    )
   const shoePrints = /鞋印|靴印|鞋底印/.test(text)
   const props = [
     ...new Set(
@@ -152,8 +156,9 @@ export function pageConstraints(scenes, index, character) {
         visible.join('、') +
         '。句末出现的物品也要画全，避免裁切、遮挡或用装饰图案替代。',
     tracks &&
-      !/脚印消失|没有脚印|看不见脚印/.test(text) &&
-      '本页必须画出小动物的小爪印，放在地面前景，印迹末端完整可见，清楚表现小肉垫和趾印。禁止人类足印和鞋底纹。',
+      !hiddenTracks &&
+      '本页必须画出一串清晰的小爪印。留出地面前景，印迹末端完整可见。每枚印迹由一个圆润的大肉垫和前方四枚彼此分开的小圆趾垫组成，趾尖统一朝前，压在泥土上。即使旁边有雨靴，地面也只留动物爪印。不要脚掌轮廓、鞋底纹、防滑横条、锯齿、网格或字母。禁止沿用参考图的错误印迹。',
+    tracks && hiddenTracks && '印迹已经消失，地面不画任何印迹。',
     shoePrints && !tracks && '仅按本页明确提到的鞋印或靴印，画对应小动物穿的鞋留下的鞋底纹，不画人类大鞋印。',
     !tracks && !shoePrints && '不要额外添加脚印或鞋印。',
     index === scenes.length - 1 &&
@@ -184,7 +189,7 @@ const isText = (id) =>
   !/(?:image|tts|transcri|audio|realtime|codex|deep-research|embedding|moderation|instruct|search-preview|search-api|healthcare|^gpt-live-|computer-use|(?:^|-)pro(?:-|$))/.test(
     id,
   )
-function ownerRequest(socketPath, body, endpoint) {
+function ownerRequest(socketPath, body, endpoint, background = false) {
   return new Promise((resolve, reject) => {
     const req = localRequest(
       {
@@ -194,7 +199,15 @@ function ownerRequest(socketPath, body, endpoint) {
         headers: { 'Content-Type': 'application/json' },
         agent: false,
         signal: AbortSignal.timeout(
-          body?.operation === 'family-test' ? 58000 : endpoint ? 24000 : body ? 85_000 : 1800,
+          body?.operation === 'family-test'
+            ? 58000
+            : endpoint
+              ? 24000
+              : body
+                ? background
+                  ? 135_000
+                  : 85_000
+                : 1800,
         ),
       },
       (res) => {
@@ -589,9 +602,9 @@ export function openAI(env, request = fetch) {
       deadline: env.FREE_UNTIL || null,
     }
   }
-  async function ownerText(kind, messages) {
+  async function ownerText(kind, messages, background) {
     if (!personal?.ready) throw new ServiceError(503, '个人订阅暂未就绪，请在站长工具查看授权')
-    const answer = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, { kind, messages })
+    const answer = await ownerRequest(env.KB_OWNER_PLAN_SOCKET, { kind, messages }, undefined, background)
     if (answer.error) {
       await refreshPlan()
       if (answer.error === 'plan_limit') {
@@ -608,20 +621,43 @@ export function openAI(env, request = fetch) {
     return answer.value
   }
 
-  const post = async (path, body, signal) => {
-    const timeout = AbortSignal.timeout(path.startsWith('images/') ? 195000 : 90000)
+  const post = async (path, body, signal, background = false) => {
+    const text = path === 'chat/completions'
+    const timeout = AbortSignal.timeout(text ? (background ? 150000 : 90000) : 195000)
     const multipart = body instanceof FormData
-    const response = await request('https://api.openai.com/v1/' + path, {
-      method: 'POST',
-      redirect: 'error',
-      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
-      headers: {
-        Authorization: 'Bearer ' + env.OPENAI_API_KEY,
-        ...(!multipart && { 'Content-Type': 'application/json' }),
-      },
-      body: multipart ? body : JSON.stringify(body),
+    const send = () =>
+      request('https://api.openai.com/v1/' + path, {
+        method: 'POST',
+        redirect: 'error',
+        signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+        headers: {
+          Authorization: 'Bearer ' + env.OPENAI_API_KEY,
+          ...(!multipart && { 'Content-Type': 'application/json' }),
+        },
+        body: multipart ? body : JSON.stringify(body),
+      })
+    let response
+    try {
+      response = await send()
+    } catch (error) {
+      // DNS and connect failures precede sending the request body. A reset or a
+      // response timeout could have been billed already: never replay those.
+      if (
+        !text ||
+        timeout.aborted ||
+        !['EAI_AGAIN', 'UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENETUNREACH'].includes(error?.cause?.code)
+      )
+        throw error
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      response = await send()
+    }
+    if (response.status === 408 || response.status === 504)
+      throw new ServiceError(504, '上游生成服务等待超时')
+    const data = await response.json().catch((error) => {
+      if (timeout.aborted) throw timeout.reason
+      if (response.ok) throw new ServiceError(502, '生成服务返回内容不完整')
+      return {}
     })
-    const data = await response.json().catch(() => ({}))
     if (
       ([400, 429].includes(response.status) &&
         [data?.error?.code, data?.error?.type].some((value) =>
@@ -648,8 +684,7 @@ export function openAI(env, request = fetch) {
     }
     if ([401, 403].includes(response.status))
       throw new ServiceError(503, '模型授权暂不可用，请检查站长账号的连接状态')
-    if (response.status === 429 || response.status === 408)
-      throw new ServiceError(429, '请求繁忙，请稍后继续')
+    if (response.status === 429) throw new ServiceError(429, '请求繁忙，请稍后继续')
     if (
       path === 'images/edits' &&
       ['unsupported_model', 'model_not_supported', 'unsupported_parameter'].includes(data?.error?.code)
@@ -685,7 +720,7 @@ export function openAI(env, request = fetch) {
         image: ids.has(api.image),
       }
     },
-    async generatePlan(input, rewrite, personalRequest = false) {
+    async generatePlan(input, rewrite, personalRequest = false, background = false) {
       const system = [
         'Create one short parent-reviewed interactive preschool lesson for ages ' +
           input.ageGroup +
@@ -707,20 +742,25 @@ export function openAI(env, request = fetch) {
         { role: 'system', content: system },
         { role: 'user', content: JSON.stringify({ topic: input.topic, goal: input.goal }) },
       ]
-      if (personalRequest) return ownerText('lesson', messages)
-      const data = await post('chat/completions', {
-        model: api.lesson,
-        store: false,
-        response_format: { type: 'json_object' },
-        messages,
-      })
+      if (personalRequest) return ownerText('lesson', messages, background)
+      const data = await post(
+        'chat/completions',
+        {
+          model: api.lesson,
+          store: false,
+          response_format: { type: 'json_object' },
+          messages,
+        },
+        undefined,
+        background,
+      )
       try {
         return JSON.parse(data.choices[0].message.content)
       } catch {
         throw new ServiceError(400, '请换个主题重试')
       }
     },
-    async generateStory(input, rewrite, personalRequest = false) {
+    async generateStory(input, rewrite, personalRequest = false, background = false) {
       const system = [
         '为' + (input.age || input.ageGroup) + '岁儿童编写温暖的绘本。主角仅限虚构动物，不出现真人。',
         '主角是' +
@@ -730,7 +770,7 @@ export function openAI(env, request = fetch) {
           '围巾。所有场景保持同一地点和时间线，场景转换要用一句过渡。英文代词用法为' +
           pronouns[input.pronoun] +
           '。',
-        '逐页写明在场角色、可见关键道具及确切数量。新角色只在登场页首次出现。动物脚印写成小爪印，只有明确穿鞋留下才写鞋印。一双雨靴总数只有两只。最后一页明确写出故事关键物品的去向和可见状态。中英文角色与数量必须一致。',
+        '逐页写明在场角色、可见关键道具及确切数量。新角色只在登场页首次出现。动物留下的痕迹写成小爪印，肉垫和四颗小圆趾清晰可辨。除非明确要求鞋印，否则不要鞋底或防滑花纹。一双雨靴总数只有两只。最后一页明确写出故事关键物品的去向和可见状态。中英文角色与数量必须一致。',
         '使用中文全角标点，多用短句和拟声词。角色用行动解决疑问，结尾用具体动作或可和家人讨论的问题，不说教，不写道理总结。',
         input.science || /为什么|月亮|月相|影子|发芽|why|moon|shadow|sprout/i.test(input.idea)
           ? '把科学原理用孩子能观察到的具体因果说清楚。比喻不是实际动作。避免编造事实。若讲月相，月球受太阳照亮的一半中，从地球看到的部分会随它绕地球运动而变化，不是地球的影子。'
@@ -749,13 +789,18 @@ export function openAI(env, request = fetch) {
         { role: 'system', content: system },
         { role: 'user', content: JSON.stringify({ 主角昵称: input.name, 故事素材: input.idea }) },
       ]
-      if (personalRequest) return ownerText('story', messages)
-      const response = await post('chat/completions', {
-        model: api.story,
-        store: false,
-        response_format: { type: 'json_object' },
-        messages,
-      })
+      if (personalRequest) return ownerText('story', messages, background)
+      const response = await post(
+        'chat/completions',
+        {
+          model: api.story,
+          store: false,
+          response_format: { type: 'json_object' },
+          messages,
+        },
+        undefined,
+        background,
+      )
       try {
         return JSON.parse(response.choices[0].message.content)
       } catch {
@@ -766,7 +811,10 @@ export function openAI(env, request = fetch) {
       const prompt = [
         styles[style],
         '固定主角：' + character,
-        '只画第' + (page || 1) + '页，定格在本页动作。场景素材：' + JSON.stringify(scene.zh),
+        '只画第' +
+          (page || 1) +
+          '页，定格在本页动作。场景素材：' +
+          JSON.stringify(scene.zh.replace(/小?脚印|足迹|脚丫印|足印/g, '小爪印')),
         '除非本页明确主角不在场，否则固定主角必须清晰可辨，物种、围巾和标志不变。参考图只提供角色造型，禁止照搬背景、道具和其他角色。',
         constraints || pageConstraints([scene], 0, character),
         '不画后续情节、未找到的东西、想象中的答案或第二个时间点。物体数量、位置按本页。禁止无关伙伴和装饰性天体。',
