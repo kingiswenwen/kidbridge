@@ -2187,3 +2187,13 @@ button.speechInline {
   color: var(--pine);
   font-size: 14px;
 }
+
+.previewAudioStatus {
+  margin: 10px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--pine);
+}
+.previewAudioStatus:empty {
+  margin: 0;
+}

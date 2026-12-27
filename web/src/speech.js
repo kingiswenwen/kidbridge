@@ -49,6 +49,14 @@ export function createSpeaker(host) {
     state = value
     listeners.forEach((fn) => fn())
   }
+  function preparePreview(line, en, clip) {
+    if (!line || clip || clipFor(line, en) || host.navigator?.connection?.saveData) return
+    try {
+      local.prepare()
+    } catch {
+      // A restricted WebView may still allow device narration after a tap.
+    }
+  }
   function warmVoices() {
     try {
       host.speechSynthesis?.getVoices?.()
@@ -105,9 +113,27 @@ export function createSpeaker(host) {
     const source = options.clip || clipFor(line, en)
     const token = (current = { attempt: 0 })
     const lang = en ? 'en-US' : 'zh-CN'
-    const change = (status, method) => publish({ line, en, status, method, control: options.control })
+    const change = (status, method) =>
+      publish({ line, en, status, method, control: options.control, retrying: !!token.retried })
     function end(ok, reason) {
       if (current !== token) return
+      // A single restart belongs to the original tap. Cancelling that token also
+      // cancels the delay. A blocked browser needs a real gesture, not a timer.
+      if (
+        !ok &&
+        options.preview &&
+        !options.systemDefault &&
+        !token.retried &&
+        reason !== 'blocked' &&
+        (!token.started || reason === 'silent')
+      ) {
+        token.retried = true
+        token.timer = setTimeout(() => {
+          if (current === token) startLine()
+        }, 350)
+        change('starting', 'retry')
+        return
+      }
       release()
       if (ok) {
         publish({ status: 'idle' })
@@ -117,6 +143,7 @@ export function createSpeaker(host) {
           line,
           en,
           status: 'unavailable',
+          retried: !!token.retried,
           control: options.control,
           reason,
           retry: () =>
@@ -156,6 +183,7 @@ export function createSpeaker(host) {
       const playing = (duration) => {
         if (!active() || started !== undefined) return
         started = now()
+        token.started = true
         change('playing', method)
         watchdog(Math.max(12000, duration ? duration * 1600 + 4000 : line.length * 850 + 8000))
       }
@@ -306,7 +334,7 @@ export function createSpeaker(host) {
       let rendered
       attempt(
         'local',
-        options.preview && !options.systemDefault ? 6000 : 18000,
+        18000,
         (why) => {
           if (rendered && host.Audio && host.URL?.createObjectURL) {
             const url = host.URL.createObjectURL(wave(rendered.pcm, rendered.rate))
@@ -331,7 +359,7 @@ export function createSpeaker(host) {
       )
     }
     function native(reason, fallback = offline) {
-      if (!options.systemDefault && unreliable.has(lang)) return fallback(reason)
+      if (!options.systemDefault && !token.retried && unreliable.has(lang)) return fallback(reason)
       if (!host.SpeechSynthesisUtterance || !host.speechSynthesis) return fallback(reason)
       attempt(
         'device',
@@ -398,9 +426,12 @@ export function createSpeaker(host) {
         playBuffer(buffer, controls)
       })
     }
-    if (source && host.Audio) playElement(source, false, decode)
-    else if (source) decode()
-    else synthesize()
+    function startLine() {
+      if (source && host.Audio) playElement(source, false, decode)
+      else if (source) decode()
+      else synthesize()
+    }
+    startLine()
     return state.status !== 'unavailable'
   }
   return {
@@ -410,6 +441,7 @@ export function createSpeaker(host) {
     stop,
     unlock,
     warmVoices,
+    preparePreview,
     snapshot: () => state,
     subscribe(fn) {
       listeners.add(fn)
@@ -425,6 +457,7 @@ export const {
   stop: stopSpeech,
   unlock: unlockSpeech,
   warmVoices,
+  preparePreview,
   snapshot,
   subscribe,
 } = engine

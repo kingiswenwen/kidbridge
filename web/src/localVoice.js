@@ -1,4 +1,4 @@
-// One independent worker per tab, started only when the system voice fails.
+// One independent worker per tab. Warming downloads assets but never speaks.
 // Messages stay in this browser; the worker only downloads static runtime files.
 export function localVoice(host) {
   let worker,
@@ -10,30 +10,34 @@ export function localVoice(host) {
     pending?.reject(Error('Local speech interrupted'))
     pending = null
   }
+  function prepare() {
+    if (worker || !host.Worker) return
+    const active = (worker = new host.Worker('/static/kb-speech-v1/worker.js?v=2'))
+    active.onerror = active.onmessageerror = () => {
+      if (active === worker) reset()
+    }
+    active.onmessage = ({ data }) => {
+      if (active !== worker) return
+      if (data.initFailed) return reset()
+      if (!pending || pending.id !== data.id) return
+      const job = pending
+      pending = null
+      if (data.error) {
+        reset()
+        job.reject(Error('Local speech failed'))
+      } else job.resolve(data)
+    }
+  }
   function render(text, english) {
     if (pending) reset()
     return new Promise((resolve, reject) => {
       const id = ++serial
-      if (!worker) {
-        const active = (worker = new host.Worker('/static/kb-speech-v1/worker.js'))
-        active.onerror = active.onmessageerror = () => {
-          if (active === worker) reset()
-        }
-        active.onmessage = ({ data }) => {
-          if (pending?.id !== data.id || active !== worker) return
-          const job = pending
-          pending = null
-          if (data.error) {
-            reset()
-            job.reject(Error('Local speech failed'))
-          } else job.resolve(data)
-        }
-      }
+      prepare()
       pending = { id, resolve, reject }
       worker.postMessage({ id, text, english })
     })
   }
-  return { render, reset }
+  return { render, reset, prepare }
 }
 
 // Use a local WAV blob when a WebView cannot run Web Audio.
