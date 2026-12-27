@@ -20,7 +20,7 @@ import {
   MicrophoneStage,
 } from '@phosphor-icons/react'
 import { Picture, Meta, Favorite } from './Commons'
-import { descriptions, spot, forAge } from './guide'
+import { descriptions, spot, forAge, activityCount } from './guide'
 import { words, catalogs, slides, sequences, groups } from './materials'
 const icons = {
   Scales,
@@ -91,14 +91,22 @@ export function GuideGroup({ view, ctx, list }) {
   const themes = main.filter(([id]) => wordSets.has(id))
   return (
     <>
+      <p className="catalogCount">
+        {activityCount(list, age, ctx.en)}
+        {view === 'english' && t(' · 每个词组主题算一项', ' · Each word theme counts once.')}
+      </p>
       {view === 'english' ? (
         <>
           <section className="englishPath">
-            <h2>{t('听一听，玩一玩', 'Listen and play')}</h2>
+            <h2>
+              {t('听一听，玩一玩', 'Listen and play')} · {play.length}
+            </h2>
             {cards(play)}
           </section>
           <section className="englishPath">
-            <h2>{t('看图学词', 'Picture words')}</h2>
+            <h2>
+              {t('看图学词', 'Picture words')} · {themes.length}
+            </h2>
             {cards(themes)}
           </section>
         </>

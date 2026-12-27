@@ -1,6 +1,19 @@
-import { division } from '../../server/taskBrief.mjs'
+import { division, sharingScene } from '../../server/taskBrief.mjs'
 import { sharesMatch, validExperiment } from './experimentRules.js'
 import { portion, classifiers } from './discoveries.js'
+
+// A named distributor is not an extra recipient. Keep the source lesson unchanged.
+export function distributor(b) {
+  if (b.sample || b.tasks?.[0]?.lab !== 'share') return ''
+  const { hero, place } = sharingScene([b.topic, b.custom, b.goal].filter(Boolean).join(' '), b.en, b.scene)
+  return hero || (place ? (b.en ? 'Tuantuan' : '团团') : '')
+}
+export function roleLine(giver, shares, en) {
+  if (!giver) return ''
+  return en
+    ? `${giver} serves ${shares} friends and has no plate.`
+    : `${giver}给 ${shares} 位朋友分，自己不拿盘子。`
+}
 
 export function predictionLabel(b, i) {
   const label = b.coach.ideas[i].label
@@ -60,7 +73,13 @@ export function shareReview(evidence, en) {
     .map((row) => row.spoken)
     .concat(question)
     .join(' ')
-  const clue = en ? 'Look below the plates. Count what’s left.' : '看看盘子外面，还剩多少？'
+  const clue = b
+    ? en
+      ? `Look at the ${a.amount}, then the ${b.amount}. Count what is outside the plates each time.`
+      : `先看 ${a.amount}，再看 ${b.amount}。分别数一数盘子外面还剩多少。`
+    : en
+      ? `Look at the ${a.amount}. Count what is outside the plates.`
+      : `看看 ${a.amount}，数一数盘子外面还剩多少。`
   const fact =
     boards.map((row) => row.amount + (en ? ', ' : '，') + row.left).join(en ? '. ' : '。') + (en ? '.' : '。')
   return { boards, question, spoken, yes, clue, fact }

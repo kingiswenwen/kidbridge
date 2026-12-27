@@ -249,15 +249,17 @@ export function Info({ ctx, view }) {
               'Samples, activities and templates are free without sign-in. AI creation is an owner beta. Check the questions, answers and pictures, then choose Try lesson in My content.',
             )}
           </p>
-          {ctx.noLessons && (
-            <button className="primary quotaLocked" disabled>
-              {t('AI 备课暂不可用', 'AI lessons unavailable')}
+          <div className="guideActions">
+            {ctx.noLessons && (
+              <button className="primary quotaLocked" disabled>
+                {t('AI 备课暂不可用', 'AI lessons unavailable')}
+              </button>
+            )}
+            <button className="link" onClick={() => go('plan')}>
+              {ctx.noLessons ? t('免费模板备课', 'Use a free template') : t('去备课', 'Plan a lesson')}
+              <ArrowRight />
             </button>
-          )}
-          <button className="link" onClick={() => go('plan')}>
-            {ctx.noLessons ? t('免费模板备课', 'Use a free template') : t('去备课', 'Plan a lesson')}
-            <ArrowRight />
-          </button>
+          </div>
           <h2>{t('保存在这台设备上', 'What stays on this device')}</h2>
           <p>
             {t(

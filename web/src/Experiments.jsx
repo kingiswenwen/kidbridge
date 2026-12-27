@@ -19,7 +19,7 @@ import { MoonGlobe } from './Labs'
 import { checkedBoard } from './shareReview'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
-import { nextMove, fairRound, friendName, sharingHint } from './coachSteps'
+import { nextMove, fairRound, friendName, recipient, sharingHint } from './coachSteps'
 import { Picture } from './Commons'
 import { words } from './materials'
 import { blend, phaseType, place, changePaint } from './experimentRules'
@@ -66,7 +66,7 @@ function Palette({ value, change, t, task, move, help, locked }) {
     </div>
   )
 }
-function Moon({ value, change, t, task, move, help, locked, opening }) {
+export function Moon({ value, change, t, task, move, help, locked, opening }) {
   const phase = phaseType(value)
   const label = {
     new: t('几乎看不见', 'New moon'),
@@ -195,11 +195,11 @@ function Share({ value, change, t, task, move, locked }) {
       </div>
       <div className={'plates plates' + value.length}>
         {value.map((n, i) => {
-          const name = friendName(i, t)
+          const name = friendName(i, t, task)
           return (
             <div key={i}>
               <div className="animal">
-                <Picture priority alt="" src={words[[6, 4, 15, 30][i]].pic} />
+                <Picture priority alt="" src={words[recipient(i, task)[2]].pic} />
                 {name} · {n}
               </div>
               <button
@@ -249,12 +249,14 @@ export function Experiment({
   prelude,
   onEvidence,
   onShareCheck,
+  resume,
   returnLabel,
 }) {
   const speak = useLessonFeedback()
   const [value, set] = useState(
     () =>
-      ({
+      resume?.value ??
+      {
         moon: task.target === 'full' ? 1 : 4,
         paint: task.fixedBlue
           ? ['blue']
@@ -268,14 +270,14 @@ export function Experiment({
         seed: { day: 0, wet: [false, false] },
         share: task.lab === 'share' ? initialPlates(task) : null,
         shadow: task.oneAway ? (task.target === 'big' ? 1 : 3) : 2,
-      })[task.lab],
+      }[task.lab],
   )
   const [demo, preview] = useState(false)
   const [response, reply] = useState('')
   const [help, nudge] = useState(false)
   const [won, win] = useState(false)
-  const [misses, miss] = useState(0)
-  const uneven = useRef(false)
+  const [misses, miss] = useState(resume?.misses ?? 0)
+  const uneven = useRef(resume?.uneven ?? false)
   const Scene = labs[task.lab]
   const sharing = task.lab === 'share'
   const check = sharing && checkedBoard({ task, value }, en)
@@ -448,7 +450,7 @@ export function Experiment({
           {task.lab === 'share'
             ? value.map((n, i) => (
                 <div key={i}>
-                  {friendName(i, t)} · {'●'.repeat(n) || '○'} ({n})
+                  {friendName(i, t, task)} · {'●'.repeat(n) || '○'} ({n})
                 </div>
               ))
             : misses >= 3
@@ -494,7 +496,7 @@ export function Experiment({
               {t('看看结果', 'Check it')}
               <Check weight="bold" />
             </button>
-            <button className="link" onClick={() => next(true)}>
+            <button className="link" onClick={() => next(true, { value, misses, uneven: uneven.current })}>
               {returnLabel || t('先跳过', 'Skip for now')}
             </button>
           </>

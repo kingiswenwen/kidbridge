@@ -10,8 +10,12 @@ export function distinctSupport(b) {
   return !b.tasks.some((task) => sameActivity(task, small))
 }
 
-// A recall question or a scaffold is a bridge, not the end of the third scene.
-// Derive the extra activity from validated quantities, without rewriting saved lessons.
+// The Moon sample tests one idea with a phase control and a choice on the same page.
+export function moonTest(b, support) {
+  if (!b.sample || b.id !== 'moon' || b.tasks[1].kind !== 'choice') return null
+  return support ? b.coach.support : consolidation(b, false)
+}
+// Derive the extra activity from validated quantities without rewriting saved lessons.
 export function consolidation(b, support, trial = false) {
   const [first, independent] = b.tasks
   const previous = support ? b.coach.support.task : independent

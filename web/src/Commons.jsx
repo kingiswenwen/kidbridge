@@ -12,7 +12,7 @@ import {
   Sparkle,
   X,
 } from '@phosphor-icons/react'
-import { forAge, ageHint, lengthLabel, showAge, spot } from './guide'
+import { activityCount, ageHint, lengthLabel, showAge, spot } from './guide'
 import { subjects, catalogs, slides } from './materials'
 import { subjectIntro } from './guide'
 
@@ -144,14 +144,21 @@ export function ErrorNote({ children }) {
   ) : null
 }
 export function AgeNotice({ ctx }) {
-  const { t, age, en } = ctx
+  const { t, age, en, previousAge } = ctx
   return (
-    <small className="ageNotice" role="status">
-      {age
-        ? showAge(age, en) +
-          t(' · 同步到学科、样课、绘本和备课', ' · Applies to subjects, samples, books and planning')
-        : t('全部年龄 · 不筛选，样课可分步练习', 'All ages · No filter. Samples include guided practice.')}
-    </small>
+    <div className="ageNotice">
+      <span role="status">
+        {showAge(age, en)}
+        {previousAge !== null
+          ? t(' · 已同步到首页和全站', ' · Updated across the site, including Home.')
+          : t(' · 更改会同步到首页和全站', ' · Applies everywhere, including Home.')}
+      </span>
+      {previousAge !== null && (
+        <button type="button" className="link undoAge" onClick={() => ctx.setAge(previousAge, true)}>
+          {t('撤销', 'Undo')}
+        </button>
+      )}
+    </div>
   )
 }
 export function AgePick({ ctx, small = false }) {
@@ -206,10 +213,6 @@ export function Meta({ en, min, minutes }) {
     </span>
   )
 }
-function activityCount(slug, ctx) {
-  const n = forAge(slug === 'activities' ? slides : catalogs[slug], ctx.age).length
-  return n + ctx.t(' 项适龄活动', n === 1 ? ' activity' : ' activities')
-}
 export function SubjectCards({ ctx }) {
   const { t, go } = ctx
   return (
@@ -219,7 +222,9 @@ export function SubjectCards({ ctx }) {
           <Picture src={spot(num)} width={224} height={224} priority />
           <span>
             <strong>{t(zh, en)}</strong>
-            {ctx.age > 0 && <small className="ageCount">{activityCount(slug, ctx)}</small>}
+            <small className="ageCount">
+              {activityCount(slug === 'activities' ? slides : catalogs[slug], ctx.age, ctx.en)}
+            </small>
             <small>
               {slug === 'math' && !ctx.en ? (
                 <>

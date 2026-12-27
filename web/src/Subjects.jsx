@@ -524,7 +524,7 @@ export function Subjects({ ctx, view, id }) {
     : view === 'subjects'
       ? t('学科乐园', 'Subjects')
       : view === 'activities'
-        ? t('探索课堂', 'Explore')
+        ? t('科学探索课堂', 'Science · Explore')
         : t(...subjects.find((row) => row[0] === view).slice(1, 3))
   const group = catalogs.english.findIndex((g) => g[0] === id)
   function next() {
@@ -549,7 +549,7 @@ export function Subjects({ ctx, view, id }) {
         </div>
       )}
       {!current && view !== 'subjects' && (
-        <button className="back" onClick={() => go(view === 'activities' ? 'home' : 'subjects')}>
+        <button className="back" onClick={() => go('subjects')}>
           <ArrowLeft />
           {t('返回', 'Back')}
         </button>

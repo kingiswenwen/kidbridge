@@ -97,8 +97,26 @@ export function describeFirst(reason, t) {
   }[reason]
 }
 
-export const friendName = (index, t) =>
-  [t('团团', 'Tuantuan'), t('小猫', 'Kitten'), t('小鸭', 'Duck'), t('小牛', 'Calf')][index]
+const friends = [
+  ['团团', 'Tuantuan', 6],
+  ['小猫', 'Kitten', 4],
+  ['小鸭', 'Duck', 15],
+  ['小牛', 'Calf', 30],
+  ['熊猫', 'Panda', 5],
+  ['小狗', 'Puppy', 28],
+]
+export function recipient(index, task) {
+  const giver = task?.giver
+  if (!giver) return friends[index]
+  // The mascot and the distributor must not appear on the receiving side too.
+  return friends.slice(1).filter(([zh, en]) => giver !== zh && giver.toLowerCase() !== en.toLowerCase())[
+    index
+  ]
+}
+export const friendName = (index, t, task) => {
+  const [zh, en] = recipient(index, task)
+  return t(zh, en)
+}
 const colorNames = {
   blue: ['蓝', 'blue'],
   yellow: ['黄', 'yellow'],
@@ -121,8 +139,8 @@ export function sharingHint(task, plates, t) {
   const { each } = division(task.target, plates.length)
   const high = Math.max(...plates),
     low = Math.min(...plates)
-  const more = friendName(plates.indexOf(high), t)
-  const less = friendName(plates.indexOf(low), t)
+  const more = friendName(plates.indexOf(high), t, task)
+  const less = friendName(plates.indexOf(low), t, task)
   if (high > each)
     return t(
       more + '的盘子多了。先拿回一个，再比每行最后一颗点。',
@@ -162,12 +180,12 @@ export function fairRound(task, value, t) {
       ? ''
       : n > level
         ? t(
-            '从' + friendName(i, t) + '拿回' + (n - level) + '个',
-            'Take ' + (n - level) + ' back from ' + friendName(i, t),
+            '从' + friendName(i, t, task) + '拿回' + (n - level) + '个',
+            'Take ' + (n - level) + ' back from ' + friendName(i, t, task),
           )
         : t(
-            '给' + friendName(i, t) + '补' + (level - n) + '个',
-            'Give ' + (level - n) + ' to ' + friendName(i, t),
+            '给' + friendName(i, t, task) + '补' + (level - n) + '个',
+            'Give ' + (level - n) + ' to ' + friendName(i, t, task),
           ),
   )
   const changes = deltas.filter(Boolean)
@@ -196,9 +214,9 @@ export function nextMove(task, value, t) {
     const ideal = Math.floor(target / value.length)
     const take = max > ideal && (value.reduce(sum, 0) === target || min >= ideal)
     const i = value.indexOf(take ? max : min)
-    const name = friendName(i, t)
+    const name = friendName(i, t, task)
     const observation =
-      value.map((n, j) => friendName(j, t) + t('有 ' + n + ' 个', ' has ' + n)).join(t('，', ', ')) +
+      value.map((n, j) => friendName(j, t, task) + t('有 ' + n + ' 个', ' has ' + n)).join(t('，', ', ')) +
       t('。', '. ') +
       t(
         '盘外还有 ' + (target - value.reduce(sum, 0)) + ' 个。',

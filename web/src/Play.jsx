@@ -1,6 +1,6 @@
 import './activityArt'
-import { goalName } from './experimentRules'
-import { Experiment, Swatches } from './Experiments'
+import { goalName, phaseType } from './experimentRules'
+import { Experiment, Moon, Swatches } from './Experiments'
 import { Voice, speakStep, ManualNarration, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import { Picture } from './Commons'
@@ -244,16 +244,31 @@ export function Play(props) {
   )
 }
 
-function StandardTask({ task, line, en, next, onHelp, standalone = false, prelude, onEvidence }) {
+function StandardTask({
+  task,
+  line,
+  en,
+  next,
+  onHelp,
+  standalone = false,
+  prelude,
+  onEvidence,
+  moonTest,
+  resume,
+}) {
   const t = (zh, eng) => (en ? eng : zh)
   const speak = useLessonFeedback()
   const manual = React.useContext(ManualNarration)
+  const [phase, setPhase] = useState(resume?.phase ?? 4)
+  const phaseReady = !moonTest || phaseType(phase) === moonTest.task.target
   const [listenFirst, showSequence] = useState(task.kind === 'order')
   const spoken =
     task.kind === 'order' && listenFirst
       ? t('听好故事里的顺序。', 'Listen to the order in this story. ') +
         task.options.join(en ? ', then ' : '，接着')
-      : line
+      : moonTest
+        ? moonTest.line + ' ' + line
+        : line
   const [done, record] = useState([])
   const [selected, pick] = useState(null)
   const [tip, setTip] = useState('')
@@ -272,6 +287,13 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
     return stopSpeech
   }, [spoken, en, prelude, manual])
   function help(option = null, requested = false) {
+    if (!phaseReady) {
+      onHelp?.({ type: 'hint' })
+      highlight(true)
+      setTip(moonTest.task.hint)
+      speak(moonTest.task.hint, en)
+      return
+    }
     onHelp?.({ type: requested ? 'hint' : 'retry' })
     const level = requested ? Math.max(2, attempts.current + 1) : attempts.current + 1
     attempts.current = level
@@ -401,7 +423,43 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
       </section>
     )
   return (
-    <section className="challenge game">
+    <section className={'challenge game' + (moonTest ? ' moonTest' : '')}>
+      {moonTest && (
+        <>
+          <div className="question">
+            <h2>{moonTest.line}</h2>
+            {read(moonTest.line)}
+          </div>
+          <div className="moonPair">
+            <Picture
+              priority
+              src="/static/kb2-art/luna/6.webp"
+              alt={t('灯照着一个小球', 'A lamp shines on a ball')}
+            />
+            <Moon
+              task={moonTest.task}
+              value={phase}
+              locked={won}
+              t={t}
+              help={guide || moonTest.guided}
+              change={(v) => {
+                stopSpeech()
+                setPhase(v)
+                setTip('')
+                highlight(false)
+                wrongPick(null)
+              }}
+            />
+          </div>
+          <p className="phaseInstruction" role="status">
+            {won
+              ? t('月相和答案都对了！', 'You matched the Moon and the answer!')
+              : phaseReady
+                ? t('找到了！现在选一选。', 'You found it! Now choose below.')
+                : t('先拨动月历，再选答案。', 'Move the Moon first, then choose below.')}
+          </p>
+        </>
+      )}
       <div className="question">
         <h2>
           {task.kind === 'order' ? t('按刚才听到的顺序排一排。', 'Put the story back in order.') : line}
@@ -540,7 +598,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
                 className={
                   'tile' + (wrong === i ? ' needsTry' : '') + (guide && i === task.answer ? ' target' : '')
                 }
-                disabled={won}
+                disabled={won || !phaseReady}
                 aria-pressed={selected === i}
                 onClick={() => {
                   pick(i === task.answer ? i : null)
@@ -586,10 +644,15 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
           <button
             className="primary"
             onClick={() => {
-              onEvidence?.({
-                task,
-                value: task.kind === 'count' ? marked.length : task.kind === 'choice' ? task.answer : done,
-              })
+              onEvidence?.(
+                moonTest
+                  ? { task: moonTest.task, value: phase }
+                  : {
+                      task,
+                      value:
+                        task.kind === 'count' ? marked.length : task.kind === 'choice' ? task.answer : done,
+                    },
+              )
               next(false)
             }}
           >
@@ -598,7 +661,7 @@ function StandardTask({ task, line, en, next, onHelp, standalone = false, prelud
           </button>
         ) : (
           !standalone && (
-            <button className="link" onClick={() => next(true)}>
+            <button className="link" onClick={() => next(true, moonTest ? { phase } : undefined)}>
               {t('跳过', 'Skip')}
             </button>
           )
