@@ -48,6 +48,7 @@ export function Voice({
   en,
   t,
   auto = false,
+  preview = false,
   prelude,
   label,
   compact = false,
@@ -68,7 +69,7 @@ export function Voice({
     if (repeated(line)) return
     if (active) stopSpeech()
     else if (failed) speech.retry()
-    else speak(line, en, { clip, onError, control })
+    else speak(line, en, { clip, onError, control, preview })
   }
   useEffect(() => {
     if (auto && !manual) speakStep(line, en, prelude, clip, control)
