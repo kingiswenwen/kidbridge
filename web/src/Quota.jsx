@@ -134,17 +134,8 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
             <ChalkboardTeacher />
             {t('AI 备课', 'AI lessons')}
           </strong>
-          <span>{t('今天最多还可做 ' + data.planRemaining + ' 节', copy.lessons)}</span>
-          {data.planReason ? (
-            <small>{reasonText(data.planReason, t)}</small>
-          ) : (
-            <small className="bookLimit">
-              {t(
-                `每日剩余 ${daily} 节，本月备课和故事共用的文字请求还剩 ${data.textRemaining} 次。可用量取较小值，重试也使用文字请求。`,
-                copy.requests,
-              )}
-            </small>
-          )}
+          <span>{t('当前可做 ' + data.planRemaining + ' 节', copy.lessons)}</span>
+          {data.planReason && <small>{reasonText(data.planReason, t)}</small>}
         </div>
       )}
       {books && (
@@ -155,11 +146,11 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                 <BookOpenText />
                 {t('绘本文字', 'Story drafts')}
               </strong>
-              <span>{t('今天最多还可新建 ' + (data.availableBooks ?? data.daily) + ' 本', copy.books)}</span>
+              <span>{t('当前可新建 ' + (data.availableBooks ?? data.daily) + ' 本', copy.books)}</span>
             </>
           )}
-          <strong>{t('本月还可请求插画 ' + images + ' 次', copy.images)}</strong>
-          {explain && (
+          <strong>{t('本月 · 插画请求剩余 ' + images + ' 次', copy.images)}</strong>
+          {explain && !(plans && explain === data.planReason) && (
             <small className={explain === '插画不足六页' ? 'bookLimit' : ''}>
               {explain !== '插画不足六页' && <WarningCircle />}
               {reasonText(explain, t)}
@@ -230,6 +221,22 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
       )}
       <details>
         <summary>{t('查看名额和请求上限', 'Limits and request details')}</summary>
+        {plans && (
+          <p>
+            {t(
+              `今日 · 可用备课名额 ${daily} 节。本月 · 备课和绘本共用的文字请求剩 ${data.textRemaining} 次，重试计次。实际可用量取较小值。`,
+              copy.requests,
+            )}
+          </p>
+        )}
+        {books && kind !== 'images' && (
+          <p>
+            {t(
+              `今日 · 绘本名额剩 ${data.daily} 本。本月 · 绘本名额剩 ${data.monthly} 本。还需有共享文字及插画额度。`,
+              `Book slots left today · ${data.daily}. This month · ${data.monthly}. Text and illustration limits also apply.`,
+            )}
+          </p>
+        )}
         <p>
           {t(
             '每日上限按北京时间零点更新。已发出的插画请求含失败和重试。',

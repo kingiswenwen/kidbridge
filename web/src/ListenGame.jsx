@@ -78,8 +78,9 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
     if (correct) return
     set(i)
     if (i !== w.id) miss(misses + 1)
-    if (i === w.id) speak(phrase, !cn, { onError: revealText })
-    else speak(line, !cn, { onError: revealText })
+    if (cn) stopSpeech()
+    else if (i === w.id) speak(phrase, true, { onError: revealText })
+    else speak(line, true, { onError: revealText })
   }
   return (
     <div className="workbench findGame">
@@ -136,6 +137,14 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
       </div>
       {correct ? (
         <>
+          {!cn && (
+            <p className="note">
+              {t(
+                '点“跟读句子”听示范，再自己读一遍。不录音、不打分。',
+                'Tap Repeat sentence to hear it, then say it aloud. No recording or scoring.',
+              )}
+            </p>
+          )}
           <p lang={cn ? 'zh-CN' : 'en'} className="phrase">
             {phrase}
           </p>

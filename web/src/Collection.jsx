@@ -7,7 +7,7 @@ import { Picture, Confirm, Dialog, ErrorNote } from './Commons'
 import { shelf, writeBook } from './library'
 import { gameList, GuideCard } from './GuideCards'
 import { featured, title } from './catalog'
-import { topics, titleOf, goalOf, image } from './lessons'
+import { topics, titleOf, lessonCard, image } from './lessons'
 import { spot } from './guide'
 import { StoryCard } from './StoryCard'
 
@@ -143,68 +143,75 @@ export function Library({ ctx, id }) {
           {hasLessons && (
             <section>
               <h2>{t('我的课', 'My lessons')}</h2>
-              {books.map((b) => (
-                <article className="lessonItem" key={b.id}>
-                  {b.tasks ? (
-                    <Art name={b.illustration} />
-                  ) : (
-                    <Picture
-                      src={b.topic || b.custom ? discussionArt(b) : image(topics[b.index].image)}
-                      alt=""
-                    />
-                  )}
-                  <div>
-                    <h3>{titleOf(b)}</h3>
-                    <p>{goalOf(b)}</p>
-                    <small>
-                      {b.tasks ? t('AI 生成', 'AI generated') : t('本机模板', 'Local template')} ·{' '}
-                      {b.tasks &&
-                        (b.generationId
-                          ? '#' +
-                            b.generationId.slice(0, 8) +
-                            ' · ' +
-                            new Date(b.createdAt).toLocaleString(en ? 'en-GB' : 'zh-CN', {
-                              timeZone: 'Asia/Shanghai',
-                              month: '2-digit',
-                              day: '2-digit',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              hour12: false,
-                            }) +
-                            ' · '
-                          : t('历史作品 · ', 'Earlier work · '))}
-                      {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} ·{' '}
-                      {b.en ? t('英语', 'English') : t('中文', 'Chinese')} · {b.older ? '5–6' : '3–4'}{' '}
-                      {t('岁', 'yrs')}
-                    </small>
-                    <div className="actions">
-                      <button className="primary" onClick={() => go(b.ready ? 'play' : 'outline', b.id)}>
-                        {b.ready ? t('开始上课', 'Start lesson') : t('继续编辑', 'Edit draft')}
-                        <ArrowRight />
-                      </button>
-                      {b.ready && !b.index && !b.topic && !b.custom && !b.tasks && (
-                        <button className="secondary" onClick={() => go('stories', 'tree')}>
-                          <BookOpen />
-                          {t('只听故事', 'Story only')}
+              {books.map((b) => {
+                const card = lessonCard(b, en)
+                return (
+                  <article className="lessonItem" key={b.id}>
+                    {b.tasks ? (
+                      <Art name={b.illustration} />
+                    ) : (
+                      <Picture
+                        src={b.topic || b.custom ? discussionArt(b) : image(topics[b.index].image)}
+                        alt=""
+                      />
+                    )}
+                    <div>
+                      <h3>{card.title}</h3>
+                      <p>{card.description}</p>
+                      <small>
+                        {b.tasks ? t('AI 生成', 'AI generated') : t('本机模板', 'Local template')} ·{' '}
+                        {b.tasks &&
+                          (b.generationId
+                            ? '#' +
+                              b.generationId.slice(0, 8) +
+                              ' · ' +
+                              new Date(b.createdAt).toLocaleString(en ? 'en-GB' : 'zh-CN', {
+                                timeZone: 'Asia/Shanghai',
+                                month: '2-digit',
+                                day: '2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: false,
+                              }) +
+                              ' · '
+                            : t('历史作品 · ', 'Earlier work · '))}
+                        {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} ·{' '}
+                        {b.en ? t('英语', 'English') : t('中文', 'Chinese')} · {b.older ? '5–6' : '3–4'}{' '}
+                        {t('岁', 'yrs')}
+                      </small>
+                      <div className="actions">
+                        <button className="primary" onClick={() => go('trial', b.id)}>
+                          {t('直接试玩', 'Try lesson')}
+                          <ArrowRight />
                         </button>
-                      )}
-                      <button className="link" onClick={() => ctx.planAgain(b)}>
-                        {t('改编', 'Remix')}
-                      </button>
-                      <button className="link" onClick={() => edit(b)}>
-                        {t('改名', 'Rename')}
-                      </button>
+                        <button className="secondary" onClick={() => go(b.ready ? 'play' : 'outline', b.id)}>
+                          {b.ready ? t('开始上课', 'Start lesson') : t('继续编辑', 'Edit draft')}
+                          <ArrowRight />
+                        </button>
+                        {b.ready && !b.index && !b.topic && !b.custom && !b.tasks && (
+                          <button className="secondary" onClick={() => go('stories', 'tree')}>
+                            <BookOpen />
+                            {t('只听故事', 'Story only')}
+                          </button>
+                        )}
+                        <button className="link" onClick={() => ctx.planAgain(b)}>
+                          {t('改编', 'Remix')}
+                        </button>
+                        <button className="link" onClick={() => edit(b)}>
+                          {t('改名', 'Rename')}
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                  <button
-                    className="ico"
-                    aria-label={t('删除课程', 'Delete lesson') + ' · ' + titleOf(b)}
-                    onClick={() => request(b)}
-                  >
-                    <Trash />
-                  </button>
-                </article>
-              ))}
+                    <button
+                      className="ico"
+                      aria-label={t('删除课程', 'Delete lesson') + ' · ' + card.title}
+                      onClick={() => request(b)}
+                    >
+                      <Trash />
+                    </button>
+                  </article>
+                )
+              })}
             </section>
           )}
           {hasStories && (

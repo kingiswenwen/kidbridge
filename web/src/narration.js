@@ -11,5 +11,6 @@ export function recording(id, index, en) {
   const lang = en ? 'en' : 'zh'
   if (!Object.hasOwn(editions, id) || !Number.isInteger(index) || index < 0 || !(editions[id][lang] > index))
     return null
+  if (id === 'luna' && index === 7) return '/static/kb-voice/books/luna/' + lang + '-ending.mp3'
   return '/static/kb-voice/books/' + id + '/' + lang + '-' + (index + 1) + '.mp3?v=2'
 }

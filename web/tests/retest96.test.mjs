@@ -9,16 +9,18 @@ import { sampleLesson } from '../src/discoveries.js'
 
 test('English quota labels agree with each individual count', () => {
   assert.deepEqual(quotaText(1, 1, 1, 1, 1), {
-    lessons: 'Up to 1 more lesson today',
+    lessons: '1 lesson available now',
     requests:
-      '1 daily slot and 1 monthly text request left across lessons and stories. The lower limit applies. Retries also use requests.',
-    books: 'Up to 1 more book today',
-    images: '1 illustration request available this month',
+      'Today · 1 lesson slot left. This month · 1 text request left for lessons and stories combined. Retries count. The lower limit applies.',
+    books: '1 new book available now',
+    images: 'This month · 1 illustration request left',
   })
   for (const n of [0, 2, 11]) {
     assert.equal(counted(n, 'lesson'), n + ' lessons')
-    assert.equal(quotaText(1, n, 1, 0, n).images, n + ' illustration requests available this month')
-    assert(quotaText(n, 1, n, n, 1).requests.includes('1 daily slot and ' + n + ' monthly text requests'))
+    assert.equal(quotaText(1, n, 1, 0, n).images, 'This month · ' + n + ' illustration requests left')
+    assert(
+      quotaText(n, 1, n, n, 1).requests.includes('1 lesson slot left. This month · ' + n + ' text requests'),
+    )
   }
 })
 test('explicit lesson age wins over old drafts in both directions, including false', () => {

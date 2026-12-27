@@ -1,3 +1,6 @@
+import { lessonBlocked } from './quotaText'
+import { reasonText } from './catalog'
+import { readingAction } from './readingProgress'
 import { BookImage, coverFor } from './BookImage'
 import React from 'react'
 import { PublicLimits } from './Quota'
@@ -34,6 +37,16 @@ function QuestionDesk({ ctx }) {
   const sample = ref && sampleLesson(ref, en, ctx.lessonOlder)
   const active = topicsToTry.findIndex((o) => o.name.includes(value))
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
+  const quota = ctx.owner.session?.quota
+  const blocked = live && lessonBlocked(quota)
+  const blockMessage =
+    blocked &&
+    (quota.textRemaining === 0
+      ? t(
+          '本月文字请求已用完，可使用免费模板或已有课程。',
+          'No text requests left this month. Use a free template or an existing lesson.',
+        )
+      : reasonText(quota.planReason, t) || t('今日备课名额已用完。', 'No lesson slots left today.'))
   const direct = tailored && !live
   const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
   const open = () => ctx.startTopic(value, tailored ? sample.goal : '', ctx.lessonOlder, en)
@@ -79,7 +92,7 @@ function QuestionDesk({ ctx }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!value || size > 110) return
+            if (!value || size > 110 || blocked) return
             if (direct) go('inquiry', ref)
             else open()
           }}
@@ -130,7 +143,12 @@ function QuestionDesk({ ctx }) {
               </select>
               <CaretDown />
             </label>
-            <button type="submit" className="primary" disabled={!value || size > 110}>
+            <button
+              type="submit"
+              className="primary"
+              disabled={!value || size > 110 || blocked}
+              aria-describedby={blocked ? 'homeLimit' : undefined}
+            >
               {direct ? (
                 <>
                   <Play weight="fill" />
@@ -146,27 +164,37 @@ function QuestionDesk({ ctx }) {
             </button>
           </div>
         </form>
+        {blocked && (
+          <p id="homeLimit" role="status" className="notice">
+            {blockMessage}{' '}
+            <button type="button" className="link" onClick={open} disabled={!value || size > 110}>
+              {t('使用免费模板', 'Use a free template')}
+            </button>
+          </p>
+        )}
         <div className="modeHint">
           <span aria-live="polite">
             {!value
               ? t('写下一个想探索的问题。', 'Type a question to begin.')
-              : live
-                ? t('家长预览后再开始', 'Review before play')
-                : sample
-                  ? active >= 0
-                    ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
-                    : tailored
-                      ? t('本机匹配 · ', 'Local match · ') + sample.title
-                      : t('相关样课 · ', 'Related lesson · ') + sample.title
-                  : needCounts
-                    ? t(
-                        '分盘需要确认物品、总数和人数。',
-                        'Choose the item, total and number of friends below.',
-                      )
-                    : t(
-                        '可做亲子提问卡。请勿填写个人信息。',
-                        'Make a family discussion card. Leave out personal details.',
-                      )}
+              : blocked
+                ? t('公开样课不占额度', 'Samples use no credits')
+                : live
+                  ? t('家长预览后再开始', 'Review before play')
+                  : sample
+                    ? active >= 0
+                      ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
+                      : tailored
+                        ? t('本机匹配 · ', 'Local match · ') + sample.title
+                        : t('相关样课 · ', 'Related lesson · ') + sample.title
+                    : needCounts
+                      ? t(
+                          '分盘需要确认物品、总数和人数。',
+                          'Choose the item, total and number of friends below.',
+                        )
+                      : t(
+                          '可做亲子提问卡。请勿填写个人信息。',
+                          'Make a family discussion card. Leave out personal details.',
+                        )}
           </span>
           {sample && (
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
@@ -261,7 +289,7 @@ export function Home({ ctx }) {
         </div>
         <div className="booksQuick">
           {featured
-            .filter((b) => recording(b.id, 0, en))
+            .filter((b) => (!ctx.age || b.age <= ctx.age) && recording(b.id, 0, en))
             .slice(0, 3)
             .map((book) => {
               const { id } = book
@@ -272,6 +300,9 @@ export function Home({ ctx }) {
                   </button>
                   <div>
                     <h3>{title(book, en)}</h3>
+                    <button className="link" onClick={() => go('stories', id)}>
+                      {readingAction(book, true, t)}
+                    </button>
                     <button
                       className="link"
                       aria-label={t('听绘本', 'Listen') + ' · ' + title(book, en)}

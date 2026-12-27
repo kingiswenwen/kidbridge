@@ -1,3 +1,4 @@
+import { readingAction } from './readingProgress'
 import { BookImage, coverFor } from './BookImage'
 import { SpeakerHigh } from '@phosphor-icons/react'
 import { recording } from './narration'
@@ -55,7 +56,7 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
           </span>
         )}
         <span className="more">
-          {complete ? t('开始阅读', 'Read story') : t('打开草稿', 'Open draft')}
+          {complete ? readingAction(b, published, t) : t('打开草稿', 'Open draft')}
           <ArrowRight />
         </span>
       </button>

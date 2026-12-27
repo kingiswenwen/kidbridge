@@ -1,3 +1,10 @@
+import {
+  languageKey as readerLanguageKey,
+  positionKey as readerPositionKey,
+  readingLanguage,
+  resumePage,
+} from './readingProgress'
+import './activityArt'
 import { pageQueue } from './pageQueue'
 import { BookImage, pageFor, warmImage, imageReady } from './BookImage'
 import { sampleLesson } from './discoveries'
@@ -67,13 +74,13 @@ export function Reader({ book, ctx, published }) {
     if (published) visit('stories/' + book.id)
   }, [published, book.id])
   const { go } = ctx
-  const languageKey = 'kb-reader-language-v1'
-  const positionKey = 'kb-reader-page-v1-' + book.id
+  const languageKey = readerLanguageKey(ctx.en)
+  const positionKey = readerPositionKey(book.id)
   const [en, lang] = useState(() => {
     if (!book.pages[0].en) return false
     try {
       const saved = localStorage.getItem(languageKey)
-      return saved ? saved === 'en' : ctx.en
+      return readingLanguage(ctx.en, saved)
     } catch {
       return ctx.en
     }
@@ -83,9 +90,7 @@ export function Reader({ book, ctx, published }) {
     if (ctx.readOnOpen) return 0
     try {
       const page =
-        history.state?.reader?.id === book.id
-          ? history.state.reader.page
-          : Number((published ? localStorage : sessionStorage).getItem(positionKey))
+        history.state?.reader?.id === book.id ? history.state.reader.page : resumePage(book, published)
       return Number.isInteger(page) && page >= 0 && page < book.pages.length ? page : 0
     } catch {
       return 0
@@ -495,6 +500,15 @@ export function Reader({ book, ctx, published }) {
               {readIcon(true)}
               {readLabel(true)}
             </button>
+            <button
+              type="button"
+              className="secondary readerStop"
+              disabled={!audible && !waitingForArt}
+              onClick={stop}
+            >
+              <StopCircle weight="fill" />
+              {t('停止', 'Stop')}
+            </button>
           </div>
           {artFailed && (
             <p role="alert" className="readerAlert">
@@ -514,10 +528,6 @@ export function Reader({ book, ctx, published }) {
                     : speech.status === 'starting'
                       ? t('正在准备朗读', 'Preparing audio')
                       : t('正在朗读', 'Playing'))}
-              <button className="link" onClick={stop}>
-                <StopCircle />
-                {t('停止', 'Stop')}
-              </button>
             </div>
           )}
           <div className="turnPage">

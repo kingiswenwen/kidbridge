@@ -1,3 +1,4 @@
+import { portion } from './discoveries.js'
 import { discussionSteps } from './discussions.js'
 import story from './story.json' with { type: 'json' }
 
@@ -119,3 +120,39 @@ export function readData(key) {
   }
 }
 export { speak } from './speech.js'
+
+// Keep saved prompts and the actual lesson language intact. A library card
+// only needs a localized title and a short description of what the child does.
+export function lessonCard(b, en) {
+  const foreign = (value) => en && /\p{Script=Han}/u.test(value || '')
+  const task = b.tasks?.[0]
+  const topic = topics[b.index]
+  const defaultTitle = say(en, topic.title)
+  const name = b.localTitle || b.title || (!b.topic ? defaultTitle : b.topic)
+  const goal = goalOf(b)
+  if (!en) return { title: name, description: goal }
+  const summary = {
+    share: 'Practise sharing equally and checking leftovers.',
+    paint: 'Mix colors and test a prediction.',
+    shadow: 'Explore how shadows change.',
+    seed: 'Find out what helps a seed grow.',
+    moon: 'Explore the phases of the Moon.',
+  }[task?.lab]
+  const activity =
+    task?.lab === 'share'
+      ? 'Share ' + portion(task.target, task.object, true) + ' among ' + (task.shares ?? 2) + ' friends'
+      : { moon: 'Moon phases', seed: 'How seeds grow', shadow: 'Light and shadows', paint: 'Mixing paint' }[
+          task?.lab
+        ]
+  const title = foreign(name)
+    ? (!foreign(b.title) && b.title) || activity || (b.en ? 'Family lesson' : 'Mandarin lesson')
+    : name
+  const description =
+    foreign(goal) || (b.tasks && b.custom)
+      ? summary ||
+        (b.tasks
+          ? 'Make a prediction, try an activity and explain the result.'
+          : 'Explore together with a grown-up.')
+      : goal
+  return { title, description }
+}

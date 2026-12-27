@@ -1,6 +1,8 @@
+import { readingAction } from './readingProgress'
 import { BookImage, coverFor, warmImage } from './BookImage'
 import React, { useState } from 'react'
 import { ArrowRight, BookOpen, Sparkle, Cloud, SpeakerHigh } from '@phosphor-icons/react'
+import { descriptions } from './guide'
 import { featured, title } from './catalog'
 import { shelf, isComplete } from './library'
 import { AgePick, Picture, Favorite } from './Commons'
@@ -16,7 +18,11 @@ function FeaturedRead({ ctx, book }) {
   const name = title(book, en)
   return (
     <article className="shelfFeature">
-      <button className="featureArt" onClick={() => go('stories', book.id)} aria-label={name}>
+      <button
+        className="featureArt"
+        onClick={() => go('stories', book.id)}
+        aria-label={name + ' · ' + readingAction(book, true, t)}
+      >
         <BookImage priority src={coverFor(book)} alt="" width={440} height={440} />
       </button>
       <div className="featureText">
@@ -34,7 +40,7 @@ function FeaturedRead({ ctx, book }) {
         </button>
         <button className="secondary" onClick={() => go('stories', book.id)}>
           <BookOpen />
-          {t('翻开绘本', 'Read')}
+          {readingAction(book, true, t)}
         </button>
         <button className="more" onClick={() => go('math', 'boots')}>
           {t('玩雨靴配对', 'Play the matching game')}
@@ -54,7 +60,7 @@ function StoriesHome({ ctx, mine }) {
   const privateBooks = owner.session ? shelf() : []
   const lead = featured.find((b) => b.id === 'boots')
   const recommended = featured.filter((b) => b !== lead && (!age || b.age <= age))
-  const rest = featured.filter((b) => b !== lead && !recommended.includes(b))
+
   const books = (array, published) => (
     <div className="storyShelf">
       {array.map((b) => (
@@ -121,17 +127,11 @@ function StoriesHome({ ctx, mine }) {
           </div>
           <FeaturedRead ctx={ctx} book={lead} />
           {books(recommended, true)}
-          {rest.length > 0 && (
-            <details className="later">
-              <summary>
-                {t('适合大一点的孩子', 'For older children')} · {rest.length}
-              </summary>
-              {books(rest, true)}
-            </details>
+          {(!age || age >= descriptions.sequence[0]) && (
+            <div className="storySequence">
+              <GuideCard row={sequences} ctx={ctx} slug="activities/sequence" />
+            </div>
           )}
-          <div className="storySequence">
-            <GuideCard row={sequences} ctx={ctx} slug="activities/sequence" />
-          </div>
           <p className="note">
             {t(
               '绘本含 AI 生成内容，请家长陪伴阅读。',

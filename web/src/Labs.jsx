@@ -1,3 +1,4 @@
+import { warmArt } from './artPreviews'
 import { ShadowStage } from './ShadowStage'
 import React, { useState, useRef, useEffect } from 'react'
 import { ArrowCounterClockwise, Drop, Moon, PaintBrush, ArrowRight } from '@phosphor-icons/react'
@@ -45,6 +46,9 @@ const blends = {
 function Paint({ ctx }) {
   const { t } = ctx
   const [choice, set] = useState([])
+  useEffect(() => {
+    warmArt(fileBase + '/mix/6.webp')
+  }, [])
   const result = choice.length === 2 ? blends[choice.slice().sort().join('')] : colors[choice[0]]
   const label = (c) => t(c[0], c[1])
   const line = !choice.length

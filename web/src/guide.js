@@ -75,11 +75,8 @@ export function lengthLabel(min, en) {
 export function ageHint(min, en) {
   return en ? 'Ages ' + min + '–6' : min + '–6 岁'
 }
-export function ageOrder(list, age) {
-  if (!age) return list
-  return list
-    .slice()
-    .sort((a, b) => Number(descriptions[a[0]][0] > age) - Number(descriptions[b[0]][0] > age))
+export function forAge(list, age) {
+  return age ? list.filter((row) => descriptions[row[0]][0] <= age) : list
 }
 export function safeList(key) {
   try {

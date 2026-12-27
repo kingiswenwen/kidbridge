@@ -1,3 +1,4 @@
+import { lessonBlocked } from './quotaText'
 import { lessonAge } from './lessonAge'
 import React, { useState } from 'react'
 import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
@@ -95,7 +96,7 @@ export function Plan({ ctx, form, setForm }) {
       ]
     : topic.goals.map((pair) => say(en, pair))
   const noGoal = (!!form.topic && !form.custom.trim()) || size(form.custom) > 110 || size(form.topic) > 110
-  const planBlock = ctx.owner.session?.quota?.planReason
+  const planBlock = lessonBlocked(ctx.owner.session?.quota)
   const unavailable = live && ctx.owner.session?.quota?.guidedLessons !== true
   // A running job was explicitly approved. Restoring it never submits a second POST.
   const waiting = ctx.generation.busy('plan')
@@ -200,7 +201,7 @@ export function Plan({ ctx, form, setForm }) {
                   'Set a goal and review both paths before play.',
                 )
               : guided
-                ? t('亲子提问卡 · 4 步和孩子一起探索。', 'Four questions to explore together.')
+                ? t('选择一个学习目标，或自己填写。', 'Choose one of three learning goals or write your own.')
                 : t('本机模板 · 搭配现成的故事和活动。', 'A ready-made story and activity.')}
           </p>
           {form.remix && (
@@ -407,7 +408,7 @@ export function Plan({ ctx, form, setForm }) {
             <div className="themes">
               {topics.map((item, i) => (
                 <button key={i} onClick={() => selectTopic(i)}>
-                  <img src={image(item.image)} alt="" />
+                  <Picture src={image(item.image)} alt="" />
                   {say(en, item.name)}
                   <CaretRight />
                 </button>
@@ -528,7 +529,8 @@ export function Outline({ ctx, b }) {
             {b.tasks ? (
               <Art name={b.illustration} />
             ) : (
-              <img
+              <Picture
+                priority
                 alt=""
                 src={
                   i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
@@ -645,7 +647,8 @@ export function Preview({ ctx, b }) {
         {b.tasks ? (
           <Art name={b.illustration} />
         ) : (
-          <img
+          <Picture
+            priority
             src={
               i === 2 && !b.tasks && b.mode === 0 && !b.index && !b.custom && !b.topic
                 ? '/static/kb2-art/small/beans.webp'

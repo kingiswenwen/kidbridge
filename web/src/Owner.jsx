@@ -377,20 +377,6 @@ function ModelStatus({ ctx }) {
           </a>
         </p>
       )}
-      <dl>
-        <div>
-          <dt>{t('AI 备课', 'Lessons')}</dt>
-          <dd>{personal?.active ? personal.model : session.models.text}</dd>
-        </div>
-        <div>
-          <dt>{t('绘本文字', 'Story text')}</dt>
-          <dd>{personal?.active ? personal.model : session.models.story || session.models.text}</dd>
-        </div>
-        <div>
-          <dt>{t('绘本插画', 'Illustrations')}</dt>
-          <dd>{textOnly ? t('等待 API 恢复', 'Waiting for API access') : session.models.image}</dd>
-        </div>
-      </dl>
       {session.features?.checkModels && (
         <>
           <div className="actions">

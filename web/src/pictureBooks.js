@@ -40,10 +40,7 @@ const phases = [
     '“月亮绕着地球转，我们看到的亮面就有多有少。”',
     '“As the Moon moves around Earth, we see more or less of its sunny side.”',
   ],
-  [
-    '栗栗又翻开新的一页：“明晚，我还来画你！”',
-    'Pip turned to a fresh page. “I’ll draw you again tomorrow night!”',
-  ],
+  ['“明晚，我还来画你！”', '“I’ll draw you again tomorrow night!”'],
 ]
 const mix = [
   ['小象朵朵想给窗边的小芽画张像。', 'Dot the elephant wanted to paint the little sprout by the window.'],

@@ -4,6 +4,15 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   build: {
     outDir: "dist/client",
+    // Let the browser fetch the small first-paint illustrations alongside
+    // the runtime. Reuse this file when only the application changes.
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("/src/inline-art/")) return "first-art";
+        },
+      },
+    },
   },
   optimizeDeps: {
     include: ["react", "react-dom/client"],

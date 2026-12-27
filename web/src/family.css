@@ -2197,3 +2197,36 @@ button.speechInline {
 .previewAudioStatus:empty {
   margin: 0;
 }
+
+.keepWord {
+  white-space: nowrap;
+  font-weight: inherit;
+}
+.reader .readingSpread .passage .actions.narrate {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 8px;
+}
+.reader .passage .narrate .readerStop {
+  padding-inline: 12px;
+  color: #873926;
+  border-color: #c79989;
+}
+.reader .passage .narrate .readerStop:disabled {
+  color: #736a60;
+  border-color: var(--line);
+  opacity: 0.7;
+}
+@media (max-width: 480px) {
+  .reader .readingSpread .passage .narrate button {
+    font-size: 15px;
+    gap: 4px;
+    padding-inline: 4px;
+    min-width: 0;
+  }
+  .reader .readingSpread .passage .narrate button svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+}
