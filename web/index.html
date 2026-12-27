@@ -29,21 +29,61 @@
         }
       }
       // Only the home and builder need a cover. Respect the same language order as the app.
-      if (['', '#home', '#plan'].includes(location.hash)) {
+      {
         let saved
         try { saved = JSON.parse(localStorage.getItem('kidbridge-preferences-v1'))?.language } catch {}
         const selected = [new URLSearchParams(location.search).get('lang'), saved]
           .find(value => value === 'en' || value === 'zh')
         const language = selected || (document.documentElement.lang === 'en' ? 'en' : 'zh')
-        if (location.hash !== '#plan') document.documentElement.dataset.opening = language
-        const link = document.createElement('link')
-        link.rel = 'preload'
-        link.as = 'image'
-        link.fetchPriority = 'high'
-        link.href = location.hash !== '#plan' ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
-        document.head.appendChild(link)
+        const home = ['', '#home'].includes(location.hash)
+        if (home) document.documentElement.dataset.opening = language
+        else document.documentElement.dataset.loading = language
+        if (home || location.hash === '#plan') {
+          const link = document.createElement('link')
+          link.rel = 'preload'
+          link.as = 'image'
+          link.fetchPriority = 'high'
+          link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/small/cover-' + language + '.webp'
+          document.head.appendChild(link)
+        }
       }
     </script>
+    <style>
+      /* Available before the route bundle and reused during authentication. */
+      html[data-loading] { background:#fdf9f2 }
+      .routeWait {
+        width:min(660px,88vw);
+        margin:clamp(32px,10vh,104px) auto;
+        color:#264b38;
+        font:600 18px/1.5 system-ui,sans-serif;
+        text-align:center;
+      }
+      .routeWait .waitRows {
+        display:grid;
+        gap:16px;
+        margin-top:22px;
+        padding:clamp(16px,4vw,28px);
+        background:#fffdf8;
+        border:1px solid #e4dbc8;
+        border-radius:22px;
+      }
+      .waitRows i {
+        display:block;
+        height:16px;
+        border-radius:10px;
+        background:linear-gradient(100deg,#ebe5d8 20%,#faf7ef 45%,#ebe5d8 70%);
+        background-size:250% 100%;
+        animation:kbLoad 1.8s ease infinite;
+      }
+      .waitRows i:first-child { width:43%;height:23px }
+      .waitRows i:nth-child(2) { height:clamp(78px,15vh,145px) }
+      .waitRows i:last-child { width:68% }
+      @keyframes kbLoad { from { background-position:100% } to { background-position:0 } }
+      @media(prefers-reduced-motion:reduce) { .waitRows i { animation:none } }
+      #kbLaunch { display:none }
+      html[data-loading] #kbLaunch { display:block }
+      html[data-loading=en] #kbLaunch [lang=zh-CN],html[data-loading=zh] #kbLaunch [lang=en] { display:none }
+    </style>
   </head>
   <body>
     <div id="root">
@@ -72,6 +112,10 @@
           .kbOpening::before {width:min(65vw,300px);justify-self:center}
         }
       </style>
+      <div id="kbLaunch" class="routeWait" role="status">
+        <span lang="zh-CN">彩虹桥 · 加载中…</span><span lang="en">KidBridge · Loading…</span>
+        <div class="waitRows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
       <div class="kbOpening" role="status">
         <div lang="zh-CN">孩子今天问了什么？<small>团团正在准备互动课堂…</small></div>
         <div lang="en">What did your child ask today?<small>Tuantuan is getting ready…</small></div>

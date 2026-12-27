@@ -1,3 +1,4 @@
+import { lessonAge } from './lessonAge'
 import { explicitShare, verifiedSharing } from '../../server/taskBrief.mjs'
 import { forgetImages } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
@@ -34,17 +35,26 @@ const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories
 // A single lazy boundary for all three views. An already loaded planner
 // can render its outline synchronously without suspending again.
 const Builder = lazy(() => import('./LessonBuilder'))
-function RouteWait({ t, label }) {
-  const [visible, show] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => show(true), 220)
-    return () => clearTimeout(timer)
-  }, [])
-  return visible ? (
-    <div className="loadingPanel skeleton" role="status">
-      {label || t('正在准备…', 'Loading…')}
+function RouteWait({ t, view }) {
+  const label =
+    {
+      library: t('我的内容加载中…', 'Loading my content…'),
+      plan: t('备课页面加载中…', 'Loading the lesson planner…'),
+      outline: t('课程大纲加载中…', 'Loading the outline…'),
+      preview: t('试播页面加载中…', 'Loading the lesson preview…'),
+      trial: t('试课加载中…', 'Loading the trial lesson…'),
+    }[view] || t('加载中…', 'Loading…')
+  return (
+    <div className="routeWait" role="status">
+      {label}
+      <div className="waitRows" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
     </div>
-  ) : null
+  )
 }
 const Sample = lazy(() => import('./Discovery').then((m) => ({ default: m.Sample })))
 const CoachLesson = lazy(() => import('./Discovery').then((m) => ({ default: m.CoachLesson })))
@@ -79,13 +89,13 @@ class RouteBoundary extends React.Component {
 }
 const initial = preferences()
 const isEnglish = localeFor(location.search, initial.language, region) === 'en'
-const initialBand = draft('lesson-band')
+const initialBand = draft('lesson-band') ?? (initial.age ? { id: null, older: olderBand(initial.age) } : null)
 const seed = {
   index: 0,
   topic: '',
   custom: '',
   mode: 0,
-  older: initialBand?.older ?? olderBand(initial.age),
+  older: lessonAge(initialBand, null, olderBand(initial.age)),
   en: isEnglish,
 }
 function loadLibrary() {
@@ -126,7 +136,7 @@ export function App() {
         typeof saved.custom === 'string' &&
         typeof saved.topic === 'string'
       ) {
-        setForm({ ...saved, older: sampleBand?.older ?? saved.older })
+        setForm({ ...saved, older: lessonAge(sampleBand, saved, olderBand(age)) })
         return
       }
     }
@@ -252,10 +262,13 @@ export function App() {
   }
   function setAge(value) {
     ageState(value)
-    remember('lesson-band', null)
-    setBand(null)
+    if (value) chooseBand(null, olderBand(value))
+    else {
+      remember('lesson-band', null)
+      setBand(null)
+      setForm((prev) => ({ ...prev, older: false }))
+    }
     savePref({ age: value })
-    setForm((prev) => ({ ...prev, older: olderBand(value) }))
   }
   function lang() {
     const url = new URL(location.href)
@@ -297,7 +310,7 @@ export function App() {
       setForm({
         ...seed,
         en: lessonEnglish,
-        older,
+        older: lessonAge(sampleBand, { older }),
         topic: topic.trim(),
         custom: goal.trim(),
       })
@@ -358,8 +371,8 @@ export function App() {
       }
     },
     planAgain(b) {
-      const { topic, custom, mode, older, index, en } = b
-      setForm({ topic, custom, mode, older, index, en, remix: true })
+      const { topic, custom, mode, index, en } = b
+      setForm({ topic, custom, mode, older: lessonAge(sampleBand, b, form.older), index, en, remix: true })
       go('plan')
     },
   }
@@ -392,11 +405,7 @@ export function App() {
       (['create', 'account', 'data'].includes(view) ||
         (owner.remembered && ['home', 'plan', 'stories', 'studio'].includes(view)))
     )
-      return (
-        <main className="sheet">
-          <div className="skeleton loadingPanel">{t('正在检查访问权限…', 'Checking access…')}</div>
-        </main>
-      )
+      return <RouteWait t={t} view={view} />
     if (view === 'home') return <Home ctx={ctx} />
     if (view === 'inquiry' || view === 'discover')
       return <Sample ctx={ctx} id={id} playing={view === 'discover'} />
@@ -418,12 +427,7 @@ export function App() {
       if (active.coach) return <CoachLesson ctx={ctx} b={active} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={active} trial={view === 'trial'} />
     }
-    if (review && owner.pending)
-      return (
-        <main className="sheet">
-          <RouteWait t={t} label={t('正在读取课程…', 'Loading your lesson…')} />
-        </main>
-      )
+    if (review && owner.pending) return <RouteWait t={t} view={view} />
     return (
       <main className="sheet center empty">
         <h1>
@@ -493,7 +497,7 @@ export function App() {
       )}
       <div className="stage" data-view={view} data-item={id} ref={stage} tabIndex="-1">
         <RouteBoundary key={route.join('/')} t={t}>
-          <Suspense fallback={<RouteWait t={t} />}>{content()}</Suspense>
+          <Suspense fallback={<RouteWait t={t} view={view} />}>{content()}</Suspense>
         </RouteBoundary>
       </div>
       {!immersed && <Footer ctx={ctx} />}

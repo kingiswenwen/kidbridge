@@ -19,5 +19,24 @@ export default defineConfig({
       clientFiles: ["./src/main.jsx"],
     },
   },
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "paint-kidbridge-shell-first",
+      apply: "build",
+      transformIndexHtml: {
+        order: "post",
+        handler(html) {
+          // Start CSS discovery in the head, but let the inline shell above
+          // the stylesheet paint while the browser downloads the app.
+          const sheets = [];
+          const page = html.replace(/<link rel="stylesheet"[^>]*>/g, (tag) => {
+            sheets.push(tag);
+            return tag.replace('rel="stylesheet"', 'rel="preload" as="style"');
+          });
+          return page.replace("</body>", () => sheets.join("\n") + "</body>");
+        },
+      },
+    },
+  ],
 });

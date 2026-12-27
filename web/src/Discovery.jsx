@@ -19,7 +19,7 @@ import { stopSpeech, speak, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { topicOf, titleOf } from './lessons'
-import { consolidation } from './consolidation'
+import { consolidation, distinctSupport } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
   newAttempt,
@@ -89,6 +89,8 @@ function ResultScene({ evidence, b, t }) {
 
 function ExtraStep({ b, t, support = false }) {
   const extra = consolidation(b, support)
+  if (extra?.transfer)
+    return <p>{t('分步练习后，进入独立挑战。', 'The independent challenge follows guided practice.')}</p>
   return (
     extra && (
       <>
@@ -278,10 +280,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(false)
-  const scene = nextScene(b, page >= 2 ? 1 : 0, alt ?? didHelp, false)
-  const extra = page === 2 && consolidation(b, scene.support)
+  const canScaffold = distinctSupport(b)
+  const scene = nextScene(b, page >= 2 ? 1 : 0, canScaffold && (alt ?? didHelp), false)
+  const extra = page >= 2 && consolidation(b, scene.support, trial)
   const applyingNow = applying && extra
-  const task = applyingNow ? { ...extra, support: scene.support } : scene
+  const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : scene
   const source = b.book || labBook[b.tasks[0].lab]
   const book = featured.find((x) => x.id === source)
   const share = t('交给家长', 'Hand to a grown-up')
@@ -289,14 +292,22 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const names = [
     t('说说猜想', 'Make a guess'),
     t('动手试试', 'Try it'),
-    extra ? (applyingNow ? t('验证 ②', 'Test ②') : t('练习 ①', 'Try ①')) : t('再试一次', 'Try again'),
+    extra?.transfer
+      ? applyingNow
+        ? t('独立挑战', 'New challenge')
+        : t('分步练习', 'Small steps')
+      : extra
+        ? applyingNow
+          ? t('验证 ②', 'Test ②')
+          : t('练习 ①', 'Try ①')
+        : t('换个例子', 'New example'),
     t('教教团团', 'Teach me'),
   ]
   const reply =
     guess?.reply || t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
   const activeKey = task.support ? 'practice' : 'challenge'
   const secondReason = pathReason(secondTry, !finished)
-  const suggested = needsSupport(secondReason) || retell ? 'practice' : activeKey
+  const suggested = needsSupport(secondReason) || retell || scene.support ? 'practice' : activeKey
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
   const follow = edits[nextPath] ?? chosen?.question ?? coach.next
@@ -436,12 +447,16 @@ export function CoachLesson({ ctx, b, trial = false }) {
                     ? t('你选了「' + guessLabel + '」', 'You chose “' + guess.label + '”')
                     : t('和团团一起找证据', 'Look for clues with me')
                   : applyingNow
-                    ? t('动手验证', 'Test it')
+                    ? extra.transfer
+                      ? t('换个例子，自己试一试', 'Try a new example on your own')
+                      : t('动手验证', 'Test it')
                     : alt !== null
                       ? task.support
                         ? t('一起拆成小步骤', 'Let’s try smaller steps')
                         : t('来试试挑战', 'Let’s try a challenge')
-                      : pathMessage(reason, t)}
+                      : !canScaffold && didHelp
+                        ? t('换个例子试试看。', 'Try a new example.')
+                        : pathMessage(reason, t)}
               </strong>
               {(page === 1 || bridge) && <p>{page === 1 ? reply : bridge}</p>}
             </div>
@@ -475,7 +490,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               if (page === 1) {
                 skip(didSkip === true)
                 advance(2)
-              } else if (!didSkip && extra && !applying) {
+              } else if (extra && !applying && (!didSkip || (trial && extra.transfer))) {
                 stopSpeech()
                 apply(true)
                 stage.current?.focus({ preventScroll: true })
@@ -492,7 +507,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               {t('重选猜想', 'Change guess')}
             </button>
           )}
-          {page === 2 && (
+          {page === 2 && canScaffold && !applying && (
             <button
               className="link changeWay"
               onClick={() => {
@@ -625,7 +640,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
               )}
               <p className="pathTrace">
                 {(trial ? t('按试播操作演示。', 'Based on the trial.') : describeFirst(reason, t)) + ' '}
-                {task.support ? t('分步练习', 'Small steps') : t('新挑战', 'Challenge')}
+                {applyingNow && extra.transfer
+                  ? t('分步练习后的独立挑战', 'Challenge after guided practice')
+                  : task.support
+                    ? t('分步练习', 'Small steps')
+                    : t('新挑战', 'Challenge')}
                 {!finished
                   ? t('留到下次。', ' left for later.')
                   : needsSupport(secondReason)

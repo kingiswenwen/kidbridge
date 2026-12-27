@@ -1,3 +1,4 @@
+import { lessonAge } from './lessonAge'
 import React, { useState } from 'react'
 import { Picture, Dialog, ErrorNote, CreationLinks } from './Commons'
 import { Voice, SpeechNotice } from './Voice'
@@ -31,7 +32,12 @@ import { topics, say, image, sceneNames, topicOf, goalOf, titleOf, createLesson,
 function Selector({ value, onChange, labels, label }) {
   return (
     <label className="select">
-      <select aria-label={label} value={Number(value)} onChange={(e) => onChange(!!Number(e.target.value))}>
+      <select
+        autoComplete="off"
+        aria-label={label}
+        value={Number(value)}
+        onChange={(e) => onChange(!!Number(e.target.value))}
+      >
         {labels.map((x, i) => (
           <option key={i} value={i}>
             {x}
@@ -51,7 +57,7 @@ export function Plan({ ctx, form, setForm }) {
   const change = (patch) => {
     if (!waiting) {
       warn('')
-      setForm((prev) => ({ ...prev, ...patch }))
+      setForm((prev) => ({ ...prev, ...patch, older: lessonAge(ctx.sampleBand, prev) }))
     }
   }
   const preservedGoal = () => form.custom || (!form.topic && form.goalPicked ? goalOf(form) : '')
@@ -277,11 +283,9 @@ export function Plan({ ctx, form, setForm }) {
             <p className="notice">{t('先选一个目标，或自己写一个。', 'Choose or write a goal first.')}</p>
           )}
           {ctx.owner.pending ? (
-            <div
-              className="skeleton generate"
-              aria-label={t('正在检查可用选项', 'Checking available tools')}
-              role="status"
-            />
+            <div className="skeleton generate" role="status">
+              {t('备课选项加载中…', 'Loading lesson options…')}
+            </div>
           ) : (
             <>
               {live && (

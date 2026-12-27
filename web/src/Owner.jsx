@@ -192,7 +192,9 @@ export function OwnerMenu({ ctx }) {
         className="skeleton accountPending"
         role="status"
         aria-label={t('正在检查登录状态', 'Checking sign-in')}
-      />
+      >
+        {t('加载中…', 'Loading…')}
+      </span>
     )
   return (
     <>

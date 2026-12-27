@@ -112,7 +112,7 @@ export function Library({ ctx, id }) {
       <ErrorNote>{error}</ErrorNote>
       {owner.pending ? (
         <div role="status" className="skeleton loadingPanel">
-          {t('读取本机内容…', 'Loading saved content…')}
+          {t('我的内容加载中…', 'Loading saved content…')}
         </div>
       ) : !hasLessons && !hasStories && !hasFav ? (
         <div className="center empty">
