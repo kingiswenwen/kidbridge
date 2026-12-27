@@ -26,13 +26,13 @@ export function LearnerSelect({ ctx, onChange }) {
     </label>
   )
 }
-export function ReportText({ report: r, t }) {
+export function ReportText({ report: r, t, demo = false }) {
   const each = Math.floor(r.total / r.people),
     remainder = r.total % r.people
   return (
     <div className="reportText">
       <p>
-        <strong>{t('这次观察', 'What happened')}</strong>
+        <strong>{r.issue ? t('调整前', 'Before the change') : t('这次观察', 'What happened')}</strong>
         {r.issue
           ? {
               compare: t(
@@ -40,8 +40,8 @@ export function ReportText({ report: r, t }) {
                 'The groups differed at check time. We switched to matching rows.',
               ),
               round: t(
-                '每份已经一样多，盘外还够再分一轮。课堂改用轮流送。',
-                'The groups matched with another round available. We switched to taking turns.',
+                '当时每份一样多，盘外的还够一轮，于是换成轮流送。',
+                'At that check, there was enough for another round. We switched to taking turns.',
               ),
               excess: t(
                 '零头也进了盘子。课堂把每份排齐，帮助找出多出的部分。',
@@ -58,7 +58,9 @@ export function ReportText({ report: r, t }) {
             ? t('后续题核对', 'Follow-up result')
             : r.step === 'practice'
               ? t('分步题核对', 'Practice result')
-              : t('核对结果', 'Result')}
+              : r.done && r.issue
+                ? t('调整后', 'After the change')
+                : t('核对结果', 'Result')}
         </strong>
         {r.done
           ? t(
@@ -67,7 +69,15 @@ export function ReportText({ report: r, t }) {
             )
           : t('这道题未完成。', 'This task was not completed.')}
         {t('', ' ')}
-        {r.step !== 'test' &&
+        {r.done &&
+          remainder > 0 &&
+          t(
+            '剩下的 ' + remainder + ' 个不够 ' + r.people + ' 人再分一轮。',
+            'The ' + remainder + ' left cannot fill another round for ' + r.people + '. ',
+          )}
+        {!demo &&
+          !r.challenge &&
+          r.step !== 'test' &&
           (r.transfer
             ? t('后续任务已完成。', 'The follow-up was completed.')
             : t('后续任务还要再试。', 'Try the follow-up again.'))}
@@ -96,7 +106,7 @@ export function ReportText({ report: r, t }) {
     </div>
   )
 }
-function NextPractice({ ctx, report }) {
+export function NextPractice({ ctx, report }) {
   const { t, en } = ctx
   const { count, object, shares } = sampleRef(practiceFor(report))
   const amount = portion(count, object, en)
