@@ -20,7 +20,7 @@ import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice
 import { stopSpeech, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
-import { topicOf, titleOf, stepLabel } from './lessons'
+import { topicOf, titleOf, stepLabel, coachStages, coachOverview } from './lessons'
 import { consolidation, distinctSupport } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
@@ -149,7 +149,7 @@ export function CoachNotes({ b, t, showTransfer }) {
           )}
           {showTransfer ? (
             <button type="button" className="link" onClick={showTransfer}>
-              {t('查看第 3 步「换个例子」', 'See step 3 · Try again')} <ArrowRight aria-hidden />
+              {t('查看第 3 步「验证」', 'See step 3 · Test')} <ArrowRight aria-hidden />
             </button>
           ) : (
             <>
@@ -211,6 +211,7 @@ export function Sample({ id, ctx, playing }) {
           <p className="littleLabel">{t('家长先看 · 互动样课', 'Parent preview · Sample lesson')}</p>
           <h1>{b.title}</h1>
           <p className="goalText">{b.goal}</p>
+          <p className="note">{t(...coachOverview)}</p>
           <AgePick ctx={ctx} small />
           {b.tasks[0].lab === 'share' && <ShareSetup initial={b.tasks[0]} ctx={ctx} />}
           <p className="planStep">
@@ -294,20 +295,6 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const book = featured.find((x) => x.id === source)
   const share = t('交给家长', 'Hand to a grown-up')
   const nav = t('休息一下', 'Take a break')
-  const names = [
-    t('说说猜想', 'Make a guess'),
-    t('动手试试', 'Try it'),
-    extra?.transfer
-      ? applyingNow
-        ? t('独立挑战', 'New challenge')
-        : t('分步练习', 'Small steps')
-      : extra
-        ? applyingNow
-          ? t('验证', 'Check')
-          : t('练习', 'Practice')
-        : t('换个例子', 'New example'),
-    t('教教团团', 'Teach me'),
-  ]
   const reply =
     guess?.reply || t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
   const activeKey = task.support ? 'practice' : 'challenge'
@@ -397,13 +384,12 @@ export function CoachLesson({ ctx, b, trial = false }) {
         <span className="lessonSource">
           {b.sample ? t('互动样课', 'Sample') : t('AI 定制课', 'AI lesson')}
         </span>
-        <span className="progressText">
+        <span className="progressText" role="status" aria-atomic="true">
           {page === 4 ? (
             t('亲子时间', 'Family time')
           ) : (
             <>
-              <span className="stageLabel">{names[page]} </span>
-              {stepLabel(page, names, en)}
+              {stepLabel(page, coachStages, en)} <span className="stageLabel">{t(...coachStages[page])}</span>
             </>
           )}
         </span>
@@ -414,7 +400,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       {page < 4 && <LessonAudioClue task={page < 3 ? task.task : null} t={t} en={en} />}
       {page < 4 && (
         <div aria-hidden className="stepsDots">
-          {names.map((name, i) => (
+          {coachStages.map(([, name], i) => (
             <i key={name} className={page >= i ? 'active' : ''} />
           ))}
         </div>

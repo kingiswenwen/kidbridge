@@ -36,6 +36,8 @@ import {
   image,
   goalInstructions,
   sceneNames,
+  coachStages,
+  coachOverview,
   stepPrompt,
   stepLabel,
   topicOf,
@@ -582,6 +584,7 @@ export function Outline({ ctx, b }) {
                 'This lesson uses a story and activities on this device. Edit each step below.',
               )}
       </p>
+      {b.coach && <p className="note">{t(...coachOverview)}</p>}
       {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
       <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
         {lines.map((line, i) => (
@@ -608,7 +611,8 @@ export function Outline({ ctx, b }) {
             )}
             <div>
               <strong>
-                <span className="sceneNumber">{stepLabel(i, lines, b.en)}</span> {say(b.en, sceneNames[i])}
+                <span className="sceneNumber">{stepLabel(i, lines, b.en)}</span>{' '}
+                {say(b.en, (b.coach ? coachStages : sceneNames)[i])}
               </strong>
               {edit === i ? (
                 <div className="editable">
@@ -687,6 +691,7 @@ export function Preview({ ctx, b }) {
           'Check the lesson before handing it over. Try the activities first.',
         )}
       </p>
+      {b.coach && <p className="note">{t(...coachOverview)}</p>}
       {b.coach && (
         <details className="reviewPaths">
           <summary>{t('核对猜想、提示和分支', 'Review predictions and both paths')}</summary>
@@ -702,7 +707,7 @@ export function Preview({ ctx, b }) {
         </details>
       )}
       <div className="segments">
-        {sceneNames.map((s, j) => (
+        {(b.coach ? coachStages : sceneNames).map((s, j) => (
           <button key={j} aria-pressed={i === j} onClick={() => set(j)}>
             {say(en, s)}
           </button>

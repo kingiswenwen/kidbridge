@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { topics, createLesson, goalOf, caption, goalInstructions, stepLabel } from '../src/lessons.js'
+import {
+  topics,
+  createLesson,
+  goalOf,
+  caption,
+  goalInstructions,
+  stepLabel,
+  coachStages,
+  coachOverview,
+  say,
+} from '../src/lessons.js'
 const preset = { topic: '', custom: '', en: false, mode: 0, index: 0, older: false }
 test('three topics have different tasks for each goal and work in both languages', () => {
   for (const en of [true, false])
@@ -39,4 +49,20 @@ test('learning goal instructions count selectable goals, not lesson steps', () =
   assert.doesNotMatch(goalInstructions(['A'], true), /goals/)
   assert.equal(stepLabel(0, Array(4), true), 'Step 1 of 4')
   assert.equal(stepLabel(1, Array(6), true), 'Step 2 of 6')
+})
+
+test('interactive lessons have a single step count and end in reflection', () => {
+  for (const en of [false, true]) {
+    const labels = coachStages.map((stage, i) => stepLabel(i, coachStages, en) + ' ' + say(en, stage))
+    assert.deepEqual(
+      labels,
+      en
+        ? ['Step 1 of 4 Guess', 'Step 2 of 4 Try', 'Step 3 of 4 Test', 'Step 4 of 4 Reflect']
+        : ['第 1/4 步 猜一猜', '第 2/4 步 试一试', '第 3/4 步 验证', '第 4/4 步 回顾'],
+    )
+    assert.match(
+      say(en, coachOverview),
+      en ? /3 interactive steps and 1 reflection/ : /3 个互动步骤.*1 次回顾/,
+    )
+  }
 })

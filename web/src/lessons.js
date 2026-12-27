@@ -38,6 +38,14 @@ export const topics = [
 export const say = (en, words) => words[+en]
 export const image = (n) => '/static/kb2-art/' + n + '.webp'
 export const caption = (n, en) => story[n - 1][en ? 'en' : 'zh']
+// Practice and the follow-up test belong to the same stage, even on the guided path.
+export const coachStages = [
+  ['猜一猜', 'Guess'],
+  ['试一试', 'Try'],
+  ['验证', 'Test'],
+  ['回顾', 'Reflect'],
+]
+export const coachOverview = ['3 个互动步骤，最后 1 次回顾', '3 interactive steps and 1 reflection']
 export const sceneNames = [
   ['听一听', 'Listen'],
   ['试一试', 'Try'],
