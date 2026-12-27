@@ -1,6 +1,6 @@
 import { subjectOf } from './topicSubjects'
 import { homeChoice } from './access'
-import { useDecodedImage } from './imageCache'
+import { thumbnail } from './artPreviews'
 import { reasonText } from './catalog'
 import { readingAction } from './readingProgress'
 import { BookImage, coverFor } from './BookImage'
@@ -23,32 +23,61 @@ import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from
 import { featured, title } from './catalog'
 import { recording } from './narration'
 
-// The hero is large enough that enlarging a card thumbnail looks broken.
-// Keep the same footprint until the preloaded illustration is fully decoded.
+// Match the native image preload. A failed or stalled primary request can
+// never replace a successful alternate, even when events arrive out of order.
+const heroSources = [artPath('fast/discovery'), artPath('small/discovery')]
 function HeroArt({ t }) {
-  const [image, retry] = useDecodedImage(artPath('fast/discovery'), true)
-  if (image)
-    return (
-      <img
-        src={image}
-        width={680}
-        height={545}
-        fetchPriority="high"
-        alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
-      />
-    )
-  const failed = image === null
+  const [attempt, retry] = React.useState(0)
+  return <HeroAttempt key={attempt} attempt={attempt} t={t} retry={() => retry((n) => n + 1)} />
+}
+function HeroAttempt({ t, attempt, retry }) {
+  const [winner, show] = React.useState(null)
+  const [alternate, startAlternate] = React.useState(false)
+  const [errors, mark] = React.useState(0)
+  const [stalled, timeout] = React.useState(false)
+  React.useEffect(() => {
+    if (winner !== null) return
+    const hedge = setTimeout(() => startAlternate(true), 4500)
+    const manual = setTimeout(() => timeout(true), 16000)
+    return () => {
+      clearTimeout(hedge)
+      clearTimeout(manual)
+    }
+  }, [winner])
   return (
-    <div className="heroPending" role="status">
-      <BookOpen weight="duotone" aria-hidden />
-      {failed ? (
-        <button type="button" className="link" onClick={retry}>
-          {t('重新加载插画', 'Retry illustration')}
-        </button>
-      ) : (
-        t('插画加载中……', 'Loading illustration…')
+    <>
+      {heroSources.map((src, i) => {
+        if (winner !== null ? winner !== i : i && !alternate) return null
+        return (
+          <img
+            key={src}
+            src={attempt ? src + '?retry=' + attempt : src}
+            width={680}
+            height={545}
+            fetchPriority="high"
+            hidden={winner !== i}
+            onLoad={() => show((previous) => previous ?? i)}
+            onError={() => {
+              mark((previous) => previous | (1 << i))
+              startAlternate(true)
+            }}
+            alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
+          />
+        )
+      })}
+      {winner === null && (
+        <div className="heroPending" role="status">
+          <img src={thumbnail(heroSources[0])} alt="" width="152" height="122" />
+          {errors === 3 || stalled ? (
+            <button type="button" className="link" onClick={retry}>
+              {t('重新加载插画', 'Retry illustration')}
+            </button>
+          ) : (
+            t('插画加载中……', 'Loading illustration…')
+          )}
+        </div>
       )}
-    </div>
+    </>
   )
 }
 

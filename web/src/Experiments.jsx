@@ -15,7 +15,7 @@ import {
   CaretRight,
 } from '@phosphor-icons/react'
 import { ShadowStage, ShadowEvidence } from './ShadowStage'
-import { MoonGlobe, MoonScale, phases } from './Labs'
+import { MoonGlobe, MoonRange, phases } from './Labs'
 import { checkedBoard } from './shareReview'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
@@ -122,18 +122,14 @@ export function Moon({
       </div>
       <strong aria-live="polite">{explore ? t(...phases[value]) : label}</strong>
       <div className="moonTrack">
-        <input
-          type="range"
-          min={0}
-          max={7}
-          step={1}
-          disabled={disabled}
+        <MoonRange
           value={value}
-          onChange={(e) => change(Number(e.target.value))}
-          aria-valuetext={value + 1 + ' / 8 · ' + t(...phases[value])}
-          aria-label={t('转动月历', 'Move through the moon phases')}
+          change={change}
+          t={t}
+          label={t('转动月历', 'Move through the moon phases')}
+          disabled={disabled}
+          target={help && !explore ? task.target : null}
         />
-        <MoonScale value={value} target={help && !explore ? task.target : null} />
       </div>
       {explore ? (
         <div className="exploreMoon">

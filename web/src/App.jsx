@@ -39,7 +39,31 @@ const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories
 // A single lazy boundary for all three views. An already loaded planner
 // can render its outline synchronously without suspending again.
 const Builder = lazy(() => import('./LessonBuilder'))
+// Keep a footer the visitor has scrolled to in view while a skeleton is
+// replaced by a taller page. Never change the normal top-of-page position
+// or carry an offset into a different route.
+function watchLoadingFooter() {
+  const route = location.href
+  let top
+  function rememberFooter() {
+    const y = document.querySelector('.siteFooter')?.getBoundingClientRect().top
+    top = window.scrollY > 0 && y < window.innerHeight ? y : null
+  }
+  rememberFooter()
+  window.addEventListener('scroll', rememberFooter, { passive: true })
+  return () => {
+    window.removeEventListener('scroll', rememberFooter)
+    if (top === null) return
+    queueMicrotask(() => {
+      if (location.href !== route || !window.scrollY) return
+      const footer = document.querySelector('.siteFooter')
+      if (footer) window.scrollBy(0, footer.getBoundingClientRect().top - top)
+    })
+  }
+}
+const restoreOpeningFooter = watchLoadingFooter()
 function RouteWait({ t, view }) {
+  React.useLayoutEffect(watchLoadingFooter, [])
   const label =
     {
       library: t('我的内容加载中……', 'Loading my content…'),
@@ -110,6 +134,9 @@ function loadLibrary() {
   }
 }
 export function App() {
+  React.useLayoutEffect(() => {
+    restoreOpeningFooter()
+  }, [])
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
@@ -575,7 +602,7 @@ export function App() {
           </ManualNarration.Provider>
         </RouteBoundary>
       </div>
-      <Footer ctx={ctx} compact={immersed} />
+      <Footer ctx={ctx} compact={immersed && !['trial', 'discover', 'today'].includes(view)} />
       <SpeechLifecycle />
     </div>
   )

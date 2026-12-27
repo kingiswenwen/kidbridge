@@ -2524,11 +2524,6 @@ button.speechInline {
   }
 }
 
-/* Leave room for the route instead of showing the footer in the middle of a loading screen. */
-.stage:has(.routeWait, .loadingPanel) {
-  min-height: 100vh;
-  min-height: 100svh;
-}
 .siteFooter {
   overflow-anchor: none;
 }
@@ -2618,9 +2613,6 @@ button.speechInline {
 .app header .accountPending {
   height: 40px;
   justify-self: end;
-}
-.stage:has(.routeWait, .loadingPanel) ~ .siteFooter {
-  visibility: hidden;
 }
 .familyGuide .guideActions,
 .familyGuide .parentPaths .actions {

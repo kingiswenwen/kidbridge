@@ -42,8 +42,8 @@
         if (home || location.hash === '#plan') {
           const link = document.createElement('link')
           link.rel = 'preload'
-          link.as = 'fetch'
-          link.crossOrigin='anonymous'
+          link.as = home ? 'image' : 'fetch'
+          if (!home) link.crossOrigin='anonymous'
           link.fetchPriority = 'high'
           link.href = home ? '/static/kb2-art/fast/discovery.webp' : '/static/kb2-art/fast/page-3.webp'
           document.head.appendChild(link)
@@ -52,6 +52,7 @@
     </script>
     <style>
       /* Available before the route bundle and reused during authentication. */
+      body {margin:0}
       html[data-loading] { background:#fdf9f2 }
       .routeWait {
         width:min(660px,88vw);
@@ -82,13 +83,28 @@
       .waitRows i:last-child { width:68% }
       @keyframes kbLoad { from { background-position:100% } to { background-position:0 } }
       @media(prefers-reduced-motion:reduce) { .waitRows i { animation:none } }
-      /* Keep the shell and the legal footer below the fold during initial hydration. */
+      /* Both shells reserve one viewport for content before the normal-flow footer. */
       #root { min-height:100vh;min-height:100svh }
-      #kbLaunch { display:none;box-sizing:border-box;min-height:78svh }
+      #kbLaunch { display:none;box-sizing:border-box }
+      .kbBootStage { display:flow-root;min-height:100vh;min-height:100svh }
+      .kbBootFooter {
+        width:min(1210px,89vw); margin:38px auto 0; padding:26px 0;
+        box-sizing:border-box; border-top:1px solid #ded8c9; text-align:center;
+        color:#5c6256; font:14px/1.5 system-ui,sans-serif;
+      }
+      .kbBootFooter strong { display:block;font-size:16px }
+      .kbBootFooter a { display:inline-flex;align-items:center;min-height:44px;margin:0 8px;color:inherit }
+      html:is([data-loading=en],[data-opening=en]) .kbBootFooter [lang=zh-CN],
+      html:is([data-loading=zh],[data-opening=zh]) .kbBootFooter [lang=en] {display:none}
+      @media(max-width:760px){.kbBootFooter{margin-top:20px}}
       #root .stage { min-height:calc(100svh - 76px) }
       #root .stage:first-child { min-height:100svh }
       .siteFooter { min-height:200px }
-      @media(max-width:760px){.siteFooter{ min-height:280px }}
+      html:has(meta[name=kidbridge-region][content=domestic]) .kbBootFooter { min-height:280px }
+      @media(max-width:760px){
+        .siteFooter{ min-height:280px }
+        html:has(meta[name=kidbridge-region][content=domestic]) .kbBootFooter { min-height:388px }
+      }
       html[data-loading] #kbLaunch { display:block }
       html[data-loading=en] #kbLaunch [lang=zh-CN],html[data-loading=zh] #kbLaunch [lang=en] { display:none }
     </style>
@@ -121,14 +137,27 @@
           .kbOpening::before {width:min(65vw,300px);justify-self:center}
         }
       </style>
-      <div id="kbLaunch" class="routeWait" role="status">
-        <span lang="zh-CN">彩虹桥 · 加载中……</span><span lang="en">KidBridge · Loading…</span>
-        <div class="waitRows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="kbBootStage">
+        <div id="kbLaunch" class="routeWait" role="status">
+          <span lang="zh-CN">彩虹桥 · 加载中……</span><span lang="en">KidBridge · Loading…</span>
+          <div class="waitRows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="kbOpening" role="status">
+          <div lang="zh-CN">孩子今天问了什么？<small>团团正在准备互动课堂……</small></div>
+          <div lang="en">What did your child ask today?<small>Tuantuan is getting ready…</small></div>
+        </div>
       </div>
-      <div class="kbOpening" role="status">
-        <div lang="zh-CN">孩子今天问了什么？<small>团团正在准备互动课堂……</small></div>
-        <div lang="en">What did your child ask today?<small>Tuantuan is getting ready…</small></div>
-      </div>
+      <footer class="siteFooter kbBootFooter">
+        <div lang="zh-CN">
+          <strong>彩虹桥 KidBridge</strong>
+          <a href="#about">家长指南</a><a href="#privacy">隐私与儿童信息</a><a href="#terms">使用说明</a>
+        </div>
+        <div lang="en">
+          <strong>KidBridge</strong>
+          <a href="#about">Family guide</a><a href="#privacy">Privacy &amp; children</a><a href="#terms">Terms of use</a>
+        </div>
+        <a href="mailto:wenchengliang@wynsunny.cn">wenchengliang@wynsunny.cn</a>
+      </footer>
     </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
