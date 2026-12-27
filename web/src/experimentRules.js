@@ -20,13 +20,15 @@ export function validExperiment(task) {
     targets[task.lab].includes(task.target)
   )
 }
+export const classifiers = { flower: '朵', leaf: '片', banana: '根', strawberry: '颗' }
 export function goalName(task, t) {
-  if (task.lab === 'share')
-    return (
-      Math.floor(task.target / (task.shares ?? 2)) +
-      t(' 个 / 人，剩 ', ' each, remainder ') +
-      (task.target % (task.shares ?? 2))
-    )
+  if (task.lab === 'share') {
+    const unit = classifiers[task.object] || '个'
+    const people = task.shares ?? 2
+    const each = Math.floor(task.target / people)
+    const left = task.target % people
+    return t('每人 ' + each + ' ' + unit + '，剩 ' + left + ' ' + unit, each + ' each, remainder ' + left)
+  }
   const label = {
     big: ['最靠近灯', 'Nearest the lamp'],
     small: ['最靠近幕布', 'Nearest the screen'],

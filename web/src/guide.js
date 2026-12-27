@@ -38,6 +38,7 @@ export const descriptions = {
   phases: [5, 3, '拨动月历，看月亮的亮面变化', 'Follow the changing sunlit part of the Moon', 'word-21'],
 }
 export const subjectIntro = {
+  activities: ['调色、光影和生长', 'Color, light and growth'],
   math: ['点数、比较、分一分', 'Count, compare and share'],
   pinyin: ['听发音，跟着拼', 'Listen and blend sounds'],
   english: ['看图片，学着说', 'Pictures, words and phrases'],

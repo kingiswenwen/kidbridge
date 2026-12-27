@@ -16,6 +16,7 @@ import {
 } from '@phosphor-icons/react'
 import { ShadowStage, ShadowEvidence } from './ShadowStage'
 import { MoonGlobe } from './Labs'
+import { checkedBoard } from './shareReview'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import { nextMove, fairRound, friendName, sharingHint } from './coachSteps'
@@ -277,6 +278,7 @@ export function Experiment({
   const uneven = useRef(false)
   const Scene = labs[task.lab]
   const sharing = task.lab === 'share'
+  const check = sharing && checkedBoard({ task, value }, en)
   const move = sharing ? fairRound(task, value, t) : nextMove(task, value, t)
   const controls = useRef(null)
   const back = useRef(null)
@@ -361,7 +363,10 @@ export function Experiment({
     } else {
       win(true)
       nudge(false)
-      speakLine(task.feedback)
+      if (check) {
+        reply(check.per + (en ? ', ' : '，') + check.left + (en ? '. ' : '。') + check.equation)
+        speak(check.spoken, en)
+      } else speakLine(task.feedback)
     }
   }
   function hint() {
@@ -453,6 +458,7 @@ export function Experiment({
       )}
       <p className="labFeedback" role="status">
         {response}
+        {won && check && <Voice t={t} en={en} line={check.spoken} compact className="speakSmall" />}
       </p>
       <div className="actions" ref={controls}>
         {demo ? (

@@ -1,6 +1,5 @@
 import { homeChoice } from './access'
 import { useDecodedImage } from './imageCache'
-import { lessonBlocked } from './quotaText'
 import { reasonText } from './catalog'
 import { readingAction } from './readingProgress'
 import { BookImage, coverFor } from './BookImage'
@@ -16,7 +15,7 @@ import {
   Shuffle,
   PencilSimple,
 } from '@phosphor-icons/react'
-import { Picture, SubjectCards } from './Commons'
+import { AgeNotice, Picture, SubjectCards } from './Commons'
 import { Voice } from './Voice'
 import { ShareSetup } from './ShareSetup'
 import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
@@ -72,14 +71,18 @@ function QuestionDesk({ ctx }) {
   const active = suggestions.findIndex((o) => o.name.includes(value))
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const quota = ctx.owner.session?.quota
-  const blocked = live && (ctx.owner.unreachable || !quota || lessonBlocked(quota))
+  const checking = ctx.aiCapable && ctx.owner.pending && ctx.owner.remembered
+  const blocked = ctx.noLessons
   const blockMessage =
     blocked &&
     (ctx.owner.unreachable || !quota
       ? t('暂时无法核对可用名额。', 'Availability could not be checked.')
       : quota.textRemaining === 0
         ? t('本月文字额度已用完。', 'No text requests left this month.')
-        : reasonText(quota.planReason, t) || t('今日备课名额已用完。', 'No lesson slots left today.'))
+        : reasonText(quota.planReason, t) ||
+          (quota.planRemaining === 0
+            ? t('今日备课名额已用完。', 'No lesson slots left today.')
+            : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
   const action = homeChoice({ live, blocked, tailored })
   const direct = action === 'sample'
   const prompt = t('孩子今天问了什么？', 'What did your child ask today?')
@@ -120,7 +123,7 @@ function QuestionDesk({ ctx }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!value || size > 110) return
+            if (checking || !value || size > 110) return
             if (direct) go('inquiry', ref)
             else open()
           }}
@@ -151,10 +154,10 @@ function QuestionDesk({ ctx }) {
               <Shuffle weight="bold" />
               {t('换一个', 'Shuffle')}
             </button>
+            <small className="inputCount" aria-live="polite">
+              {size} / 110 {size > 110 && t('请缩短问题', 'Shorten the question')}
+            </small>
           </div>
-          <small className="inputCount" aria-live="polite">
-            {size} / 110 {size > 110 && t('请缩短问题', 'Shorten the question')}
-          </small>
           <div className="questActions">
             <label className="kidAge">
               <select
@@ -174,10 +177,12 @@ function QuestionDesk({ ctx }) {
             <button
               type="submit"
               className="primary"
-              disabled={!value || size > 110}
+              disabled={checking || !value || size > 110}
               aria-describedby={blocked ? 'homeLimit' : undefined}
             >
-              {direct ? (
+              {checking ? (
+                t('核对中……', 'Checking…')
+              ) : direct ? (
                 <>
                   <Play weight="fill" />
                   {t('预览互动样课', 'Preview sample')}
@@ -196,6 +201,7 @@ function QuestionDesk({ ctx }) {
             </button>
           </div>
         </form>
+        <AgeNotice ctx={ctx} />
         <div className="modeHint">
           <span aria-live="polite">
             {!value

@@ -219,6 +219,8 @@ export function OwnerMenu({ ctx }) {
   }
   if (!ctx.aiCapable && owner.unreachable && !current)
     return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
+  if (!current && owner.unreachable && owner.remembered)
+    return <span role="status">{t('等待连接', 'Waiting for a connection')}</span>
   if (owner.pending && owner.remembered)
     return <span role="status">{t('正在核对站长会话……', 'Checking owner session…')}</span>
   if (owner.pending)
@@ -519,10 +521,24 @@ export function Account({ ctx }) {
         <>
           <ModelStatus ctx={ctx} />
           <Quota ctx={ctx} showPlanStatus={false} />
-          <button className="primary" onClick={() => go('create')}>
-            {t('进入 AI 创作', 'Open AI Studio')}
-            <ArrowRight />
-          </button>
+          {ctx.noLessons && ctx.noStories ? (
+            <div className="actions">
+              <button className="primary quotaLocked" disabled>
+                <LockKey />
+                {current.quota?.textRemaining === 0
+                  ? t('AI 创作 · 本月文字额度已用完', 'AI creation · No text requests left this month')
+                  : t('AI 创作暂不可用', 'AI creation unavailable')}
+              </button>
+              <button className="secondary" onClick={() => go('plan')}>
+                {t('免费模板备课', 'Use a free template')}
+              </button>
+            </div>
+          ) : (
+            <button className="primary" onClick={() => go('create')}>
+              {t('进入 AI 创作', 'Open AI Studio')}
+              <ArrowRight />
+            </button>
+          )}
         </>
       ) : (
         <p className="notice">

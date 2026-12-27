@@ -9,6 +9,9 @@ export function quotaText(lessons, daily, text, books, images) {
     images: `This month · ${counted(images, 'illustration request')} left`,
   }
 }
+export function storyBlocked(quota) {
+  return !quota || quota.textRemaining === 0 || quota.availableBooks === 0 || !!quota.reason
+}
 export function lessonBlocked(quota) {
   return !!quota && (quota.textRemaining === 0 || quota.planRemaining === 0 || !!quota.planReason)
 }

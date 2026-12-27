@@ -1,3 +1,4 @@
+import { lessonBlocked, storyBlocked } from './quotaText'
 import { resumePage } from './readingProgress'
 import { lessonAge } from './lessonAge'
 import { explicitShare, verifiedSharing, sharingPractice } from '../../server/taskBrief.mjs'
@@ -28,7 +29,7 @@ import { catalogs, slides } from './materials'
 import { featured, aiEnabled } from './catalog'
 import { shelf, isComplete } from './library'
 import { Globe } from '@phosphor-icons/react'
-import { outline } from './lessons'
+import { outline, stepPrompt } from './lessons'
 
 const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
 const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
@@ -90,13 +91,13 @@ class RouteBoundary extends React.Component {
 }
 const initial = preferences()
 const isEnglish = localeFor(location.search, initial.language, region) === 'en'
-const initialBand = draft('lesson-band') ?? (initial.age ? { id: null, older: olderBand(initial.age) } : null)
+const initialBand = initial.age ? { older: olderBand(initial.age) } : null
 const seed = {
   index: 0,
   topic: '',
   custom: '',
   mode: 0,
-  older: lessonAge(initialBand, null, olderBand(initial.age)),
+  older: initialBand?.older ?? true,
   en: isEnglish,
 }
 function loadLibrary() {
@@ -109,19 +110,23 @@ export function App() {
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
-  const [sampleBand, setBand] = useState(initialBand)
-  function chooseBand(id, older) {
-    const selected = { id, older }
-    setBand(selected)
-    remember('lesson-band', selected)
-    setForm((prev) => (prev.older === older ? prev : { ...prev, older }))
-  }
+  const ageRef = useRef(age)
+  ageRef.current = age
+  const sampleBand = age ? { older: olderBand(age) } : null
   const [form, setForm] = useState(seed)
   const [questions, setQuestions] = useState({})
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
   const [view, id, readOnOpen] = route
+  // Load the public JS while verifying the cookie. No private draft is read here.
+  useEffect(() => {
+    if (!owner.pending) return
+    if (view === 'library') import('./Collection').catch(() => {})
+    if (['plan', 'outline', 'preview'].includes(view)) import('./LessonBuilder').catch(() => {})
+    if (view === 'trial') import('./Discovery').catch(() => {})
+    if (view === 'studio' || view === 'stories') import('./Stories').catch(() => {})
+  }, [view, owner.pending])
   const generation = useGeneration(owner, go, view, id)
   const restored = useRef(false)
   useEffect(() => {
@@ -207,7 +212,10 @@ export function App() {
     view === 'activities'
       ? id === 'sequence' || slides.some(([key]) => key === id)
       : Object.hasOwn(catalogs, view) && catalogs[view].some(([key]) => key === id)
-  const immersed = !!(child || reader || practice || view === 'discover')
+  const privateLoading =
+    owner.pending &&
+    (['trial', 'play', 'read'].includes(view) || (view === 'stories' && id && !['new', 'mine'].includes(id)))
+  const immersed = !!(privateLoading || child || reader || practice || view === 'discover')
   function go(page, ref) {
     const dest = page + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
@@ -218,7 +226,8 @@ export function App() {
     }
   }
   useEffect(() => {
-    function sync() {
+    function sync(event) {
+      if (event.key === preferenceKey && preferences().age !== ageRef.current) applyAge(preferences().age)
       refresh(loadLibrary())
     }
     // Hash navigation may dispatch both events. History traversal across a
@@ -271,7 +280,7 @@ export function App() {
       clearForms()
       prepare(null)
       setQuestions({})
-      setForm({ ...seed, en, older: sampleBand?.older ?? olderBand(age) })
+      setForm({ ...seed, en, older: sampleBand?.older ?? true })
       stopSpeech()
     }
     wasOwner.current = !!owner.session
@@ -289,14 +298,12 @@ export function App() {
       trouble()
     }
   }
-  function setAge(value) {
+  function applyAge(value) {
     ageState(value)
-    if (value) chooseBand(null, olderBand(value))
-    else {
-      remember('lesson-band', null)
-      setBand(null)
-      setForm((prev) => ({ ...prev, older: false }))
-    }
+    setForm((previous) => ({ ...previous, older: !value || olderBand(value) }))
+  }
+  function setAge(value) {
+    applyAge(value)
     savePref({ age: value })
   }
   function lang() {
@@ -322,9 +329,15 @@ export function App() {
       setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
     },
     sampleBand,
-    lessonOlder: form.older,
-    chooseBand,
+    lessonOlder: sampleBand?.older ?? true,
     owner,
+    noLessons:
+      live &&
+      (owner.unreachable ||
+        !owner.session.quota ||
+        lessonBlocked(owner.session.quota) ||
+        owner.session.quota.guidedLessons !== true),
+    noStories: live && (owner.unreachable || storyBlocked(owner.session.quota)),
     generation,
     books,
     live,
@@ -371,9 +384,7 @@ export function App() {
       prepare(null)
       setQuestions({})
       ageState(0)
-      setBand(null)
-      remember('lesson-band', null)
-      setForm({ ...seed, en, older: false })
+      setForm({ ...seed, en, older: true })
       show('')
       refresh(loadLibrary())
     },
@@ -432,13 +443,13 @@ export function App() {
       (current ? current[1] + ' · ' : '') +
       t('彩虹桥 KidBridge · 亲子互动课堂', 'KidBridge · Interactive lessons for families')
   }, [en, selected])
-  const demo = { ...seed, en, older: olderBand(age) }
+  const demo = { ...seed, en, older: !age || olderBand(age) }
   const review = ['preview', 'trial', 'play', 'read', 'outline'].includes(view)
   function content() {
     if (
       owner.pending &&
-      (['create', 'account', 'data'].includes(view) ||
-        (owner.remembered && ['plan', 'studio'].includes(view)))
+      (['create', 'account', 'data', 'plan', 'studio', 'library'].includes(view) ||
+        (view === 'stories' && !publicStory))
     )
       return <RouteWait t={t} view={view} />
     if (view === 'home') return <Home ctx={ctx} />
@@ -468,8 +479,9 @@ export function App() {
       if (view === 'preview' || !child) return <Builder view="preview" ctx={ctx} b={active} />
       if (view === 'read' && !active.tasks && !active.index && !active.custom && !active.topic)
         return <Stories ctx={ctx} id="tree" />
-      if (active.coach) return <CoachLesson ctx={ctx} b={active} trial={view === 'trial'} />
-      return <Lesson ctx={ctx} b={active} trial={view === 'trial'} />
+      const playback = { ...active, lines: active.lines.map(stepPrompt) }
+      if (active.coach) return <CoachLesson ctx={ctx} b={playback} trial={view === 'trial'} />
+      return <Lesson ctx={ctx} b={playback} trial={view === 'trial'} />
     }
     if (review && owner.pending) return <RouteWait t={t} view={view} />
     return (
@@ -522,9 +534,13 @@ export function App() {
             <Globe />
             {t('EN', '中文')}
           </button>
-          {aiEnabled && owner.pending && owner.remembered && (
-            <span className="accountPending skeleton" role="status">
-              {t('核对中……', 'Checking…')}
+          {aiEnabled && owner.pending && (
+            <span
+              className="accountPending skeleton topOwner"
+              role="status"
+              aria-label={t('正在核对登录状态', 'Checking sign-in')}
+            >
+              {owner.remembered ? t('账号', 'Account') : t('核对中……', 'Checking…')}
             </span>
           )}
           {aiEnabled &&
@@ -532,6 +548,10 @@ export function App() {
             (owner.session ? (
               <button className="topOwner" onClick={() => go('account')}>
                 {t('账号', 'Account')}
+              </button>
+            ) : owner.unreachable && owner.remembered ? (
+              <button className="topOwner" disabled={owner.checking} onClick={owner.refresh}>
+                {t('重新连接', 'Reconnect')}
               </button>
             ) : (
               <button className="topOwner" onClick={() => owner.showLogin(true)}>

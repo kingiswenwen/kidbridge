@@ -1985,9 +1985,52 @@ dialog.bookTry {
   gap: 8px;
   color: #365d42;
   background: #f6efdf;
-  font-size: clamp(14px,1.25vw,17px);
+  font-size: clamp(14px, 1.25vw, 17px);
   font-weight: 600;
 }
 .heroPending > svg {
-  font-size: clamp(34px,6vw,72px);
+  font-size: clamp(34px, 6vw, 72px);
+}
+
+.questInput {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.questInput .inputCount {
+  grid-column: 1/-1;
+}
+.questInput .shuffleQuestion {
+  gap: 7px;
+  padding-inline: 8px;
+  flex: none;
+}
+@media (max-width: 620px) {
+  .questInput {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .questInput textarea {
+    grid-column: 1/-1;
+    grid-row: 1;
+    width: 100%;
+    padding-inline: 0;
+  }
+  .questInput .editQuestion {
+    display: none;
+  }
+  .questInput .shuffleQuestion {
+    grid-column: 2;
+    justify-self: end;
+  }
+  .askPaper .inputCount {
+    grid-row: 2;
+    grid-column: 1;
+    align-self: center;
+    text-align: left;
+    padding: 0;
+  }
+  .askPaper .questActions {
+    margin-top: 4px;
+  }
 }

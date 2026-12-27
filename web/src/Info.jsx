@@ -1,4 +1,3 @@
-import { lessonBlocked } from './quotaText'
 import { OwnerMenu } from './Owner'
 import { ServerFiles } from './PrivateBooks'
 import React, { useState } from 'react'
@@ -34,7 +33,13 @@ export function Footer({ ctx }) {
           {cn ? t('彩虹桥 · 国内站', 'KidBridge · China') : t('彩虹桥 · 国际站', 'KidBridge · International')}
         </strong>
         <OwnerMenu ctx={ctx} />
-        {ctx.live && <button onClick={() => go('create')}>{t('站长 AI 创作', 'Owner AI Studio')}</button>}
+        {ctx.live && (
+          <button onClick={() => go('create')}>
+            {ctx.noLessons && ctx.noStories
+              ? t('额度和免费工具', 'Limits and free tools')
+              : t('站长 AI 创作', 'Owner AI Studio')}
+          </button>
+        )}
         {nav.map(([id, zh, en]) => (
           <button key={id} onClick={() => go(id)}>
             {t(zh, en)}
@@ -244,8 +249,13 @@ export function Info({ ctx, view }) {
               'Samples, activities and templates are free without sign-in. AI creation is an owner beta. Check the questions, answers and pictures, then choose Try lesson in My content.',
             )}
           </p>
+          {ctx.noLessons && (
+            <button className="primary quotaLocked" disabled>
+              {t('AI 备课暂不可用', 'AI lessons unavailable')}
+            </button>
+          )}
           <button className="link" onClick={() => go('plan')}>
-            {t('去备课', 'Plan a lesson')}
+            {ctx.noLessons ? t('免费模板备课', 'Use a free template') : t('去备课', 'Plan a lesson')}
             <ArrowRight />
           </button>
           <h2>{t('保存在这台设备上', 'What stays on this device')}</h2>
@@ -377,10 +387,9 @@ export function Info({ ctx, view }) {
 }
 
 export function CreateHub({ ctx }) {
-  const { t, go, live, owner } = ctx
-  const quota = owner.session?.quota
-  const freeOnly = !live || owner.unreachable || !quota || lessonBlocked(quota)
-  const booksBlocked = !!quota?.reason || owner.unreachable || !quota
+  const { t, go, live } = ctx
+  const freeOnly = !live || ctx.noLessons
+  const booksBlocked = ctx.noStories
   return (
     <main className="sheet creator">
       <Back ctx={ctx} />

@@ -200,8 +200,8 @@ export function Library({ ctx, id }) {
                               ' · '
                             : t('历史作品 · ', 'Earlier work · '))}
                         {b.ready ? t('已审核', 'Approved') : t('草稿', 'Draft')} ·{' '}
-                        {b.en ? t('英语', 'English') : t('中文', 'Chinese')} · {b.older ? '5–6' : '3–4'}{' '}
-                        {t('岁', 'yrs')}
+                        {b.en ? t('英语', 'English') : t('中文', 'Chinese')} ·{' '}
+                        {b.allAges ? t('全部年龄', 'All ages') : (b.older ? '5–6' : '3–4') + t(' 岁', ' yrs')}
                       </small>
                       <div className="actions">
                         <button className="primary" onClick={() => go('trial', b.id)}>

@@ -4,7 +4,7 @@ import { shareId, items, itemName } from './discoveries'
 
 // Deliberate input replaces guessing when there is no unique pair of quantities.
 // Only the three confirmed public parameters go into the sample URL.
-export function ShareSetup({ ctx, initial, initialId }) {
+export function ShareSetup({ ctx, initial }) {
   const { en, go, t } = ctx
   const [n, count] = useState(initial?.target || '')
   const [kind, item] = useState(initial?.object || '')
@@ -21,7 +21,6 @@ export function ShareSetup({ ctx, initial, initialId }) {
           e.preventDefault()
           if (enough && kind) {
             const id = shareId(+n, kind, +k)
-            if (initial && ctx.sampleBand?.id === initialId) ctx.chooseBand(id, ctx.sampleBand.older)
             go('inquiry', id)
             e.currentTarget.closest('details').open = false
           }

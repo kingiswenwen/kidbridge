@@ -673,10 +673,11 @@
 .sceneNumber {
   font-variant-numeric: tabular-nums;
   flex: none;
-  min-width: 1.7em;
+  padding: 0 9px;
+  font-size: 0.85em;
   text-align: center;
   background: #e4eed7;
-  border-radius: 50%;
+  border-radius: 14px;
   line-height: 1.7;
 }
 .lines .scene .taskSummary,
@@ -700,4 +701,94 @@
     width: 40px;
     min-width: 0;
   }
+}
+
+.shareReview {
+  text-align: center;
+  width: min(100%, 760px);
+  margin: 16px auto 32px;
+}
+.shareReview h1 {
+  font-size: clamp(22px, 4vw, 34px);
+  margin: 8px 0 18px;
+}
+.reviewBoards {
+  display: flex;
+  gap: clamp(8px, 2vw, 18px);
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.reviewBoards article {
+  flex: 1;
+  min-width: 0;
+  max-width: 370px;
+  padding: 14px 6px;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto auto;
+  gap: 7px;
+  justify-items: center;
+  border: 1px solid #d4c49e;
+  border-radius: 20px;
+  background: #fff7e4;
+  font-size: clamp(14px, 2.2vw, 19px);
+}
+.reviewBoards article + article {
+  background: #eaf4e0;
+  border-color: #bed3ac;
+}
+.reviewBoards strong,
+.reviewBoards b {
+  font-size: 1.22em;
+  color: #264f34;
+}
+.reviewBoards .equation {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.inquiry .reviewBoards .evidence {
+  padding: 4px 0;
+  min-height: 0;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  align-content: start;
+}
+.reviewBoards .resultPlates {
+  align-items: stretch;
+  gap: 3px;
+}
+.reviewBoards .resultPlates > div {
+  gap: 2px;
+  padding: 6px 1px;
+  min-width: 0;
+}
+.reviewBoards .sharePiece,
+.reviewBoards .sharePiece img {
+  font-size: clamp(14px, 4vw, 29px);
+  width: 1em;
+  height: 1em;
+  object-fit: contain;
+}
+.reviewBoards .remainder {
+  min-height: 0;
+  padding-bottom: 2px;
+}
+.shareReview .reflection {
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 14px auto;
+}
+.shareReview .reflection button {
+  padding: 8px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.shareReview .reflectionCue {
+  margin: 12px auto;
+  font-weight: 600;
+}
+.inquiry .labFeedback .speakSmall {
+  vertical-align: middle;
+  margin-inline-start: 6px;
 }

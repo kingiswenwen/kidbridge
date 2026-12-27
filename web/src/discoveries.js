@@ -1,6 +1,7 @@
 import { sharingPractice, newShareTotal } from '../../server/taskBrief.mjs'
 // Authored public investigations. They work before login and never masquerade as a model response.
 import { publicPaths } from './publicPaths.js'
+import { classifiers } from './experimentRules.js'
 import { fileBase } from './guide.js'
 import { words } from './materials.js'
 
@@ -397,7 +398,7 @@ export const itemName = (id, en, n = 2) =>
       ? id
       : { leaf: 'leaves', strawberry: 'strawberries' }[id] || id + 's'
     : names.get(id)?.zh || ''
-export const classifiers = { flower: '朵', leaf: '片', banana: '根', strawberry: '颗' }
+export { classifiers }
 export function portion(n, object, en) {
   return en
     ? n + ' ' + itemName(object, true, n)
