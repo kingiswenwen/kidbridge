@@ -137,3 +137,22 @@ test('stage-level mistakes survive summary validation but choices and private da
   assert.notEqual(progressKey(b, 0), progressKey(b, 1))
   assert.equal(progressKey({ sample: true, id: 'sample' }, 0), null)
 })
+
+import { teachingState, readTeaching } from '../src/courseProgress.js'
+test('a tab reload can recover stage-level error categories but never submitted answers', () => {
+  const state = teachingState(
+    { first: 'far', practice: 'short', test: 'hour', value: 8, raw: 'private', help: true },
+    'corrected',
+  )
+  assert.deepEqual(state, {
+    events: { first: 'far', practice: 'short', test: 'hour', help: true },
+    challenge: 'corrected',
+  })
+  assert.deepEqual(teachingState({ first: '8', practice: 9, test: { x: 'raw' } }, 'other'), {
+    events: {},
+    challenge: null,
+  })
+  const storage = { getItem: (k) => (k === 'lesson' ? JSON.stringify(state) : null) }
+  assert.deepEqual(readTeaching('lesson', storage), state)
+  assert.deepEqual(readTeaching('different', storage), teachingState())
+})
