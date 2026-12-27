@@ -40,7 +40,7 @@ for (const [region, lang, title] of [
   writeFileSync(index, html)
   writeFileSync(
     resolve(dir, 'kidbridge-release.json'),
-    JSON.stringify({ commit: revision, region, ai, activation: ai ? 'owner-session' : 'off' }) + '\n',
+    JSON.stringify({ commit: revision, region, ai, activation: ai ? 'owner-session-and-family-trial' : 'off' }) + '\n',
   )
   const redirect = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>${title}</title><script>
   const page=location.hash.split('?')[0].split('/')[2]
@@ -54,5 +54,5 @@ for (const [region, lang, title] of [
     ['-czf', file, '-C', dir, 'index.html', 'learning.html', 'kidbridge-release.json', 'assets', 'static'],
     { env: { ...process.env, COPYFILE_DISABLE: '1' } },
   )
-  console.log(region, lang, ai ? 'Owner session controls AI' : 'offline content', file)
+  console.log(region, lang, ai ? 'Server controls owner access and family trial availability' : 'offline content', file)
 }

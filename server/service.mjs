@@ -1,7 +1,7 @@
 import { explicitShare, verifiedSharing, edition, acceptsDesign } from './taskBrief.mjs'
 import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
 import { DatabaseSync } from 'node:sqlite'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomUUID, randomBytes, createHmac } from 'node:crypto'
 import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -58,10 +58,31 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       jobId TEXT PRIMARY KEY, eventId INTEGER UNIQUE, finished INTEGER, failure TEXT, route TEXT
     );
     CREATE TABLE IF NOT EXISTS calls (time INTEGER, type TEXT, pages INTEGER, success INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS familyPool (
+      id INTEGER PRIMARY KEY CHECK(id=1), secret TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS familyAttempts (
+      job TEXT PRIMARY KEY, network TEXT NOT NULL, at INTEGER NOT NULL
+    );
     DELETE FROM books WHERE character IS NULL;
   `)
   const run = (sql, ...args) => db.prepare(sql).run(...args)
   const get = (sql, ...args) => db.prepare(sql).get(...args)
+  run('INSERT OR IGNORE INTO familyPool(id,secret) VALUES(1,?)', randomBytes(32).toString('hex'))
+  const secret = get('SELECT secret FROM familyPool').secret
+  const hashFamily = (s) => createHmac('sha256', secret).update(s).digest('hex')
+  // A random browser capability authorizes only that browser's text jobs.
+  // A separately keyed network bucket limits cookie churn without storing IPs.
+  function familyIdentity(cookie, address) {
+    const [value, mac] = (cookie || '').split('.')
+    const valid = /^[a-f0-9]{48}$/.test(value) && mac === hashFamily('cookie:' + value)
+    const id = valid ? value : randomBytes(24).toString('hex')
+    return {
+      device: 'family:' + digest(id),
+      network: hashFamily('net:' + address),
+      cookie: valid ? null : id + '.' + hashFamily('cookie:' + id),
+    }
+  }
   const day = () => new Date(now() + 8 * 3600000).toISOString().slice(0, 10)
   const month = () => day().slice(0, 7)
   // Events contain no submitted material, generated content or credentials.
@@ -125,7 +146,23 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ...(row.result ? JSON.parse(row.result) : terminal),
     }
   }
-  function submit(device, { id, kind, input }) {
+  function submit(device, { id, kind, input, guardian }, network) {
+    const family = device.startsWith('family:')
+    if (
+      family &&
+      (!network ||
+        kind !== 'plan' ||
+        guardian !== true ||
+        input?.edition !== edition ||
+        input?.adaptive !== true ||
+        input?.guided !== true ||
+        !['3-4', '5-6'].includes(input?.ageGroup) ||
+        typeof input?.en !== 'boolean' ||
+        Object.keys(input).some(
+          (k) => !['topic', 'goal', 'adaptive', 'guided', 'edition', 'ageGroup', 'en'].includes(k),
+        ))
+    )
+      throw new ServiceError(400, '请检查课程主题、年龄和语言')
     if (
       typeof id !== 'string' ||
       !/^[a-f0-9-]{36}$/.test(id) ||
@@ -140,6 +177,12 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       if (old.device !== device || old.kind !== kind || old.fingerprint !== fingerprint)
         throw new ServiceError(409, '任务内容已改变')
       return jobStatus(device, id)
+    }
+    if (family) {
+      clean(input.topic, 110)
+      clean(input.goal, 110)
+      if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
+      run('INSERT INTO familyAttempts VALUES(?,?,?)', id, network, now())
     }
     if (writing >= 4) throw new ServiceError(429, '生成繁忙，请稍后再试')
     run("INSERT INTO generationJobs VALUES(?,?,?,?,?,'running',NULL)", id, device, kind, fingerprint, now())
@@ -203,6 +246,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       'DELETE FROM generationReceipts WHERE jobId IN (SELECT id FROM generationJobs WHERE created<=?)',
       now() - 29 * dayMs,
     )
+    run('DELETE FROM familyAttempts WHERE at <= ?', now() - dayMs)
     run('DELETE FROM usageEvents WHERE at <= ?', now() - 29 * dayMs)
     run('DELETE FROM generationJobs WHERE created <= ?', now() - 29 * dayMs)
     // Historical daily aggregates back the same 29-day usage window. Only
@@ -239,6 +283,32 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     )
       return unavailable
     return ''
+  }
+  function familyGate() {
+    const cap = limit(env.FAMILY_TRIAL_REQUESTS)
+    if (!cap || env.STORYBOOK_ENABLED !== 'yes' || !env.FREE_UNTIL || apiGate()) return 'closed'
+    if (totals().text >= limit(env.TEXT_MONTH_LIMIT)) return 'full'
+    return get('SELECT used FROM familyPool').used >= cap ? 'full' : ''
+  }
+  function familyStatus(device, network) {
+    const recent = get(
+      "SELECT count(*) AS attempts, max(state='running') AS busy, max(state IN ('done','saved','expired')) AS spent FROM generationJobs WHERE device=? AND created>?",
+      device,
+      now() - 28 * dayMs,
+    )
+    const net = get(
+      'SELECT count(*) AS attempts FROM familyAttempts WHERE network=? AND at>?',
+      network,
+      now() - dayMs,
+    )
+    const state = recent.spent
+      ? 'used'
+      : recent.busy
+        ? 'running'
+        : recent.attempts >= 3 || net.attempts >= 4
+          ? 'limited'
+          : familyGate() || (writing >= 2 ? 'busy' : 'ready')
+    return { state, edition }
   }
   function gate(type = 'image') {
     const used = totals()
@@ -382,19 +452,29 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     }
   }
   async function call(type, pages, send, event) {
-    check(gate(type))
+    const family = type === 'family'
+    if (family) {
+      if (familyGate()) throw new ServiceError(429, '家庭试用暂不可用')
+      // Persist the reservation before dispatch. Restarts and failure never refund API calls.
+      if (
+        !run('UPDATE familyPool SET used=used+1 WHERE id=1 AND used<?', limit(env.FAMILY_TRIAL_REQUESTS))
+          .changes
+      )
+        throw new ServiceError(429, '家庭试用暂不可用')
+    } else check(gate(type))
     const period = month()
     run('UPDATE usageEvents SET requests=requests+1 WHERE eventId=?', event)
-    run('UPDATE totals SET ' + type + '=' + type + '+1 WHERE month=?', period)
+    const meter = family ? 'text' : type
+    run('UPDATE totals SET ' + meter + '=' + meter + '+1 WHERE month=?', period)
     const id = run('INSERT INTO calls(time,type,pages) VALUES(?,?,?)', now(), type, pages).lastInsertRowid
-    if (gate(type)) alert('绘本月度调用触顶', period, type)
+    if (!family && gate(type)) alert('绘本月度调用触顶', period, type)
     try {
       // One admitted operation, at most one provider switch. Keep the site budget,
       // owner login, character rules and content validation identical on both paths.
       const firstPlan = type === 'text' && usePlan(apiGate())
-      if (type === 'text')
+      if (type === 'text' || family)
         run('UPDATE generationReceipts SET route=? WHERE eventId=?', firstPlan ? 'plan' : 'api', event)
-      const policy = planState()?.mode
+      const policy = family ? 'api' : planState()?.mode
       const apiAttempt = async () => {
         try {
           return await send(false)
@@ -453,7 +533,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     }
   }
   async function plan(device, body, jobId) {
-    check(quota(device).planReason)
+    const family = device.startsWith('family:')
+    if (!family) check(quota(device).planReason)
     const invalid = () => new ServiceError(400, '请检查课程主题、年龄和语言')
     if (typeof body.en !== 'boolean' || !['3-4', '5-6'].includes(body.ageGroup)) throw invalid()
     const input = {
@@ -474,10 +555,10 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       for (const rewrite of [false, true]) {
         try {
           const planResult = await call(
-            'text',
+            family ? 'family' : 'text',
             4,
             async (viaPlan) => {
-              const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId)
+              const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
               if (
                 !Array.isArray(data?.lines) ||
                 data.lines.length !== 4 ||
@@ -793,6 +874,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   return {
     // Local Unix socket only. No identifiers or credentials in maintenance checks.
     runProbe,
+    familyIdentity,
+    familyStatus,
     submit,
     jobStatus,
     health() {

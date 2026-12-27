@@ -8,7 +8,7 @@ import { reasonText } from './catalog'
 import { readingAction } from './readingProgress'
 import { BookImage, coverFor } from './BookImage'
 import React from 'react'
-import { PublicLimits } from './Quota'
+
 import {
   ArrowRight,
   ArrowUpRight,
@@ -87,6 +87,7 @@ function HeroAttempt({ t, attempt, retry }) {
 const PersonalLesson = React.lazy(() =>
   import('./PersonalLesson').then((m) => ({ default: m.PersonalLesson })),
 )
+const DeviceLesson = React.lazy(() => import('./PersonalLesson').then((m) => ({ default: m.DeviceLesson })))
 const TutorDemo = React.lazy(() => import('./PersonalLesson').then((m) => ({ default: m.TutorDemo })))
 const topicsForAge = (age) =>
   topicsToTry.filter((topic) => !age || (featured.find((b) => b.id === topic.book)?.age ?? 3) <= age)
@@ -119,7 +120,10 @@ function QuestionDesk({ ctx }) {
   const active = suggestions.findIndex((o) => o.name.includes(value))
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const quota = ctx.owner.session?.quota
-  const checking = ctx.aiCapable && ctx.owner.pending && ctx.owner.remembered
+  const state = ctx.familyTrial.state
+  const family = !ctx.owner.session && state === 'ready'
+  const checking = ctx.aiCapable && (ctx.owner.pending || (!ctx.owner.session && state === 'checking'))
+  const canPlan = ref && ref.startsWith('share-')
   const blocked = ctx.noLessons
   const blockMessage =
     blocked &&
@@ -131,12 +135,12 @@ function QuestionDesk({ ctx }) {
           (quota.planRemaining === 0
             ? t('今日备课名额已用完。', 'No lesson slots left today.')
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
-  const action = homeChoice({ live, blocked, tailored })
-  const direct = action === 'sample'
+  const action = homeChoice({ live: live || family, blocked, tailored })
+  const direct = action === 'sample' && (!canPlan || blocked)
   const prompt = t('孩子卡在哪一步？', 'Where does your child get stuck?')
   const teaching = topicLanguage(value, en)
   const [lookup, setLookup] = React.useState(null)
-  const checkTemplate = !!value && size <= 110 && !tailored && action !== 'ai'
+  const checkTemplate = !!value && size <= 110 && !tailored && !canPlan && action !== 'ai'
   React.useEffect(() => {
     if (!checkTemplate || lookup) return
     let active = true
@@ -167,6 +171,7 @@ function QuestionDesk({ ctx }) {
     if (missing)
       return t('暂无匹配模板。AI 定制暂不可用。', 'No matching template. Custom AI lessons are unavailable.')
     if (matched) return t('免费模板', 'Free template') + ' · ' + matched.title
+    if (canPlan) return t('本机组课免费，可反复练习', 'Free local planning and replay')
     if (direct)
       return blocked
         ? t('样课免费，不占额度', 'Samples are free')
@@ -200,21 +205,23 @@ function QuestionDesk({ ctx }) {
       <div className="askDesk">
         <div className="littleLabel">
           <Sparkle weight="fill" />{' '}
-          {action === 'ai'
-            ? t('AI 专属课', 'Personal AI lesson')
-            : blocked
-              ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
-              : t('AI 专属课 · 站长内测', 'AI lessons · Owner beta')}
+          {family
+            ? t('家庭试用 · AI 专属课 ¥0', 'Free AI lesson · Family trial')
+            : action === 'ai'
+              ? t('AI 专属课', 'Personal AI lesson')
+              : blocked
+                ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
+                : t('家庭专属课 · 免费', 'Personal lessons · Free')}
         </div>
         <h1>{prompt}</h1>
         <p>
           {t(
             action === 'ai'
               ? '写一句困惑，AI 设计练习和两种教法。请勿填写孩子的姓名或隐私。'
-              : 'AI 根据困惑定制练习。免费样课可体验错法不同，教法不同。',
+              : '写下分什么、多少个、几个人。本机按难点组课，答错就换个教法。',
             action === 'ai'
               ? 'Describe one difficulty. AI designs an activity and two paths. Leave out personal details.'
-              : 'AI builds lessons around a difficulty. Try different ways to help in a free sample.',
+              : 'Tell us what to share, how many and with whom. The lesson adapts to mistakes on this device.',
           )}
         </p>
         <form
@@ -225,7 +232,8 @@ function QuestionDesk({ ctx }) {
               if (!busy) openPanel('ai')
               return
             }
-            if (direct) go('inquiry', ref)
+            if (canPlan && !direct) openPanel('device')
+            else if (direct) go('inquiry', ref)
             else open()
           }}
           className="askPaper"
@@ -295,19 +303,68 @@ function QuestionDesk({ ctx }) {
               ) : (
                 <>
                   <Sparkle weight="fill" />
-                  {checkTemplate && (!matched || missing)
-                    ? t('查看可用主题', 'View topics')
-                    : blocked
-                      ? t('使用免费模板', 'Free template')
-                      : live
-                        ? t('设计 AI 专属课', 'Design AI lesson')
-                        : t('设置学习目标', 'Set a goal')}
+                  {family
+                    ? t('免费定制 AI 课', 'Create free AI lesson')
+                    : canPlan && action !== 'ai'
+                      ? t('本机智能组课', 'Plan on device')
+                      : checkTemplate && (!matched || missing)
+                        ? t('查看可用主题', 'View topics')
+                        : blocked
+                          ? t('使用免费模板', 'Free template')
+                          : live
+                            ? t('设计 AI 专属课', 'Design AI lesson')
+                            : t('设置学习目标', 'Set a goal')}
                 </>
               )}
               <ArrowRight />
             </button>
           </div>
         </form>
+        {!ctx.owner.session && !checking && (
+          <div className="familyOffer">
+            <span role="status">
+              {{
+                ready: t(
+                  '免登录，28 天内试 1 节。无需绑卡，不自动续费。',
+                  'One lesson in 28 days. No login, card or auto-renewal.',
+                ),
+                used: t(
+                  '已用完本期 AI 试课。可在“我的内容”反复上课。',
+                  'Trial used. Replay your lesson in My content.',
+                ),
+                limited: t('试用次数受限，请稍后再试。', 'Trial requests limited. Try later.'),
+                running: t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
+                busy: t('AI 备课繁忙，请稍后再试。', 'AI lessons are busy. Try later.'),
+                offline: t(
+                  '无法核对云端试用，仍可本机练习。',
+                  'Trial check failed. Local practice is available.',
+                ),
+              }[state] ||
+                t(
+                  '云端 AI 暂无试用名额。本机组课不限次。',
+                  'No cloud AI slots available. Local lessons are unlimited.',
+                )}
+            </span>
+            {family && canPlan && (
+              <button className="link" onClick={() => openPanel('device')}>
+                {t('也可本机组课', 'Plan locally')}
+              </button>
+            )}
+            {state === 'used' && (
+              <button className="link" onClick={() => go('library')}>
+                {t('打开我的内容', 'My content')}
+              </button>
+            )}
+            {['offline', 'busy', 'running', 'limited'].includes(state) && (
+              <button className="link" onClick={ctx.familyTrial.refresh}>
+                {t('重新检查', 'Check again')}
+              </button>
+            )}
+            <button className="link" onClick={() => go('terms')}>
+              {t('价格与试用说明', 'Pricing and trial')}
+            </button>
+          </div>
+        )}
         <div className="parentEntry">
           <button className="demoEntry" onClick={() => openPanel('demo')}>
             <span className="pairGlyph" aria-hidden="true">
@@ -335,7 +392,9 @@ function QuestionDesk({ ctx }) {
         )}
         {panel && (
           <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
-            {panel === 'demo' ? (
+            {panel === 'device' ? (
+              <DeviceLesson ctx={ctx} topic={value} close={() => openPanel('')} />
+            ) : panel === 'demo' ? (
               <TutorDemo topic={value} ctx={ctx} close={() => openPanel('')} />
             ) : (
               <PersonalLesson ctx={ctx} topic={value} close={() => openPanel('')} />
@@ -359,6 +418,11 @@ function QuestionDesk({ ctx }) {
             </button>
           )}
         </div>
+        {blocked && canPlan && (
+          <button className="link" onClick={() => openPanel('device')}>
+            {t('本机智能组课', 'Plan on device')}
+          </button>
+        )}
         {blocked && (
           <div id="homeLimit" className="aiUnavailable">
             <button type="button" disabled>
@@ -367,20 +431,6 @@ function QuestionDesk({ ctx }) {
             </button>
             <span role="status">{blockMessage}</span>
           </div>
-        )}
-        {!live && ctx.aiCapable && !ctx.owner.pending && (
-          <button className="link" onClick={() => go('plan')}>
-            {t(
-              'AI 创作内测中 · 了解分支备课和双语绘本',
-              'AI beta · Explore adaptive lessons and bilingual stories',
-            )}
-          </button>
-        )}
-        {!live && ctx.aiCapable && !ctx.owner.pending && (
-          <details className="pilotCaps">
-            <summary>{t('查看站长内测额度', 'Owner beta limits')}</summary>
-            <PublicLimits t={t} />
-          </details>
         )}
         {needCounts && <ShareSetup key={value} ctx={ctx} />}
       </div>

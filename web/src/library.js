@@ -55,7 +55,13 @@ export function clearLocal(owner) {
   if (owner) {
     localStorage.removeItem(courseKey)
     localStorage.removeItem(bookKey)
-  } else localStorage.setItem(courseKey, JSON.stringify(list.filter((b) => b?.tasks)))
+  } else
+    localStorage.setItem(
+      courseKey,
+      JSON.stringify(
+        list.filter((b) => b?.tasks && !b.familyTrial && !['local', 'adaptive'].includes(b.origin)),
+      ),
+    )
   localStorage.removeItem(profileKey)
   localStorage.removeItem(favoriteKey)
   localStorage.removeItem(preferenceKey)

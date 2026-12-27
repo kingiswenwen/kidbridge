@@ -232,6 +232,39 @@ export function createApp(options) {
       }
       // Public caps only. No balance, personal route, account, job or history.
       if (route === 'GET /api/storybook/limits') return res.end(JSON.stringify(api.publicLimits()))
+      if (url.pathname.startsWith('/api/storybook/family/')) {
+        const secure = !!options.env.SITE_ORIGIN
+        const name = secure ? '__Host-kb_family=' : 'kb_family='
+        const cookie = req.headers.cookie
+          ?.split(';')
+          .map((s) => s.trim())
+          .find((s) => s.startsWith(name))
+          ?.slice(name.length)
+        // Both production reverse proxies overwrite X-Real-IP with remote_addr.
+        const ip = secure ? req.headers['x-real-ip'] : req.socket.remoteAddress
+        const { device, network, cookie: fresh } = api.familyIdentity(cookie, ip || 'unknown')
+        if (route === 'GET /api/storybook/family/status') {
+          const status = api.familyStatus(device, network)
+          if (fresh && status.state === 'ready')
+            res.setHeader(
+              'Set-Cookie',
+              name +
+                fresh +
+                '; HttpOnly; SameSite=Strict; Path=/; Max-Age=2419200' +
+                (secure ? '; Secure' : ''),
+            )
+          return res.end(JSON.stringify(status))
+        }
+        if (fresh) throw new ServiceError(403, '请从本站进入')
+        let result
+        if (route === 'POST /api/storybook/family/jobs') result = api.submit(device, await json(req), network)
+        else if (route === 'GET /api/storybook/family/jobs')
+          result = api.jobStatus(device, url.searchParams.get('id'))
+        else if (route === 'POST /api/storybook/family/ack')
+          result = api.jobStatus(device, (await json(req)).id, true)
+        else throw new ServiceError(404, '接口不存在')
+        return res.end(JSON.stringify(result))
+      }
       if (!token) throw new ServiceError(401, '请先登录站长账号')
       const image = url.pathname.match(/^\/storybook-images\/([a-f0-9-]{36})\/([0-9])\.png$/)
       if (req.method === 'GET' && image) {

@@ -204,6 +204,7 @@ export function CoachNotes({ b, t, showTransfer }) {
 export function Sample({ id, ctx, playing }) {
   const { t, en, go } = ctx
   const b = sampleLesson(id, en, ctx.lessonOlder)
+  if (b && ctx.practice?.id === id) b.firstTool = ctx.practice.issue
   if (!b)
     return (
       <main className="sheet">
@@ -220,7 +221,7 @@ export function Sample({ id, ctx, playing }) {
     b.tasks[1] = example.task
     b.coach.paths.challenge.intro = example.intro
   }
-  if (playing) return <CoachLesson b={b} ctx={ctx} />
+  if (playing) return <CoachLesson key={id} b={b} ctx={ctx} />
   const deviceVoice = !clipFor(b.lines[0] + ' ' + b.coach.question, en)
   return (
     <main className="sheet inquiryBrief">
@@ -301,6 +302,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const reason = pathReason(firstTry, skipped)
   const didHelp = needsSupport(reason)
   const [applying, apply] = useState(!!start.applying)
+  const [challenge, setChallenge] = useState(null)
   const [firstIssue, observeIssue] = useState(null)
   const [shareCheck, setShareCheck] = useState(null)
   const missedBoards = useRef(new Set())
@@ -435,6 +437,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       firstIssue?.step,
     )
   function reset() {
+    setChallenge(null)
     observeIssue(null)
     record({})
     pausedBoards.current.clear()
@@ -576,6 +579,16 @@ export function CoachLesson({ ctx, b, trial = false }) {
             }
             next={(didSkip, progress) => {
               const activity = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
+              if (activity === 'test')
+                setChallenge(
+                  didSkip
+                    ? 'skipped'
+                    : secondTry.demo || secondTry.hint || secondTry.misses > 1
+                      ? 'supported'
+                      : secondTry.misses
+                        ? 'corrected'
+                        : 'independent',
+                )
               record((prev) => ({ ...prev, [activity]: !didSkip }))
               if (didSkip && progress) pausedBoards.current.set(boardKey, progress)
               else pausedBoards.current.delete(boardKey)
@@ -585,6 +598,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               } else if (extra && !applying) {
                 stopSpeech()
                 apply(true)
+                updateSecond(newAttempt())
                 stage.current?.focus({ preventScroll: true })
                 window.scrollTo(0, 0)
               } else {
@@ -758,7 +772,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <p role="status" className="lessonCompletion">
             {completionText(outcomes, en, trial)}
           </p>
-          {report && <SaveReport ctx={ctx} report={report} />}
+          {report && <SaveReport ctx={ctx} report={{ ...report, challenge }} />}
           <div className="recapNote">
             <Character />
             <div>
