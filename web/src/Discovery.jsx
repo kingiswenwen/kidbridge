@@ -1,4 +1,4 @@
-import { predictionLabel, shareReview } from './shareReview'
+import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
 import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -21,7 +21,7 @@ import { stopSpeech, clipFor } from './speech'
 import { Art, Play, TaskSummary } from './Play'
 import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { topicOf, titleOf, stepLabel, coachStages, coachOverview } from './lessons'
-import { consolidation, distinctSupport } from './consolidation'
+import { consolidation, distinctSupport, moonTest } from './consolidation'
 import { nextScene } from './experimentRules'
 import {
   newAttempt,
@@ -40,6 +40,20 @@ import { topicGoal } from './discussions'
 import { ShareSetup } from './ShareSetup'
 import { Evidence } from './Experiments'
 
+function ReflectionChoices({ labels, selected, choose, t, en, title }) {
+  return (
+    <div className="reflection spokenChoices" role="group" aria-label={title}>
+      {labels.map((label, i) => (
+        <div key={label}>
+          <button aria-pressed={selected === i} onClick={() => choose(i)}>
+            {label}
+          </button>
+          <Voice compact className="speakSmall" t={t} en={en} line={label} />
+        </div>
+      ))}
+    </div>
+  )
+}
 function Character() {
   return <Picture className="mentorFace" src={artPath('1')} alt="" />
 }
@@ -92,6 +106,7 @@ function ResultScene({ evidence, b, t }) {
 }
 
 function ExtraStep({ b, t, support = false }) {
+  if (support && moonTest(b, support)) return <p>{b.lines[2]}</p>
   const extra = consolidation(b, support)
   if (extra?.transfer)
     return <p>{t('分步练习后，进入独立挑战。', 'The independent challenge follows guided practice.')}</p>
@@ -109,9 +124,11 @@ function ExtraStep({ b, t, support = false }) {
 export function CoachNotes({ b, t, showTransfer }) {
   const { coach } = b
   const practice = practiceBoard(b)
+  const giver = distributor(b)
   return (
     <div className="coachNotes">
       <h2>{t('团团会怎么接话？', 'How will Tuantuan respond?')}</h2>
+      {giver && <p>{roleLine(giver, b.tasks[0].shares ?? 2, b.en)}</p>}
       <p className="coachQuestion">{coach.question}</p>
       {coach.ideas.map((guess, i) => (
         <div className="guessLine" key={i}>
@@ -277,11 +294,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const [applying, apply] = useState(false)
   const [shareCheck, setShareCheck] = useState(null)
   const missedBoards = useRef(new Set())
+  const pausedBoards = useRef(new Map())
   const canScaffold = distinctSupport(b)
   const scene = nextScene(b, page >= 2 ? 1 : 0, canScaffold && (alt ?? didHelp), false)
-  const extra = page >= 2 && consolidation(b, scene.support, trial)
+  const moon = page >= 2 && moonTest(b, scene.support)
+  const extra = page >= 2 && !moon && consolidation(b, scene.support, trial)
   const applyingNow = applying && extra
-  const guided = scene.support ? { ...scene, ...practiceBoard(b) } : scene
+  const guided = moon
+    ? { ...scene, task: b.tasks[1], line: b.lines[2] }
+    : scene.support
+      ? { ...scene, ...practiceBoard(b) }
+      : scene
   const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : guided
   const boardKey = page + String(task.support) + String(applying)
   const praise = shareCheck?.key === boardKey ? sharePraise(task.task, shareCheck, t) : null
@@ -333,6 +356,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const revisit = guess?.revisit && evidence ? guess.revisit : null
   const conclusions = correctConclusions(evidence, t)
   const unsure = t('我还不确定', 'I’m not sure yet')
+  const giver = distributor(b)
+  const opening = [b.lines[0], roleLine(giver, b.tasks[0].shares ?? 2, en)].filter(Boolean).join(' ')
   const review = page === 3 && shareReview(evidence, en)
   const talk = retell
     ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
@@ -351,7 +376,18 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (page) stage.current?.focus({ preventScroll: true })
     return stopSpeech
   }, [page])
+  function retryActivity() {
+    // Keep the child's prediction and unfinished board. Only an explicit reset starts over.
+    reflect(null)
+    expand(false)
+    if (skipped && !evidence) {
+      apply(false)
+      swap(null)
+      advance(1)
+    } else advance(2)
+  }
   function reset() {
+    pausedBoards.current.clear()
     apply(false)
     setShareCheck(null)
     missedBoards.current.clear()
@@ -417,11 +453,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 en={en}
                 compact
                 className="speakSmall"
-                line={b.lines[0] + ' ' + coach.question}
+                line={opening + ' ' + coach.question}
                 auto
               />
             </div>
-            <p className="opening">{b.lines[0]}</p>
+            <p className="opening">{opening}</p>
             <h1>{coach.question}</h1>
             <div className="suggestedIdeas">
               {coach.ideas.map((idea, i) => (
@@ -466,30 +502,30 @@ export function CoachLesson({ ctx, b, trial = false }) {
             </div>
             {cueLine && <Voice line={cueLine} en={en} t={t} compact className="speakSmall" />}
           </div>
-          {page === 2 && !applyingNow && b.sample && b.id === 'moon' && !task.support && (
-            <Picture
-              className="transferPic"
-              priority
-              src={artPath('luna/6')}
-              alt={t('灯照着一个小球', 'A lamp shines on a ball')}
-            />
-          )}
           {page === 2 && evidence?.task.lab === 'share' && task.task.kind === 'choice' && (
             <Evidence {...evidence} t={t} hideAnswer />
           )}
           <Play
             key={boardKey}
             onShareCheck={checkSharing}
-            task={task.task}
+            moonTest={moon && { ...moon, guided: scene.support }}
+            resume={pausedBoards.current.get(boardKey)}
+            task={giver && task.task.lab === 'share' ? { ...task.task, giver } : task.task}
             en={en}
-            line={task.line}
+            line={
+              giver && task.task.lab === 'share'
+                ? [roleLine(giver, task.task.shares ?? 2, en), task.line].join(' ')
+                : task.line
+            }
             opening={page === 1 && b.sample ? prediction : null}
             prelude={page === 1 ? reply : bridge}
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
             onHelp={(event) =>
               (page === 1 ? updateFirst : updateSecond)((previous) => markAttempt(previous, event))
             }
-            next={(didSkip) => {
+            next={(didSkip, progress) => {
+              if (didSkip && progress) pausedBoards.current.set(boardKey, progress)
+              else pausedBoards.current.delete(boardKey)
               if (page === 1) {
                 skip(didSkip === true)
                 advance(2)
@@ -551,30 +587,40 @@ export function CoachLesson({ ctx, b, trial = false }) {
             line={review.spoken}
             label={t('听结果和验算', 'Hear the results and checks')}
           />
-          <div className="reflection" role="group" aria-label={review.question}>
-            {[t('是', 'Yes'), t('否', 'No'), unsure].map((label, i) => (
-              <button
-                key={label}
-                aria-pressed={reflection === i}
-                onClick={() => {
-                  stopSpeech()
-                  reflect(i)
-                }}
-              >
-                {label}
-              </button>
-            ))}
-            <Voice compact className="speakSmall" t={t} en={en} line={unsure} />
-          </div>
-          <p className="reflectionCue" role="status">
-            {reflection === null
-              ? null
-              : reflection === 2
-                ? review.clue
-                : (reflection === 0) === review.yes
-                  ? t('答对了！', 'That’s right! ') + review.fact
-                  : t('再数数盘外剩下的，试一试。', 'Count the leftovers again and try once more.')}
-          </p>
+          <ReflectionChoices
+            t={t}
+            en={en}
+            title={review.question}
+            labels={[t('是', 'Yes'), t('否', 'No'), unsure]}
+            selected={reflection}
+            choose={(i) => {
+              stopSpeech()
+              reflect(i)
+            }}
+          />
+          {reflection !== null && reflection !== 2 && (
+            <p className="reflectionCue" role="status">
+              {(reflection === 0) === review.yes
+                ? t('答对了！', 'That’s right! ') + review.fact
+                : t('再数一次，检查一下。', 'Count again and check.')}
+            </p>
+          )}
+          {retell || reflection === 2 || (reflection !== null && (reflection === 0) !== review.yes) ? (
+            <div className="reviewClueLine" role="status">
+              {review.clue}
+              <Voice t={t} en={en} line={review.clue} compact className="speakSmall" />
+            </div>
+          ) : (
+            <button className="link clue" onClick={() => expand(true)}>
+              <Lightbulb />
+              {t('给我一点线索', 'Give me a clue')}
+            </button>
+          )}
+          {!finished && (
+            <button className="secondary" onClick={retryActivity}>
+              {t('回去试试', 'Try again')}
+            </button>
+          )}
           <button className="primary" onClick={() => advance(4)}>
             {share}
             <ArrowRight />
@@ -603,28 +649,30 @@ export function CoachLesson({ ctx, b, trial = false }) {
               {t('说给身边的大人听，或者用手比一比。', 'Tell your grown-up or show them with your hands.')}
             </p>
             {evidence && <Voice t={t} en={en} line={talk} auto />}
-            {!evidence ? (
-              <button className="secondary" onClick={reset}>
+            {!finished && (
+              <button className="secondary" onClick={retryActivity}>
                 <ArrowCounterClockwise />
                 {t('回去试试', 'Try again')}
               </button>
-            ) : retell ? (
-              <p className="quoteClue">{talk}</p>
-            ) : (
-              <button className="link clue" onClick={() => expand(true)}>
-                <Lightbulb />
-                {t('给我一点线索', 'Give me a clue')}
-              </button>
             )}
+            {evidence &&
+              (retell ? (
+                <p className="quoteClue">{talk}</p>
+              ) : (
+                <button className="link clue" onClick={() => expand(true)}>
+                  <Lightbulb />
+                  {t('给我一点线索', 'Give me a clue')}
+                </button>
+              ))}
             {guess && evidence && (
-              <div className="reflection" role="group" aria-label={t('现在的想法', 'What do you think now?')}>
-                <button aria-pressed={reflection === 'change'} onClick={() => reflectNow('change')}>
-                  {t('我改主意了', 'I changed my mind')}
-                </button>
-                <button aria-pressed={reflection === 'same'} onClick={() => reflectNow('same')}>
-                  {t('我还这么想', 'I still think so')}
-                </button>
-              </div>
+              <ReflectionChoices
+                t={t}
+                en={en}
+                title={t('现在的想法', 'What do you think now?')}
+                labels={[t('我改主意了', 'I changed my mind'), t('我还这么想', 'I still think so')]}
+                selected={['change', 'same'].indexOf(reflection)}
+                choose={(i) => reflectNow(i ? 'same' : 'change')}
+              />
             )}
             <p className="reflectionCue" role="status">
               {reflection && revisit

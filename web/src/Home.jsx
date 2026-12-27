@@ -58,6 +58,10 @@ function QuestionDesk({ ctx }) {
   const suggestions = topicsForAge(age)
   const question = ctx.question ?? t(...suggestions[0].name)
   const set = ctx.setQuestion
+  // Keep even the first displayed question stable when the family changes age elsewhere.
+  React.useEffect(() => {
+    if (ctx.question == null) set(question)
+  }, [ctx.question, question])
   const value = question.trim()
   const size = [...value.normalize('NFKC')].length
   const ref = size <= 110 && matchQuestion(value)
@@ -283,7 +287,7 @@ export function Home({ ctx }) {
       <div className="familyShortcut">
         <button className="link" onClick={() => go('about')}>
           <BookOpen />
-          {t('家长指南 · 怎样陪孩子玩？', 'Family guide · How to play together')}
+          <span>{t('家长指南 · 怎样陪孩子玩？', 'Family guide · How to play together')}</span>
           <ArrowRight />
         </button>
       </div>

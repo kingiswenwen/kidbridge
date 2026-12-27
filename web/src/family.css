@@ -2449,7 +2449,10 @@ button.speechInline {
 }
 
 .app .ageNotice {
-  display: block;
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
   line-height: 1.45;
   color: #475f50;
   font-size: 14px;
@@ -2502,5 +2505,62 @@ button.speechInline {
 @media (max-width: 1119px) {
   .app .subjectCards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Leave room for the route instead of showing the footer in the middle of a loading screen. */
+.stage:has(.routeWait, .loadingPanel) {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.siteFooter {
+  overflow-anchor: none;
+}
+.app .ageNotice .undoAge {
+  font-size: 14px;
+  min-height: 44px;
+  flex: none;
+  padding: 0 6px;
+}
+.catalogCount {
+  font-size: 15px;
+  color: var(--pine);
+  font-weight: 650;
+  margin: 0 0 12px;
+}
+.app .familyShortcut {
+  display: grid;
+  place-items: center;
+  padding-block: 8px;
+  clear: both;
+}
+.familyShortcut .link,
+.article .guideActions button,
+.parentPaths .actions button {
+  max-width: 100%;
+  min-height: 48px;
+  white-space: normal;
+  line-height: 1.5;
+  height: auto;
+  text-align: center;
+  gap: 8px;
+}
+.article .guideActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+@media (max-width: 580px) {
+  .article .guideActions,
+  .article .parentPaths .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .article .guideActions button,
+  .article .parentPaths .actions button {
+    width: 100%;
+    margin: 0;
   }
 }

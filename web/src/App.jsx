@@ -110,6 +110,7 @@ export function App() {
   const owner = useOwner()
   const [en, setEn] = useState(isEnglish)
   const [age, ageState] = useState(initial.age)
+  const [previousAge, setPreviousAge] = useState(null)
   const ageRef = useRef(age)
   ageRef.current = age
   const sampleBand = age ? { older: olderBand(age) } : null
@@ -227,7 +228,10 @@ export function App() {
   }
   useEffect(() => {
     function sync(event) {
-      if (event.key === preferenceKey && preferences().age !== ageRef.current) applyAge(preferences().age)
+      if (event.key === preferenceKey && preferences().age !== ageRef.current) {
+        setPreviousAge(ageRef.current)
+        applyAge(preferences().age)
+      }
       refresh(loadLibrary())
     }
     // Hash navigation may dispatch both events. History traversal across a
@@ -302,7 +306,9 @@ export function App() {
     ageState(value)
     setForm((previous) => ({ ...previous, older: !value || olderBand(value) }))
   }
-  function setAge(value) {
+  function setAge(value, undo = false) {
+    if (value === age) return
+    setPreviousAge(undo ? null : age)
     applyAge(value)
     savePref({ age: value })
   }
@@ -324,6 +330,7 @@ export function App() {
     go,
     age,
     setAge,
+    previousAge,
     question: questions[en ? 'en' : 'zh'],
     setQuestion(value) {
       setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
@@ -384,6 +391,7 @@ export function App() {
       prepare(null)
       setQuestions({})
       ageState(0)
+      setPreviousAge(null)
       setForm({ ...seed, en, older: true })
       show('')
       refresh(loadLibrary())

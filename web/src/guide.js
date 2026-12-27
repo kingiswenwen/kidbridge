@@ -79,6 +79,12 @@ export function ageHint(min, en) {
 export function forAge(list, age) {
   return age ? list.filter((row) => descriptions[row[0]][0] <= age) : list
 }
+// One card in the activity list counts once. A vocabulary theme is one card.
+export function activityCount(list, age, en) {
+  const n = forAge(list, age).length
+  if (!age) return en ? `${n} activities` : `共 ${n} 项活动`
+  return en ? `${n} of ${list.length} activities` : `适龄 ${n} 项，共 ${list.length} 项`
+}
 export function safeList(key) {
   try {
     const items = JSON.parse(localStorage.getItem(key) || '[]')
