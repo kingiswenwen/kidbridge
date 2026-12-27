@@ -44,6 +44,19 @@ export const sceneNames = [
   ['换个例子', 'Try again'],
   ['讲一讲', 'Tell'],
 ]
+export function goalInstructions(choices, en) {
+  const count = choices.length
+  if (!count) return en ? 'Write your own learning goal.' : '请填写学习目标。'
+  if (count === 1)
+    return en ? 'Choose this learning goal or write your own.' : '选择这个学习目标，或自己填写。'
+  return en
+    ? `Choose one of ${count} learning goals or write your own.`
+    : `从 ${count} 个学习目标中选一个，或自己填写。`
+}
+export function stepLabel(index, steps, en) {
+  return en ? `Step ${index + 1} of ${steps.length}` : `第 ${index + 1}/${steps.length} 步`
+}
+
 export const topicOf = (b) => b.topic || say(b.en, topics[b.index].name)
 export const goalOf = (b) => b.custom || say(b.en, topics[b.index].goals[b.mode])
 export const titleOf = (b) => b.localTitle || b.title || b.topic || say(b.en, topics[b.index].title)

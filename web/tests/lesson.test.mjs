@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { topics, createLesson, goalOf, caption } from '../src/lessons.js'
+import { topics, createLesson, goalOf, caption, goalInstructions, stepLabel } from '../src/lessons.js'
 const preset = { topic: '', custom: '', en: false, mode: 0, index: 0, older: false }
 test('three topics have different tasks for each goal and work in both languages', () => {
   for (const en of [true, false])
@@ -27,4 +27,16 @@ test('age changes the count, and custom topics and goals are carried into the pl
   const b = createLesson({ ...preset, topic: '小火车', custom: '先后顺序' })
   assert(b.lines[0].includes('小火车'))
   assert(b.lines[2].includes('先后顺序'))
+})
+
+test('learning goal instructions count selectable goals, not lesson steps', () => {
+  for (const topic of topics) {
+    assert.equal(goalInstructions(topic.goals, true), 'Choose one of 3 learning goals or write your own.')
+    assert.match(goalInstructions(topic.goals, false), /3 个学习目标/)
+  }
+  assert.match(goalInstructions(['A', 'B'], true), /2 learning goals/)
+  assert.match(goalInstructions([], true), /Write your own/)
+  assert.doesNotMatch(goalInstructions(['A'], true), /goals/)
+  assert.equal(stepLabel(0, Array(4), true), 'Step 1 of 4')
+  assert.equal(stepLabel(1, Array(6), true), 'Step 2 of 6')
 })

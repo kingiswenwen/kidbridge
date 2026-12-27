@@ -1911,6 +1911,12 @@ dialog.bookTry {
   height: 44px;
   min-width: 44px;
 }
+@media (max-width: 560px) {
+  .inquiry .lessonHead .stageLabel {
+    display: block;
+    text-align: right;
+  }
+}
 @media (max-width: 385px) {
   .inquiry .lessonHead .stageLabel {
     position: absolute;
@@ -1964,4 +1970,24 @@ dialog.bookTry {
 }
 .audioClue .link {
   margin-inline: 8px;
+}
+
+.heroPending {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 680 / 545;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 36px;
+  gap: 8px;
+  color: #365d42;
+  background: #f6efdf;
+  font-size: clamp(14px,1.25vw,17px);
+  font-weight: 600;
+}
+.heroPending > svg {
+  font-size: clamp(34px,6vw,72px);
 }

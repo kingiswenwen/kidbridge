@@ -1,3 +1,4 @@
+import { useDecodedImage } from './imageCache'
 import { lessonBlocked } from './quotaText'
 import { reasonText } from './catalog'
 import { readingAction } from './readingProgress'
@@ -20,6 +21,35 @@ import { ShareSetup } from './ShareSetup'
 import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
 import { featured, title } from './catalog'
 import { recording } from './narration'
+
+// The hero is large enough that enlarging a card thumbnail looks broken.
+// Keep the same footprint until the preloaded illustration is fully decoded.
+function HeroArt({ t }) {
+  const [image, retry] = useDecodedImage(artPath('fast/discovery'), true)
+  if (image)
+    return (
+      <img
+        src={image}
+        width={680}
+        height={545}
+        fetchPriority="high"
+        alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
+      />
+    )
+  const failed = image === null
+  return (
+    <div className="heroPending" role="status">
+      <BookOpen weight="duotone" aria-hidden />
+      {failed ? (
+        <button type="button" className="link" onClick={retry}>
+          {t('重新加载插画', 'Retry illustration')}
+        </button>
+      ) : (
+        t('插画加载中……', 'Loading illustration…')
+      )}
+    </div>
+  )
+}
 
 function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
@@ -53,13 +83,7 @@ function QuestionDesk({ ctx }) {
   return (
     <section className="wonderHero">
       <div className="storybook">
-        <Picture
-          src={artPath('fast/discovery')}
-          alt={t('团团从绿皮书里探出头，用放大镜观察小芽', 'Tuantuan examines a sprout on a pop-up book')}
-          width={1402}
-          height={1122}
-          priority
-        />
+        <HeroArt t={t} />
         <Voice
           t={t}
           en={en}
