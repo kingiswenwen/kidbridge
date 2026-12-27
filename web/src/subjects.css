@@ -937,21 +937,75 @@ header nav {
 }
 .wordFinish {
   max-width: 660px;
-  margin: 32px auto;
+  margin: 24px auto;
   text-align: center;
+}
+.wordAward {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #df9427;
+  font-size: 22px;
+}
+.wordAward svg:nth-child(2) {
+  font-size: 60px;
+  color: #b47211;
+  background: #fff1c2;
+  border-radius: 50%;
+  padding: 9px;
+}
+.wordAward svg:first-child {
+  transform: rotate(-18deg);
+}
+.wordAward svg:last-child {
+  transform: rotate(18deg);
 }
 .wordFinish h2 {
   color: var(--pine);
-  margin-bottom: 8px;
+  margin: 9px 0 6px;
+  font-size: clamp(22px, 3vw, 32px);
+  text-wrap: balance;
+}
+.wordProgress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 650;
+  margin: 4px 0 8px;
+}
+.wordProgress span {
+  background: #e3eed9;
+  color: #265536;
+  border-radius: 18px;
+  padding: 2px 12px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.reviewNote {
+  font-size: 16px;
+  color: var(--muted);
+  margin: 0;
 }
 .wordFinish .actions {
   justify-content: center;
+  gap: 12px;
+}
+.study .wordFinish .actions button,
+.study .backToSet {
+  min-height: 52px;
+  padding: 10px 20px;
+}
+.study .backToSet {
+  display: flex;
+  margin: 16px auto;
 }
 .wordRecap {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
-  margin: 22px 0;
+  margin: 16px 0 22px;
 }
 .wordRecap button {
   flex-direction: column;
@@ -960,8 +1014,15 @@ header nav {
   border: 1px solid var(--hair);
   border-radius: 18px;
   min-width: 0;
-  gap: 8px;
-  font-weight: 600;
+  gap: 4px;
+  font-weight: 650;
+}
+.wordRecap button:hover {
+  border-color: var(--green);
+}
+.wordRecap button small {
+  font-weight: 500;
+  font-size: 15px;
 }
 .wordRecap button .pic {
   width: min(100%, 108px);
@@ -970,11 +1031,39 @@ header nav {
   mix-blend-mode: multiply;
 }
 @media (max-width: 585px) {
+  .wordFinish {
+    margin: 8px auto;
+  }
   .wordRecap {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: 12px 0 16px;
+  }
+  .wordRecap button {
+    padding: 8px 4px;
+    font-size: 16px;
   }
   .wordRecap button .pic {
-    width: 80px;
+    width: clamp(54px, 9svh, 78px);
+  }
+  .wordAward svg:nth-child(2) {
+    font-size: 48px;
+  }
+  .wordFinish .actions {
+    gap: 8px;
+  }
+  .study .wordFinish .actions button {
+    padding: 8px 12px;
+    font-size: 16px;
+  }
+  .en .wordFinish .actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 320px;
+    margin: auto;
+  }
+  .study .wordFinish .actions button.secondary {
+    min-height: 46px;
   }
   .scienceTopics {
     gap: 6px;

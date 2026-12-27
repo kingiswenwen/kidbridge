@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { scramble, shuffled, orderedPick, matchPick, solution } from '../src/gameRules.js'
+import { cardPage, scramble, shuffled, orderedPick, matchPick, solution } from '../src/gameRules.js'
 import { validateTask } from '../../server/activity.mjs'
 test('reordering keeps each object unique and never starts solved', () => {
   for (const spin of [0, 0.1, 0.32, 0.65, 0.9, 0.999]) {
@@ -70,4 +70,36 @@ test('each boot has one unique matching pattern, then counts within the selected
         assert(options.includes(round.left[j]))
       })
     }
+})
+
+test('fruit picnic finishes at 4/4 and cannot silently wrap to the first card', () => {
+  const turn = (state, type, index) => cardPage(state, { type, index }, 4, true)
+  const initial = { mode: 'cards', index: 0 }
+  let state = turn(initial, 'previous')
+  assert.equal(state, initial)
+  for (let i = 1; i <= 3; i++) {
+    state = turn(state, 'next')
+    assert.deepEqual(state, { mode: 'cards', index: i })
+  }
+  state = turn(state, 'next')
+  assert.deepEqual(state, { mode: 'complete', index: 3 })
+  assert.equal(turn(state, 'next'), state)
+  assert.equal(turn(state, 'previous'), state)
+  assert.equal(turn(state, 'review', 4), state)
+  for (let i = 0; i < 4; i++) {
+    const review = turn(state, 'review', i)
+    assert.deepEqual(review, { mode: 'review', index: i })
+    assert.equal(turn(review, 'next'), review)
+    assert.deepEqual(turn(review, 'return'), state)
+  }
+  assert.deepEqual(turn(state, 'replay'), initial)
+})
+test('card completion follows the set size and leaves non-themed pagers circular', () => {
+  for (const size of [1, 2, 4, 6, 32]) {
+    const start = { mode: 'cards', index: 0 }
+    const last = { mode: 'cards', index: size - 1 }
+    assert.equal(cardPage(last, { type: 'next' }, size, true).mode, 'complete')
+    assert.deepEqual(cardPage(last, { type: 'next' }, size, false), start)
+    assert.deepEqual(cardPage(start, { type: 'previous' }, size, false), last)
+  }
 })

@@ -12,7 +12,7 @@ import Lab, { RelatedBook } from './Labs'
 import { BootPairs } from './BootPairs'
 import { sequences } from './materials'
 import { featured } from './pictureBooks'
-import { shuffled } from './gameRules'
+import { shuffled, cardPage } from './gameRules'
 import { Play as PlayTask } from './Play'
 import React, { useEffect, useState } from 'react'
 import {
@@ -21,6 +21,8 @@ import {
   SpeakerHigh,
   Lightbulb,
   ArrowClockwise,
+  Trophy,
+  Star,
   Check,
   Play,
   Pause,
@@ -335,42 +337,64 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
   )
 }
 function Pages({ ctx, items, render, theme }) {
-  const [i, set] = useState(0)
   const { t } = ctx
-  const [done, finish] = useState(false)
+  const [{ index: i, mode }, dispatch] = React.useReducer(
+    (state, event) => cardPage(state, event, items.length, !!theme),
+    { index: 0, mode: 'cards' },
+  )
+  const heading = React.useRef(null)
+  const card = React.useRef(null)
   const last = i === items.length - 1
-  const nextPic = items[i + 1]?.pic
-  function move(index) {
+  const nextPic = mode === 'cards' ? items[i + 1]?.pic : null
+  function move(type, index) {
     stopSpeech()
-    set(index)
-    finish(false)
+    dispatch({ type, index })
   }
   useEffect(() => {
     if (nextPic) warmArt(nextPic)
   }, [nextPic])
-  useEffect(() => stopSpeech, [i])
-  if (done)
+  useEffect(() => stopSpeech, [])
+  const previousMode = React.useRef(mode)
+  React.useLayoutEffect(() => {
+    if (previousMode.current === mode) return
+    previousMode.current = mode
+    const focus = mode === 'complete' ? heading.current : card.current
+    focus?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+  }, [mode])
+  if (mode === 'complete')
     return (
-      <section className="wordFinish">
-        <h2 role="status">{t('这一组完成啦！', 'Set complete!')}</h2>
-        <p>
-          {theme} ·{' '}
-          {t('你看完了 ' + items.length + ' 张卡片。', 'You viewed all ' + items.length + ' cards.')}
+      <section className="wordFinish" aria-labelledby="setComplete">
+        <div className="wordAward" aria-hidden="true">
+          <Star weight="fill" />
+          <Trophy weight="duotone" />
+          <Star weight="fill" />
+        </div>
+        <h2 id="setComplete" ref={heading} tabIndex={-1}>
+          {t('太棒了，这一组完成啦！', 'Great job! Set complete!')}
+        </h2>
+        <p className="wordProgress">
+          {theme}{' '}
+          <span>
+            {items.length} / {items.length}
+          </span>
         </p>
+        <p className="reviewNote">{t('点一张图，复习这个单词。', 'Pick a picture to review the word.')}</p>
         <div className="wordRecap">
           {items.map((w, index) => (
-            <button key={w.id} onClick={() => move(index)}>
+            <button key={w.id} onClick={() => move('review', index)}>
               <Picture id={w.id} alt="" />
-              <span>{ctx.en ? w.en : w.zh}</span>
+              <span lang="en">{w.en}</span>
+              {!ctx.en && <small>{w.zh}</small>}
             </button>
           ))}
         </div>
         <div className="actions">
-          <button className="secondary" onClick={() => move(0)}>
+          <button className="primary" onClick={() => move('replay')}>
             <ArrowClockwise />
-            {t('再看一遍', 'Review again')}
+            {t('再玩一次', 'Play again')}
           </button>
-          <button className="primary" onClick={() => ctx.go('english')}>
+          <button className="secondary" onClick={() => ctx.go('english')}>
             {t('选下一组', 'Choose another set')}
             <ArrowRight />
           </button>
@@ -379,33 +403,29 @@ function Pages({ ctx, items, render, theme }) {
     )
   return (
     <>
-      <div key={i}>{render(items[i], i)}</div>
-      <div className="pager">
-        <button
-          className="secondary"
-          disabled={!!theme && i === 0}
-          onClick={() => move((i - 1 + items.length) % items.length)}
-        >
-          <ArrowLeft />
-          {t('上一张', 'Previous')}
-        </button>
-        <span>
-          {i + 1} / {items.length}
-        </span>
-        <button
-          className="primary"
-          onClick={() => {
-            if (!last) return move(i + 1)
-            if (!theme) return move(0)
-            stopSpeech()
-            finish(true)
-            window.scrollTo(0, 0)
-          }}
-        >
-          {last && theme ? t('完成', 'Finish') : t('下一张', 'Next')}
-          {last && theme ? <Check /> : <ArrowRight />}
-        </button>
+      <div key={i} ref={card} tabIndex={-1}>
+        {render(items[i], i)}
       </div>
+      {mode === 'review' ? (
+        <button className="secondary backToSet" onClick={() => move('return')}>
+          <ArrowLeft />
+          {t('回到完成页', 'Back to results')}
+        </button>
+      ) : (
+        <div className="pager">
+          <button className="secondary" disabled={!!theme && i === 0} onClick={() => move('previous')}>
+            <ArrowLeft />
+            {t('上一张', 'Previous')}
+          </button>
+          <span aria-live="polite" aria-atomic="true">
+            {i + 1} / {items.length}
+          </span>
+          <button className="primary" onClick={() => move('next')}>
+            {last && theme ? t('完成', 'Finish') : t('下一张', 'Next')}
+            {last && theme ? <Check /> : <ArrowRight />}
+          </button>
+        </div>
+      )}
     </>
   )
 }
