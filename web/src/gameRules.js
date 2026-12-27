@@ -63,3 +63,23 @@ export function bootRound(older, turn, random = Math.random) {
     answers: shuffled([count, count * 2, count * 2 + (count === 5 ? -1 : 1)], random),
   }
 }
+
+// A completed theme stays on its summary until a deliberate review or replay.
+// Other pagers (colors, spelling and sentences) keep their circular navigation.
+export function cardPage(state, event, size, themed) {
+  const { index, mode } = state
+  if (mode === 'complete') {
+    if (event.type === 'replay') return { index: 0, mode: 'cards' }
+    if (event.type === 'review' && Number.isInteger(event.index) && event.index >= 0 && event.index < size)
+      return { index: event.index, mode: 'review' }
+    return state
+  }
+  if (mode === 'review') return event.type === 'return' ? { index: size - 1, mode: 'complete' } : state
+  if (event.type === 'previous') {
+    if (themed && index === 0) return state
+    return { ...state, index: (index + size - 1) % size }
+  }
+  if (event.type !== 'next') return state
+  if (themed && index === size - 1) return { ...state, mode: 'complete' }
+  return { ...state, index: (index + 1) % size }
+}
