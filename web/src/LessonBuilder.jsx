@@ -808,7 +808,7 @@ export function Outline({ ctx, b }) {
         ))}
       </div>
       <button className="primary" disabled={edit >= 0} onClick={build}>
-        {t('确认大纲，试播课程', 'Preview lesson')}
+        {t('确认大纲，进入家长预览', 'Review lesson as a parent')}
         <ArrowRight />
       </button>
     </main>
@@ -821,7 +821,8 @@ export function Preview({ ctx, b }) {
   const [i, set] = usePosition('preview')
   useCheckpoint('preview', i)
   const stageName = say(en, (b.coach ? coachStages : sceneNames)[i])
-  const tabTitle = stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('试播', 'Preview') + ' · KidBridge'
+  const tabTitle =
+    stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('家长预览', 'Parent preview') + ' · KidBridge'
   React.useEffect(() => {
     document.title = tabTitle
   }, [tabTitle])
@@ -833,17 +834,18 @@ export function Preview({ ctx, b }) {
         ctx={ctx}
         label={t('调整大纲', 'Edit outline')}
         back={() => go('outline', b.id)}
-        title={t('试播与审核', 'Review lesson')}
+        title={t('家长预览与审核', 'Parent review')}
       />
       <p className="subtitle">
         {t(
           (b.origin === 'adaptive' ? '本机组课。' : isLocal(b) ? '本机模板 · 未调用 AI。' : 'AI 生成。') +
-            '确认内容适合孩子后再交给孩子。可以先试一试。',
+            '家长可以先操作一遍。确认内容合适后，点“审核通过，正式上课”再交给孩子。',
           (b.origin === 'adaptive'
             ? 'On-device lesson. '
             : isLocal(b)
               ? 'Local template · No AI used. '
-              : 'AI generated. ') + 'Check the lesson before handing it over. Try the activities first.',
+              : 'AI generated. ') +
+            'Use Parent preview to check the activities. Approve the lesson before handing it to your child.',
         )}
       </p>
       {b.coach && (
@@ -904,7 +906,7 @@ export function Preview({ ctx, b }) {
       <div className="actions">
         <button className="secondary" onClick={() => go('trial', b.id)}>
           <Play />
-          {t('像孩子一样试一次', 'Try as a child')}
+          {t('家长预览互动', 'Parent preview')}
         </button>
         <button
           className="primary"
@@ -913,7 +915,7 @@ export function Preview({ ctx, b }) {
           }}
         >
           <CheckCircle />
-          {t('审核好了，交给孩子', 'Approve & start')}
+          {t('审核通过，正式上课', 'Approve & start child lesson')}
         </button>
       </div>
     </main>

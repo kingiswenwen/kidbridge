@@ -56,7 +56,7 @@ test('ordinary sharing hints never print the solution or a worked board', () => 
 })
 test('lesson completion distinguishes skipped tasks from finished and replayed tasks', () => {
   const result = { first: false, test: true }
-  assert.match(completionText(result, true, true), /Trial finished.*1 of 2.*skipped 1/)
+  assert.match(completionText(result, true, true), /Parent preview complete.*1 of 2.*skipped 1/)
   assert.match(completionText(result, false), /完成 1 项活动，跳过 1 项/)
   assert.match(completionText({ ...result, first: true }, true), /completed all 2 activities/)
   assert.match(completionText({ first: false, test: false }, false), /完成 0 项活动，跳过 2 项/)

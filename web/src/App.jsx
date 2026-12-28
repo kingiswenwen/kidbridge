@@ -75,8 +75,8 @@ function RouteWait({ t, view }) {
       library: t('我的内容加载中……', 'Loading my content…'),
       plan: t('备课页面加载中……', 'Loading the lesson planner…'),
       outline: t('课程大纲加载中……', 'Loading the outline…'),
-      preview: t('试播页面加载中……', 'Loading the lesson preview…'),
-      trial: t('试课加载中……', 'Loading the trial lesson…'),
+      preview: t('正在打开课程审核……', 'Opening lesson review…'),
+      trial: t('正在打开家长预览……', 'Opening parent preview…'),
     }[view] || t('加载中……', 'Loading…')
   return (
     <div className="routeWait" role="status">
@@ -236,7 +236,8 @@ export function App() {
   function go(page, ref) {
     if (page !== 'home') setRecommendation(null)
     if (page !== 'discover') setPractice(null)
-    const dest = page + (ref ? '/' + ref : '')
+    const routeName = page === 'trial' ? 'parent-preview' : page === 'preview' ? 'lesson-review' : page
+    const dest = routeName + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
     else {
       // Do not leave audio playing until the asynchronous hashchange event.
@@ -363,7 +364,7 @@ export function App() {
     practice: plannedPractice,
     practiceNext(report) {
       const id = practiceFor(report)
-      setPractice({ id, issue: report.issue })
+      setPractice({ id, issue: report.issue, interest: learning.profile?.interest })
       go('discover', id)
     },
     recommendation,
@@ -613,9 +614,9 @@ export function App() {
             <span
               className="accountPending skeleton topOwner"
               role="status"
-              aria-label={t('正在核对登录状态', 'Checking sign-in')}
+              aria-label={t('账号', 'Account')}
             >
-              {owner.remembered ? t('账号', 'Account') : t('核对中……', 'Checking…')}
+              {t('账号', 'Account')}
             </span>
           )}
           {aiEnabled &&

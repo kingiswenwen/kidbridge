@@ -192,6 +192,7 @@ export function PersonalLesson({ ctx, topic, close }) {
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
   const family = !owner.session
+  const preparing = family && (ctx.familyTrial.state === 'checking' || owner.pending)
   const quota = owner.session?.quota
   const busy = generation.busy('plan')
   const contact = /\b[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]?){8,}/i.test(topic.normalize('NFKC'))
@@ -368,8 +369,8 @@ export function PersonalLesson({ ctx, topic, close }) {
       ) : (
         <p className="note">
           {t(
-            '暂无同类错法。家庭 AI 课试播与正式课都会自动记录。',
-            'No matching difficulty yet. Family AI previews and lessons save summaries automatically.',
+            '暂无同类错法。家长预览和孩子上课的摘要会分开记录。',
+            'No matching difficulty yet. Parent previews and child lessons save separate summaries.',
           )}
         </p>
       )}
@@ -386,30 +387,41 @@ export function PersonalLesson({ ctx, topic, close }) {
         )}
       </div>
       <p>
-        {family && ctx.familyTrial.acceptance
-          ? t(
-              '可以反复生成。草稿存本机，共用设备可见。',
-              'You can create more lessons anytime. Drafts are visible in this browser.',
-            )
-          : family
-            ? t(
-                '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。草稿存本机，共用设备可见。',
-                'One lesson per browser every 28 days. Retries are limited. Drafts are visible in this browser.',
-              )
-            : t(
-                '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
-                'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
-              )}
+        {preparing ? (
+          <span
+            className="accessPlaceholder"
+            role="status"
+            aria-label={t('正在准备生成服务', 'Preparing lesson service')}
+          >
+            <span />
+            <span />
+          </span>
+        ) : family && ctx.familyTrial.acceptance ? (
+          t(
+            '可以反复生成。草稿存本机，共用设备可见。',
+            'You can create more lessons anytime. Drafts are visible in this browser.',
+          )
+        ) : family ? (
+          t(
+            '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。草稿存本机，共用设备可见。',
+            'One lesson per browser every 28 days. Retries are limited. Drafts are visible in this browser.',
+          )
+        ) : (
+          t(
+            '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
+            'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
+          )
+        )}
       </p>
       {family && (
         <p className="note">
           {t(
-            '确认后在本机记住年龄和识别到的兴趣。家庭 AI 课试播与正式课自动保留最近 5 次摘要，算术与钟表每阶段最多保存 6 个错答，只留本机。共用设备可见，可在学习档案清除。',
-            'Confirming saves age and recognized interests here. The last five family AI summaries include previews. Up to six wrong arithmetic or clock checks per stage stay here. Shared-device users can see them. Clear in Profiles.',
+            '确认后在本机记住年龄和识别到的兴趣。家长预览和孩子上课合计保留最近 5 次摘要，算术与钟表每阶段最多保存 6 个错答，只留本机。共用设备可见，可在学习档案清除。',
+            'Confirming saves age and recognized interests here. The last five summaries include parent previews. Up to six wrong arithmetic or clock checks per stage stay here. Shared-device users can see them. Clear in Profiles.',
           )}
         </p>
       )}
-      {family && ctx.familyTrial.state !== 'ready' && (
+      {family && !preparing && ctx.familyTrial.state !== 'ready' && (
         <p role="alert">
           {t(
             'AI 备课暂不可用，关闭后可选本机练习。',

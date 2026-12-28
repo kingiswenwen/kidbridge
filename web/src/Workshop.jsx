@@ -222,6 +222,7 @@ export function Workshop({
   previouslyMissed = false,
 }) {
   const b = task.workshop
+  const formula = line?.match(/[（(]\d+ [−+] \d+[）)]$/)?.[0]
   const clock = b.type === 'clock'
   const minus = b.type === 'subtraction'
   const [hour, H] = useState(b.h === 12 ? 11 : 12)
@@ -305,7 +306,16 @@ export function Workshop({
   return (
     <section className="fieldGame workshop">
       <div className="question">
-        <h2>{line}</h2>
+        <h2>
+          {formula ? (
+            <>
+              {line.slice(0, -formula.length)}
+              <span style={{ whiteSpace: 'nowrap' }}>{formula}</span>
+            </>
+          ) : (
+            line
+          )}
+        </h2>
         <Voice compact className="speakSmall" t={t} en={en} line={line} prelude={prelude} auto />
       </div>
       {clock ? (

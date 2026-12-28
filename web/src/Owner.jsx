@@ -221,16 +221,7 @@ export function OwnerMenu({ ctx }) {
     return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
   if (!current && owner.unreachable && owner.remembered)
     return <span role="status">{t('等待连接', 'Waiting for a connection')}</span>
-  if (owner.pending)
-    return (
-      <span
-        className="skeleton accountPending"
-        role="status"
-        aria-label={t('正在检查登录状态', 'Checking sign-in')}
-      >
-        {owner.remembered ? t('账号', 'Account') : t('核对中……', 'Checking…')}
-      </span>
-    )
+  if (owner.pending) return <span className="skeleton accountPending" aria-hidden="true" />
   return (
     <>
       {current ? (

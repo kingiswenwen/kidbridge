@@ -126,6 +126,9 @@ export function localeFor(query, stored, site) {
 export function parseRoute(hash) {
   const raw = hash.replace(/^#\/?/, '').split('?')[0]
   const [page, id = ''] = raw.split('/')
+  // Preserve saved links and progress keys from earlier versions.
+  if (page === 'parent-preview') return ['trial', id]
+  if (page === 'lesson-review') return ['preview', id]
   if (page === 'activities' && Object.hasOwn(oldActivities, id)) return oldActivities[id].split('/')
   return [page || 'home', id]
 }

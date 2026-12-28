@@ -296,7 +296,7 @@ export function Lesson({ ctx, b, trial }) {
           }}
         >
           <ArrowLeft />
-          {trial ? ctx.t('结束试玩', 'End trial') : t('休息一下', 'Take a break')}
+          {trial ? ctx.t('结束预览', 'Exit preview') : t('休息一下', 'Take a break')}
         </button>
         <SpeechNotice t={t} compact />
         <strong>{step < b.lines.length ? stepLabel(step, b.lines, b.en) : t('回顾', 'Recap')}</strong>
