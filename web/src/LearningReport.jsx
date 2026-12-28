@@ -525,7 +525,7 @@ export function Family({ ctx }) {
           ctx.setAge(age || 0)
         }}
       />
-      <FamilySync key={learning.index} ctx={ctx} />
+      <FamilySync key={'link-' + learning.index} ctx={ctx} />
       <Preferences key={learning.index} ctx={ctx} />
       {learning.failed && (
         <p role="alert">
