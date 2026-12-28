@@ -71,7 +71,7 @@ try {
       assert.equal(new Set(names).size, names.length)
     }
     if (['home', 'terms', 'family', 'plan', 'privacy'].includes(path))
-      assert.doesNotMatch(await page.locator('body').innerText(), /试课|试播|试玩|\btrial\b|[¥￥]|(?:US|CN)?\$\d|课包|价格|绑卡|付费|退款|续费|pricing|four-pack|refund|renewal/i)
+      assert.doesNotMatch(await page.locator('body').innerText(), /家长预览|正式上课|parent preview|preview lesson|试课|试播|试玩|\btrial\b|[¥￥]|(?:US|CN)?\$\d|课包|价格|绑卡|付费|退款|续费|pricing|four-pack|refund|renewal/i)
     assert.equal(await page.locator('meta[name="kidbridge-release"]').getAttribute('content'), expected)
     assert.equal(
       await page.locator('meta[name="kidbridge-region"]').getAttribute('content'),

@@ -369,8 +369,8 @@ export function PersonalLesson({ ctx, topic, close }) {
       ) : (
         <p className="note">
           {t(
-            '暂无同类错法。家长预览和孩子上课的摘要会分开记录。',
-            'No matching difficulty yet. Parent previews and child lessons save separate summaries.',
+            '暂无同类错法。家长操作和孩子上课的摘要会分开记录。',
+            'No matching difficulty yet. Parent checks and child lessons save separate summaries.',
           )}
         </p>
       )}
@@ -388,13 +388,11 @@ export function PersonalLesson({ ctx, topic, close }) {
       </div>
       <p>
         {preparing ? (
-          <span
-            className="accessPlaceholder"
-            role="status"
-            aria-label={t('正在准备生成服务', 'Preparing lesson service')}
-          >
-            <span />
-            <span />
+          <span role="status">
+            {t(
+              'AI 备课准备中，请先确认题目和年龄。',
+              'AI is getting ready. Check the question and age first.',
+            )}
           </span>
         ) : family && ctx.familyTrial.acceptance ? (
           t(
@@ -416,8 +414,8 @@ export function PersonalLesson({ ctx, topic, close }) {
       {family && (
         <p className="note">
           {t(
-            '确认后在本机记住年龄和识别到的兴趣。家长预览和孩子上课合计保留最近 5 次摘要，算术与钟表每阶段最多保存 6 个错答，只留本机。共用设备可见，可在学习档案清除。',
-            'Confirming saves age and recognized interests here. The last five summaries include parent previews. Up to six wrong arithmetic or clock checks per stage stay here. Shared-device users can see them. Clear in Profiles.',
+            '确认后在本机记住年龄和识别到的兴趣。家长操作和孩子上课合计保留最近 5 次摘要，算术与钟表每阶段最多保存 6 个错答，只留本机。共用设备可见，可在学习档案清除。',
+            'Confirming saves age and recognized interests here. The last five summaries include parent checks. Up to six wrong arithmetic or clock checks per stage stay here. Shared-device users can see them. Clear in Profiles.',
           )}
         </p>
       )}

@@ -34,7 +34,7 @@ export function LegacyShelf({ ctx, lessons = [], books = [] }) {
             {book
               ? t('选读精选绘本', 'Browse featured books')
               : topic
-                ? t('查看新版模板', 'Preview new template')
+                ? t('查看新版模板', 'See new template')
                 : t('另选主题', 'Choose a topic')}
           </button>
         </div>

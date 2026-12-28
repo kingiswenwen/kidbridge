@@ -218,7 +218,7 @@ export function OwnerMenu({ ctx }) {
     }
   }
   if (!ctx.aiCapable && owner.unreachable && !current)
-    return <span className="devicePreview">{t('本地预览', 'Local preview')}</span>
+    return <span className="devicePreview">{t('本机模式', 'Local mode')}</span>
   if (!current && owner.unreachable && owner.remembered)
     return <span role="status">{t('等待连接', 'Waiting for a connection')}</span>
   if (owner.pending) return <span className="skeleton accountPending" aria-hidden="true" />

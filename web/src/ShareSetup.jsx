@@ -58,7 +58,7 @@ export function ShareSetup({ ctx, initial }) {
           </label>
         ))}
         <button className="secondary" type="submit" disabled={!kind || !enough}>
-          {t('确认并预览', 'Preview')}
+          {t('确认并查看', 'See activity')}
           <ArrowRight />
         </button>
       </form>

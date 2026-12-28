@@ -2516,19 +2516,26 @@ dialog.personalDialog {
 .syncCard .consentLine{display:flex;align-items:start;gap:10px;margin:12px 0}
 .syncCard .consentLine input{min-width:20px;min-height:20px}
 .releaseTag {font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.accessPlaceholder {
-  display: flex;
-  min-height: 36px;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.preparingAccess { min-height: 36px; }
+.familyOffer [role=status][data-ready]::before, .preparingAccess::before {
+  content: '';
+  display:inline-block;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:#397454;
+  margin-right:7px;
 }
-.accessPlaceholder > span {
-  height: 12px;
-  width: min(66%, 300px);
-  border-radius: 8px;
-  background: #e7e6d9;
-}
-.accessPlaceholder > span + span {
-  width: 22%;
+.preparingAccess::before { background:#c88229; }
+.lessonSequence {padding:16px 18px;margin:16px 0;border-radius:16px;background:#eff5eb;color:#214d38}
+.lessonSequence h3 {font-size:18px;margin:0 0 10px}
+.lessonSequence ol {display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));padding:0;margin:0;gap:8px;list-style:none}
+.lessonSequence li {background:#fffdf7;border:1px solid #d9e2d4;border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.lessonSequence span {font-size:14px;line-height:1.35}
+.lessonSequence b {font-size:21px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.lessonSequence p {margin:10px 0 0;font-size:15px;line-height:1.5}
+@media (max-width:520px){
+  .lessonSequence ol {grid-template-columns:1fr}
+  .lessonSequence li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:7px}
+  .lessonSequence li b {white-space:nowrap}
 }

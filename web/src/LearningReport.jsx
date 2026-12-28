@@ -65,7 +65,7 @@ function SkillResult({ report: r, t }) {
       <p>
         <strong>{t('换题后', 'New problem')}</strong>
         {r.trial && r.challenge === 'independent'
-          ? t('家长预览首次通过', 'Passed on first parent check')
+          ? t('家长首次通过', 'Passed on first parent check')
           : challenge[r.challenge] || (r.transfer ? t('已完成', 'Completed') : t('还要再试', 'Try again'))}
       </p>
       <p>
@@ -114,7 +114,7 @@ function SkillPractice({ ctx, report, plan }) {
   return (
     <div className="nextPractice">
       <h3>
-        {t('下一题', 'Next problem')} · {title}
+        {t('课后下一题', 'After class · Next problem')} · {title}
       </h3>
       <button className="primary" onClick={() => set(true)}>
         {t('直接玩下一题', 'Play next problem')}
@@ -162,7 +162,7 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
   return (
     <>
       {r.trial && (
-        <p>{t('家长预览 · 不计入孩子的掌握情况', 'Parent preview · Excluded from independent progress')}</p>
+        <p>{t('家长操作 · 不计入孩子的掌握情况', 'Parent activity · Not counted toward child progress')}</p>
       )}
       {(ideaLabel || idea) && (
         <p>
@@ -305,7 +305,7 @@ export function NextPractice({ ctx, report, plan = false }) {
   return (
     <div className="nextPractice">
       <h3>
-        {t('下一题', 'Next problem')} ·{' '}
+        {t('课后下一题', 'After class · Next problem')} ·{' '}
         {inSetting(
           ctx.learning.profile?.interest,
           en,
@@ -373,7 +373,7 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
           </button>
         </p>
       ) : trial ? (
-        <p>{t('这次家长预览不会写入档案。', 'This parent preview is not saved to the profile.')}</p>
+        <p>{t('家长这次操作不会写入档案。', 'This parent check is not saved to the profile.')}</p>
       ) : saved === null ? (
         <>
           <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
@@ -496,8 +496,8 @@ function Preferences({ ctx }) {
       <h3>{t('孩子的新题掌握情况', 'Child lesson progress')}</h3>
       <p className="note">
         {t(
-          '只统计交给孩子后完成的新题。家长预览可用于备课，不计入下方统计。',
-          'Only completed challenges after handoff count. Parent previews guide planning and are excluded.',
+          '只统计交给孩子后完成的新题。家长操作可用于备课，不计入下方统计。',
+          'Only completed challenges after handoff count. Parent checks guide planning and are excluded.',
         )}
       </p>
       <p>
@@ -529,8 +529,8 @@ export function Family({ ctx }) {
       <h1>{t('学习档案', 'Learning profiles')}</h1>
       <p>
         {t(
-          '为孩子选一个代号，不用填写姓名。年龄和兴趣在本机自动保存。家庭 AI 课自动记录最近 5 次练习摘要，家长预览单独标记。',
-          'Choose a nickname instead of a real name. Age and interests save here automatically, along with the last five family AI practice summaries. Parent previews are labeled.',
+          '为孩子选一个代号，不用填写姓名。年龄和兴趣在本机自动保存。家庭 AI 课自动记录最近 5 次练习摘要，家长操作单独标记。',
+          'Choose a nickname instead of a real name. Age and interests save here automatically, along with the last five family AI practice summaries. Parent activities are labeled.',
         )}
       </p>
       <LearnerSelect

@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { clockAngles } from '../../server/taskBrief.mjs'
+import { clockAngles, motifOf } from '../../server/taskBrief.mjs'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import './workshop.css'
@@ -72,7 +72,17 @@ export function Dial({ hour, minute, t, focus }) {
     </svg>
   )
 }
-function NumberBoard({ b, jumps, move, assist, won, t }) {
+function NumberBoard({ b, jumps, move, assist, swap, missed, firstTool, interest, won, t }) {
+  const anchor = React.useRef(null)
+  const last = React.useRef(assist)
+  React.useLayoutEffect(() => {
+    if (last.current !== assist) {
+      last.current = assist
+      anchor.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [assist])
+  const counter = { dinosaur: '🥚', train: '🎟️', rocket: '🚀', ocean: '🐚', forest: '🌰' }[interest]
+
   const minus = b.type === 'subtraction'
   const value = b.a + (minus ? -jumps : jumps)
   const max = minus ? b.a : Math.min(20 - b.a, b.b + 2)
@@ -81,65 +91,93 @@ function NumberBoard({ b, jumps, move, assist, won, t }) {
   const steps = minus ? b.a : Math.min(20, b.a + max)
   return (
     <>
-      <div className="numberBoard">
-        <div className="ruler">
-          <svg viewBox="0 0 320 38" aria-hidden="true">
-            <line x1="10" x2="310" y1="14" y2="14" stroke="#7a907d" strokeWidth="2" />
-            {labels.map((n, i) => (
-              <g key={n} transform={'translate(' + (10 + (i * 300) / max) + ',0)'}>
-                <line y1={n % 5 === 0 ? 4 : 9} y2="19" x1="0" x2="0" stroke="#416548" strokeWidth="1.5" />
-                {(n % 5 === 0 || n === value || n === b.a) && (
-                  <text
-                    y="33"
-                    x="0"
-                    textAnchor="middle"
-                    fontSize="11"
-                    fontWeight={value === n ? 800 : 500}
-                    fill="#214e39"
-                  >
-                    {n}
-                  </text>
+      <div className="numberBoard" data-tool={assist ? 'frame' : 'line'} ref={anchor}>
+        {!assist && (
+          <>
+            {missed && <strong className="methodCue">{t('换个办法 · 数轴', 'Try a number line')}</strong>}
+            {!missed && firstTool === 'far' && (
+              <p className="methodCue">
+                {t('从起点出发，每跳一格就数一步。', 'Start at the marked number. Count one step per jump.')}
+              </p>
+            )}
+            {!missed && firstTool === 'short' && (
+              <p className="methodCue">
+                {t(
+                  '起点不算第一步。看看还要走几格。',
+                  'The start does not count as a step. Check how far to go.',
                 )}
-              </g>
-            ))}
-            <circle cx={10 + ((value - base) * 300) / max} cy="14" r="6" fill="#e28532" stroke="#704215" />
-          </svg>
-          <input
-            type="range"
-            min={base}
-            max={base + max}
-            step="1"
-            value={value}
-            disabled={won}
-            aria-label={t('沿数轴移动', 'Move on the number line')}
-            onChange={(e) => move(Math.abs(+e.target.value - b.a))}
-          />
-        </div>
-        <div className="numberTrack" role="group" aria-label={t('可点选的数轴', 'Interactive number line')}>
-          {labels.map((n) => (
-            <button
-              key={n}
-              disabled={won}
-              aria-pressed={value === n}
-              className={
-                value === n
-                  ? 'here'
-                  : n === b.a
-                    ? 'start'
-                    : minus
-                      ? n > value
-                        ? 'passed'
-                        : ''
-                      : n < value
-                        ? 'passed'
-                        : ''
-              }
-              onClick={() => move(Math.abs(b.a - n))}
+              </p>
+            )}
+            <div className="ruler">
+              <svg viewBox="0 0 320 38" aria-hidden="true">
+                <line x1="10" x2="310" y1="14" y2="14" stroke="#7a907d" strokeWidth="2" />
+                {labels.map((n, i) => (
+                  <g key={n} transform={'translate(' + (10 + (i * 300) / max) + ',0)'}>
+                    <line y1={n % 5 === 0 ? 4 : 9} y2="19" x1="0" x2="0" stroke="#416548" strokeWidth="1.5" />
+                    {(n % 5 === 0 || n === value || n === b.a) && (
+                      <text
+                        y="33"
+                        x="0"
+                        textAnchor="middle"
+                        fontSize="11"
+                        fontWeight={value === n ? 800 : 500}
+                        fill="#214e39"
+                      >
+                        {n}
+                      </text>
+                    )}
+                  </g>
+                ))}
+                <circle
+                  cx={10 + ((value - base) * 300) / max}
+                  cy="14"
+                  r="6"
+                  fill="#e28532"
+                  stroke="#704215"
+                />
+              </svg>
+              <input
+                type="range"
+                min={base}
+                max={base + max}
+                step="1"
+                value={value}
+                disabled={won}
+                aria-label={t('沿数轴移动', 'Move on the number line')}
+                onChange={(e) => move(Math.abs(+e.target.value - b.a))}
+              />
+            </div>
+            <div
+              className="numberTrack"
+              role="group"
+              aria-label={t('可点选的数轴', 'Interactive number line')}
             >
-              {n}
-            </button>
-          ))}
-        </div>
+              {labels.map((n) => (
+                <button
+                  key={n}
+                  disabled={won}
+                  aria-pressed={value === n}
+                  className={
+                    value === n
+                      ? 'here'
+                      : n === b.a
+                        ? 'start'
+                        : minus
+                          ? n > value
+                            ? 'passed'
+                            : ''
+                          : n < value
+                            ? 'passed'
+                            : ''
+                  }
+                  onClick={() => move(Math.abs(b.a - n))}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <div className="jumpCount">
           {t(
             '起点 ' + b.a + ' · 已' + (minus ? '退' : '跳') + ' ' + jumps + ' 步',
@@ -148,16 +186,17 @@ function NumberBoard({ b, jumps, move, assist, won, t }) {
         </div>
         {assist && (
           <section className="frameGuide">
+            <p className="remainingCount">{t('现在有 ' + value + ' 个', value + ' now')}</p>
             <strong>{t('换个办法 · 十格框', 'Try a ten-frame')}</strong>
             <p>
               {minus
                 ? t(
-                    '每点一个圆点就拿走或放回一个。数数还有多少亮着。',
-                    'Tap a counter to take one away or put one back. Count what is left.',
+                    '点实物拿走一个，点虚线格放回一个。',
+                    'Tap an item to remove one. Tap a dashed space to put one back.',
                   )
                 : t(
-                    '从深色圆点接着数，点空格加一个。',
-                    'Count on from the dark counters. Tap an empty space to add one.',
+                    '从已有的数量接着数，点空格加一个。',
+                    'Count on from the starting group. Tap an empty space to add one.',
                   )}
             </p>
             <div className="tenFrames">
@@ -179,7 +218,13 @@ function NumberBoard({ b, jumps, move, assist, won, t }) {
                         }
                         onClick={() => move(jumps + (minus === filled ? 1 : -1))}
                       >
-                        <i />
+                        {counter && filled ? (
+                          <span className="themedCounter" aria-hidden="true">
+                            {counter}
+                          </span>
+                        ) : (
+                          <i />
+                        )}
                       </button>
                     )
                   })}
@@ -195,6 +240,11 @@ function NumberBoard({ b, jumps, move, assist, won, t }) {
               </p>
             )}
           </section>
+        )}
+        {!won && (
+          <button type="button" className="link toolSwitch" onClick={swap}>
+            {assist ? t('换回数轴', 'Use number line') : t('换用十格框', 'Use ten-frame')}
+          </button>
         )}
         <div className="actions">
           <button className="secondary" disabled={won || jumps === 0} onClick={() => move(jumps - 1)}>
@@ -232,7 +282,7 @@ export function Workshop({
   const [won, win] = useState(false)
   const [hint, show] = useState('')
   const [focus, point] = useState(firstTool === 'hour' ? 'h' : firstTool === 'minute' ? 'm' : '')
-  const [assisted, assist] = useState(['far', 'short'].includes(firstTool))
+  const [assisted, assist] = useState(previouslyMissed)
   const speak = useLessonFeedback()
   function adjust(fn, value) {
     if (won) return
@@ -243,7 +293,8 @@ export function Workshop({
   function guide(request) {
     const hand = hour !== b.h ? 'h' : 'm'
     point(hand)
-    assist(true)
+    // Hints explain the current tool. A failed check replaces it, retaining every move.
+    if (!clock && !request) assist((value) => !value)
     const aim = clock
       ? hand === 'h'
         ? t('先看蓝色短针。整点时它指向几？', 'Look at the short blue hand. Which hour do you need?')
@@ -254,17 +305,26 @@ export function Workshop({
       : minus
         ? jumps > b.b
           ? t('拿多了，试着把多拿的放回来。', 'Too many taken. Try putting some back.')
-          : t(
-              '还没拿够。数一数空格，看看还差几步。',
-              'Not enough taken. Count the empty spots to see how far to go.',
-            )
+          : t('还没拿够。看看还差几步。', 'Not enough taken. Check how many steps remain.')
         : jumps > b.b
           ? t('跳得太远了。回退几步，再数一数。', 'Too far. Step back and count the jumps.')
           : t(
               '不用从 1 开始。起点是 ' + b.a + '，再往右跳。',
               'Start at ' + b.a + ' instead of one. Jump to the right.',
             )
-    const message = request ? task.hint : aim
+    const frameHint = minus
+      ? t('点一格拿走一个，数一数虚线格。', 'Remove one at a time and count the dashed spaces.')
+      : t('从已有的数量开始，数新加的格子。', 'Count only the spaces you added.')
+    const toolHint = assisted
+      ? t('换回数轴，沿着格子核对。', 'Use the number line to check each jump.')
+      : t('换用十格框，逐个核对。', 'Use the ten-frame to check each item.')
+    const message = request
+      ? !clock && assisted
+        ? frameHint
+        : task.hint
+      : clock
+        ? aim
+        : aim + (en ? ' ' : '') + toolHint
     const issue = clock ? (hand === 'h' ? 'hour' : 'minute') : jumps > b.b ? 'far' : 'short'
     if (!request) markMissed(true)
     onHelp?.({
@@ -318,6 +378,11 @@ export function Workshop({
         </h2>
         <Voice compact className="speakSmall" t={t} en={en} line={line} prelude={prelude} auto />
       </div>
+      {!clock && !won && (
+        <p role="status" className="labFeedback">
+          {hint}
+        </p>
+      )}
       {clock ? (
         <div className="clockGame">
           <Dial t={t} hour={hour} minute={minute} focus={focus} />
@@ -350,11 +415,28 @@ export function Workshop({
           </div>
         </div>
       ) : (
-        <NumberBoard b={b} jumps={jumps} move={(n) => adjust(J, n)} assist={assisted} won={won} t={t} />
+        <NumberBoard
+          b={b}
+          jumps={jumps}
+          move={(n) => adjust(J, n)}
+          assist={assisted}
+          swap={() => {
+            stopSpeech()
+            show('')
+            assist((v) => !v)
+          }}
+          missed={missed}
+          firstTool={firstTool}
+          interest={motifOf(line)}
+          won={won}
+          t={t}
+        />
       )}
-      <p role="status" className="labFeedback">
-        {hint}
-      </p>
+      {(clock || won) && (
+        <p role="status" className="labFeedback">
+          {hint}
+        </p>
+      )}
       <div className="actions">
         {won ? (
           <button
