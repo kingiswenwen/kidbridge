@@ -4,7 +4,8 @@ import { readingAction } from './readingProgress'
 import { BookImage, coverFor, warmImage } from './BookImage'
 import React, { useState } from 'react'
 import { ArrowRight, BookOpen, Sparkle, Cloud, SpeakerHigh } from '@phosphor-icons/react'
-import { descriptions } from './guide'
+import { ageHint, descriptions } from './guide'
+import { booksForAge } from './pictureBooks'
 import { featured, title } from './catalog'
 import { shelf, currentBook, approvedBook } from './library'
 import { AgePick, Picture, Favorite } from './Commons'
@@ -30,7 +31,9 @@ function FeaturedRead({ ctx, book }) {
       <div className="featureText">
         <span className="eyebrow">
           <span>{t('数学新书', 'New · Math')}</span>
-          <span>{t('3–6 岁 · 6 页', 'Ages 3–6 · 6 pages')}</span>
+          <span>
+            {ageHint(book.age, en, book.maxAge)} · {book.pages.length}{t(' 页', ' pages')}
+          </span>
         </span>
         <h2>{name}</h2>
         <p>{t(...book.about)}</p>
@@ -62,8 +65,9 @@ function StoriesHome({ ctx, mine }) {
   const stored = owner.session ? shelf() : []
   const privateBooks = stored.filter(currentBook)
   const legacyBooks = stored.filter((b) => !currentBook(b))
-  const lead = featured.find((b) => b.id === 'boots')
-  const recommended = featured.filter((b) => b !== lead && (!age || b.age <= age))
+  const eligible = booksForAge(age)
+  const lead = eligible.find((b) => b.id === 'boots')
+  const recommended = eligible.filter((b) => b !== lead)
 
   const books = (array, published) => (
     <div className="storyShelf">
@@ -134,7 +138,7 @@ function StoriesHome({ ctx, mine }) {
             <p>{t('切换中英朗读，读完再动手玩。', 'Read in two languages, then try a hands-on activity.')}</p>
             <AgePick ctx={ctx} />
           </div>
-          {(!age || lead.age <= age) && <FeaturedRead ctx={ctx} book={lead} />}
+          {lead && <FeaturedRead ctx={ctx} book={lead} />}
           {books(recommended, true)}
           {(!age || age >= descriptions.sequence[0]) && (
             <div className="storySequence">

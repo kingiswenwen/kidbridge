@@ -74,8 +74,8 @@ export function showAge(age, en) {
 export function lengthLabel(min, en) {
   return en ? '~' + min + ' min' : '约 ' + min + ' 分钟'
 }
-export function ageHint(min, en) {
-  return en ? 'Ages ' + min + '–7' : min + '–7 岁'
+export function ageHint(min, en, max = 7) {
+  return en ? 'Ages ' + min + '–' + max : min + '–' + max + ' 岁'
 }
 export function forAge(list, age) {
   return age ? list.filter((row) => descriptions[row[0]][0] <= age) : list

@@ -69,6 +69,7 @@ function edition(id, title, english, lab, age, about, pairs) {
     english,
     lab,
     age,
+    maxAge: 7,
     about,
     cover: base + (id === 'mix' ? '2' : id === 'luna' ? '1' : '0') + '.webp',
     pages: pairs.map(([zh, en], i) => ({ zh, en, imageUrl: base + (i + 1) + '.webp' })),
@@ -111,6 +112,7 @@ export const featured = [
       boots,
     ),
     subject: 'math',
+    maxAge: 6,
   },
   edition(
     'tree',
@@ -149,3 +151,7 @@ export const featured = [
     phases,
   ),
 ]
+
+export function booksForAge(age) {
+  return age ? featured.filter((book) => book.age <= age && age <= book.maxAge) : featured
+}
