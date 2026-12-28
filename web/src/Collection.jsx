@@ -171,8 +171,8 @@ export function Library({ ctx, id }) {
               ? t('等候时可以先看精选绘本或做练习。', 'You can still open a featured book or play a game.')
               : page === 'lessons'
                 ? t(
-                    '用免费模板准备一节课，随时回来试玩。',
-                    'Start with a free template and try your lesson here.',
+                    '用本机模板准备一节课，随时回来试玩。',
+                    'Start with a local template and try your lesson here.',
                   )
                 : t(
                     '喜欢的绘本、练习和实验，都可以点书签收藏。',
@@ -182,7 +182,7 @@ export function Library({ ctx, id }) {
           <div className="actions">
             <button className="primary" onClick={() => go(page === 'lessons' ? 'plan' : 'activities')}>
               {page === 'lessons'
-                ? t('选择免费模板', 'Choose a free template')
+                ? t('选择本机模板', 'Choose a local template')
                 : t('试玩精选样课', 'Try a featured lesson')}
               <ArrowRight />
             </button>

@@ -175,14 +175,14 @@ function QuestionDesk({ ctx }) {
       )
     if (missing)
       return t('暂无匹配模板。AI 定制暂不可用。', 'No matching template. Custom AI lessons are unavailable.')
-    if (matched) return t('免费模板', 'Free template') + ' · ' + matched.title
+    if (matched) return t('本机模板', 'Local template') + ' · ' + matched.title
     if (checking) return ''
-    if (canPlan) return t('本机组课免费，可反复练习', 'Free local planning and replay')
+    if (canPlan) return t('本机组课，可反复练习', 'Local planning and replay')
     if (direct)
       return blocked
-        ? t('样课免费，不占额度', 'Samples are free')
+        ? t('样课不占额度', 'Samples do not count toward limits')
         : active >= 0
-          ? t('样课免费 · 无需登录', 'Free sample · No sign-in')
+          ? t('互动样课 · 无需登录', 'Sample lesson · No sign-in')
           : t('本机匹配 · ', 'Local match · ') + sample.title
     return t('家长预览后再开始', 'Review before play')
   }
@@ -212,17 +212,12 @@ function QuestionDesk({ ctx }) {
         <div className="littleLabel">
           <Sparkle weight="fill" />{' '}
           {checking
-            ? t('正在核对 AI 试用……', 'Checking AI access…')
-            : family
-              ? t(
-                  '家庭试用 · AI 专属课 ' + (ctx.isInternational ? 'US$0' : '¥0'),
-                  'Free AI lesson · ' + (ctx.isInternational ? 'US$0' : 'CN¥0'),
-                )
-              : action === 'ai'
-                ? t('AI 专属课', 'Personal AI lesson')
-                : blocked
-                  ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
-                  : t('家庭专属课 · 免费', 'Personal lessons · Free')}
+            ? t('正在连接 AI……', 'Checking AI access…')
+            : family || action === 'ai'
+              ? t('AI 专属课', 'Personal AI lesson')
+              : blocked
+                ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
+                : t('家庭专属课', 'Personal lessons')}
         </div>
         <h1>{prompt}</h1>
         <p>
@@ -320,13 +315,13 @@ function QuestionDesk({ ctx }) {
                 <>
                   <Sparkle weight="fill" />
                   {family
-                    ? t('免费定制 AI 课', 'Create free AI lesson')
+                    ? t('定制 AI 课', 'Create AI lesson')
                     : canPlan && action !== 'ai'
                       ? t('本机智能组课', 'Plan on device')
                       : checkTemplate && (!matched || missing)
                         ? t('查看可用主题', 'View topics')
                         : blocked
-                          ? t('使用免费模板', 'Free template')
+                          ? t('使用本机模板', 'Local template')
                           : live
                             ? t('设计 AI 专属课', 'Design AI lesson')
                             : t('设置学习目标', 'Set a goal')}
@@ -342,16 +337,16 @@ function QuestionDesk({ ctx }) {
               {{
                 ready: ctx.familyTrial.acceptance
                   ? t(
-                      '开放测试期间可反复生成。当前可用，免登录，无需绑卡。',
-                      'Create more lessons during testing. Available now. No login or card.',
+                      '无需登录，可反复生成。请先预览，再交给孩子。',
+                      'Create lessons without signing in. Preview each one before handing it to your child.',
                     )
                   : t(
-                      '免登录，28 天内试 1 节。无需绑卡，不自动续费。',
-                      'One lesson in 28 days. No login, card or auto-renewal.',
+                      '免登录，每 28 天可生成 1 节 AI 课。',
+                      'One AI lesson every 28 days. No sign-in needed.',
                     ),
                 used: t(
-                  '已用完本期 AI 试课。可在“我的内容”反复上课。',
-                  'Trial used. Replay your lesson in My content.',
+                  '本期 AI 课已生成。可在“我的内容”反复上课。',
+                  'Lesson created. Replay your lesson in My content.',
                 ),
                 limited: ctx.familyTrial.acceptance
                   ? t(
@@ -359,8 +354,8 @@ function QuestionDesk({ ctx }) {
                       'Check again one minute after the last request.',
                     )
                   : t(
-                      '浏览器或网络已达试用上限，请查看试用说明。',
-                      'Browser or network limit reached. See trial details.',
+                      '当前浏览器或网络暂时无法继续生成，请稍后再试。',
+                      'Browser or network limit reached. Try again later.',
                     ),
                 running: busy
                   ? t(
@@ -370,13 +365,13 @@ function QuestionDesk({ ctx }) {
                   : t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
                 busy: t('AI 备课繁忙，请稍后再试。', 'AI lessons are busy. Try later.'),
                 offline: t(
-                  '无法核对云端试用，仍可本机练习。',
-                  'Trial check failed. Local practice is available.',
+                  '暂时无法连接云端 AI，仍可本机练习。',
+                  'AI is currently unavailable. Local practice is available.',
                 ),
               }[state] ||
                 t(
-                  '云端 AI 暂无试用名额。本机组课不限次。',
-                  'No cloud AI slots available. Local lessons are unlimited.',
+                  '云端 AI 暂不可用。本机组课不限次。',
+                  'Cloud AI is unavailable. Local lessons are unlimited.',
                 )}
             </span>
             {family && !canPlan && !busy && (
@@ -402,14 +397,6 @@ function QuestionDesk({ ctx }) {
                 {t('重新检查', 'Check again')}
               </button>
             )}
-            <button className="link" onClick={() => go('terms')}>
-              {t('价格与试用说明', 'Pricing and trial')}
-            </button>
-            <span className="packTeaser">
-              {t('四课包拟价 ', 'Proposed four-pack ')}
-              {ctx.isInternational ? 'US$1.99' : '¥9.90'}
-              {t(' · 未开售，不续费', ' · Not for sale. No renewal.')}
-            </span>
           </div>
         )}
         <div className="parentEntry">
@@ -466,7 +453,7 @@ function QuestionDesk({ ctx }) {
               {!direct
                 ? t('预览互动样课', 'Preview sample')
                 : blocked
-                  ? t('使用免费模板', 'Free template')
+                  ? t('使用本机模板', 'Local template')
                   : t('家长备课', 'Plan a lesson')}
               <ArrowUpRight />
             </button>

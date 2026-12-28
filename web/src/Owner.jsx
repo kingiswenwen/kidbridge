@@ -531,7 +531,7 @@ export function Account({ ctx }) {
                   : t('AI 创作暂不可用', 'AI creation unavailable')}
               </button>
               <button className="secondary" onClick={() => go('plan')}>
-                {t('免费模板备课', 'Use a free template')}
+                {t('本机模板备课', 'Use a local template')}
               </button>
             </div>
           ) : (

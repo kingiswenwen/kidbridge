@@ -388,15 +388,13 @@ export function PersonalLesson({ ctx, topic, close }) {
       <p>
         {family && ctx.familyTrial.acceptance
           ? t(
-              '免费测试，可反复生成。草稿存本机，共用设备可见。',
-              'Free testing with repeat lessons. Drafts are visible in this browser.',
+              '可以反复生成。草稿存本机，共用设备可见。',
+              'You can create more lessons anytime. Drafts are visible in this browser.',
             )
           : family
             ? t(
-                '家庭试用 ' +
-                  (ctx.isInternational ? 'US$0' : '¥0') +
-                  ' · 本浏览器 28 天内成功生成 1 节。免绑卡，不续费。失败不扣课，重试受限。草稿存本机，共用设备可见。',
-                'Free trial · One successful lesson per browser in 28 days. No card or renewal. Failures release your lesson. Retries are limited. Drafts are visible on this browser.',
+                '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。草稿存本机，共用设备可见。',
+                'One lesson per browser every 28 days. Retries are limited. Drafts are visible in this browser.',
               )
             : t(
                 '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
@@ -413,7 +411,10 @@ export function PersonalLesson({ ctx, topic, close }) {
       )}
       {family && ctx.familyTrial.state !== 'ready' && (
         <p role="alert">
-          {t('家庭试用暂不可用，关闭后可选本机练习。', 'Trial unavailable. Close to try local practice.')}
+          {t(
+            'AI 备课暂不可用，关闭后可选本机练习。',
+            'AI lessons are unavailable. Close to try local practice.',
+          )}
         </p>
       )}
       <label className="consentLine">
@@ -435,7 +436,7 @@ export function PersonalLesson({ ctx, topic, close }) {
       </ErrorNote>
       <button className="primary quickGenerate" disabled={blocked} onClick={send}>
         <Sparkle />
-        {family ? t('免费生成这一课', 'Generate my free lesson') : t('生成专属课', 'Generate lesson')}
+        {family ? t('生成这一课', 'Generate my lesson') : t('生成专属课', 'Generate lesson')}
       </button>
     </Dialog>
   )
@@ -461,9 +462,7 @@ export function DeviceLesson({ ctx, topic, close }) {
       t={t}
       className="personalDialog"
     >
-      <p className="demoLabel">
-        {t('免费 · 问题不上传，大纲存本机', 'Free · Your question and draft stay here')}
-      </p>
+      <p className="demoLabel">{t('问题不上传，大纲存本机', 'Your question and draft stay here')}</p>
       <div className="planSelectors">
         <LearnerSelect
           ctx={ctx}

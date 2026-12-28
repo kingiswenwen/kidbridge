@@ -2516,6 +2516,3 @@ dialog.personalDialog {
 .syncCard .consentLine{display:flex;align-items:start;gap:10px;margin:12px 0}
 .syncCard .consentLine input{min-width:20px;min-height:20px}
 .releaseTag {font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.priceCard summary{cursor:pointer;color:#245539;font-weight:650}
-.priceCard ol{padding-left:1.5em;line-height:1.7}
-.packTeaser {font-size:13px;color:#536354}

@@ -272,7 +272,7 @@ export function CreationLinks({ ctx, at }) {
     <div className="creatorTabs" role="group" aria-label={t('AI 创作', 'AI Studio')}>
       <button aria-pressed={at === 'plan'} onClick={() => go('plan')}>
         <Sparkle />
-        {ctx.noLessons ? t('免费模板', 'Free templates') : t('AI 备课', 'AI lessons')}
+        {ctx.noLessons ? t('本机模板', 'Local templates') : t('AI 备课', 'AI lessons')}
       </button>
       <button aria-pressed={at === 'stories'} onClick={() => go('stories', ctx.noStories ? 'mine' : 'new')}>
         <BookOpen />

@@ -580,7 +580,7 @@ export function Family({ ctx }) {
             )}
           </p>
           <button className="primary" onClick={() => go('discover', 'share-8-banana-3')}>
-            {t('开始免费练习', 'Start free practice')}
+            {t('开始练习', 'Start practice')}
           </button>
         </section>
       )}

@@ -46,7 +46,7 @@ export function Footer({ ctx, compact = false }) {
           {ctx.live && (
             <button onClick={() => go('create')}>
               {ctx.noLessons && ctx.noStories
-                ? t('额度和免费工具', 'Limits and free tools')
+                ? t('额度和工具', 'Limits and tools')
                 : t('站长 AI 创作', 'Owner AI Studio')}
             </button>
           )}
@@ -243,8 +243,8 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '彩虹桥为 3–7 岁孩子和家长提供免费、无广告的练习、双语绘本和动手实验。无需孩子注册或填写真实信息。',
-              'KidBridge offers free, ad-free activities, hands-on experiments and bilingual stories for ages 3–7. Children do not need accounts or personal details.',
+              '彩虹桥为 3–7 岁孩子和家长提供无广告的练习、双语绘本和动手实验。无需孩子注册或填写真实信息。',
+              'KidBridge offers ad-free activities, hands-on experiments and bilingual stories for ages 3–7. Children do not need accounts or personal details.',
             )}
           </p>
           <section className="parentPaths">
@@ -293,8 +293,8 @@ export function Info({ ctx, view }) {
             <h2>{t('家长先看，再交给孩子', 'Review before handing over')}</h2>
             <p>
               {t(
-                '样课、练习和模板免费，不用登录。首页可按平均分难点组课，云端 AI 试用以首页名额为准。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
-                'Samples, activities and templates are free without sign-in. Plan a sharing lesson on Home, where you can check cloud trial availability. Check the questions, answers and pictures, then choose Try lesson in My content.',
+                '样课、练习和模板无需登录。可以在首页根据孩子的困惑设计 AI 专属课。请先核对题目、答案和插图，在“我的内容”里点“直接试玩”。',
+                'Use samples, activities and templates without signing in. On Home, describe a difficulty to plan a personal AI lesson. Check the questions, answers and pictures, then choose Try lesson in My content.',
               )}
             </p>
             <div className="guideActions">
@@ -308,11 +308,11 @@ export function Info({ ctx, view }) {
                     ? t('正在核对备课权限……', 'Checking access…')
                     : ctx.live
                       ? t('AI 备课已开放', 'AI lessons available')
-                      : t('免费模板无需登录', 'Free templates need no sign-in.')}
+                      : t('本机模板无需登录', 'Local templates need no sign-in.')}
                 </span>
               )}
               <button className="link" onClick={() => go('plan')}>
-                {ctx.noLessons ? t('免费模板备课', 'Use a free template') : t('去备课', 'Plan a lesson')}
+                {ctx.noLessons ? t('本机模板备课', 'Use a local template') : t('去备课', 'Plan a lesson')}
                 <ArrowRight />
               </button>
             </div>
@@ -340,89 +340,6 @@ export function Info({ ctx, view }) {
       )}
       {view === 'terms' && (
         <>
-          <h2>{t('价格、试用与退款', 'Pricing, trial and refunds')}</h2>
-          <p>
-            {t(
-              '当前家庭版 ' +
-                (cn ? '¥0' : 'US$0') +
-                '。平均分智能组课、练习、报告和已保存课程可重复使用。云端 AI 可根据自写问题设计新课与引导语，服务状态以首页为准。',
-              'Family access costs ' +
-                (cn ? 'CN¥0' : 'US$0') +
-                '. Repeat on-device sharing lessons, activities, reports and saved lessons. When Home shows the service is available, cloud AI designs a new lesson and guidance for your question.',
-            )}
-          </p>
-          <p>
-            {ctx.familyTrial.state === 'checking'
-              ? t('正在核对试用状态……', 'Checking trial status…')
-              : ctx.familyTrial.acceptance
-                ? t(
-                    '开放测试期间可反复生成，不限课次。短时密集提交会暂停，请等待当前任务完成。没有绑卡、订阅或自动扣款，也没有需办理退款的付费订单。如发现异常扣款请联系页末邮箱。',
-                    'During open testing you can create repeat lessons at no charge. Wait for each job to finish. A burst of requests may pause submissions. No cards, subscriptions, automatic charges or paid orders to refund. Report unexpected charges via the email below.',
-                  )
-                : t(
-                    '同一浏览器在本站每 28 天可成功试用 1 节云端课。失败释放课程名额，最多提交 3 次。同一网络 24 小时最多提交 4 次，另受全站预算限制。无绑卡、订阅或自动扣款。当前没有付费订单，无需办理退款。遇到异常扣款请联系页末邮箱，不要发送银行卡信息。',
-                    'One successful cloud lesson per browser per site in 28 days, up to three submissions. Failures release the lesson slot. Four submissions per network per 24 hours and a site budget apply. No cards, subscriptions or recurring charges. There are no paid orders to refund. Report unexpected charges via the email below without card details.',
-                  )}
-          </p>
-          <p>
-            {t(
-              '公开内容可直接体验，建议家长陪伴。年龄和时间为选课参考，请根据孩子的兴趣调整或休息。',
-              'Public content is open without sign-in. Explore together, adapt suggested ages and durations, and pause whenever needed.',
-            )}
-          </p>
-          <section className="learnerPrefs priceCard">
-            <h2>{t('家庭课包 · 测试价预览', 'Family plans · Price preview')}</h2>
-            <h3>
-              {t('免费体验', 'Free access')} · {cn ? '¥0' : 'US$0'}
-            </h3>
-            <p>
-              {t(
-                '样课、本机练习、家长报告和已存课重玩免费。开放测试期间，单节 AI 专属课可重复生成，无需绑卡。',
-                'Samples, local activities, reports and replay are free. Create individual AI lessons repeatedly during open testing. No card required.',
-              )}
-            </p>
-            <h3>
-              {t('家庭四课包', 'Family four-pack')} · {cn ? '¥9.90' : 'US$1.99'}{' '}
-              {t('一次性 · 未开售', 'once · Not for sale')}
-            </h3>
-            <p>
-              {t(
-                '拟含 4 节连续 AI 课。围绕同一难点，依次找出错法、换教具拆解、换情境独立做、隔天复习，最后对照四次变化。失败不占课次，不自动续费。',
-                'Four planned AI lessons on one skill. Identify an error, try a different tool, solve a new example independently and review the next day. Compare progress across all four. Failed lessons would not count. No automatic renewal.',
-              )}
-            </p>
-            <details>
-              <summary>{t('看一组课的例子', 'See an example sequence')}</summary>
-              <ol>
-                {[
-                  t(
-                    '用火车站钟面找出 3:30 读错在哪。',
-                    'Find the misread hand at 3:30 on the station clock.',
-                  ),
-                  t('从 3:00 拨到 3:30，观察短针。', 'Move from 3:00 to 3:30 and watch the short hand.'),
-                  t('独立拨出下一班车的 4:30。', 'Set the next departure to 4:30 independently.'),
-                  t(
-                    '隔天再看 5:30，比较提示次数与错法。',
-                    'Revisit 5:30 the next day. Compare errors and hints.',
-                  ),
-                ].map((v) => (
-                  <li key={v}>{v}</li>
-                ))}
-              </ol>
-            </details>
-            <h3>{t('付款和退款', 'Payment and refunds')}</h3>
-            <p>
-              {t(
-                '测试期间不收款、不绑卡，无付费订单可退。四课包价格和权益为试评方案。拟支持未使用整包退款，生成失败不扣课。正式售价、退款期限和办理渠道将在开售前公布。',
-                'No payment or card is taken during testing, so there are no paid orders to refund. The pack and price are proposals. A full refund for unused packs is proposed. Final pricing, refund window and process will be published before sales open.',
-              )}
-            </p>
-            <p>
-              {t('发现异常扣款请联系 ', 'Report unexpected charges to ')}
-              <Contact />
-              {t('，请勿发送银行卡信息。', '. Do not send card details.')}
-            </p>
-          </section>
           <h2>{t('练习与探索', 'Learning together')}</h2>
           <p>
             {t(
@@ -433,8 +350,8 @@ export function Info({ ctx, view }) {
           <h2>{t('生成内容与分享', 'Generated material and sharing')}</h2>
           <p>
             {t(
-              '云端 AI 试用仅供监护人备课。文字、译文和画面都可能有误，请成人先核对，尤其是科普内容。不要提交真实姓名、联系方式、照片、他人的隐私或未经允许的作品。',
-              'Cloud trials are for guardians only. Check facts, translations and art before sharing with a child. Do not submit real names, contacts, photos, personal details or unauthorized works.',
+              '云端 AI 仅供监护人备课。文字、译文和画面都可能有误，请成人先核对，尤其是科普内容。不要提交真实姓名、联系方式、照片、他人的隐私或未经允许的作品。',
+              'Only guardians may create AI lessons. Check facts, translations and art before sharing with a child. Do not submit real names, contacts, photos, personal details or unauthorized works.',
             )}
           </p>
           <p>
@@ -499,17 +416,17 @@ export function Info({ ctx, view }) {
           <a href="/static/kb-speech-v1/SOURCE.txt" target="_blank" rel="noreferrer">
             {t('本机语音引擎源码和许可', 'Local speech engine source and license')} · eSpeak NG
           </a>
-          <h2>{t('家庭组课与云端试用', 'Family lessons and cloud trials')}</h2>
+          <h2>{t('家庭组课与云端生成', 'Family lessons and AI generation')}</h2>
           <p>
             {t(
-              '本机平均分组课不上传问题。云端试用需监护人单独确认，只把问题、目标、年龄段和授课语言作为教学输入发给 OpenAI。请勿输入任何个人信息。草稿和成课保存在本浏览器，共用设备可见。服务端暂存结果至确认保存或约一小时。',
+              '本机平均分组课不上传问题。云端生成需监护人单独确认，只把问题、目标、年龄段和授课语言作为教学输入发给 OpenAI。请勿输入任何个人信息。草稿和成课保存在本浏览器，共用设备可见。服务端暂存结果至确认保存或约一小时。',
               'Local sharing plans stay on this device. For cloud lessons, a guardian confirms sending only the question, goal, age band and lesson language to OpenAI as lesson inputs. Omit personal information. Drafts and lessons are visible on this browser. Server results expire on save confirmation or after about one hour.',
             )}
           </p>
           <p>
             {t(
-              '试用使用 28 天的随机 Cookie 区分浏览器。本站使用网络地址的加密摘要限流，保留不超过两天。任务标识、输入摘要与用量明细保留不超过 30 天。本机数据清除不会重置试用。',
-              'Trials use a random 28-day cookie. A keyed digest of the network address limits requests for up to two days. Job IDs, input digests and usage records are retained for up to 30 days. Removing saved lessons does not reset the trial.',
+              '本站使用有效期为 28 天的随机 Cookie 区分浏览器。本站使用网络地址的加密摘要限流，保留不超过两天。任务标识、输入摘要与用量明细保留不超过 30 天。清除本机数据不会重置服务端用量。',
+              'This site uses a random 28-day cookie. A keyed digest of the network address limits requests for up to two days. Job IDs, input digests and usage records are retained for up to 30 days. Removing saved lessons does not reset server usage.',
             )}
           </p>
           <h2>{t('仅限站长的功能', 'Owner-only features')}</h2>
@@ -581,7 +498,7 @@ export function CreateHub({ ctx }) {
       <div className="creatorGrid">
         <button onClick={() => go('plan')}>
           <GraduationCap weight="duotone" />
-          <strong>{freeOnly ? t('免费模板备课', 'Use a free template') : t('AI 备课', 'AI lesson')}</strong>
+          <strong>{freeOnly ? t('本机模板备课', 'Use a local template') : t('AI 备课', 'AI lesson')}</strong>
           <span>
             {freeOnly
               ? t(
@@ -617,8 +534,8 @@ export function CreateHub({ ctx }) {
       {!live && (
         <p className="notice">
           {t(
-            '公开练习和模板免费。从首页查看家庭 AI 试用名额。',
-            'Public activities and templates are free. Check Home for family AI trial availability.',
+            '公开练习和模板无需登录。可从首页设计 AI 专属课。',
+            'Use activities and templates without signing in. Start a personal AI lesson on Home.',
           )}
         </p>
       )}
