@@ -658,7 +658,7 @@ function LessonSequence({ b, t }) {
   if (!targets.length) return null
   const labels = [
     t('起始题', 'First activity'),
-    t('分步练习（按需）', 'Guided practice if needed'),
+    t('可选分步题', 'Optional practice'),
     t('独立验证', 'Independent check'),
   ]
   return (
@@ -674,8 +674,16 @@ function LessonSequence({ b, t }) {
       </ol>
       <p>
         {t(
-          '使用提示或多次尝试后，会先做分步练习，再做独立验证。报告里的下一题是课后练习。',
-          'Hints or repeated attempts add a guided step before the independent check. The next problem in the report is for after class.',
+          '首答正确或只错一次就自己改对，会跳过 ' +
+            targets[1] +
+            '，直接做 ' +
+            targets[2] +
+            '。用提示、看示范、答错两次或跳过起始题，才会先做分步题。',
+          'A correct first try or one self-correction skips ' +
+            targets[1] +
+            ' and goes straight to ' +
+            targets[2] +
+            '. A hint, a demonstration, two misses or skipping the first activity adds the practice step.',
         )}
       </p>
     </section>

@@ -2539,3 +2539,5 @@ dialog.personalDialog {
   .lessonSequence li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:7px}
   .lessonSequence li b {white-space:nowrap}
 }
+.mentorFace {display:block;overflow:hidden;background:#fff1d5}
+.mentorFace > img {display:block;width:190%;max-width:none;height:auto;transform:translate(-33%,-8%)}
