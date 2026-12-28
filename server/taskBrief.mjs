@@ -100,6 +100,7 @@ export const items = {
 // Only controlled story motifs travel from a profile to a lesson. A
 // concrete parent question takes precedence over a preference.
 export const motifs = {
+  train: ['火车', 'train', '🚂'],
   rocket: ['火箭', 'rocket', '🚀'],
   dinosaur: ['恐龙', 'dinosaur', '🦕'],
   ocean: ['海洋', 'ocean', '🐠'],
@@ -107,7 +108,10 @@ export const motifs = {
 }
 export function motifOf(text = '') {
   if (typeof text !== 'string') return
-  return Object.keys(motifs).find((k) => text.includes(motifs[k][0]) || text.toLowerCase().includes(k))
+  if (/火车|列车|高铁|🚂|\b(?:trains?|locomotives?)\b/i.test(text)) return 'train'
+  return Object.keys(motifs).find(
+    (k) => k !== 'train' && (text.includes(motifs[k][0]) || text.toLowerCase().includes(k)),
+  )
 }
 export function sharingMotif(input) {
   return motifOf(input.topic) || motifOf(input.goal)
@@ -608,8 +612,8 @@ export function workshopFor(topic) {
   const formula = arithmeticFor(topic)
   if (formula) return formula
   const q = topic.normalize('NFKC')
-  if (/时针|分针|钟面|钟表|认钟|认时间|\b(?:clock|hour hands?|minute hands?)\b/i.test(q)) {
-    const parts = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|[0-5]\d)(?!\d)/)
+  const parts = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|[0-5]\d)(?!\d)/)
+  if (parts || /时针|分针|钟面|钟表|认钟|认时间|\b(?:clock|hour hands?|minute hands?)\b/i.test(q)) {
     const exact = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?:点整|o.clock)/i)
     if (!parts && /\d\s*:\s*\d/.test(q)) return null
     const h = parts ? +parts[1] : exact ? +exact[1] : 3,

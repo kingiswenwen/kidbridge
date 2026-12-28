@@ -25,17 +25,19 @@ export function warmImage(url, priority = 'low') {
     cache.set(url, entry)
     return entry.ready
   }
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 14000)
+  let controller = new AbortController()
+  const publicArt = url.startsWith('/static/')
   entry = { controller }
   cache.set(url, entry)
-  entry.ready = fetch(previewSource(url), {
-    signal: controller.signal,
-    priority,
-    credentials: 'same-origin',
-    cache: url.startsWith('/static/') ? 'force-cache' : 'no-store',
-  })
-    .then(async (res) => {
+  async function load(retry) {
+    const timer = setTimeout(() => controller.abort(), 14000)
+    try {
+      const res = await fetch(previewSource(url), {
+        signal: controller.signal,
+        priority,
+        credentials: 'same-origin',
+        cache: retry ? 'reload' : publicArt ? 'force-cache' : 'no-store',
+      })
       if (res.status === 401 && isPrivate(url)) window.dispatchEvent(new Event('kb-expired'))
       if (!res.ok) throw Error('image')
       const bytes = await res.blob()
@@ -60,13 +62,23 @@ export function warmImage(url, priority = 'low') {
         }
       }
       return blob
-    })
-    .catch(() => {
-      if (cache.get(url) === entry) cache.delete(url)
+    } catch {
       if (entry.blob) URL.revokeObjectURL(entry.blob)
+      entry.blob = null
+      if (cache.get(url) !== entry) return null
+      // Retry public assets once, bypassing a stale or undecodable cached response.
+      if (publicArt && !retry) {
+        controller = new AbortController()
+        entry.controller = controller
+        return load(true)
+      }
+      cache.delete(url)
       return null
-    })
-    .finally(() => clearTimeout(timer))
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  entry.ready = load(false)
   return entry.ready
 }
 export function useDecodedImage(src, priority) {

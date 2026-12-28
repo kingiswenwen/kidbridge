@@ -118,12 +118,19 @@ function familySharing(input, spec, data) {
   if (interest) {
     const intro = en
       ? {
+          train: 'On the train',
           rocket: 'On the rocket',
           dinosaur: 'At the dinosaur picnic',
           ocean: 'By the ocean',
           forest: 'In the forest',
         }[scene]
-      : { rocket: '在火箭舱里', dinosaur: '在恐龙野餐会上', ocean: '在海洋乐园', forest: '在森林里' }[scene]
+      : {
+          train: '在火车上',
+          rocket: '在火箭舱里',
+          dinosaur: '在恐龙野餐会上',
+          ocean: '在海洋乐园',
+          forest: '在森林里',
+        }[scene]
     b.lines[1] = intro + (en ? ', ' + b.lines[1].replace(/^Share /, 'share ') : '，' + b.lines[1])
     b.coach.question =
       (en ? intro + ', ' : intro + '，') + (en ? 'will there be any extras?' : '每人一样多，还会剩下吗？')
@@ -171,6 +178,8 @@ function checkedWorkshop(input, spec, data) {
     ).test(story.title + story.opening)
   )
     invalid()
+  const motif = sharingMotif(input)
+  if (motif && !story.opening.toLowerCase().includes(motifs[motif][+input.en])) invalid()
   const result = workshopLesson(spec, input.en, story)
   if (
     spec.type !== 'clock' &&

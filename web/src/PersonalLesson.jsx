@@ -32,12 +32,12 @@ export function TutorDemo({ ctx, close, topic }) {
   const [values, set] = useState(examples[0])
   const [checked, check] = useState(false)
   const [issue, observe] = useState(null)
-  const initial = index >= 0 ? sharingIssue(task, examples[index]) : null
+  const initial = index >= 0 && index < examples.length ? sharingIssue(task, examples[index]) : null
   const method = sharingIssue(task, values)
   const report = reportFor(task, issue || initial, !!(issue || initial), { first: true })
   function change(v) {
     set(v)
-    check(false)
+    check(sharesMatch(v, task.target))
   }
   const done = sharesMatch(values, task.target)
   return (
@@ -76,14 +76,14 @@ export function TutorDemo({ ctx, close, topic }) {
         >
           {t('空盘试试', 'Start empty')}
         </button>
-        {examples.map((row, i) => (
+        {[...examples, Array(task.shares).fill(Math.floor(task.target / task.shares))].map((row, i) => (
           <button
             key={i}
             aria-pressed={i === index}
             onClick={() => {
               pick(i)
               change(row)
-              observe(null)
+              observe(sharesMatch(row, task.target) ? issue || initial : null)
             }}
           >
             {row.join(' · ')}
@@ -138,6 +138,7 @@ export function TutorDemo({ ctx, close, topic }) {
       )}
       {checked && done && (
         <div className="demoOutcome" role="status">
+          <strong>{issue || initial ? t('改对了！', 'You fixed it!') : t('分对了！', 'Correct!')}</strong>
           <h3>{t('家长报告示例', 'Sample family report')}</h3>
           <ReportText t={t} report={report} demo />
           <NextPractice ctx={ctx} report={report} />
@@ -164,10 +165,12 @@ export function PersonalLesson({ ctx, topic, close }) {
   const fromReport = useNext && next
   const scene = useInterest && theme ? theme : ''
   const [approved, accept] = useState(null)
-  const [include, includeReport] = useState(false)
+  const [include, includeReport] = useState(true)
   const [error, warn] = useState('')
   const skill = workshopFor(topic)
-  const previous = learning.records.find((row) => row.workshop?.type === skill?.type && row.issue)
+  const previous = learning.records.find(
+    (row) => !row.activity && row.workshop?.type === skill?.type && row.issue,
+  )
   const basic = personalGoal(topic, en, style, null)
   const adapted = personalGoal(topic, en, style, previous)
   const proposed = familyBoard({ topic, ageGroup: age >= 5 ? '5-6' : '3-4' })
@@ -215,7 +218,7 @@ export function PersonalLesson({ ctx, topic, close }) {
       const form = {
         id: crypto.randomUUID(),
         oneSentence: true,
-        ...(family && { familyTrial: true }),
+        ...(family && { familyTrial: true, teachingStyle: style }),
         topic: input.topic,
         custom: goal,
         firstTool: focus,
@@ -231,6 +234,7 @@ export function PersonalLesson({ ctx, topic, close }) {
         ready: false,
       }
       generation.start('plan', input, form)
+      if (family) learning.configure({ age, interest: motifOf(topic) || learning.profile?.interest || '' })
       close()
     } catch (e) {
       warn(problemText(e, t))
@@ -313,7 +317,7 @@ export function PersonalLesson({ ctx, topic, close }) {
         ctx={ctx}
         onChange={(index) => {
           choose(learning.data?.[index]?.[0]?.style ?? 0)
-          includeReport(false)
+          includeReport(true)
           interest(true)
           keepNext(false)
           const chosenAge = learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age
@@ -341,6 +345,7 @@ export function PersonalLesson({ ctx, topic, close }) {
             checked={useNext}
             onChange={(e) => {
               keepNext(e.target.checked)
+              includeReport(e.target.checked)
               accept(false)
             }}
           />
@@ -363,8 +368,8 @@ export function PersonalLesson({ ctx, topic, close }) {
       ) : (
         <p className="note">
           {t(
-            '没有已保存的同类错法，可在正式课结束后保存摘要。',
-            'No saved difficulty for this skill. Save a summary after a full lesson.',
+            '暂无同类错法。家庭 AI 课试播与正式课都会自动记录。',
+            'No matching difficulty yet. Family AI previews and lessons save summaries automatically.',
           )}
         </p>
       )}
@@ -398,6 +403,14 @@ export function PersonalLesson({ ctx, topic, close }) {
                 'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
               )}
       </p>
+      {family && (
+        <p className="note">
+          {t(
+            '确认后在本机记住年龄和识别到的兴趣。家庭 AI 课试播与正式课自动保留最近 5 次摘要，共用设备可见，可在学习档案清除。',
+            'Confirming saves age and recognized interests here. The last five family AI summaries include previews. Others using this browser can see them. Clear in Profiles.',
+          )}
+        </p>
+      )}
       {family && ctx.familyTrial.state !== 'ready' && (
         <p role="alert">
           {t('家庭试用暂不可用，关闭后可选本机练习。', 'Trial unavailable. Close to try local practice.')}

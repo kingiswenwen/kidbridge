@@ -120,12 +120,19 @@ export function adaptiveLesson({ topic, age, en, issue, history = [], style = 0 
   const setting = scene
     ? en
       ? {
+          train: 'On the train',
           rocket: 'On the rocket',
           dinosaur: 'At a dinosaur picnic',
           ocean: 'By the ocean',
           forest: 'In the forest',
         }[scene]
-      : { rocket: '火箭舱里', dinosaur: '恐龙野餐会', ocean: '海洋乐园', forest: '森林里' }[scene]
+      : {
+          train: '在火车上',
+          rocket: '火箭舱里',
+          dinosaur: '恐龙野餐会',
+          ocean: '海洋乐园',
+          forest: '森林里',
+        }[scene]
     : [
         t('野餐垫上', 'On the picnic blanket'),
         t('松鼠的树屋里', 'In Squirrel’s treehouse'),

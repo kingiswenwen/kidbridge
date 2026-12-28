@@ -50,11 +50,11 @@ export function usePosition(kind, key = null) {
   return [page, setPage, start]
 }
 export function useCheckpoint(kind, page, details, key = null) {
-  const { support, applying, outcomes } = details ?? {}
+  const { support, applying, outcomes, attemptRef } = details ?? {}
   useLayoutEffect(() => {
     try {
       if (key) {
-        const saved = page === 4 ? courseProgress(key)?.ref : null
+        const saved = attemptRef || (page === 4 ? courseProgress(key)?.ref : null)
         localStorage.setItem(
           key,
           JSON.stringify({
@@ -71,7 +71,7 @@ export function useCheckpoint(kind, page, details, key = null) {
     } catch {
       /* Private browsing can disable history updates. The lesson still works. */
     }
-  }, [kind, page, support, applying, outcomes, key])
+  }, [kind, page, support, applying, outcomes, key, attemptRef])
 }
 
 // Only a screen left via the success button can contribute to the recap.
