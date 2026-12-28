@@ -97,16 +97,16 @@ export function completionText(outcomes, en, trial = false) {
   const count = visited.length
   const intro = trial
     ? en
-      ? 'Parent preview complete. '
-      : '家长预览结束。'
+      ? 'Parent check complete. '
+      : '家长核对结束。'
     : en
       ? 'Lesson finished. '
       : '本节课结束。'
   if (!count)
     return trial
       ? en
-        ? 'Parent preview complete.'
-        : '家长预览结束。'
+        ? 'Parent check complete.'
+        : '家长核对结束。'
       : en
         ? 'Lesson finished.'
         : '本节课结束。'

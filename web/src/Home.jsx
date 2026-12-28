@@ -184,7 +184,7 @@ function QuestionDesk({ ctx }) {
         : active >= 0
           ? t('互动样课 · 无需登录', 'Sample lesson · No sign-in')
           : t('本机匹配 · ', 'Local match · ') + sample.title
-    return t('家长预览后再开始', 'Review before play')
+    return t('请家长先核对内容', 'Review the lesson before starting')
   }
   const open = () =>
     ctx.startTopic(
@@ -323,23 +323,21 @@ function QuestionDesk({ ctx }) {
           </div>
         </form>
         {checking && (
-          <div className="familyOffer accessPlaceholder" aria-hidden="true">
-            <span />
-            <span />
+          <div className="familyOffer preparingAccess" aria-live="polite">
+            <span>
+              {t('AI 备课准备中，可先填写问题和年龄。', 'AI is getting ready. Enter a question and age now.')}
+            </span>
           </div>
         )}
         {!ctx.owner.session && !checking && (
           <div className="familyOffer">
-            <span role="status">
+            <span role="status" data-ready={state === 'ready' ? '' : undefined}>
               {{
                 ready: ctx.familyTrial.acceptance
-                  ? t(
-                      '无需登录，可反复生成。请先预览，再交给孩子。',
-                      'Create lessons without signing in. Preview each one before handing it to your child.',
-                    )
+                  ? t('AI 备课可用 · 无需登录，可反复生成。', 'AI ready · Create lessons without signing in.')
                   : t(
-                      '免登录，每 28 天可生成 1 节 AI 课。',
-                      'One AI lesson every 28 days. No sign-in needed.',
+                      'AI 备课可用 · 免登录，每 28 天可生成 1 节课。',
+                      'AI ready · One lesson every 28 days. No sign-in needed.',
                     ),
                 used: t(
                   '本期 AI 课已生成。可在“我的内容”反复上课。',

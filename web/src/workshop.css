@@ -168,3 +168,22 @@
 .numberBoard .numberTrack {
   margin-top: 4px;
 }
+.numberBoard .methodCue,.numberBoard .remainingCount {
+  display:block;
+  text-align:center;
+  margin:6px auto;
+  font-size:16px;
+  font-weight:650;
+  color:#22523e;
+}
+.numberBoard .toolSwitch {
+  display:block;
+  margin:4px auto;
+  min-height:44px;
+  padding:0 12px;
+  text-decoration:underline;
+}
+.frameGuide .themedCounter {font-size:23px;line-height:1}
+.tenFrame .added .themedCounter {border-bottom:3px solid #c67729}
+.workshop .labFeedback:empty {display:none}
+.numberBoard > .actions {margin-bottom:10px}

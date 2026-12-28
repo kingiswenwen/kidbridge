@@ -1,3 +1,4 @@
+import { classroomLesson, classroomTargets } from './practiceSetting'
 import { edition } from '../../server/taskBrief.mjs'
 import {
   profile,
@@ -249,7 +250,7 @@ export function Plan({ ctx, form, setForm }) {
                   )
                 : t(
                     '本机模板 · 选一个目标，展开查看本主题的内容。',
-                    'Local template · Pick a goal and preview this topic.',
+                    'Local template · Pick a goal and explore this topic.',
                   )}
           </p>
           {form.remix && (
@@ -379,7 +380,7 @@ export function Plan({ ctx, form, setForm }) {
             <>
               {supported && (
                 <details key={topic} className="templatePreview">
-                  <summary>{t('查看本机模板大纲和选项', 'Preview outline and choices')}</summary>
+                  <summary>{t('查看本机模板大纲和选项', 'See outline and choices')}</summary>
                   <strong>{preview.title}</strong>
                   {preview.lines.map((line, i) => (
                     <div key={i}>
@@ -532,7 +533,7 @@ export function Plan({ ctx, form, setForm }) {
               <summary>{t('团团会怎样教？', 'How the AI lesson adapts')}</summary>
               <p>
                 {t(
-                  'AI 备好两种教法和各自的追问，家长都能预览。团团只在本机根据操作换路，不上传作答。',
+                  'AI 备好两种教法和各自的追问，家长都能查看。团团只在本机根据操作换路，不上传作答。',
                   'AI prepares two paths and follow-up questions for you to review. The device chooses a path without uploading your child’s answers.',
                 )}
               </p>
@@ -652,7 +653,36 @@ function focusTransfer() {
   scene?.focus({ preventScroll: true })
   scene?.scrollIntoView({ block: 'center' })
 }
-export function Outline({ ctx, b }) {
+function LessonSequence({ b, t }) {
+  const targets = classroomTargets(b)
+  if (!targets.length) return null
+  const labels = [
+    t('起始题', 'First activity'),
+    t('分步练习（按需）', 'Guided practice if needed'),
+    t('独立验证', 'Independent check'),
+  ]
+  return (
+    <section className="lessonSequence">
+      <h3>{t('这节课会做哪些题？', 'Questions in this lesson')}</h3>
+      <ol>
+        {targets.map((value, i) => (
+          <li key={i}>
+            <span>{labels[i]}</span>
+            <b>{value}</b>
+          </li>
+        ))}
+      </ol>
+      <p>
+        {t(
+          '使用提示或多次尝试后，会先做分步练习，再做独立验证。报告里的下一题是课后练习。',
+          'Hints or repeated attempts add a guided step before the independent check. The next problem in the report is for after class.',
+        )}
+      </p>
+    </section>
+  )
+}
+export function Outline({ ctx, b: source }) {
+  const b = classroomLesson(source)
   const { go, storeLesson } = ctx
   const t = (zh, en) => (b.en ? en : zh)
   const [lines, setLines] = useState(b.lines)
@@ -661,7 +691,7 @@ export function Outline({ ctx, b }) {
 
   function save() {
     const changed = lines.map((x, j) => (j === edit ? draft.trim() : x))
-    if (!storeLesson({ ...b, lines: changed, ready: false })) return
+    if (!storeLesson({ ...source, lines: changed, ready: false })) return
     setLines(changed)
     setEdit(-1)
   }
@@ -726,6 +756,7 @@ export function Outline({ ctx, b }) {
           {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
         </p>
       )}
+      <LessonSequence b={b} t={t} />
       {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
       <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
         {lines.map((line, i) => (
@@ -808,13 +839,14 @@ export function Outline({ ctx, b }) {
         ))}
       </div>
       <button className="primary" disabled={edit >= 0} onClick={build}>
-        {t('确认大纲，进入家长预览', 'Review lesson as a parent')}
+        {t('下一步 · 家长确认', 'Continue to parent review')}
         <ArrowRight />
       </button>
     </main>
   )
 }
-export function Preview({ ctx, b }) {
+export function Preview({ ctx, b: source }) {
+  const b = classroomLesson(source)
   const { go, storeLesson } = ctx
   const en = b.en
   const t = (zh, english) => (en ? english : zh)
@@ -822,7 +854,7 @@ export function Preview({ ctx, b }) {
   useCheckpoint('preview', i)
   const stageName = say(en, (b.coach ? coachStages : sceneNames)[i])
   const tabTitle =
-    stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('家长预览', 'Parent preview') + ' · KidBridge'
+    stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('家长确认', 'Parent review') + ' · KidBridge'
   React.useEffect(() => {
     document.title = tabTitle
   }, [tabTitle])
@@ -834,18 +866,18 @@ export function Preview({ ctx, b }) {
         ctx={ctx}
         label={t('调整大纲', 'Edit outline')}
         back={() => go('outline', b.id)}
-        title={t('家长预览与审核', 'Parent review')}
+        title={t('家长确认', 'Parent review')}
       />
       <p className="subtitle">
         {t(
           (b.origin === 'adaptive' ? '本机组课。' : isLocal(b) ? '本机模板 · 未调用 AI。' : 'AI 生成。') +
-            '家长可以先操作一遍。确认内容合适后，点“审核通过，正式上课”再交给孩子。',
+            '请核对题目和答案。家长先做的记录不计入孩子的学习进度。',
           (b.origin === 'adaptive'
             ? 'On-device lesson. '
             : isLocal(b)
               ? 'Local template · No AI used. '
               : 'AI generated. ') +
-            'Use Parent preview to check the activities. Approve the lesson before handing it to your child.',
+            'Check the questions and answers. Your attempts are kept separate from your child’s progress.',
         )}
       </p>
       {b.coach && (
@@ -854,6 +886,7 @@ export function Preview({ ctx, b }) {
           {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
         </p>
       )}
+      <LessonSequence b={b} t={t} />
       {b.coach && (
         <details className="reviewPaths">
           <summary>{t('核对猜想、提示和分支', 'Review predictions and both paths')}</summary>
@@ -906,16 +939,16 @@ export function Preview({ ctx, b }) {
       <div className="actions">
         <button className="secondary" onClick={() => go('trial', b.id)}>
           <Play />
-          {t('家长预览互动', 'Parent preview')}
+          {t('家长先做一遍', 'Check the activities')}
         </button>
         <button
           className="primary"
           onClick={() => {
-            if (storeLesson({ ...b, ready: true })) go('play', b.id)
+            if (storeLesson({ ...source, ready: true })) go('play', b.id)
           }}
         >
           <CheckCircle />
-          {t('审核通过，正式上课', 'Approve & start child lesson')}
+          {t('确认并开始上课', 'Confirm & start lesson')}
         </button>
       </div>
     </main>

@@ -481,7 +481,7 @@ export function Experiment({
           <Play weight="fill" />
           {sharing
             ? t('看一轮怎么平均分', 'Watch an equal round')
-            : t('团团演一步 · 只看示范', 'Watch one move · Just a preview')}
+            : t('团团演一步 · 只看示范', 'Watch a demonstration')}
         </div>
       )}
       <Scene

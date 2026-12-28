@@ -61,7 +61,7 @@ export async function exportBook(book) {
     y += 36
   }
   ctx.font = '20px system-ui,sans-serif'
-  ctx.fillText('KidBridge · AI 生成，请家长先预览 · AI-generated, please review', 40, y, 640)
+  ctx.fillText('KidBridge · AI 生成，请家长先核对 · AI-generated, please review', 40, y, 640)
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
   if (!blob) throw new Error('长图保存失败')
   return new File([blob], book.title.replace(/[^\p{L}\d -]/gu, '').slice(0, 60) + '.jpg', {

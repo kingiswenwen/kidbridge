@@ -156,7 +156,7 @@ export function CoachNotes({ b, t, showTransfer }) {
         <article>
           <h3>
             <Lightbulb weight="duotone" />
-            {t('如果需要帮忙', 'With a little help')}
+            {t('分步练习（需要帮助时）', 'Guided practice if needed')}
           </h3>
           {practice.intro && <p className="beforeTask">{practice.intro}</p>}
           <p>{practice.line}</p>
@@ -167,12 +167,12 @@ export function CoachNotes({ b, t, showTransfer }) {
         <article>
           <h3>
             <Compass weight="duotone" />
-            {t('如果独立完成', 'After an independent try')}
+            {t('独立验证', 'Independent check')}
           </h3>
           {coach.paths && (
             <p className="beforeTask">{challengeIntro(b.tasks[1], coach.paths.challenge.intro, b.en)}</p>
           )}
-          {showTransfer ? (
+          {showTransfer && !b.tasks[0].workshop ? (
             <button type="button" className="link" onClick={showTransfer}>
               {t('查看独立验证', 'See the independent test')} <ArrowRight aria-hidden />
             </button>
@@ -239,7 +239,7 @@ export function Sample({ id, ctx, playing }) {
       <div className="preflight">
         <SceneImage b={b} />
         <div>
-          <p className="littleLabel">{t('家长先看 · 互动样课', 'Parent preview · Sample lesson')}</p>
+          <p className="littleLabel">{t('家长先看 · 互动样课', 'Sample lesson for parents')}</p>
           <h1>{b.title}</h1>
           <p className="goalText">{b.goal}</p>
           <p className="note">
@@ -268,7 +268,7 @@ export function Sample({ id, ctx, playing }) {
       </div>
       <details className="reviewPaths">
         <summary>
-          {t('预览两种教法和亲子延伸活动', 'Preview both teaching paths and the family activity')}
+          {t('查看两种教法和亲子延伸活动', 'See both teaching paths and the family activity')}
         </summary>
         <CoachNotes b={b} t={t} />
       </details>
@@ -607,7 +607,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           }}
         >
           <ArrowLeft />
-          {trial ? ctx.t('结束预览', 'Exit preview') : nav}
+          {trial ? ctx.t('结束核对', 'Finish checking') : nav}
         </button>
         <span className="lessonSource">
           {b.sample
@@ -907,7 +907,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         <section className="familyRecap">
           <p className="littleLabel">
             {trial
-              ? t('家长预览回顾', 'Parent preview summary')
+              ? t('家长操作回顾', 'Parent activity summary')
               : auto
                 ? t('给家长 · 本机学习摘要', 'For grown-ups · Local summary')
                 : report
@@ -1010,7 +1010,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 </p>
               ))}
               {trial && !conclusions.length && (
-                <p>{t('本次家长预览没有完成题目。', 'No activity was completed in the parent preview.')}</p>
+                <p>{t('家长这次没有完成题目。', 'No activities were completed during the parent check.')}</p>
               )}
               {!trial && prediction !== null && (
                 <>

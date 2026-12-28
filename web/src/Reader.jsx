@@ -328,7 +328,7 @@ export function Reader({ book, ctx, published }) {
     }
   }
   const experiment = book.lab && descriptions[book.lab]
-  const label = t('AI 生成内容，请家长先预览。', 'AI-generated content. Please review together.')
+  const label = t('AI 生成内容，请家长先核对。', 'AI-generated content. Please review together.')
   if (print)
     return (
       <main className="sheet printArea">
@@ -623,11 +623,11 @@ export function Reader({ book, ctx, published }) {
       <p className="note readerCredits">
         {track(index)
           ? t(
-              'AI 生成内容，请家长先预览。本页含 AI 朗读。',
+              'AI 生成内容，请家长先核对。本页含 AI 朗读。',
               'AI-generated content. Please review together. Includes AI narration.',
             )
           : t(
-              'AI 生成内容，请家长先预览。优先使用设备语音，必要时由浏览器本地合成。',
+              'AI 生成内容，请家长先核对。优先使用设备语音，必要时由浏览器本地合成。',
               'AI-generated content. Please review together. Uses your device voice with a local backup.',
             )}
       </p>

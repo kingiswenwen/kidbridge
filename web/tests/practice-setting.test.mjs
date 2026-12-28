@@ -46,3 +46,61 @@ test('new parent routes preserve existing preview and review links', () => {
     assert.ok(resumeAfterLogin('#' + next + '/example'))
   }
 })
+
+import { classroomLesson, classroomTargets } from '../src/practiceSetting.js'
+import { workshopLesson } from '../../server/taskBrief.mjs'
+import { nextScene } from '../src/experimentRules.js'
+import { consolidation } from '../src/consolidation.js'
+import { practiceBoard } from '../src/practiceBoard.js'
+
+test('outline, parent check and independent challenge agree even when a saved caption is stale', () => {
+  for (const [query, motif, en, targets, after] of [
+    ['5:30', 'train', true, ['5:30', '5:00', '7:30'], '6:30'],
+    ['6:30', 'train', true, ['6:30', '6:00', '8:30'], '7:30'],
+    ['11:00', 'train', true, ['11:00', '11:30', '1:00'], '12:00'],
+    ['16−8', 'dinosaur', false, ['16 − 8', '16 − 6', '17 − 8'], '15 − 8'],
+    ['15−8', 'dinosaur', false, ['15 − 8', '15 − 5', '16 − 8'], '14 − 8'],
+  ]) {
+    const board = workshopFor(query)
+    const source = {
+      ...workshopLesson(board, en, {
+        title: 'Clock',
+        opening: 'Story',
+        reflection: 'How?',
+        home: 'Talk',
+        cover: { focus: 'train' },
+      }),
+      en,
+      motif,
+    }
+    source.lines[2] = 'Incorrect old task 4:30'
+    source.coach.support.line = 'Old practice 6:30'
+    const raw = JSON.stringify(source)
+    const lesson = classroomLesson(source)
+    assert.deepEqual(classroomTargets(lesson), targets)
+    assert.equal(lesson.lines[0], source.lines[0])
+    assert.equal(lesson.lines[3], source.lines[3])
+    const direct = nextScene(lesson, 1, false, false)
+    for (const parent of [true, false]) {
+      const guided = consolidation(lesson, true, parent)
+      assert.equal(guided.line, direct.line)
+      assert.deepEqual(guided.task, direct.task)
+      const steps = [nextScene(lesson, 0, false, false), practiceBoard(lesson), guided]
+      steps.forEach(({ task, line }, i) => {
+        assert.ok(line.includes(targets[i]))
+        assert.match(line, en ? /train/i : /恐龙/)
+        assert.ok(!line.includes(after))
+        if (en) assert.equal(task.options[task.answer], targets[i])
+        else assert.equal(+task.options[task.answer], arithmeticResult(task.workshop))
+      })
+    }
+    assert.ok(workshopTopic(practiceWorkshop({ workshop: board }), en).includes(after))
+    assert.equal(JSON.stringify(source), raw)
+  }
+})
+test('parent check links and saved profiles remain compatible', () => {
+  assert.deepEqual(parseRoute('#parent-check/example'), parseRoute('#parent-preview/example'))
+  assert.ok(resumeAfterLogin('#parent-check/example'))
+  const source = { tasks: [{ lab: 'share' }] }
+  assert.equal(classroomLesson(source), source)
+})

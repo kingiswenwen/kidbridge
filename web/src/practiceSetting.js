@@ -1,4 +1,4 @@
-import { motifs, motifOf, workshopTopic, validWorkshop } from '../../server/taskBrief.mjs'
+import { motifs, motifOf, workshopTopic, validWorkshop, workshopLesson } from '../../server/taskBrief.mjs'
 
 // The value stored in the profile stays independent of its localized label.
 export function interestOptions(en, source = motifs) {
@@ -88,5 +88,48 @@ export function practicePrompt(spec, interest, en, fallback) {
     '多少？（' +
     formula +
     '）'
+  )
+}
+
+// Build all three classroom activities from a single checked board. Only the
+// view is decorated. Keep the original lesson intact for storage and sync.
+export function classroomLesson(source) {
+  const first = source.tasks?.[0]?.workshop
+  if (!validWorkshop(first) || !source.coach?.support) return source
+  const interest = source.motif || motifOf(source.topic) || motifOf(source.custom)
+  const checked = workshopLesson(first, source.en, {
+    cover: source.cover || { focus: 'star' },
+    title: source.title,
+    opening: source.lines[0],
+    reflection: source.lines[3],
+    home: source.coach.home,
+  })
+  const { lines, coach, tasks } = checked
+  const describe = (task, line, step) => {
+    const spec = task.workshop
+    if (interest === 'train' && spec.type === 'clock') {
+      const heading = source.en
+        ? {
+            first: 'A train is leaving the station.',
+            practice: 'Check the train station clock on the hour.',
+            test: 'A different train is ready to depart.',
+          }
+        : { first: '火车准备出发。', practice: '先看火车站的整点钟面。', test: '另一班火车准备出发。' }
+      if (step !== 'practice' || spec.m === 0) return heading[step] + (source.en ? ' ' : '') + line
+    }
+    return practicePrompt(spec, interest, source.en, line)
+  }
+  lines[1] = describe(tasks[0], lines[1], 'first')
+  lines[2] = describe(tasks[1], lines[2], 'test')
+  coach.support.line = describe(coach.support.task, coach.support.line, 'practice')
+  return { ...source, lines, coach, tasks }
+}
+
+export function classroomTargets(b) {
+  if (!b.tasks?.[0]?.workshop || !b.coach?.support) return []
+  return [b.tasks[0], b.coach.support.task, b.tasks[1]].map(({ workshop: s }) =>
+    s.type === 'clock'
+      ? s.h + ':' + String(s.m).padStart(2, '0')
+      : s.a + (s.type === 'subtraction' ? ' − ' : ' + ') + s.b,
   )
 }

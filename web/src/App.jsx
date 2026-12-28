@@ -1,3 +1,4 @@
+import { classroomLesson } from './practiceSetting'
 import { clearProgress } from './courseProgress'
 import { useFamilySync } from './FamilySync.jsx'
 import { useLearning } from './useLearning'
@@ -76,7 +77,7 @@ function RouteWait({ t, view }) {
       plan: t('备课页面加载中……', 'Loading the lesson planner…'),
       outline: t('课程大纲加载中……', 'Loading the outline…'),
       preview: t('正在打开课程审核……', 'Opening lesson review…'),
-      trial: t('正在打开家长预览……', 'Opening parent preview…'),
+      trial: t('正在打开互动题……', 'Opening the activities…'),
     }[view] || t('加载中……', 'Loading…')
   return (
     <div className="routeWait" role="status">
@@ -236,7 +237,7 @@ export function App() {
   function go(page, ref) {
     if (page !== 'home') setRecommendation(null)
     if (page !== 'discover') setPractice(null)
-    const routeName = page === 'trial' ? 'parent-preview' : page === 'preview' ? 'lesson-review' : page
+    const routeName = page === 'trial' ? 'parent-check' : page === 'preview' ? 'lesson-review' : page
     const dest = routeName + (ref ? '/' + ref : '')
     if (location.hash.slice(1) === dest) window.scrollTo(0, 0)
     else {
@@ -554,7 +555,8 @@ export function App() {
       if (view === 'preview' || !child) return <Builder view="preview" ctx={ctx} b={active} />
       if (view === 'read' && !active.tasks && !active.index && !active.custom && !active.topic)
         return <Stories ctx={ctx} id="tree" />
-      const playback = { ...active, lines: active.lines.map(stepPrompt) }
+      const lesson = classroomLesson(active)
+      const playback = { ...lesson, lines: lesson.lines.map(stepPrompt) }
       if (active.coach)
         return <CoachLesson key={active.id + view} ctx={ctx} b={playback} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={playback} trial={view === 'trial'} />

@@ -285,16 +285,16 @@ export function Info({ ctx, view }) {
           <h2>{t('朗读与跟读', 'Listening and speaking')}</h2>
           <p>
             {t(
-              '家长预览时点小喇叭听题。绘本可以单页朗读，也能连续听，随时可暂停或停止。跟读不需要打开麦克风，不录音、不打分。',
-              'In parent preview, tap a speaker to hear the prompt. In a book, read one page or listen continuously. Pause or stop anytime. Speaking practice uses no microphone, recordings or scores.',
+              '家长核对时点小喇叭听题。绘本可以单页朗读，也能连续听，随时可暂停或停止。跟读不需要打开麦克风，不录音、不打分。',
+              'When checking activities, tap a speaker to hear the prompt. In a book, read one page or listen continuously. Pause or stop anytime. Speaking practice uses no microphone, recordings or scores.',
             )}
           </p>
           <section className="guidePlan">
             <h2>{t('家长先看，再交给孩子', 'Review before handing over')}</h2>
             <p>
               {t(
-                '样课、练习和模板无需登录。可以在首页根据孩子的困惑设计 AI 专属课。请先核对题目、答案和插图，在“我的内容”里点“家长预览”。',
-                'Use samples, activities and templates without signing in. On Home, describe a difficulty to plan a personal AI lesson. Check the questions, answers and pictures, then choose Parent preview in My content.',
+                '样课、练习和模板无需登录。可以在首页根据孩子的困惑设计 AI 专属课。请先核对题目、答案和插图，在“我的内容”里点“家长先做一遍”。',
+                'Use samples, activities and templates without signing in. On Home, describe a difficulty to plan a personal AI lesson. Check the questions, answers and pictures, then choose Check the activities in My content.',
               )}
             </p>
             <div className="guideActions">
@@ -366,8 +366,8 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '家庭互动课按本机代号分别保存家长预览与孩子上课的进度，包括完成或跳过的步骤，重开可继续。删除课程可清除进度，学习摘要在档案中另行清除。加减法和钟表每阶段最多记 6 个不同的已提交错答，具体错答只留本机，随摘要清除。',
-              'Family lessons save parent preview and child lesson progress separately by local profile, including completed and skipped steps. Delete a lesson to clear progress. Clear learning summaries separately in Profiles. For arithmetic and clocks, up to six distinct wrong checks per stage stay in the local summary only.',
+              '家庭互动课按本机代号分别保存家长操作与孩子上课的进度，包括完成或跳过的步骤，重开可继续。删除课程可清除进度，学习摘要在档案中另行清除。加减法和钟表每阶段最多记 6 个不同的已提交错答，具体错答只留本机，随摘要清除。',
+              'Family lessons save parent and child progress separately by local profile, including completed and skipped steps. Delete a lesson to clear progress. Clear learning summaries separately in Profiles. For arithmetic and clocks, up to six distinct wrong checks per stage stay in the local summary only.',
             )}
           </p>
           <p>
@@ -395,8 +395,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄和预设兴趣。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含家长预览标记、起始策略、提示次数、教学目标、教法和各阶段错法类别。家长预览不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣和建议）、年龄段和语言会用于生成。',
-              'Editing a profile or confirming a family AI lesson saves age and preset interests in this browser. Family AI activities automatically update the last five summaries with parent preview status, initial strategy, hint count, teaching targets, approach, error categories and progress. Parent previews do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests and suggestions), age band and language.',
+              '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄和预设兴趣。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含家长操作标记、起始策略、提示次数、教学目标、教法和各阶段错法类别。家长操作不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣和建议）、年龄段和语言会用于生成。',
+              'Editing a profile or confirming a family AI lesson saves age and preset interests in this browser. Family AI activities automatically update the last five summaries with a parent activity label, initial strategy, hint count, teaching targets, approach, error categories and progress. Parent checks do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests and suggestions), age band and language.',
             )}
           </p>
           <h2>{t('可选的跨设备同步', 'Optional device sync')}</h2>
@@ -409,8 +409,8 @@ export function Info({ ctx, view }) {
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>
           <p>
             {t(
-              '公开绘本和常用练习优先播放本站录音。无录音的预览会提前准备本站语音包，在本机合成。其他内容可使用设备语音或本地合成。某些设备可能把要朗读的文字交给系统语音提供方。网站托管方可能记录 IP、访问时间与请求路径以保障运行。',
-              'Public books and common activities use recordings. Previews without recordings can preload a voice pack for local speech. Other activities may use the device voice or local synthesis. The browser may use a voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
+              '公开绘本和常用练习优先播放本站录音。没有录音的内容会提前准备本站语音包，在本机合成。其他内容可使用设备语音或本地合成。某些设备可能把要朗读的文字交给系统语音提供方。网站托管方可能记录 IP、访问时间与请求路径以保障运行。',
+              'Public books and common activities use recordings. Activities without recordings can preload a voice pack for local speech. Other activities may use the device voice or local synthesis. The browser may use a voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
             )}
           </p>
           <a href="/static/kb-speech-v1/SOURCE.txt" target="_blank" rel="noreferrer">
@@ -502,7 +502,7 @@ export function CreateHub({ ctx }) {
           <span>
             {freeOnly
               ? t(
-                  '选一个主题和目标，保存到本机后就能预览。',
+                  '选一个主题和目标，保存到本机后就能查看。',
                   'Choose a topic and a goal. Save the lesson in this browser and try it.',
                 )
               : t(
@@ -523,7 +523,7 @@ export function CreateHub({ ctx }) {
                     'New books are unavailable. Open books saved here.',
                   )
                 : t(
-                    '选择主角，预览双语故事，再逐页绘图。',
+                    '选择主角，查看双语故事，再逐页绘图。',
                     'Choose a character, edit a bilingual draft, then illustrate it.',
                   )}
             </span>
