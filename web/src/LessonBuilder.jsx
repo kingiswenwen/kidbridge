@@ -169,7 +169,7 @@ export function Plan({ ctx, form, setForm }) {
       {!live && ctx.aiCapable && !ctx.owner.unreachable && (
         <aside className="aiAccess compactAccess">
           <div>
-            <strong>{t('免费模板，无需登录', 'Free templates · No sign-in')}</strong>
+            <strong>{t('本机模板，无需登录', 'Local templates · No sign-in')}</strong>
             <button
               className="link"
               onClick={() => {
@@ -188,8 +188,8 @@ export function Plan({ ctx, form, setForm }) {
             ? t('本月文字额度已用完。', 'No text requests left this month.')
             : t('AI 备课暂不可用。', 'AI lessons are unavailable.')}{' '}
           {t(
-            '仍可用免费模板备课，内容只保存在这个浏览器。',
-            'Free templates still work and stay in this browser.',
+            '仍可用本机模板备课，内容只保存在这个浏览器。',
+            'Local templates still work and stay in this browser.',
           )}
         </p>
       )}
@@ -201,7 +201,7 @@ export function Plan({ ctx, form, setForm }) {
             ) : (
               <div className="noTemplate" role="status">
                 <NotePencil weight="duotone" />
-                <strong>{t('这个主题暂无免费模板', 'No free template for this topic')}</strong>
+                <strong>{t('这个主题暂无本机模板', 'No local template for this topic')}</strong>
                 <span>
                   {offerAI
                     ? t(
@@ -209,7 +209,7 @@ export function Plan({ ctx, form, setForm }) {
                         'Write a goal and confirm to request a custom AI lesson.',
                       )
                     : t(
-                        'AI 定制暂不可用。可点“换个主题”选择免费模板。',
+                        'AI 定制暂不可用。可点“换个主题”选择本机模板。',
                         'Custom AI lessons are unavailable. Choose a suggested topic instead.',
                       )}
                 </span>
@@ -248,8 +248,8 @@ export function Plan({ ctx, form, setForm }) {
                     'Set a goal and review both paths before play.',
                   )
                 : t(
-                    '免费本机模板 · 选一个目标，展开查看本主题的内容。',
-                    'Free local template · Pick a goal and preview this topic.',
+                    '本机模板 · 选一个目标，展开查看本主题的内容。',
+                    'Local template · Pick a goal and preview this topic.',
                   )}
           </p>
           {form.remix && (
@@ -313,7 +313,7 @@ export function Plan({ ctx, form, setForm }) {
           {supported && form.custom.trim() && !goalChoices.includes(form.custom) && (
             <p className="note">
               {t(
-                '手写目标作为家长备注保留。免费模板题目固定，按目标定制需要 AI 额度。',
+                '手写目标作为家长备注保留。本机模板题目固定，按目标定制需要 AI 额度。',
                 'Your written goal stays as a parent note. Template questions are fixed. Custom questions require AI credits.',
               )}
             </p>
@@ -363,8 +363,8 @@ export function Plan({ ctx, form, setForm }) {
           {offerAI && !ctx.age && !waiting && (
             <p className="notice">
               {t(
-                'AI 备课前请选择具体年龄。免费模板可用全部年龄。',
-                'Choose an age for AI planning. Free templates work for all ages.',
+                'AI 备课前请选择具体年龄。本机模板可用全部年龄。',
+                'Choose an age for AI planning. Local templates work for all ages.',
               )}
             </p>
           )}
@@ -379,7 +379,7 @@ export function Plan({ ctx, form, setForm }) {
             <>
               {supported && (
                 <details key={topic} className="templatePreview">
-                  <summary>{t('查看免费模板大纲和选项', 'Preview free outline and choices')}</summary>
+                  <summary>{t('查看本机模板大纲和选项', 'Preview outline and choices')}</summary>
                   <strong>{preview.title}</strong>
                   {preview.lines.map((line, i) => (
                     <div key={i}>
@@ -439,7 +439,7 @@ export function Plan({ ctx, form, setForm }) {
                 >
                   <Sparkle />
                   {ctx.familyTrial.state === 'ready'
-                    ? t('去首页免费定制 AI 课', 'Start free AI lesson on Home')
+                    ? t('去首页定制 AI 课', 'Create an AI lesson on Home')
                     : t('去首页按难点组课', 'Plan by difficulty on Home')}
                 </button>
               ) : (
@@ -480,8 +480,8 @@ export function Plan({ ctx, form, setForm }) {
               >
                 <NotePencil />
                 {!supported
-                  ? t('选择有免费模板的主题', 'Browse free templates')
-                  : t('用模板备课 · 免费，不调用 AI', 'Use lesson template · Free, no AI')}
+                  ? t('选择有本机模板的主题', 'Browse local templates')
+                  : t('用模板备课 · 不调用 AI', 'Use lesson template · No AI')}
               </button>
               {offerAI ? (
                 <div className="aiPlan">
@@ -507,7 +507,7 @@ export function Plan({ ctx, form, setForm }) {
               ) : (
                 <p className="note planNote">
                   {t(
-                    '本机模板可免费编辑。家庭专属课请从首页开始。',
+                    '本机模板可编辑。家庭专属课请从首页开始。',
                     'Edit templates here. Start personal lessons on Home.',
                   )}
                 </p>
@@ -549,8 +549,8 @@ export function Plan({ ctx, form, setForm }) {
           <form onSubmit={apply}>
             <p className="templateScope" id="topicScope">
               {t(
-                '免费模板仅覆盖部分主题，题目固定。',
-                'Free templates cover selected topics and have fixed questions.',
+                '本机模板仅覆盖部分主题，题目固定。',
+                'Local templates cover selected topics and have fixed questions.',
               )}{' '}
               {offerAI
                 ? t(
@@ -589,7 +589,7 @@ export function Plan({ ctx, form, setForm }) {
               {match &&
                 (match.kind === 'unavailable' ? (
                   t(
-                    '没有匹配的免费模板，不会生成示例课。',
+                    '没有匹配的本机模板，不会生成示例课。',
                     'No matching template. No sample lesson will be created.',
                   )
                 ) : (
@@ -687,7 +687,7 @@ export function Outline({ ctx, b }) {
             {b.origin === 'adaptive'
               ? t('本机智能组课 · 按练习重点编排', 'On-device planning · Tailored to the selected focus')
               : isLocal(b)
-                ? t('免费模板 · 未调用 AI', 'Free template · No AI used')
+                ? t('本机模板 · 未调用 AI', 'Local template · No AI used')
                 : b.tasks?.[0]?.lab === 'share'
                   ? t(
                       'AI 设计课题与情境 · 题量、答案和分步由程序验算',
@@ -837,12 +837,12 @@ export function Preview({ ctx, b }) {
       />
       <p className="subtitle">
         {t(
-          (b.origin === 'adaptive' ? '本机组课。' : isLocal(b) ? '免费模板 · 未调用 AI。' : 'AI 生成。') +
+          (b.origin === 'adaptive' ? '本机组课。' : isLocal(b) ? '本机模板 · 未调用 AI。' : 'AI 生成。') +
             '确认内容适合孩子后再交给孩子。可以先试一试。',
           (b.origin === 'adaptive'
             ? 'On-device lesson. '
             : isLocal(b)
-              ? 'Free template · No AI used. '
+              ? 'Local template · No AI used. '
               : 'AI generated. ') + 'Check the lesson before handing it over. Try the activities first.',
         )}
       </p>

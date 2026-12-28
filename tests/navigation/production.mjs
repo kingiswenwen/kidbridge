@@ -10,7 +10,7 @@ const output = process.env.PRODUCTION_SMOKE_ARTIFACTS || 'artifacts/production-s
 const international = process.env.KIDBRIDGE_REGION === 'international'
 const routes = [
   ['home', '预览互动样课', 'Preview sample'],
-  ['terms', '价格、试用与退款', 'Pricing, trial and refunds'],
+  ['terms', '练习与探索', 'Learning together'],
   ['family', '从一次分水果开始', 'Start by sharing fruit'],
   ['inquiry/share-9-apple-3', '9 个苹果', '9 apples'],
   ['discover/paint', '先试试哪一种', 'Which paint would you try first'],
@@ -58,11 +58,13 @@ try {
     await page.goto(url.href)
     await page.waitForFunction((label) => document.body.innerText.includes(label), international ? en : cn)
     if (path === 'home') {
-      await page.getByRole('button', { name: international ? 'Pricing and trial' : '价格与试用说明' }).waitFor()
+      await page.locator('.familyOffer [role=status]').waitFor()
       const action = page.locator('.questActions button[type="submit"]')
       assert.equal(await action.isEnabled(), true)
-      assert.match(await action.innerText(), international ? /Plan on device|Create free AI lesson/ : /本机智能组课|免费定制 AI 课/)
+      assert.match(await action.innerText(), international ? /Plan on device|Create AI lesson/ : /本机智能组课|定制 AI 课/)
     }
+    if (['home', 'terms', 'family', 'plan', 'privacy'].includes(path))
+      assert.doesNotMatch(await page.locator('body').innerText(), /[¥￥]|(?:US|CN)?\$\d|课包|价格|绑卡|付费|退款|续费|pricing|four-pack|refund|renewal/i)
     assert.equal(await page.locator('meta[name="kidbridge-release"]').getAttribute('content'), expected)
     assert.equal(
       await page.locator('meta[name="kidbridge-region"]').getAttribute('content'),

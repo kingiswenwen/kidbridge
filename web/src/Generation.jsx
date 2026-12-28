@@ -302,7 +302,7 @@ export function JobNotice({ ctx }) {
                           'The service could not finish this lesson. You can retry your original question.',
                         )
                       : j.family && j.error?.status === 429
-                        ? t('试用受限，请查看首页名额。', 'Trial limited. Check availability on Home.')
+                        ? t('暂时无法生成，请稍后重试。', 'Please try again later.')
                         : problemText(j.error, t)
                   : j.partial
                     ? t('待续画或核对', 'Review remaining pages')
@@ -311,13 +311,16 @@ export function JobNotice({ ctx }) {
           {j.state === 'failed' && j.family && (
             <p>
               {ctx.familyTrial.acceptance
-                ? t('测试期间不限课次，未向家庭收费。', 'Testing is free with no lesson count limit.')
+                ? t(
+                    '可用原问题重新生成，不限课次。',
+                    'You can retry the same question. There is no lesson limit.',
+                  )
                 : Number.isInteger(ctx.familyTrial.attemptsLeft)
                   ? t(
-                      '未扣课，当前还可提交 ' + ctx.familyTrial.attemptsLeft + ' 次。',
-                      'No lesson used. Submissions left now · ' + ctx.familyTrial.attemptsLeft,
+                      '当前还可提交 ' + ctx.familyTrial.attemptsLeft + ' 次。',
+                      'Submissions remaining · ' + ctx.familyTrial.attemptsLeft,
                     )
-                  : t('未扣成功课次，正在核对试用状态。', 'No lesson used. Checking trial availability.')}
+                  : t('正在检查是否可以重试。', 'Checking whether you can retry.')}
             </p>
           )}
           {!j.family && j.state === 'failed' && j.charge?.settlement === 'returned' && (
