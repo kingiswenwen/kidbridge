@@ -124,6 +124,15 @@ function QuestionDesk({ ctx }) {
   const state = ctx.familyTrial.state
   const family = !ctx.owner.session && (state === 'ready' || busy)
   const checking = ctx.aiCapable && !ctx.owner.session && state === 'checking'
+  const [slowAccess, setSlowAccess] = React.useState(false)
+  React.useEffect(() => {
+    if (!checking) {
+      setSlowAccess(false)
+      return
+    }
+    const timer = setTimeout(() => setSlowAccess(true), 1600)
+    return () => clearTimeout(timer)
+  }, [checking])
   const canPlan = ref && ref.startsWith('share-')
   const blocked = ctx.noLessons
   const blockMessage =
@@ -323,9 +332,10 @@ function QuestionDesk({ ctx }) {
           </div>
         </form>
         {checking && (
-          <div className="familyOffer preparingAccess" aria-live="polite">
+          <div className="familyOffer waitingAccess" aria-live="polite">
             <span>
-              {t('AI 备课准备中，可先填写问题和年龄。', 'AI is getting ready. Enter a question and age now.')}
+              {slowAccess &&
+                t('连接较慢，可以先写问题。', 'The connection is slow. You can enter a question now.')}
             </span>
           </div>
         )}

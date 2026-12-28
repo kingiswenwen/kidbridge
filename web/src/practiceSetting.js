@@ -91,6 +91,30 @@ export function practicePrompt(spec, interest, en, fallback) {
   )
 }
 
+// Keep the authored reflection in the story, with an explicit role for the child.
+export function storyReview(interest, en, line, kind) {
+  if (!line || !Object.hasOwn(scenes, interest)) return line
+  const { object, place } = scenes[interest]
+  let lead
+  if (kind === 'clock') {
+    lead =
+      interest === 'train'
+        ? ['请帮小乘客核对火车的发车时间。', 'Help a passenger check when the train leaves.']
+        : ['请帮伙伴核对' + place[0] + '的钟。', 'Help a friend read the clock at ' + place[1] + '.']
+  } else if (kind === 'subtraction' || kind === 'addition') {
+    lead = [
+      '请帮' + place[0] + '的伙伴数一数' + object[0].slice(1) + '。',
+      'Help a friend at ' + place[1] + ' count the ' + object[2] + '.',
+    ]
+  } else if (kind === 'share') {
+    lead = [
+      '在' + place[0] + '，伙伴们想核对分盘的结果。',
+      'Your friends at ' + place[1] + ' want to check the plates.',
+    ]
+  } else return inSetting(interest, en, line)
+  return lead[+en] + (en ? ' ' : '') + line
+}
+
 // Build all three classroom activities from a single checked board. Only the
 // view is decorated. Keep the original lesson intact for storage and sync.
 export function classroomLesson(source) {
@@ -119,10 +143,11 @@ export function classroomLesson(source) {
     }
     return practicePrompt(spec, interest, source.en, line)
   }
+  lines[3] = storyReview(interest, source.en, lines[3], first.type)
   lines[1] = describe(tasks[0], lines[1], 'first')
   lines[2] = describe(tasks[1], lines[2], 'test')
   coach.support.line = describe(coach.support.task, coach.support.line, 'practice')
-  return { ...source, lines, coach, tasks }
+  return { ...source, motif: interest, lines, coach, tasks }
 }
 
 export function classroomTargets(b) {

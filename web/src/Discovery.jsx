@@ -1,10 +1,14 @@
+import { Dial } from './Workshop'
+import { motifs, arithmeticResult } from '../../server/taskBrief.mjs'
+import { AttemptSummary } from './AttemptSummary'
+import { recordAction, addMistake } from './answerStats'
 import { progressKey, courseProgress, teachingState, readTeaching } from './courseProgress'
 import { SaveReport } from './LearningReport'
 import { reportFor, nextBrief, workshopReport } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
-import { inSetting, classroomTargets } from './practiceSetting'
+import { inSetting, classroomTargets, storyReview } from './practiceSetting'
 import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -93,7 +97,30 @@ function PathNotes({ path, t }) {
 
 function ResultScene({ evidence, b, t }) {
   if (!evidence) return <SceneImage b={b} />
-  const { task, value } = evidence
+  const { task, value } = evidence.second?.task?.workshop ? evidence.second : evidence
+  const board = task.workshop
+  if (board && Object.hasOwn(motifs, b.motif)) {
+    const clock = board.type === 'clock'
+    const icons = { train: '🎟️', dinosaur: '🥚', forest: '🌰', ocean: '🐚', rocket: '🚀' }
+    return (
+      <figure className="evidence lessonProof storyProof">
+        <span className="storyActor" aria-hidden="true">
+          {motifs[b.motif][2]}
+        </span>
+        {clock ? (
+          <Dial hour={board.h} minute={board.m} t={t} />
+        ) : (
+          <div className="proofObjects" aria-hidden="true">
+            {Array.from({ length: arithmeticResult(board) }, (_, i) => (
+              <span key={i}>{icons[b.motif]}</span>
+            ))}
+          </div>
+        )}
+        <strong>{solution(task)}</strong>
+        <figcaption>{task.feedback}</figcaption>
+      </figure>
+    )
+  }
   if (task.kind === 'experiment') return <Evidence {...evidence} t={t} />
   const rows =
     task.kind === 'compare' ? value : task.kind === 'count' || task.kind === 'build' ? [task.amount] : []
@@ -311,7 +338,14 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (!auto || !prior) return tab
     const events = Object.fromEntries((prior.steps || []).map(({ step, issue }) => [step, issue]))
     return {
-      events: { ...events, wrong: prior.wrong, idea: prior.idea, hints: prior.hints, help: prior.helped },
+      events: {
+        ...events,
+        stats: prior.stats,
+        wrong: prior.wrong,
+        idea: prior.idea,
+        hints: prior.hints,
+        help: prior.helped,
+      },
       challenge: prior.challenge,
     }
   })
@@ -322,11 +356,19 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const [leave, ask] = useState(false)
   const [firstTry, updateFirst] = useState(() => ({
     ...newAttempt(),
-    misses: events.first ? 1 : 0,
-    hint: !!start.support,
+    misses: events.first
+      ? Math.min(2, (events.stats?.first?.attempts || 1) - Number(events.stats?.first?.state === 'passed'))
+      : 0,
+    hint: start.page === 1 ? !!events.stats?.first?.hints : !!start.support,
   }))
   const [skipped, skip] = useState(start.outcomes.first === false)
-  const [secondTry, updateSecond] = useState(() => ({ ...newAttempt(), misses: events.test ? 1 : 0 }))
+  const [secondTry, updateSecond] = useState(() => ({
+    ...newAttempt(),
+    misses: events.test
+      ? Math.min(2, (events.stats?.test?.attempts || 1) - Number(events.stats?.test?.state === 'passed'))
+      : 0,
+    hint: !!events.stats?.test?.hints,
+  }))
   const [alt, swap] = useState(start.page >= 2 ? start.support : null)
   const [finished, finish] = useState(start.outcomes.test === true)
   const [reflection, reflect] = useState(null)
@@ -383,11 +425,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
       log((prev) => ({
         ...prev,
         help: true,
+        stats: recordAction(prev.stats, phase, event.type),
         ...(auto &&
-          Number.isInteger(event.wrong) && {
+          Number.isInteger(event.wrong) &&
+          !(prev.stats?.[phase]?.firstCorrect === false && !prev.wrong?.[phase]) && {
             wrong: {
               ...prev.wrong,
-              [phase]: [...new Set([...(prev.wrong?.[phase] || []), event.wrong])].slice(-6),
+              [phase]: addMistake(prev.wrong?.[phase], event.wrong),
             },
           }),
         hints: (prev.hints || 0) + Number(event.type === 'hint'),
@@ -514,10 +558,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const unsure = t('我还不确定', 'I’m not sure yet')
   const giver = distributor(b)
   const opening = [b.lines[0], roleLine(giver, b.tasks[0].shares ?? 2, en)].filter(Boolean).join(' ')
-  const review = page === 3 && shareReview(evidence, en)
+  const shared = page === 3 && shareReview(evidence, en)
+  const review = shared && {
+    ...shared,
+    question: storyReview(b.motif, en, shared.question, 'share'),
+    spoken: storyReview(b.motif, en, shared.spoken, 'share'),
+  }
+  const reflectionQuestion = workshop ? b.lines[3] : storyReview(b.motif, en, b.lines[3])
+  const reviewTask = evidence?.second?.task?.workshop ? evidence.second.task : evidence?.task
   const talk = retell
-    ? evidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
-    : b.lines[3]
+    ? reviewTask?.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
+    : reflectionQuestion
   const home = () => (trial ? ctx.endTrial(b.id) : b.sample ? go('home') : go('library'))
   function reflectNow(choice) {
     reflect(choice)
@@ -575,6 +626,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         ['first', 'practice', 'test']
           .filter((k) => ['excess', 'compare', 'round'].includes(events[k]))
           .map((step) => ({ step, issue: events[step] })),
+      stats: events.stats,
       ...(auto && {
         ref: attemptRef,
         trial,
@@ -588,7 +640,12 @@ export function CoachLesson({ ctx, b, trial = false }) {
   // Upsert the same short summary on a mistake, on correction and on completion.
   // Do not recreate cleared summaries simply by reopening the end screen.
   const snapshot =
-    auto && summary && !restored && (summary.issue || page === 4) ? JSON.stringify(summary) : ''
+    auto &&
+    summary &&
+    !restored &&
+    (summary.issue || page === 4 || (summary.stats && Object.keys(outcomes).length > 0))
+      ? JSON.stringify(summary)
+      : ''
   const previousSnapshot = useRef(start.page === 4 || prior ? snapshot : '')
   React.useLayoutEffect(() => {
     if (snapshot && snapshot !== previousSnapshot.current) ctx.learning.save(JSON.parse(snapshot))
@@ -743,8 +800,10 @@ export function CoachLesson({ ctx, b, trial = false }) {
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
             previouslyMissed={!!events[phase]}
             onHelp={observe}
+            onSolved={() => log((prev) => ({ ...prev, stats: recordAction(prev.stats, phase, 'pass') }))}
             next={(didSkip, progress) => {
-              const activity = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
+              const activity = phase
+              if (didSkip) log((prev) => ({ ...prev, stats: recordAction(prev.stats, phase, 'skip') }))
               if (activity === 'test')
                 setChallenge(
                   didSkip
@@ -875,7 +934,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             )}
             <h1>
               {evidence
-                ? b.lines[3]
+                ? reflectionQuestion
                 : t('先观察一下，你想回去试试吗？', 'Want to look again and try an activity?')}
             </h1>
             <p>
@@ -962,27 +1021,32 @@ export function CoachLesson({ ctx, b, trial = false }) {
               <p>
                 {t('起始想法', 'Starting idea')} · {guessLabel || unsure}
               </p>
-              <p>
-                {t('提示次数', 'Hints requested')} · {events.hints || 0}
-              </p>
-              {['first', 'practice', 'test']
-                .filter((k) => Object.hasOwn(outcomes, k))
-                .map((k) => (
-                  <p key={k}>
-                    {
+              {summary?.stats ? (
+                <AttemptSummary report={summary} t={t} />
+              ) : (
+                <p>
+                  {t('提示次数', 'Hints requested')} · {events.hints || 0}
+                </p>
+              )}
+              {!summary?.stats &&
+                ['first', 'practice', 'test']
+                  .filter((k) => Object.hasOwn(outcomes, k))
+                  .map((k) => (
+                    <p key={k}>
                       {
-                        first: t('起始题', 'First activity'),
-                        practice: t('分步题', 'Guided practice'),
-                        test: t('新题', 'Challenge'),
-                      }[k]
-                    }{' '}
-                    ·{' '}
-                    {events[k]
-                      ? t('检查后有过调整', 'Needed a correction')
-                      : t('本次未记录错法', 'No error recorded')}{' '}
-                    · {outcomes[k] ? t('完成', 'Completed') : t('跳过', 'Skipped')}
-                  </p>
-                ))}
+                        {
+                          first: t('起始题', 'First activity'),
+                          practice: t('分步题', 'Guided practice'),
+                          test: t('新题', 'Challenge'),
+                        }[k]
+                      }{' '}
+                      ·{' '}
+                      {events[k]
+                        ? t('检查后有过调整', 'Needed a correction')
+                        : t('本次未记录错法', 'No error recorded')}{' '}
+                      · {outcomes[k] ? t('完成', 'Completed') : t('跳过', 'Skipped')}
+                    </p>
+                  ))}
               {auto && (
                 <button className="link" onClick={() => ctx.go('family')}>
                   {t('查看本机学习档案', 'View local profile')}

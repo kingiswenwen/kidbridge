@@ -406,6 +406,7 @@ export function Workshop({
   line,
   next,
   onHelp,
+  onSolved,
   onEvidence,
   firstTool,
   previouslyMissed = false,
@@ -489,6 +490,7 @@ export function Workshop({
   }
   function check() {
     if (clock ? hour !== b.h || minute !== b.m : jumps !== b.b) return guide(false)
+    onSolved?.()
     win(true)
     const text = (missed ? t('改对了！', 'You fixed it! ') : '') + task.feedback
     show(text)

@@ -287,6 +287,7 @@ export function Experiment({
   en,
   next,
   onHelp,
+  onSolved,
   opening,
   prelude,
   onEvidence,
@@ -414,6 +415,7 @@ export function Experiment({
               : t('只做一步：', 'One move: ') + move.label,
       )
     } else {
+      onSolved?.()
       win(true)
       nudge(false)
       if (practice) {

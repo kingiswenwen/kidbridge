@@ -1,3 +1,4 @@
+import { cleanStats } from './answerStats.js'
 // One progress cursor per lesson, profile and mode. No raw answers or prompts.
 export function progressKey(b, index, trial = false) {
   return b?.id && (b.familyTrial || b.origin === 'adaptive')
@@ -38,6 +39,8 @@ export function teachingState(events = {}, challenge) {
     if (['hour', 'minute', 'short', 'far', 'compare', 'round', 'excess', 'retry'].includes(tag))
       result[stage] = tag
   }
+  const stats = cleanStats(events?.stats)
+  if (stats) result.stats = stats
   if (Number.isSafeInteger(events?.hints) && events.hints >= 0) result.hints = events.hints
   if ([-1, 0, 1].includes(events?.idea)) result.idea = events.idea
   if (events?.help === true) result.help = true

@@ -104,7 +104,7 @@ export function TaskSummary({ task, t }) {
 }
 // Keep the answer independent of the random left/right placement. All interaction
 // state lives only in this scene. The network sees neither taps nor mistakes.
-function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) {
+function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEvidence }) {
   const speak = useLessonFeedback()
   const [values] = useState(() => shuffled([task.a, task.b]))
   const [count, put] = useState(0)
@@ -157,6 +157,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, prelude, onEvidence }) 
   function verify(n) {
     if (won) return
     check(n)
+    if (n === target) onSolved?.()
     if (n !== target) {
       onHelp?.({
         type: 'retry',
@@ -290,6 +291,7 @@ function StandardTask({
   en,
   next,
   onHelp,
+  onSolved,
   standalone = false,
   prelude,
   onEvidence,
@@ -382,6 +384,7 @@ function StandardTask({
     speak(clue, en)
   }
   function finish() {
+    onSolved?.()
     wrongPick(null)
     win(true)
     highlight(false)

@@ -2516,8 +2516,8 @@ dialog.personalDialog {
 .syncCard .consentLine{display:flex;align-items:start;gap:10px;margin:12px 0}
 .syncCard .consentLine input{min-width:20px;min-height:20px}
 .releaseTag {font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.preparingAccess { min-height: 36px; }
-.familyOffer [role=status][data-ready]::before, .preparingAccess::before {
+.waitingAccess { min-height: 36px; }
+.familyOffer [role=status][data-ready]::before {
   content: '';
   display:inline-block;
   width:9px;
@@ -2526,7 +2526,7 @@ dialog.personalDialog {
   background:#397454;
   margin-right:7px;
 }
-.preparingAccess::before { background:#c88229; }
+
 .lessonSequence {padding:16px 18px;margin:16px 0;border-radius:16px;background:#eff5eb;color:#214d38}
 .lessonSequence h3 {font-size:18px;margin:0 0 10px}
 .lessonSequence ol {display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));padding:0;margin:0;gap:8px;list-style:none}
@@ -2541,3 +2541,12 @@ dialog.personalDialog {
 }
 .mentorFace {display:block;overflow:hidden;background:#fff1d5}
 .mentorFace > img {display:block;width:190%;max-width:none;height:auto;transform:translate(-33%,-8%)}
+
+.attemptSummary {display:grid;gap:8px;margin-block:14px;font-variant-numeric:tabular-nums}
+.attemptSummary .attemptTotals,.attemptTitle {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+.attemptSummary .attemptTotals {margin:0 0 4px;font-size:16px;color:#204f3a}
+.attemptItem {padding:12px 14px;background:#fffdf7;border:1px solid #d4dfce;border-radius:14px}
+.attemptTitle {line-height:1.4;align-items:baseline}
+.attemptTitle span,.attemptItem small,.attemptSummary > small {font-size:14px;color:#49624d;line-height:1.5}
+.attemptItem p {margin:5px 0 0;font-size:15px;line-height:1.5}
+.attemptItem small {display:block;margin-top:4px}

@@ -1,3 +1,4 @@
+import { AttemptSummary } from './AttemptSummary'
 import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
 import { Workshop } from './Workshop'
@@ -50,17 +51,22 @@ function SkillResult({ report: r, t }) {
   }
   return (
     <div className="reportText">
-      <p>
-        <strong>{t('第一题', 'First activity')}</strong>
-        {workshopTopic(r.workshop, en)} · {r.done ? t('已完成', 'Completed') : t('未完成', 'Not completed')}
-      </p>
-      <ObservedSteps t={t} steps={r.steps} comparisons={comparisons(r.workshop, r.wrong)} />
-      {!r.steps?.length && (
-        <p>
-          {r.helped
-            ? t('本次使用过提示。', 'A hint was used.')
-            : t('没有保留具体错法。', 'No specific mistake recorded.')}
-        </p>
+      {!r.stats && (
+        <>
+          <p>
+            <strong>{t('第一题', 'First activity')}</strong>
+            {workshopTopic(r.workshop, en)} ·{' '}
+            {r.done ? t('已完成', 'Completed') : t('未完成', 'Not completed')}
+          </p>
+          <ObservedSteps t={t} steps={r.steps} comparisons={comparisons(r.workshop, r.wrong)} />
+          {!r.steps?.length && (
+            <p>
+              {r.helped
+                ? t('本次使用过提示。', 'A hint was used.')
+                : t('没有保留具体错法。', 'No specific mistake recorded.')}
+            </p>
+          )}
+        </>
       )}
       <p>
         <strong>{t('换题后', 'New problem')}</strong>
@@ -169,10 +175,14 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
           <strong>{t('起始想法', 'Starting idea')}</strong> · {ideaLabel || idea}
         </p>
       )}
-      {r.hints !== undefined && (
-        <p>
-          <strong>{t('提示次数', 'Hints requested')}</strong> · {r.hints}
-        </p>
+      {r.stats ? (
+        <AttemptSummary report={r} t={t} />
+      ) : (
+        r.hints !== undefined && (
+          <p>
+            <strong>{t('提示次数', 'Hints requested')}</strong> · {r.hints}
+          </p>
+        )
       )}
       <PracticeResult report={r} t={t} demo={demo} />
     </>
