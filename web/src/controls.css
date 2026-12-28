@@ -167,7 +167,6 @@ dialog .primary {
   border-color: #214f37;
 }
 
-.ages,
 .chips,
 .creatorTabs {
   display: flex;
@@ -187,6 +186,32 @@ dialog .primary {
   padding: 8px 18px;
   border-radius: 24px;
   white-space: nowrap;
+}
+.ageControl {
+  width: min(100%, 470px);
+  min-width: 0;
+  container-type: inline-size;
+}
+.ages {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(5, 1fr);
+  gap: 6px;
+}
+.ages button {
+  padding-inline: 2px;
+}
+@container (max-width: 24rem) {
+  .ages {
+    gap: 4px;
+  }
+  .ages button {
+    font-size: 14px;
+  }
+}
+@container (max-width: 19.5rem) {
+  .ages {
+    grid-template-columns: repeat(3, 1fr);
+  }
 }
 .scienceTopics button[aria-checked='true'],
 .ages button[aria-checked='true'],

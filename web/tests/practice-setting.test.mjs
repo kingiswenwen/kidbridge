@@ -27,6 +27,7 @@ test('interest applies to the checked local problem, including the new hour and 
   assert.throws(() => practicePrompt({ type: 'clock', h: 16, m: 20 }, 'train', true))
 })
 test('translated interest labels are unique, keep original keys and reject duplicate display names', () => {
+  assert.deepEqual(interestOptions(true).map((row) => row.label), ['Trains', 'Rocket', 'Dinosaur', 'Ocean', 'Forest'])
   const duplicate = { ...motifs, extra: [' 火车 ', 'TRAINS', '🛤️'] }
   for (const en of [true, false]) {
     const rows = interestOptions(en, duplicate)

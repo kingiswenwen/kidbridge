@@ -191,14 +191,11 @@ export function AgeNotice({ ctx }) {
     </div>
   )
 }
-export function AgePick({ ctx, small = false }) {
+export function AgePick({ ctx }) {
   const { t, en, age, setAge } = ctx
   return (
     <div className="ageControl">
-      <RadioGroup
-        className={'ages' + (small ? ' smallAges' : '')}
-        aria-label={t('适合年龄', 'Suggested age')}
-      >
+      <RadioGroup className="ages" aria-label={t('适合年龄', 'Suggested age')}>
         {[0, 3, 4, 5, 6, 7].map((year) => (
           <Radio key={year} checked={age === year} onClick={() => setAge(year)}>
             {showAge(year, en)}
