@@ -136,7 +136,7 @@ function QuestionDesk({ ctx }) {
           (quota.planRemaining === 0
             ? t('今日备课名额已用完。', 'No lesson slots left today.')
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
-  const action = homeChoice({ live: live || family, blocked, tailored })
+  const action = homeChoice({ live: live || family || checking, blocked, tailored })
   React.useEffect(() => {
     if (!checking && ctx.recommendation?.topic === value && !busy && !panel && (family || (live && !blocked)))
       openPanel('ai')
@@ -211,34 +211,27 @@ function QuestionDesk({ ctx }) {
       <div className="askDesk">
         <div className="littleLabel">
           <Sparkle weight="fill" />{' '}
-          {checking
-            ? t('正在连接 AI……', 'Checking AI access…')
-            : family || action === 'ai'
-              ? t('AI 专属课', 'Personal AI lesson')
-              : blocked
-                ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
-                : t('家庭专属课', 'Personal lessons')}
+          {action === 'ai'
+            ? t('AI 专属课', 'Personal AI lesson')
+            : blocked
+              ? t('AI 专属课 · 暂不可用', 'AI lessons · Unavailable')
+              : t('家庭专属课', 'Personal lessons')}
         </div>
         <h1>{prompt}</h1>
         <p>
-          {checking
-            ? t(
-                '先写下一个想解决的问题，确认前不会发送。',
-                'Start with a question. Nothing is sent until you confirm.',
-              )
-            : t(
-                action === 'ai'
-                  ? '写一句困惑，AI 设计练习和两种教法。请勿填写孩子的姓名或隐私。'
-                  : '写下分什么、多少个、几个人。本机按难点组课，答错就换个教法。',
-                action === 'ai'
-                  ? 'Describe one difficulty. AI designs an activity and two paths. Leave out personal details.'
-                  : 'Tell us what to share, how many and with whom. The lesson adapts to mistakes on this device.',
-              )}
+          {t(
+            action === 'ai'
+              ? '写一句困惑，AI 设计练习和两种教法。请勿填写孩子的姓名或隐私。'
+              : '写下分什么、多少个、几个人。本机按难点组课，答错就换个教法。',
+            action === 'ai'
+              ? 'Describe one difficulty. AI designs an activity and two paths. Leave out personal details.'
+              : 'Tell us what to share, how many and with whom. The lesson adapts to mistakes on this device.',
+          )}
         </p>
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (checking || !value || size > 110) return
+            if (!value || size > 110) return
             if (action === 'ai') {
               if (!busy) openPanel('ai')
               return
@@ -299,22 +292,20 @@ function QuestionDesk({ ctx }) {
             <button
               type="submit"
               className="primary"
-              disabled={checking || busy || !value || size > 110}
+              disabled={busy || !value || size > 110}
               aria-describedby={blocked ? 'homeLimit' : undefined}
             >
               {busy ? (
                 t('AI 设计中……', 'Creating…')
-              ) : checking ? (
-                t('核对中……', 'Checking…')
               ) : direct ? (
                 <>
                   <Play weight="fill" />
-                  {t('预览互动样课', 'Preview sample')}
+                  {t('体验互动样课', 'Explore sample')}
                 </>
               ) : (
                 <>
                   <Sparkle weight="fill" />
-                  {family
+                  {family || checking
                     ? t('定制 AI 课', 'Create AI lesson')
                     : canPlan && action !== 'ai'
                       ? t('本机智能组课', 'Plan on device')
@@ -331,6 +322,12 @@ function QuestionDesk({ ctx }) {
             </button>
           </div>
         </form>
+        {checking && (
+          <div className="familyOffer accessPlaceholder" aria-hidden="true">
+            <span />
+            <span />
+          </div>
+        )}
         {!ctx.owner.session && !checking && (
           <div className="familyOffer">
             <span role="status">
@@ -451,7 +448,7 @@ function QuestionDesk({ ctx }) {
             <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
               {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
               {!direct
-                ? t('预览互动样课', 'Preview sample')
+                ? t('体验互动样课', 'Explore sample')
                 : blocked
                   ? t('使用本机模板', 'Local template')
                   : t('家长备课', 'Plan a lesson')}

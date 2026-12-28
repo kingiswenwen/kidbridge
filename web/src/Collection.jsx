@@ -23,12 +23,13 @@ export function Library({ ctx, id }) {
   function resume(b, trial) {
     const progress = courseProgress(progressKey(b, ctx.learning.index, trial))
     const page = progress?.page
+    if (page === 4 && trial) return t('家长预览回顾', 'Parent summary')
     if (page === 4)
       return progress.completed?.includes('test')
-        ? t('已完成 · 查看回顾', 'Completed · Review')
-        : t('查看本次回顾', 'Review session')
-    if (page) return trial ? t('继续试玩', 'Resume trial') : t('继续上课', 'Resume lesson')
-    return trial ? t('直接试玩', 'Try lesson') : t('开始上课', 'Start lesson')
+        ? t('上课完成 · 查看回顾', 'Review child lesson')
+        : t('查看上课回顾', 'Review child session')
+    if (page) return trial ? t('继续家长预览', 'Resume parent preview') : t('继续上课', 'Resume child lesson')
+    return trial ? t('家长预览', 'Parent preview') : t('正式上课', 'Start child lesson')
   }
   const [remove, request] = useState(null)
   const [error, show] = useState('')
@@ -171,7 +172,7 @@ export function Library({ ctx, id }) {
               ? t('等候时可以先看精选绘本或做练习。', 'You can still open a featured book or play a game.')
               : page === 'lessons'
                 ? t(
-                    '用本机模板准备一节课，随时回来试玩。',
+                    '用本机模板准备一节课，随时回来预览。',
                     'Start with a local template and try your lesson here.',
                   )
                 : t(
@@ -183,7 +184,7 @@ export function Library({ ctx, id }) {
             <button className="primary" onClick={() => go(page === 'lessons' ? 'plan' : 'activities')}>
               {page === 'lessons'
                 ? t('选择本机模板', 'Choose a local template')
-                : t('试玩精选样课', 'Try a featured lesson')}
+                : t('体验精选样课', 'Try a featured lesson')}
               <ArrowRight />
             </button>
             <button className="secondary" onClick={() => go('stories')}>

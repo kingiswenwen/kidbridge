@@ -4,6 +4,7 @@ import { reportFor, nextBrief, workshopReport } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
+import { inSetting } from './practiceSetting'
 import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -205,7 +206,12 @@ export function CoachNotes({ b, t, showTransfer }) {
 export function Sample({ id, ctx, playing }) {
   const { t, en, go } = ctx
   const b = sampleLesson(id, en, ctx.lessonOlder)
-  if (b && ctx.practice?.id === id) b.firstTool = ctx.practice.issue
+  if (b && ctx.practice?.id === id) {
+    b.firstTool = ctx.practice.issue
+    if (b.tasks[0].lab === 'share') {
+      b.lines = b.lines.map((line, index) => (index < 2 ? inSetting(ctx.practice.interest, en, line) : line))
+    }
+  }
   if (!b)
     return (
       <main className="sheet">
@@ -601,7 +607,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           }}
         >
           <ArrowLeft />
-          {trial ? ctx.t('结束试玩', 'End trial') : nav}
+          {trial ? ctx.t('结束预览', 'Exit preview') : nav}
         </button>
         <span className="lessonSource">
           {b.sample
@@ -901,7 +907,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         <section className="familyRecap">
           <p className="littleLabel">
             {trial
-              ? t('家长试播 · 本次为模拟体验', 'Parent preview · Trial only')
+              ? t('家长预览回顾', 'Parent preview summary')
               : auto
                 ? t('给家长 · 本机学习摘要', 'For grown-ups · Local summary')
                 : report
@@ -1004,7 +1010,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 </p>
               ))}
               {trial && !conclusions.length && (
-                <p>{t('本次试播没有完成题目。', 'No activity was completed in this trial.')}</p>
+                <p>{t('本次家长预览没有完成题目。', 'No activity was completed in the parent preview.')}</p>
               )}
               {!trial && prediction !== null && (
                 <>

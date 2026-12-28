@@ -95,9 +95,21 @@ export function completionText(outcomes, en, trial = false) {
   const visited = Object.values(outcomes)
   const done = visited.filter(Boolean).length
   const count = visited.length
-  const intro = trial ? (en ? 'Trial finished. ' : '试课结束。') : en ? 'Lesson finished. ' : '本节课结束。'
+  const intro = trial
+    ? en
+      ? 'Parent preview complete. '
+      : '家长预览结束。'
+    : en
+      ? 'Lesson finished. '
+      : '本节课结束。'
   if (!count)
-    return trial ? (en ? 'Trial finished.' : '试课结束。') : en ? 'Lesson finished.' : '本节课结束。'
+    return trial
+      ? en
+        ? 'Parent preview complete.'
+        : '家长预览结束。'
+      : en
+        ? 'Lesson finished.'
+        : '本节课结束。'
   if (en && count === 1) return intro + (done ? 'You completed the activity.' : 'You skipped the activity.')
   if (done === count)
     return intro + (en ? `You completed all ${count} activities.` : `${count} 项活动全部完成！`)

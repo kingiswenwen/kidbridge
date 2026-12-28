@@ -1,7 +1,8 @@
 import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
 import { Workshop } from './Workshop'
-import { motifs, workshopTopic, workshopLesson } from '../../server/taskBrief.mjs'
+import { interestOptions, inSetting, practicePrompt } from './practiceSetting'
+import { workshopTopic, workshopLesson } from '../../server/taskBrief.mjs'
 import React, { useState } from 'react'
 import { ArrowRight, Notebook, CheckCircle } from '@phosphor-icons/react'
 import { sampleRef, portion } from './discoveries'
@@ -64,7 +65,7 @@ function SkillResult({ report: r, t }) {
       <p>
         <strong>{t('换题后', 'New problem')}</strong>
         {r.trial && r.challenge === 'independent'
-          ? t('试播首次通过', 'Passed on first preview check')
+          ? t('家长预览首次通过', 'Passed on first parent check')
           : challenge[r.challenge] || (r.transfer ? t('已完成', 'Completed') : t('还要再试', 'Try again'))}
       </p>
       <p>
@@ -107,7 +108,9 @@ function SkillPractice({ ctx, report, plan }) {
   const [open, set] = useState(false)
   const spec = practiceWorkshop(report)
   const exercise = workshopLesson(spec, en, { cover: { focus: 'star' } })
-  const title = workshopTopic(spec, en)
+  const interest = ctx.learning.profile?.interest
+  const title = practicePrompt(spec, interest, en, workshopTopic(spec, en))
+  const spoken = practicePrompt(spec, interest, en, exercise.lines[1])
   return (
     <div className="nextPractice">
       <h3>
@@ -130,7 +133,14 @@ function SkillPractice({ ctx, report, plan }) {
           title={t('本机练习 · 不调用 AI', 'Local practice · No AI request')}
           className="personalDialog"
         >
-          <Workshop task={exercise.tasks[0]} line={exercise.lines[1]} t={t} en={en} next={() => set(false)} />
+          <Workshop
+            task={exercise.tasks[0]}
+            line={spoken}
+            firstTool={report.issue}
+            t={t}
+            en={en}
+            next={() => set(false)}
+          />
         </Dialog>
       )}
     </div>
@@ -152,7 +162,7 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
   return (
     <>
       {r.trial && (
-        <p>{t('家长试播 · 不计入正式课掌握情况', 'Parent preview · Excluded from independent progress')}</p>
+        <p>{t('家长预览 · 不计入孩子的掌握情况', 'Parent preview · Excluded from independent progress')}</p>
       )}
       {(ideaLabel || idea) && (
         <p>
@@ -269,7 +279,7 @@ export function NextPractice({ ctx, report, plan = false }) {
     if (!path) return <p>{t('原课已移除。', 'Original lesson removed.')}</p>
     return (
       <div className="nextPractice">
-        <h3>{path.question}</h3>
+        <h3>{inSetting(ctx.learning.profile?.interest, b.en, path.question)}</h3>
         <p>{path.goal}</p>
         {plan && (
           <button
@@ -295,9 +305,14 @@ export function NextPractice({ ctx, report, plan = false }) {
   return (
     <div className="nextPractice">
       <h3>
-        {t(
-          '下一课 · ' + amount + '分给 ' + shares + ' 人',
-          'Next · ' + amount + ' for ' + shares + ' friends',
+        {t('下一题', 'Next problem')} ·{' '}
+        {inSetting(
+          ctx.learning.profile?.interest,
+          en,
+          t(
+            '把' + amount + '平均分给 ' + shares + ' 位朋友。',
+            'Share ' + amount + ' equally among ' + shares + ' friends.',
+          ),
         )}
       </h3>
       <p>
@@ -358,7 +373,7 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
           </button>
         </p>
       ) : trial ? (
-        <p>{t('试玩回顾不写入学习档案。', 'Trial feedback is not added to profiles.')}</p>
+        <p>{t('这次家长预览不会写入档案。', 'This parent preview is not saved to the profile.')}</p>
       ) : saved === null ? (
         <>
           <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
@@ -463,9 +478,9 @@ function Preferences({ ctx }) {
             }}
           >
             <option value="">{t('不指定', 'No preference')}</option>
-            {Object.entries(motifs).map(([id, [zh, en, icon]]) => (
+            {interestOptions(ctx.en).map(({ id, label, icon }) => (
               <option key={id} value={id}>
-                {icon} {t(zh, id === 'train' ? 'Trains' : en)}
+                {icon} {label}
               </option>
             ))}
           </select>
@@ -478,10 +493,10 @@ function Preferences({ ctx }) {
         )}
       </p>
       {saved && <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>}
-      <h3>{t('正式课新题掌握情况', 'Child lesson progress')}</h3>
+      <h3>{t('孩子的新题掌握情况', 'Child lesson progress')}</h3>
       <p className="note">
         {t(
-          '只统计交给孩子后完成的新题。家长试播可用于备课，不计入下方统计。',
+          '只统计交给孩子后完成的新题。家长预览可用于备课，不计入下方统计。',
           'Only completed challenges after handoff count. Parent previews guide planning and are excluded.',
         )}
       </p>
@@ -514,8 +529,8 @@ export function Family({ ctx }) {
       <h1>{t('学习档案', 'Learning profiles')}</h1>
       <p>
         {t(
-          '为孩子选一个代号，不用填写姓名。年龄和兴趣在本机自动保存。家庭 AI 课自动记录最近 5 次练习摘要，试播单独标记。',
-          'Choose a nickname instead of a real name. Age and interests save here automatically, along with the last five family AI practice summaries. Previews are labeled.',
+          '为孩子选一个代号，不用填写姓名。年龄和兴趣在本机自动保存。家庭 AI 课自动记录最近 5 次练习摘要，家长预览单独标记。',
+          'Choose a nickname instead of a real name. Age and interests save here automatically, along with the last five family AI practice summaries. Parent previews are labeled.',
         )}
       </p>
       <LearnerSelect

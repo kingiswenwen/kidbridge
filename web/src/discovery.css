@@ -2516,3 +2516,19 @@ dialog.personalDialog {
 .syncCard .consentLine{display:flex;align-items:start;gap:10px;margin:12px 0}
 .syncCard .consentLine input{min-width:20px;min-height:20px}
 .releaseTag {font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.accessPlaceholder {
+  display: flex;
+  min-height: 36px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.accessPlaceholder > span {
+  height: 12px;
+  width: min(66%, 300px);
+  border-radius: 8px;
+  background: #e7e6d9;
+}
+.accessPlaceholder > span + span {
+  width: 22%;
+}

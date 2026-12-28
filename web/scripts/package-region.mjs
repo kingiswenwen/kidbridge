@@ -26,7 +26,7 @@ for (const [region, lang, title] of [
     .replace(/<meta name="description" content="([^"]+)"\s*\/?>/, (tag) =>
       region === 'domestic'
         ? tag
-        : '<meta name="description" content="Play and learn with KidBridge. Free bilingual stories, hands-on experiments, math, Pinyin and English for families with children ages 3–6. No sign-up or ads.">',
+        : '<meta name="description" content="Play and learn with KidBridge. Bilingual stories, hands-on experiments, math, Pinyin and English for families with children ages 3–6. No sign-up or ads.">',
     )
     .replace(/<title>.*?<\/title>/, '<title>' + title + '</title>')
     .replace(
@@ -40,7 +40,7 @@ for (const [region, lang, title] of [
   writeFileSync(index, html)
   writeFileSync(
     resolve(dir, 'kidbridge-release.json'),
-    JSON.stringify({ commit: revision, region, ai, activation: ai ? 'owner-session-and-family-trial' : 'off' }) + '\n',
+    JSON.stringify({ commit: revision, region, ai, activation: ai ? 'owner-session-and-family-lessons' : 'off' }) + '\n',
   )
   const redirect = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><title>${title}</title><script>
   const page=location.hash.split('?')[0].split('/')[2]
@@ -54,5 +54,5 @@ for (const [region, lang, title] of [
     ['-czf', file, '-C', dir, 'index.html', 'learning.html', 'kidbridge-release.json', 'assets', 'static'],
     { env: { ...process.env, COPYFILE_DISABLE: '1' } },
   )
-  console.log(region, lang, ai ? 'Server controls owner access and family trial availability' : 'offline content', file)
+  console.log(region, lang, ai ? 'Server controls owner access and family lesson availability' : 'offline content', file)
 }
