@@ -4,10 +4,11 @@ import { motifs, motifOf, workshopTopic, validWorkshop, workshopLesson } from '.
 export function interestOptions(en, source = motifs) {
   const labels = new Set()
   return Object.entries(source).flatMap(([id, [zh, english, icon]]) => {
-    const label = (en ? (id === 'train' ? 'Trains' : english) : zh).trim()
-    const key = label.normalize('NFKC').toLowerCase()
+    const name = (en ? (id === 'train' ? 'Trains' : english) : zh).trim()
+    const key = name.normalize('NFKC').toLowerCase()
     if (!key || labels.has(key)) return []
     labels.add(key)
+    const label = en ? name[0].toUpperCase() + name.slice(1) : name
     return [{ id, label, icon }]
   })
 }

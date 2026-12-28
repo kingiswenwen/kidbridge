@@ -279,7 +279,7 @@ export function Sample({ id, ctx, playing }) {
             {t(...coachOverview)}
             {!moonTest(b, false) && t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
           </p>
-          <AgePick ctx={ctx} small />
+          <AgePick ctx={ctx} />
           {b.tasks[0].lab === 'share' && <ShareSetup initial={b.tasks[0]} ctx={ctx} />}
           <p className="planStep">
             <HandPointing weight="duotone" />

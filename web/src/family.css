@@ -345,6 +345,10 @@ button svg {
 .sectionBar {
   margin-bottom: 18px;
 }
+.study .sectionBar > h1,
+.shelfIntro > p {
+  flex: 1 1 15rem;
+}
 .sectionBar h1,
 .study .sectionBar h1,
 .sectionBar h2 {
@@ -354,11 +358,6 @@ button svg {
 .sectionBar h2 {
   font-size: clamp(23px, 2.1vw, 31px);
   color: #1c332a;
-}
-.smallAges button {
-  font-size: 15px;
-  padding: 6px 15px;
-  min-height: 39px;
 }
 .subjectCards {
   display: grid;
@@ -598,12 +597,6 @@ button svg {
   .sectionBar h2 {
     font-size: 22px;
   }
-  .smallAges button,
-  .ages button {
-    font-size: 14px;
-    padding: 6px 12px;
-    min-height: 39px;
-  }
   .sectionBar {
     margin-bottom: 14px;
   }
@@ -734,17 +727,6 @@ button svg {
   .quickStart .sectionBar {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .ages {
-    width: 100%;
-    gap: 6px;
-    display: grid;
-    grid-template-columns: 1.5fr repeat(4, 1fr);
-  }
-  .ages button {
-    font-size: 14px;
-    padding: 4px;
-    min-height: 39px;
   }
   .spotlight .more {
     font-size: 14px;
@@ -2395,11 +2377,6 @@ button.speechInline {
 .ageNotice .undoAge {
   grid-row: 1;
   grid-column: 2;
-}
-.app .ageControl {
-  width: min(100%, 470px);
-  max-width: 100%;
-  min-width: 0;
 }
 .app .quotaLocked:disabled {
   color: #4c554f;

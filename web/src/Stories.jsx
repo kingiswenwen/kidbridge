@@ -132,7 +132,7 @@ function StoriesHome({ ctx, mine }) {
         <>
           <div className="shelfIntro">
             <p>{t('切换中英朗读，读完再动手玩。', 'Read in two languages, then try a hands-on activity.')}</p>
-            <AgePick ctx={ctx} small />
+            <AgePick ctx={ctx} />
           </div>
           {(!age || lead.age <= age) && <FeaturedRead ctx={ctx} book={lead} />}
           {books(recommended, true)}
