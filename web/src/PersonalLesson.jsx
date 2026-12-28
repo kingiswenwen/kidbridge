@@ -390,8 +390,8 @@ export function PersonalLesson({ ctx, topic, close }) {
         {preparing ? (
           <span role="status">
             {t(
-              'AI 备课准备中，请先确认题目和年龄。',
-              'AI is getting ready. Check the question and age first.',
+              '请先核对问题和年龄，连接完成后即可生成。',
+              'Check the question and age while the lesson service connects.',
             )}
           </span>
         ) : family && ctx.familyTrial.acceptance ? (

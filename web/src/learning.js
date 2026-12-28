@@ -1,3 +1,4 @@
+import { cleanStats } from './answerStats.js'
 import { sharesMatch, validExperiment } from './experimentRules.js'
 import { shareId, matchQuestion, sampleRef, portion } from './discoveries.js'
 import {
@@ -109,6 +110,8 @@ export function comparisons(spec, wrong) {
 }
 export function cleanReport(r) {
   const ref = typeof r?.ref === 'string' && /^[a-f0-9-]{36}$/.test(r.ref) ? { ref: r.ref } : {}
+  const stats = cleanStats(r?.stats)
+  if (stats) ref.stats = stats
   if (typeof r?.trial === 'boolean') ref.trial = r.trial
   if (Number.isSafeInteger(r?.hints) && r.hints >= 0) ref.hints = r.hints
   if ([-1, 0, 1].includes(r?.idea)) ref.idea = r.idea
@@ -232,20 +235,20 @@ export function personalGoal(topic, en, style, report) {
   const t = (a, b) => (en ? b : a)
   const method = t(
     ...[
-      ['先动手操作，再让孩子讲出理由。', 'Start hands-on, then ask why.'],
-      ['用一个短故事带入，换情境验证。', 'Use a story, then vary the scene.'],
+      ['让孩子先动手试一试，再说说自己的方法。', 'Ask your child to show each step.'],
+      ['用一个短故事带入，换情境验证。', 'Tell a story, then change it.'],
       ['先猜结果，操作后再比较。', 'Predict, test, then compare.'],
     ][style],
   )
   const tool = workshopFor(topic)
   if (tool && report?.workshop?.type === tool.type && report.issue) {
     const help = {
-      hour: t('先找蓝色短针，再追踪它的移动。', 'Find the short blue hand and track it.'),
-      minute: t('拨动长分针，对照分钟刻度。', 'Track the minute hand against the ticks.'),
+      hour: t('先找到蓝色短针，再观察它怎样随分针移动。', 'Watch how the short hand moves as minutes pass.'),
+      minute: t('拨动长分针，对照分钟刻度。', 'Count the marks as the minute hand moves.'),
       far: t('用十格框找出多走的步数，逐步撤回。', 'Use a ten-frame to undo extra steps.'),
       short: t(
-        '起点不计步，用十格框补足欠缺的步数。',
-        'Skip the starting spot. Use a ten-frame for missing steps.',
+        '提醒孩子起点不算一步，再用十格框找出漏掉的步数。',
+        'Use a ten-frame to check for missed steps.',
       ),
     }
     return method + (en ? ' ' : '') + help[report.issue]
@@ -257,10 +260,7 @@ export function personalGoal(topic, en, style, report) {
       (tool.type === 'clock'
         ? t('拨动分针，观察短时针在两个数字间怎样移动。', 'Move the minute hand and track the hour hand.')
         : tool.type === 'subtraction'
-          ? t(
-              '用数轴倒退。拿走一步，十格框就少一个。',
-              'Count back on a number line. Take one away per step.',
-            )
+          ? t('用数轴倒退。拿走一步，十格框就少一个。', 'Count back on a number line, one step at a time.')
           : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
     )
   const kind =
@@ -386,8 +386,14 @@ export function nextBrief(report, en) {
 }
 export function profileGoal(goal, interest, en, topic) {
   if (!Object.hasOwn(motifs, interest) || motifOf(topic)) return goal
-  const name = motifs[interest][+en]
-  return (en ? name + ' theme. ' : '用' + name + '情境。') + goal
+  const scene = {
+    train: ['在火车站，', 'At the train station, '],
+    dinosaur: ['在恐龙谷里，', 'In Dinosaur Valley, '],
+    rocket: ['在火箭发射场，', 'At the rocket base, '],
+    forest: ['在森林营地，', 'In the forest, '],
+    ocean: ['在海洋馆里，', 'At the ocean exhibit, '],
+  }[interest]
+  return scene[+en] + (en ? goal.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : goal)
 }
 
 export function practiceWorkshop(report) {

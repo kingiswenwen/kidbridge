@@ -1027,3 +1027,8 @@
   margin-inline-start: 0.4em;
   font-variant-numeric: tabular-nums;
 }
+.inquiry .storyProof {display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.storyActor {font-size:38px;line-height:1.2}
+.storyProof .clockFace {width:min(36vw,156px)}
+.proofObjects {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;font-size:clamp(20px,6vw,29px)}
+.proofObjects span {background:#fffdf6;border-radius:10px;padding:3px}

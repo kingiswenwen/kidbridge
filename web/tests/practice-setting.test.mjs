@@ -79,7 +79,8 @@ test('outline, parent check and independent challenge agree even when a saved ca
     const lesson = classroomLesson(source)
     assert.deepEqual(classroomTargets(lesson), targets)
     assert.equal(lesson.lines[0], source.lines[0])
-    assert.equal(lesson.lines[3], source.lines[3])
+    assert.ok(lesson.lines[3].endsWith(source.lines[3]))
+    assert.match(lesson.lines[3], en ? /train/i : /恐龙/)
     const direct = nextScene(lesson, 1, false, false)
     for (const parent of [true, false]) {
       const guided = consolidation(lesson, true, parent)
