@@ -230,6 +230,9 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     CREATE TABLE IF NOT EXISTS familyPool (
       id INTEGER PRIMARY KEY CHECK(id=1), secret TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS familySync (
+      access TEXT PRIMARY KEY, version INTEGER NOT NULL, payload TEXT NOT NULL, updated INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS familyAttempts (
       job TEXT PRIMARY KEY, network TEXT NOT NULL, at INTEGER NOT NULL
     );
@@ -251,6 +254,51 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       network: hashFamily('net:' + address),
       cookie: valid ? null : id + '.' + hashFamily('cookie:' + id),
     }
+  }
+  // The sync endpoint only handles opaque, size-bounded envelopes. Possession
+  // of the random family code is independent of AI access and owner login.
+  const syncRates = new Map()
+  function familySync(network, body) {
+    const invalid = () => {
+      throw new ServiceError(400, '同步请求无效')
+    }
+    const { action, access, version, payload } = body
+    if (
+      !['read', 'create', 'write', 'delete'].includes(action) ||
+      typeof access !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(access)
+    )
+      invalid()
+    const time = now()
+    const cutoff = time - 90 * 86400000
+    const key = hashFamily('sync:' + access)
+    for (const [k, r] of syncRates) if (r.until <= time) syncRates.delete(k)
+    const rate = syncRates.get(network) || { until: time + 60000, count: 0, created: 0 }
+    if (++rate.count > 100 || (action === 'create' && ++rate.created > 6) || syncRates.size > 5000)
+      throw new ServiceError(429, '请稍后再试')
+    syncRates.set(network, rate)
+    const item = get('SELECT version,updated,payload FROM familySync WHERE access=?', key)
+    if (action === 'create') {
+      run('DELETE FROM familySync WHERE updated<?', cutoff)
+      if (item || get('SELECT count(*) AS n FROM familySync').n >= 10000)
+        throw new ServiceError(409, '无法新建同步')
+    } else if (!item || item.updated < cutoff) throw new ServiceError(404, '未找到同步档案')
+    if (action === 'read') return item
+    if (action !== 'create' && item.version !== version) throw new ServiceError(409, '另一台设备已更新')
+    if (action === 'delete') {
+      run('DELETE FROM familySync WHERE access=?', key)
+      return { removed: true }
+    }
+    if (
+      typeof payload !== 'string' ||
+      payload.length < 48 ||
+      payload.length > 23500 ||
+      !/^[A-Za-z0-9+/]+=*$/.test(payload)
+    )
+      invalid()
+    const next = (item?.version || 0) + 1
+    run('INSERT OR REPLACE INTO familySync VALUES(?,?,?,?)', key, next, payload, time)
+    return { version: next, updated: time }
   }
   const day = () => new Date(now() + 8 * 3600000).toISOString().slice(0, 10)
   const month = () => day().slice(0, 7)
@@ -415,6 +463,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
   const currentPages = new Map()
   let writing = 0
   function cleanup() {
+    run('DELETE FROM familySync WHERE updated<?', now() - 90 * dayMs)
     run(
       'DELETE FROM generationReceipts WHERE jobId IN (SELECT id FROM generationJobs WHERE created<=?)',
       now() - 29 * dayMs,
@@ -1080,6 +1129,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     // Local Unix socket only. No identifiers or credentials in maintenance checks.
     runProbe,
     familyIdentity,
+    familySync,
     familyStatus,
     submit,
     jobStatus,

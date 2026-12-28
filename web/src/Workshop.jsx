@@ -209,13 +209,25 @@ function NumberBoard({ b, jumps, move, assist, won, t }) {
   )
 }
 
-export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence, firstTool }) {
+export function Workshop({
+  task,
+  t,
+  en,
+  prelude,
+  line,
+  next,
+  onHelp,
+  onEvidence,
+  firstTool,
+  previouslyMissed = false,
+}) {
   const b = task.workshop
   const clock = b.type === 'clock'
   const minus = b.type === 'subtraction'
   const [hour, H] = useState(b.h === 12 ? 11 : 12)
   const [minute, M] = useState(0)
   const [jumps, J] = useState(0)
+  const [missed, markMissed] = useState(previouslyMissed)
   const [won, win] = useState(false)
   const [hint, show] = useState('')
   const [focus, point] = useState(firstTool === 'hour' ? 'h' : firstTool === 'minute' ? 'm' : '')
@@ -253,16 +265,23 @@ export function Workshop({ task, t, en, prelude, line, next, onHelp, onEvidence,
             )
     const message = request ? task.hint : aim
     const issue = clock ? (hand === 'h' ? 'hour' : 'minute') : jumps > b.b ? 'far' : 'short'
-    onHelp?.({ type: request ? 'hint' : 'retry', issue: request ? null : issue, observation: message })
+    if (!request) markMissed(true)
+    onHelp?.({
+      type: request ? 'hint' : 'retry',
+      issue: request ? null : issue,
+      observation: message,
+      ...(!request && { wrong: clock ? hour * 60 + minute : b.a + (minus ? -jumps : jumps) }),
+    })
     show(message)
     speak(message, en)
   }
   function check() {
     if (clock ? hour !== b.h || minute !== b.m : jumps !== b.b) return guide(false)
     win(true)
-    show(task.feedback)
+    const text = (missed ? t('改对了！', 'You fixed it! ') : '') + task.feedback
+    show(text)
     point('')
-    speak(task.feedback, en)
+    speak(text, en)
   }
   const tick = b.m % 5 === 0 ? 5 : 1
   function counter(label, down, up, group) {

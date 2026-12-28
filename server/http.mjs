@@ -243,6 +243,9 @@ export function createApp(options) {
         // Both production reverse proxies overwrite X-Real-IP with remote_addr.
         const ip = secure ? req.headers['x-real-ip'] : req.socket.remoteAddress
         const { device, network, cookie: fresh } = api.familyIdentity(cookie, ip || 'unknown')
+        if (route === 'POST /api/storybook/family/sync') {
+          return res.end(JSON.stringify(api.familySync(network, await json(req))))
+        }
         if (route === 'GET /api/storybook/family/status') {
           const status = api.familyStatus(device, network)
           if (fresh && status.state === 'ready')

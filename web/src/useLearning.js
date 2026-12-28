@@ -61,6 +61,12 @@ export function useLearning() {
     },
     save,
     failed: failed || !data || !settings,
+    reload() {
+      const fresh = readSettings(localStorage)
+      setSettings(fresh)
+      setData(readLearning(localStorage))
+      return fresh
+    },
     reset() {
       setData([[], [], []])
       setSettings(readSettings(localStorage))

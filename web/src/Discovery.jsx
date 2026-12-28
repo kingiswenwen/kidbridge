@@ -291,14 +291,16 @@ export function CoachLesson({ ctx, b, trial = false }) {
     const ref = courseProgress(cursorKey)?.ref
     return ref && ctx.learning.records.find((r) => r.ref === ref)
   })
-  const [attemptRef, newRef] = useState(() => (auto ? prior?.ref || crypto.randomUUID() : null))
+  const [attemptRef, newRef] = useState(() =>
+    auto ? prior?.ref || courseProgress(cursorKey)?.ref || crypto.randomUUID() : null,
+  )
   const [savedTeaching] = useState(() => {
     const tab = readTeaching(cursorKey)
     if (auto && !prior && start.page === 4) return { events: {}, challenge: null }
     if (!auto || !prior) return tab
     const events = Object.fromEntries((prior.steps || []).map(({ step, issue }) => [step, issue]))
     return {
-      events: { ...events, idea: prior.idea, hints: prior.hints, help: prior.helped },
+      events: { ...events, wrong: prior.wrong, idea: prior.idea, hints: prior.hints, help: prior.helped },
       challenge: prior.challenge,
     }
   })
@@ -370,6 +372,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
       log((prev) => ({
         ...prev,
         help: true,
+        ...(auto &&
+          Number.isInteger(event.wrong) && {
+            wrong: {
+              ...prev.wrong,
+              [phase]: [...new Set([...(prev.wrong?.[phase] || []), event.wrong])].slice(-6),
+            },
+          }),
         hints: (prev.hints || 0) + Number(event.type === 'hint'),
         [phase]: prev[phase] || event.issue || (event.type === 'retry' ? 'retry' : undefined),
       }))
@@ -543,6 +552,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         trial,
         idea: prediction,
         hints: events.hints || 0,
+        wrong: events.wrong,
         style: b.teachingStyle ?? 0,
         age: b.ageYears || ctx.age,
       }),
@@ -703,6 +713,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             opening={page === 1 && b.sample ? prediction : null}
             prelude={page === 1 ? reply : bridge}
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
+            previouslyMissed={!!events[phase]}
             onHelp={observe}
             next={(didSkip, progress) => {
               const activity = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
@@ -1125,8 +1136,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <p>
             {cursorKey
               ? t(
-                  '在本机保留步骤和完成状态，不保存逐题答案。',
-                  'This browser keeps progress, not individual answers.',
+                  '保留进度和学习摘要。算术与钟表的错答对照只存本机。',
+                  'Progress and summaries are saved. Exact arithmetic and clock mistakes stay on this device.',
                 )
               : t('这次的作答不会保存。', 'These answers won’t be stored.')}
           </p>

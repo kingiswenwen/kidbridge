@@ -59,10 +59,12 @@ export function useCheckpoint(kind, page, details, key = null) {
           key,
           JSON.stringify({
             ...stepCursor(kind, page, { support, applying, outcomes }),
+            updated: Date.now(),
             ...(saved && { ref: saved }),
           }),
         )
       }
+      if (key) window.dispatchEvent(new Event('kb-sync-step'))
       history.replaceState(
         { ...history.state, kbStep: stepCursor(kind, page, { support, applying, outcomes }) },
         '',

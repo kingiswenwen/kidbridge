@@ -3,6 +3,8 @@ import { shareId, matchQuestion, sampleRef, portion } from './discoveries.js'
 import {
   edition,
   validWorkshop,
+  workshopLesson,
+  arithmeticResult,
   nextWorkshop,
   workshopTopic,
   workshopFor,
@@ -85,6 +87,26 @@ export function practiceFor(report) {
   const object = { compare: 'orange', excess: 'strawberry', round: 'apple' }[report.issue] || 'banana'
   return shareId(n, object, people)
 }
+// Only explicit wrong checks in verified number and clock activities, never slider motion.
+export function comparisons(spec, wrong) {
+  if (!wrong || !validWorkshop(spec)) return []
+  const lesson = workshopLesson(spec, false, { cover: { focus: 'star' } })
+  const stages = { first: spec, practice: lesson.coach.support.task.workshop, test: lesson.tasks[1].workshop }
+  return Object.entries(stages).flatMap(([step, board]) => {
+    if (!Array.isArray(wrong[step])) return []
+    const clock = board.type === 'clock'
+    const answer = clock ? board.h * 60 + board.m : arithmeticResult(board)
+    const values = [
+      ...new Set(
+        wrong[step].filter(
+          (n) => Number.isInteger(n) && n !== answer && (clock ? n >= 60 && n < 780 : n >= 0 && n <= 20),
+        ),
+      ),
+    ].slice(-6)
+    const label = (n) => (clock ? Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0') : String(n))
+    return values.length ? [{ step, values, attempts: values.map(label), correct: label(answer), board }] : []
+  })
+}
 export function cleanReport(r) {
   const ref = typeof r?.ref === 'string' && /^[a-f0-9-]{36}$/.test(r.ref) ? { ref: r.ref } : {}
   if (typeof r?.trial === 'boolean') ref.trial = r.trial
@@ -120,6 +142,8 @@ export function cleanReport(r) {
     if (!validWorkshop(r.workshop) || ![r.done, r.transfer, r.helped].every((v) => typeof v === 'boolean'))
       return null
     const { type, h, m, a, b } = r.workshop
+    const rows = comparisons(r.workshop, r.wrong)
+    if (rows.length) ref.wrong = Object.fromEntries(rows.map((row) => [row.step, row.values]))
     const issue = (v) => ((type === 'clock' ? ['hour', 'minute'] : ['short', 'far']).includes(v) ? v : null)
     return {
       ...ref,

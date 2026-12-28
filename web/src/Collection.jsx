@@ -83,8 +83,8 @@ export function Library({ ctx, id }) {
       </button>
       <p className="note storageNote">
         {t(
-          '只保存在当前站点的本机浏览器中，不会随账号同步。',
-          'This browser and this site only. Signing in does not sync your library.',
+          '默认存本机。可在学习档案连接另一台设备，续上最近一节已审核家庭 AI 课。',
+          'Saved locally by default. Link devices in Profiles to resume your last approved family AI lesson.',
         )}{' '}
         <button className="link" onClick={() => go('data')}>
           {t('管理数据', 'Manage data')}

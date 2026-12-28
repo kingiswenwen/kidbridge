@@ -1,3 +1,4 @@
+import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
 import { Workshop } from './Workshop'
 import { motifs, workshopTopic, workshopLesson } from '../../server/taskBrief.mjs'
@@ -7,6 +8,7 @@ import { sampleRef, portion } from './discoveries'
 import { showAge, courseKey, safeList, validLesson } from './guide'
 import {
   learners,
+  comparisons,
   directions,
   practiceFor,
   styles,
@@ -51,7 +53,7 @@ function SkillResult({ report: r, t }) {
         <strong>{t('第一题', 'First activity')}</strong>
         {workshopTopic(r.workshop, en)} · {r.done ? t('已完成', 'Completed') : t('未完成', 'Not completed')}
       </p>
-      <ObservedSteps t={t} steps={r.steps} />
+      <ObservedSteps t={t} steps={r.steps} comparisons={comparisons(r.workshop, r.wrong)} />
       {!r.steps?.length && (
         <p>
           {r.helped
@@ -61,7 +63,9 @@ function SkillResult({ report: r, t }) {
       )}
       <p>
         <strong>{t('换题后', 'New problem')}</strong>
-        {challenge[r.challenge] || (r.transfer ? t('已完成', 'Completed') : t('还要再试', 'Try again'))}
+        {r.trial && r.challenge === 'independent'
+          ? t('试播首次通过', 'Passed on first preview check')
+          : challenge[r.challenge] || (r.transfer ? t('已完成', 'Completed') : t('还要再试', 'Try again'))}
       </p>
       <p>
         <strong>{t('下次练习重点', 'Focus for next time')}</strong>
@@ -70,7 +74,7 @@ function SkillResult({ report: r, t }) {
     </div>
   )
 }
-function ObservedSteps({ steps, t }) {
+function ObservedSteps({ steps, t, comparisons = [] }) {
   const labels = {
     first: t('起始检查', 'First check'),
     practice: t('分步练习', 'Guided practice'),
@@ -80,6 +84,21 @@ function ObservedSteps({ steps, t }) {
     <p key={step}>
       <strong>{labels[step]}</strong>
       {t(...directions[issue])}
+      {comparisons
+        .filter((row) => row.step === step)
+        .map((row) => (
+          <span className="answerContrast" key={step}>
+            {row.board.type !== 'clock' && (
+              <b>
+                {row.board.a}
+                {row.board.type === 'addition' ? ' + ' : ' − '}
+                {row.board.b} ·{' '}
+              </b>
+            )}
+            {t('曾答', 'Tried')} {row.attempts.join(t('、', ', '))} → {t('正确答案', 'Correct answer')}{' '}
+            <b>{row.correct}</b>
+          </span>
+        ))}
     </p>
   ))
 }
@@ -133,7 +152,7 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
   return (
     <>
       {r.trial && (
-        <p>{t('家长试播 · 不计入独立完成次数', 'Parent preview · Excluded from independent progress')}</p>
+        <p>{t('家长试播 · 不计入正式课掌握情况', 'Parent preview · Excluded from independent progress')}</p>
       )}
       {(ideaLabel || idea) && (
         <p>
@@ -399,6 +418,12 @@ function Preferences({ ctx }) {
   const [age, setAge] = useState(profile?.age || learning.records[0]?.age || ctx.age || 0)
   const [interest, setInterest] = useState(profile?.interest || '')
   const [saved, mark] = useState(false)
+  React.useEffect(() => {
+    if (profile) {
+      setAge(profile.age || learning.records[0]?.age || ctx.age || 0)
+      setInterest(profile.interest || '')
+    }
+  }, [profile?.age, profile?.interest])
   const progress = sharingProgress(learning.records)
   return (
     <section className="learnerPrefs">
@@ -453,13 +478,19 @@ function Preferences({ ctx }) {
         )}
       </p>
       {saved && <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>}
-      <h3>{t('新题掌握情况', 'New challenge progress')}</h3>
+      <h3>{t('正式课新题掌握情况', 'Child lesson progress')}</h3>
+      <p className="note">
+        {t(
+          '只统计交给孩子后完成的新题。家长试播可用于备课，不计入下方统计。',
+          'Only completed challenges after handoff count. Parent previews guide planning and are excluded.',
+        )}
+      </p>
       <p>
         {progress.attempted
           ? t(
               '最近完成的 ' +
                 progress.attempted +
-                ' 道独立新题中，' +
+                ' 道新题中，' +
                 progress.independent +
                 ' 道未用提示、首次检查就通过。',
               'Of ' +
@@ -494,6 +525,7 @@ export function Family({ ctx }) {
           ctx.setAge(age || 0)
         }}
       />
+      <FamilySync key={learning.index} ctx={ctx} />
       <Preferences key={learning.index} ctx={ctx} />
       {learning.failed && (
         <p role="alert">
@@ -557,8 +589,8 @@ export function Family({ ctx }) {
           ctx={ctx}
           title={t('清除当前摘要？', 'Clear summaries?')}
           message={t(
-            '只清除本机当前代号的练习摘要，无法恢复。',
-            'This permanently removes only the selected profile’s summaries on this device.',
+            '清除当前代号的练习摘要。若开启了同步，清除操作也会同步，无法恢复。',
+            'Permanently clear this profile’s summaries, including the linked copy if sync is enabled.',
           )}
           confirm={() => {
             learning.save(null)

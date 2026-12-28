@@ -27,12 +27,18 @@ function Contact() {
 }
 export function Footer({ ctx, compact = false }) {
   const { t, go } = ctx
+  const release = document.querySelector('meta[name=kidbridge-release]')?.content
   return (
     <footer className={compact ? 'siteFooter detailFooter' : 'siteFooter'}>
       <div className="footerRow">
         <strong>
           {cn ? t('彩虹桥 · 国内站', 'KidBridge · China') : t('彩虹桥 · 国际站', 'KidBridge · International')}
         </strong>
+        {release && (
+          <span title={release} className="releaseTag">
+            {t('版本', 'Version')} {release.slice(0, 7)}
+          </span>
+        )}
       </div>
       {!compact && (
         <div className="footerSession">
@@ -146,8 +152,8 @@ export function DataControls({ ctx }) {
     <>
       <p>
         {t(
-          '这里只管理当前浏览器、当前站点的数据。换设备、切换国内站与国际站，或清除站点数据后，清单不会自动带过去。',
-          'This page only manages this site in this browser. Data does not move to a different browser, device or region.',
+          '在此管理本机内容。清除本机数据会断开同步，云端副本需在学习档案单独删除。国内和国际站互不共享。',
+          'Clearing this browser disconnects sync. Delete cloud copies separately in Profiles. Regions are separate.',
         )}
       </p>
       <p className="note">
@@ -314,8 +320,8 @@ export function Info({ ctx, view }) {
           <h2>{t('保存在这台设备上', 'What stays on this device')}</h2>
           <p>
             {t(
-              '只在本浏览器记录最近打开的公开活动，不保存孩子每道题的答案。换设备不会自动同步课程。登录暂时失败时，私有作品会隐藏，重连后再查看。',
-              'Recent public activities stay in this browser. Individual answers are not saved. Lessons do not sync across devices. If we cannot check your sign-in, private items stay hidden until you reconnect.',
+              '只在本浏览器记录最近打开的公开活动，家长可在学习档案开启同站跨设备同步。登录暂时失败时，私有作品会隐藏，重连后再查看。',
+              'Recent public activities stay in this browser. Guardians can link devices on the same site in Profiles. If we cannot check your sign-in, private items stay hidden until you reconnect.',
             )}
           </p>
           <div className="guideActions">
@@ -364,23 +370,57 @@ export function Info({ ctx, view }) {
               'Public content is open without sign-in. Explore together, adapt suggested ages and durations, and pause whenever needed.',
             )}
           </p>
-          <section className="learnerPrefs">
-            <h2>{t('家庭课包构想 · 未开售', 'Proposed family pack · Not for sale')}</h2>
+          <section className="learnerPrefs priceCard">
+            <h2>{t('家庭课包 · 测试价预览', 'Family plans · Price preview')}</h2>
+            <h3>
+              {t('免费体验', 'Free access')} · {cn ? '¥0' : 'US$0'}
+            </h3>
             <p>
               {t(
-                '测试版继续免费。拟议四课包 ' +
-                  (cn ? '¥9.90' : 'US$1.99') +
-                  '，一次购买，不自动续费。计划包含按同一难点连续安排的四节专属课、错法对比与阶段复盘。',
-                'Testing remains free. A proposed four-lesson pack would cost ' +
-                  (cn ? 'CN¥9.90' : 'US$1.99') +
-                  ' once, without renewal. It would include four linked lessons on one difficulty, a comparison of mistakes and a progress review.',
+                '样课、本机练习、家长报告和已存课重玩免费。开放测试期间，单节 AI 专属课可重复生成，无需绑卡。',
+                'Samples, local activities, reports and replay are free. Create individual AI lessons repeatedly during open testing. No card required.',
+              )}
+            </p>
+            <h3>
+              {t('家庭四课包', 'Family four-pack')} · {cn ? '¥9.90' : 'US$1.99'}{' '}
+              {t('一次性 · 未开售', 'once · Not for sale')}
+            </h3>
+            <p>
+              {t(
+                '拟含 4 节连续 AI 课。围绕同一难点，依次找出错法、换教具拆解、换情境独立做、隔天复习，最后对照四次变化。失败不占课次，不自动续费。',
+                'Four planned AI lessons on one skill. Identify an error, try a different tool, solve a new example independently and review the next day. Compare progress across all four. Failed lessons would not count. No automatic renewal.',
+              )}
+            </p>
+            <details>
+              <summary>{t('看一组课的例子', 'See an example sequence')}</summary>
+              <ol>
+                {[
+                  t(
+                    '用火车站钟面找出 3:30 读错在哪。',
+                    'Find the misread hand at 3:30 on the station clock.',
+                  ),
+                  t('从 3:00 拨到 3:30，观察短针。', 'Move from 3:00 to 3:30 and watch the short hand.'),
+                  t('独立拨出下一班车的 4:30。', 'Set the next departure to 4:30 independently.'),
+                  t(
+                    '隔天再看 5:30，比较提示次数与错法。',
+                    'Revisit 5:30 the next day. Compare errors and hints.',
+                  ),
+                ].map((v) => (
+                  <li key={v}>{v}</li>
+                ))}
+              </ol>
+            </details>
+            <h3>{t('付款和退款', 'Payment and refunds')}</h3>
+            <p>
+              {t(
+                '测试期间不收款、不绑卡，无付费订单可退。四课包价格和权益为试评方案。拟支持未使用整包退款，生成失败不扣课。正式售价、退款期限和办理渠道将在开售前公布。',
+                'No payment or card is taken during testing, so there are no paid orders to refund. The pack and price are proposals. A full refund for unused packs is proposed. Final pricing, refund window and process will be published before sales open.',
               )}
             </p>
             <p>
-              {t(
-                '这是征求意见的方案，价格和权益尚未确定。当前不接受付款，不产生退款订单。',
-                'This is a proposal for feedback. Price and benefits are not final. No payments or refund orders are available.',
-              )}
+              {t('发现异常扣款请联系 ', 'Report unexpected charges to ')}
+              <Contact />
+              {t('，请勿发送银行卡信息。', '. Do not send card details.')}
             </p>
           </section>
           <h2>{t('练习与探索', 'Learning together')}</h2>
@@ -409,14 +449,14 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '家庭互动课按本机代号分别保存试播和正式课进度，包括完成或跳过的步骤，重开可继续。删除课程可清除进度，学习摘要在档案中另行清除。不保存逐题答案或盘面。',
-              'Family lessons save preview and class progress separately by local profile, including completed and skipped steps. Delete a lesson to clear progress. Clear learning summaries separately in Profiles. Individual answers and boards are not saved.',
+              '家庭互动课按本机代号分别保存试播和正式课进度，包括完成或跳过的步骤，重开可继续。删除课程可清除进度，学习摘要在档案中另行清除。加减法和钟表每阶段最多记 6 个不同的已提交错答，具体错答只留本机，随摘要清除。',
+              'Family lessons save preview and class progress separately by local profile, including completed and skipped steps. Delete a lesson to clear progress. Clear learning summaries separately in Profiles. For arithmetic and clocks, up to six distinct wrong checks per stage stay in the local summary only.',
             )}
           </p>
           <p>
             {t(
-              '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风，不保存孩子的逐题作答。课堂按本次操作调整，家庭 AI 课会在本机记录学习摘要。',
-              'Public activities do not require sign-in, child accounts, microphones or cameras. Activities adapt during play. We do not retain individual answers. Family AI practice summaries are saved in this browser.',
+              '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风。课堂按本次操作调整，家庭 AI 课会在本机记录学习摘要。',
+              'Public activities do not require sign-in, child accounts, microphones or cameras. Activities adapt during play. Family AI practice summaries are saved in this browser.',
             )}
           </p>
           <h2>{t('本机存储', 'In this browser')}</h2>
@@ -440,6 +480,13 @@ export function Info({ ctx, view }) {
             {t(
               '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄和预设兴趣。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含试播标记、起始策略、提示次数、教学目标、教法和各阶段错法类别。试播不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣和建议）、年龄段和语言会用于生成。',
               'Editing a profile or confirming a family AI lesson saves age and preset interests in this browser. Family AI activities automatically update the last five summaries with preview status, initial strategy, hint count, teaching targets, approach, error categories and progress. Previews do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests and suggestions), age band and language.',
+            )}
+          </p>
+          <h2>{t('可选的跨设备同步', 'Optional device sync')}</h2>
+          <p>
+            {t(
+              '默认关闭。监护人可在学习档案为单个代号开启，同站配对后同步年龄、预设兴趣、最近 5 次摘要、最近上过的 1 节已审核家庭 AI 课与进度。浏览器加密后保存到本站，90 天无更新后失效。同步码存在已连接的浏览器，持码人可读取、改写或删除副本。断开不会删除副本，删除云端不会擦除已下载的本机内容。',
+              'Off by default. A guardian can link one profile on this site. Age, preset interest, five summaries and the last approved family AI lesson played with progress are encrypted in the browser before upload. Copies expire after 90 days without updates. Anyone holding the code stored in a linked browser can read, change or remove the copy. Disconnecting keeps it. Deleting it does not remove downloaded copies.',
             )}
           </p>
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>
