@@ -54,6 +54,21 @@ import { nextScene } from '../src/experimentRules.js'
 import { consolidation } from '../src/consolidation.js'
 import { practiceBoard } from '../src/practiceBoard.js'
 
+test('workshop openings invite a preference without changing the two choices or grading', () => {
+  for (const en of [false, true]) {
+    for (const query of ['5:30', '16−8', '7+4']) {
+      const source = {
+        ...workshopLesson(workshopFor(query), en, { cover: { focus: 'star' } }),
+        en,
+      }
+      const lesson = classroomLesson(source)
+      assert.match(lesson.coach.question, en ? /Either hand|no wrong choice/ : /都可以|不分对错/)
+      assert.deepEqual(lesson.coach.ideas, source.coach.ideas)
+      assert.deepEqual(lesson.tasks, source.tasks)
+    }
+  }
+})
+
 test('outline, parent check and independent challenge agree even when a saved caption is stale', () => {
   for (const [query, motif, en, targets, after] of [
     ['5:30', 'train', true, ['5:30', '5:00', '7:30'], '6:30'],

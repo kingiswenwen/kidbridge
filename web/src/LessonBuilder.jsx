@@ -682,6 +682,20 @@ function LessonSequence({ b, t }) {
     </section>
   )
 }
+function ConfirmStart({ ctx, source, t, disabled }) {
+  return (
+    <Button
+      variant="primary"
+      disabled={disabled}
+      onClick={() => {
+        if (ctx.storeLesson({ ...source, ready: true })) ctx.go('play', source.id)
+      }}
+    >
+      <CheckCircle />
+      {t('确认并开始上课', 'Confirm & start lesson')}
+    </Button>
+  )
+}
 export function Outline({ ctx, b: source }) {
   const b = classroomLesson(source)
   const { go, storeLesson } = ctx
@@ -840,16 +854,35 @@ export function Outline({ ctx, b: source }) {
           </div>
         ))}
       </div>
-      <Button variant="primary" disabled={edit >= 0} onClick={build}>
-        {t('下一步 · 家长确认', 'Continue to parent review')}
-        <ArrowRight />
-      </Button>
+      {b.familyTrial && b.origin === 'model' ? (
+        <section>
+          <h2>{t('家长确认', 'Parent review')}</h2>
+          <p>
+            {t(
+              '请核对上面的题目和答案，确认内容适合孩子后再开始。',
+              'Check the questions and answers above. Confirm that the lesson is suitable for your child.',
+            )}
+          </p>
+          <div className="actions">
+            <ConfirmStart ctx={ctx} source={source} t={t} disabled={edit >= 0} />
+            <Button variant="secondary" disabled={edit >= 0} onClick={build}>
+              {t('逐步预览', 'Preview each step')}
+              <ArrowRight />
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <Button variant="primary" disabled={edit >= 0} onClick={build}>
+          {t('下一步 · 家长确认', 'Continue to parent review')}
+          <ArrowRight />
+        </Button>
+      )}
     </main>
   )
 }
 export function Preview({ ctx, b: source }) {
   const b = classroomLesson(source)
-  const { go, storeLesson } = ctx
+  const { go } = ctx
   const en = b.en
   const t = (zh, english) => (en ? english : zh)
   const [i, set] = usePosition('preview')
@@ -943,15 +976,7 @@ export function Preview({ ctx, b: source }) {
           <Play />
           {t('家长先做一遍', 'Check the activities')}
         </Button>
-        <Button
-          variant="primary"
-          onClick={() => {
-            if (storeLesson({ ...source, ready: true })) go('play', b.id)
-          }}
-        >
-          <CheckCircle />
-          {t('确认并开始上课', 'Confirm & start lesson')}
-        </Button>
+        <ConfirmStart ctx={ctx} source={source} t={t} />
       </div>
     </main>
   )

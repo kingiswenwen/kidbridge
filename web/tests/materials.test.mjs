@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { groups, roundFor, choices, catalogs, initials, vowels, words, slides } from '../src/materials.js'
 import { featured } from '../src/catalog.js'
+import { booksForAge } from '../src/pictureBooks.js'
+import { ageHint } from '../src/guide.js'
+
+test('the featured book and shelf use the same inclusive age range', () => {
+  const boots = featured.find((book) => book.id === 'boots')
+  assert.deepEqual(booksForAge(null), featured)
+  assert.equal(ageHint(boots.age, false, boots.maxAge), '3–6 岁')
+  assert.equal(ageHint(boots.age, true, boots.maxAge), 'Ages 3–6')
+  for (const age of [3, 4, 5, 6]) assert.ok(booksForAge(age).includes(boots))
+  assert.deepEqual(booksForAge(7), featured.filter((book) => book !== boots))
+  assert.ok(booksForAge(3).every((book) => book.age === 3))
+})
 
 test('illustrations, five bilingual books and activity links resolve', () => {
   assert.equal(words.length, 32)

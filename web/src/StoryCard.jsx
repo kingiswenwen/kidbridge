@@ -41,7 +41,7 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
             </small>
             <span className="bookDesc">{t(...b.about)}</span>
             <span>
-              {ageHint(b.age, en)} · {t('双语', 'Bilingual')} · {b.pages.length}
+              {ageHint(b.age, en, b.maxAge)} · {t('双语', 'Bilingual')} · {b.pages.length}
               {t(' 页', ' pages')}
             </span>
           </>

@@ -130,6 +130,16 @@ export function classroomLesson(source) {
     home: source.coach.home,
   })
   const { lines, coach, tasks } = checked
+  // Only workshop openings ask for a preference. Other lessons can ask for a prediction.
+  if (first.type === 'clock') {
+    coach.question = source.en
+      ? 'Either hand works. Which would you like to look at first?'
+      : '先看哪根针都可以。你想先看哪根？'
+  } else {
+    coach.question = source.en
+      ? 'Which way feels easier to you? There’s no wrong choice.'
+      : '你觉得哪种方法更顺手？这一步不分对错。'
+  }
   const describe = (task, line, step) => {
     const spec = task.workshop
     if (interest === 'train' && spec.type === 'clock') {
