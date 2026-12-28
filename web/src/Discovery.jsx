@@ -1049,14 +1049,16 @@ export function CoachLesson({ ctx, b, trial = false }) {
                       · {outcomes[k] ? t('完成', 'Completed') : t('跳过', 'Skipped')}
                     </p>
                   ))}
-              {auto && (
-                <Button variant="link" onClick={() => ctx.go('family')}>
-                  {t('查看本机学习档案', 'View local profile')}
+              <div className="actions reportActions">
+                {auto && (
+                  <Button variant="link" onClick={() => ctx.go('family')}>
+                    {t('查看本机学习档案', 'View local profile')}
+                  </Button>
+                )}
+                <Button variant="primary" onClick={() => replayTask(true)}>
+                  {t('直接练习推荐题', 'Play recommended activity')}
                 </Button>
-              )}
-              <Button variant="primary" onClick={() => replayTask(true)}>
-                {t('直接练习推荐题', 'Play recommended activity')}
-              </Button>
+              </div>
               {replay && (
                 <Dialog
                   className="personalDialog"

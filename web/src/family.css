@@ -991,7 +991,7 @@ button svg {
   color: #8d311e;
   animation: nudge 0.32s ease;
 }
-.game .tile:is([aria-checked='true'], [data-correct='true']):enabled {
+.game .tile[aria-checked='true']:not(.needsTry):enabled {
   background: #fff1be;
   border-color: #c88e34;
 }

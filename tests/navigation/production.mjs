@@ -70,6 +70,12 @@ try {
         international ? /Plan on device|Create AI lesson/ : /本机智能组课|定制 AI 课/,
       )
     }
+    if (path === 'math/count') {
+      const answers = page.locator('.options[role="radiogroup"][data-graded]')
+      await answers.waitFor()
+      assert.equal(await answers.getByRole('radio').count(), 3)
+      assert.equal(await answers.locator('[aria-checked="true"]').count(), 0)
+    }
     if (path === 'family') {
       const settings = page.getByRole('combobox', { name: international ? 'Favorite setting' : '喜欢的情境' })
       await settings.click()

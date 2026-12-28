@@ -224,9 +224,10 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
         </div>
       )}
       {mode === 'compare' ? (
-        <div className="trays">
+        <RadioGroup graded className="trays" aria-label={names[mode]}>
           {[a, b].map((amount, i) => (
-            <Button
+            <Radio
+              checked={picked === i}
               key={i}
               aria-label={
                 t(i ? '右边' : '左边', i ? 'Right' : 'Left') +
@@ -238,9 +239,9 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
               onClick={() => pick(i)}
             >
               {pile(amount)}
-            </Button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       ) : mode === 'pattern' ? (
         <div className="tray sequence">
           {row.map((x, i) => (
@@ -298,9 +299,10 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
         </p>
       )}
       {mode !== 'compare' && (
-        <div className="options">
+        <RadioGroup graded className="options" aria-label={names[mode]}>
           {buttons.map((v) => (
-            <Button
+            <Radio
+              checked={picked === v}
               key={v}
               aria-label={
                 mode === 'pattern' ? t(words[patternIcons[v]].zh, words[patternIcons[v]].en) : undefined
@@ -314,9 +316,9 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
               onClick={() => pick(v)}
             >
               {mode === 'pattern' ? <PatternItem id={patternIcons[v]} t={t} /> : v}
-            </Button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       )}
       <Answer
         ctx={ctx}
