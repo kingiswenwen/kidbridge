@@ -4,7 +4,7 @@ import { reportFor, nextBrief, workshopReport } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
-import { inSetting } from './practiceSetting'
+import { inSetting, classroomTargets } from './practiceSetting'
 import { practiceBoard } from './practiceBoard'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -25,7 +25,8 @@ import { AgePick, Dialog, Picture } from './Commons'
 import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice'
 import { stopSpeech, clipFor } from './speech'
 import { Art, LessonArt, Play, TaskSummary } from './Play'
-import { matchQuestion, artPath, lessonPicture, sampleLesson, labBook } from './discoveries'
+import mentor from './inline-art/fast-discovery.webp?inline'
+import { matchQuestion, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { completionText, topicOf, titleOf, coachProgress, boardTitle, coachOverview } from './lessons'
 import { consolidation, distinctSupport, moonTest } from './consolidation'
 import { nextScene } from './experimentRules'
@@ -61,7 +62,11 @@ function ReflectionChoices({ labels, selected, choose, t, en, title }) {
   )
 }
 function Character() {
-  return <Picture className="mentorFace" src={artPath('1')} alt="" />
+  return (
+    <span className="mentorFace" aria-hidden="true">
+      <img src={mentor} width="152" height="122" alt="" />
+    </span>
+  )
 }
 function SceneImage({ b }) {
   if (b.cover) return <LessonCover book={b} />
@@ -455,7 +460,24 @@ export function CoachLesson({ ctx, b, trial = false }) {
       : null
   const follow = edits[nextPath] ?? suggestedBrief?.topic ?? chosen?.question ?? coach.next
   const intro = task.intro ?? coach.paths?.[activeKey]?.intro
-  const bridge = task.support ? intro : challengeIntro(task.task, intro, en)
+  const optional =
+    page === 2 &&
+    workshop &&
+    !task.support &&
+    !applyingNow &&
+    !didHelp &&
+    outcomes.first === true &&
+    !Object.hasOwn(outcomes, 'practice')
+      ? classroomTargets(b)[1]
+      : null
+  const bridge = optional
+    ? t(
+        '你已答对，跳过分步题 ' + optional + '，直接挑战新题。',
+        'You got it right. We skipped ' + optional + ' so you can try the new challenge.',
+      )
+    : task.support
+      ? intro
+      : challengeIntro(task.task, intro, en)
   // Keep the automatic prelude stable while the manual read button follows
   // the visible feedback. A check must not restart the opening narration.
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge

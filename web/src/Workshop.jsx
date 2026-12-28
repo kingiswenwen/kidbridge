@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { clockAngles, motifOf } from '../../server/taskBrief.mjs'
+import { numberState, tapCell, stepCell, journeyTime, shiftHour } from './learningTools'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import './workshop.css'
@@ -72,7 +73,9 @@ export function Dial({ hour, minute, t, focus }) {
     </svg>
   )
 }
-function NumberBoard({ b, jumps, move, assist, swap, missed, firstTool, interest, won, t }) {
+function NumberBoard({ b, state, change, assist, swap, missed, firstTool, interest, won, t }) {
+  const { jumps, cells } = state
+  const move = (n) => change(numberState(b, n))
   const anchor = React.useRef(null)
   const last = React.useRef(assist)
   React.useLayoutEffect(() => {
@@ -88,7 +91,7 @@ function NumberBoard({ b, jumps, move, assist, swap, missed, firstTool, interest
   const max = minus ? b.a : Math.min(20 - b.a, b.b + 2)
   const base = minus ? 0 : b.a
   const labels = Array.from({ length: max + 1 }, (_, i) => base + i)
-  const steps = minus ? b.a : Math.min(20, b.a + max)
+  const steps = cells.length
   return (
     <>
       <div className="numberBoard" data-tool={assist ? 'frame' : 'line'} ref={anchor}>
@@ -186,12 +189,14 @@ function NumberBoard({ b, jumps, move, assist, swap, missed, firstTool, interest
         </div>
         {assist && (
           <section className="frameGuide">
-            <p className="remainingCount">{t('现在有 ' + value + ' 个', value + ' now')}</p>
+            <p className="remainingCount" role="status" aria-live="polite" aria-atomic="true">
+              {t('现在有 ' + value + ' 个', value + ' now')}
+            </p>
             <strong>{t('换个办法 · 十格框', 'Try a ten-frame')}</strong>
             <p>
               {minus
                 ? t(
-                    '点实物拿走一个，点虚线格放回一个。',
+                    '点实物拿走一个，点原来的虚线格就放回。',
                     'Tap an item to remove one. Tap a dashed space to put one back.',
                   )
                 : t(
@@ -204,19 +209,21 @@ function NumberBoard({ b, jumps, move, assist, swap, missed, firstTool, interest
                 <div key={r} className="tenFrame">
                   {Array.from({ length: 10 }, (_, i) => {
                     const n = 10 * r + i,
-                      filled = n < value
+                      filled = cells[n] === true
                     const can = n < steps && (minus || n >= b.a)
                     return (
                       <button
                         key={n}
+                        type="button"
                         disabled={!can || won}
+                        aria-pressed={can ? filled : undefined}
                         className={
                           filled ? (!minus && n >= b.a ? 'added' : 'filled') : minus && can ? 'removed' : ''
                         }
                         aria-label={
                           (filled ? t('拿走一个', 'Take one') : t('放一个', 'Put one')) + ' · ' + (n + 1)
                         }
-                        onClick={() => move(jumps + (minus === filled ? 1 : -1))}
+                        onClick={() => change(tapCell(b, state, n))}
                       >
                         {counter && filled ? (
                           <span className="themedCounter" aria-hidden="true">
@@ -247,15 +254,147 @@ function NumberBoard({ b, jumps, move, assist, swap, missed, firstTool, interest
           </button>
         )}
         <div className="actions">
-          <button className="secondary" disabled={won || jumps === 0} onClick={() => move(jumps - 1)}>
+          <button
+            className="secondary"
+            disabled={won || jumps === 0}
+            onClick={() => change(stepCell(b, state, -1))}
+          >
             {minus ? t('放回一个', 'Put one back') : t('退一步', 'Step back')}
           </button>
-          <button className="primary" disabled={won || jumps >= max} onClick={() => move(jumps + 1)}>
+          <button
+            className="primary"
+            disabled={won || jumps >= max}
+            onClick={() => change(stepCell(b, state, 1))}
+          >
             {minus ? t('拿走一个', 'Take one away') : t('向前跳一步', 'Jump one')}
           </button>
         </div>
       </div>
     </>
+  )
+}
+
+// A continuous hour becomes a route with a start, halfway stop and destination.
+// Keep the last stop visible until a new route is selected.
+function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
+  const [end, atEnd] = useState(false)
+  const start = end ? shiftHour(hour, -1) : hour
+  const elapsed = end ? 60 : minute
+  const progress = (elapsed / 60) * 100 + '%'
+  const current = journeyTime(start, elapsed)
+  const next = shiftHour(start, 1)
+  function move(origin, minutes) {
+    if (won) return
+    atEnd(minutes === 60)
+    choose(journeyTime(origin, minutes))
+  }
+  const explanation =
+    minute === 0
+      ? t('整点，短针指向 ' + hour + '。', 'On the hour, the short hand points to ' + hour + '.')
+      : minute === 30
+        ? t(
+            '行程过半，短针在 ' + hour + ' 和 ' + next + ' 正中间。',
+            'The short hand is halfway between ' + hour + ' and ' + next + '.',
+          )
+        : t(
+            '已走 ' + minute + ' 分钟，短针从 ' + hour + ' 走向 ' + next + '。',
+            minute + ' min into the hour. The short hand moves from ' + hour + ' toward ' + next + '.',
+          )
+  return (
+    <section className="hourJourney" aria-label={t('火车行程条', 'Train timeline')}>
+      <div className="journeyHeader">
+        <Dial hour={hour} minute={minute} focus={focus} t={t} />
+        <div>
+          <strong>{t('换个办法 · 火车行程条', 'Try a train timeline')}</strong>
+          <output>{current.label}</output>
+          <p>{explanation}</p>
+        </div>
+      </div>
+      <p className="rideInstructions">
+        {t(
+          '选起点，再拖动小火车。全程 60 分钟。',
+          'Choose the starting hour. Drag the train along the 60-minute track.',
+        )}
+      </p>
+      <div className="journeyControls">
+        <button
+          type="button"
+          disabled={won}
+          aria-label={t('起点提前一小时', 'Previous starting hour')}
+          onClick={() => move(shiftHour(start, -1), elapsed)}
+        >
+          −
+        </button>
+        <b>
+          {t('起点', 'Start')} {start}:00
+        </b>
+        <button
+          type="button"
+          disabled={won}
+          aria-label={t('起点推后一小时', 'Next starting hour')}
+          onClick={() => move(next, elapsed)}
+        >
+          +
+        </button>
+      </div>
+      <div className="journeyTrack" style={{ '--travel': progress, '--ratio': elapsed / 60 }}>
+        <div className="railBed" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </div>
+        <svg className="trainMarker" aria-hidden="true" viewBox="0 0 48 36">
+          <path
+            d="M4 26V7Q4 4 8 4H27Q37 4 44 20V24Q44 28 39 28H7Q4 28 4 26Z"
+            fill="#efab49"
+            stroke="#293f41"
+            strokeWidth="2.4"
+          />
+          <path
+            d="M8 9H17V17H8ZM21 9H29Q33 9 37 17H21Z"
+            fill="#f9fcfa"
+            stroke="#293f41"
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+          <path d="M6 22H42" stroke="#a8442b" strokeWidth="3" />
+          <g fill="#223e43" stroke="#fff" strokeWidth="1.6">
+            <circle cx="13" cy="29" r="5" />
+            <circle cx="34" cy="29" r="5" />
+          </g>
+        </svg>
+        <input
+          type="range"
+          min="0"
+          max="60"
+          step={step}
+          value={elapsed}
+          disabled={won}
+          aria-label={t('拖动火车调整分钟', 'Move train to set minutes')}
+          aria-valuetext={current.label}
+          onChange={(e) => move(start, Number(e.target.value))}
+        />
+      </div>
+      <div className="journeyStops">
+        {[0, 30, 60].map((m, i) => (
+          <button
+            key={m}
+            type="button"
+            disabled={won}
+            aria-pressed={elapsed === m}
+            onClick={() => move(start, m)}
+          >
+            <span>{[t('起点', 'Start'), t('半小时', 'Halfway'), t('终点', 'End')][i]}</span>
+            <b>{journeyTime(start, m).label}</b>
+          </button>
+        ))}
+      </div>
+      {!won && (
+        <button type="button" className="link journeyBack" onClick={back}>
+          {t('回到大钟面', 'Back to full clock')}
+        </button>
+      )}
+    </section>
   )
 }
 
@@ -277,12 +416,17 @@ export function Workshop({
   const minus = b.type === 'subtraction'
   const [hour, H] = useState(b.h === 12 ? 11 : 12)
   const [minute, M] = useState(0)
-  const [jumps, J] = useState(0)
+  const [numbers, J] = useState(() => (clock ? null : numberState(b)))
+  const jumps = numbers?.jumps
   const [missed, markMissed] = useState(previouslyMissed)
   const [won, win] = useState(false)
   const [hint, show] = useState('')
   const [focus, point] = useState(firstTool === 'hour' ? 'h' : firstTool === 'minute' ? 'm' : '')
   const [assisted, assist] = useState(previouslyMissed)
+  const area = React.useRef(null)
+  React.useLayoutEffect(() => {
+    if (clock && assisted) area.current?.scrollIntoView({ block: 'nearest' })
+  }, [clock, assisted])
   const speak = useLessonFeedback()
   function adjust(fn, value) {
     if (won) return
@@ -293,15 +437,10 @@ export function Workshop({
   function guide(request) {
     const hand = hour !== b.h ? 'h' : 'm'
     point(hand)
-    // Hints explain the current tool. A failed check replaces it, retaining every move.
-    if (!clock && !request) assist((value) => !value)
+    // Stay on the support tool until the learner explicitly switches back.
+    if (!request) assist(true)
     const aim = clock
-      ? hand === 'h'
-        ? t('先看蓝色短针。整点时它指向几？', 'Look at the short blue hand. Which hour do you need?')
-        : t(
-            '小时对了，转动红色长针。看看短针也在慢慢走。',
-            'The hour is right. Move the long red hand and watch the short hand move too.',
-          )
+      ? ''
       : minus
         ? jumps > b.b
           ? t('拿多了，试着把多拿的放回来。', 'Too many taken. Try putting some back.')
@@ -316,14 +455,26 @@ export function Workshop({
       ? t('点一格拿走一个，数一数虚线格。', 'Remove one at a time and count the dashed spaces.')
       : t('从已有的数量开始，数新加的格子。', 'Count only the spaces you added.')
     const toolHint = assisted
-      ? t('换回数轴，沿着格子核对。', 'Use the number line to check each jump.')
+      ? t('继续点格子调整数量。', 'Keep adjusting the counters.')
       : t('换用十格框，逐个核对。', 'Use the ten-frame to check each item.')
+    const railHint =
+      hand === 'h'
+        ? t(
+            '看看起点。用减号或加号调整出发时间。',
+            'Check the starting hour. Use minus or plus to change it.',
+          )
+        : t(
+            '起点对了。拖动火车，看看短针走了多远。',
+            'The starting hour is right. Move the train and watch the short hand.',
+          )
     const message = request
-      ? !clock && assisted
-        ? frameHint
+      ? assisted
+        ? clock
+          ? railHint
+          : frameHint
         : task.hint
       : clock
-        ? aim
+        ? railHint
         : aim + (en ? ' ' : '') + toolHint
     const issue = clock ? (hand === 'h' ? 'hour' : 'minute') : jumps > b.b ? 'far' : 'short'
     if (!request) markMissed(true)
@@ -364,7 +515,7 @@ export function Workshop({
     adjust(M, (value + 60) % 60)
   }
   return (
-    <section className="fieldGame workshop">
+    <section ref={area} className="fieldGame workshop">
       <div className="question">
         <h2>
           {formula ? (
@@ -378,12 +529,30 @@ export function Workshop({
         </h2>
         <Voice compact className="speakSmall" t={t} en={en} line={line} prelude={prelude} auto />
       </div>
-      {!clock && !won && (
+      {!clock && !won && !assisted && (
         <p role="status" className="labFeedback">
           {hint}
         </p>
       )}
-      {clock ? (
+      {clock && assisted ? (
+        <HourJourney
+          hour={hour}
+          minute={minute}
+          step={tick}
+          focus={focus}
+          won={won}
+          t={t}
+          choose={({ hour, minute }) => {
+            adjust(H, hour)
+            M(minute)
+          }}
+          back={() => {
+            stopSpeech()
+            assist(false)
+            show('')
+          }}
+        />
+      ) : clock ? (
         <div className="clockGame">
           <Dial t={t} hour={hour} minute={minute} focus={focus} />
           <div>
@@ -417,8 +586,8 @@ export function Workshop({
       ) : (
         <NumberBoard
           b={b}
-          jumps={jumps}
-          move={(n) => adjust(J, n)}
+          state={numbers}
+          change={(n) => adjust(J, n)}
           assist={assisted}
           swap={() => {
             stopSpeech()
@@ -432,7 +601,7 @@ export function Workshop({
           t={t}
         />
       )}
-      {(clock || won) && (
+      {(clock || won || assisted) && (
         <p role="status" className="labFeedback">
           {hint}
         </p>
