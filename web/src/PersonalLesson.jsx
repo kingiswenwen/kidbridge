@@ -406,8 +406,8 @@ export function PersonalLesson({ ctx, topic, close }) {
       {family && (
         <p className="note">
           {t(
-            '确认后在本机记住年龄和识别到的兴趣。家庭 AI 课试播与正式课自动保留最近 5 次摘要，共用设备可见，可在学习档案清除。',
-            'Confirming saves age and recognized interests here. The last five family AI summaries include previews. Others using this browser can see them. Clear in Profiles.',
+            '确认后在本机记住年龄和识别到的兴趣。家庭 AI 课试播与正式课自动保留最近 5 次摘要，算术与钟表每阶段最多保存 6 个错答，只留本机。共用设备可见，可在学习档案清除。',
+            'Confirming saves age and recognized interests here. The last five family AI summaries include previews. Up to six wrong arithmetic or clock checks per stage stay here. Shared-device users can see them. Clear in Profiles.',
           )}
         </p>
       )}

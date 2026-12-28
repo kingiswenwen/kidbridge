@@ -1,4 +1,5 @@
 import { clearProgress } from './courseProgress'
+import { useFamilySync } from './FamilySync.jsx'
 import { useLearning } from './useLearning'
 import { practiceFor, nextBrief } from './learning'
 import { translatePlan, topicLanguage } from './lessonLanguage'
@@ -158,6 +159,7 @@ export function App() {
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
   const [view, id, readOnOpen] = route
+  const sync = useFamilySync(learning, view, setAge)
   // Load the public JS while verifying the cookie. No private draft is read here.
   useEffect(() => {
     if (!owner.pending) return
@@ -357,6 +359,7 @@ export function App() {
     setAge,
     previousAge,
     learning,
+    sync,
     practice: plannedPractice,
     practiceNext(report) {
       const id = practiceFor(report)
@@ -606,7 +609,7 @@ export function App() {
             <Globe />
             {t('EN', '中文')}
           </button>
-          {aiEnabled && owner.pending && (
+          {aiEnabled && owner.pending && owner.remembered && (
             <span
               className="accountPending skeleton topOwner"
               role="status"

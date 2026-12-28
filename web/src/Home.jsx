@@ -40,7 +40,7 @@ function HeroAttempt({ t, attempt, retry }) {
   const [stalled, timeout] = React.useState(false)
   React.useEffect(() => {
     if (winner !== null) return
-    const hedge = setTimeout(() => startAlternate(true), 4500)
+    const hedge = setTimeout(() => startAlternate(true), 2500)
     const manual = setTimeout(() => timeout(true), 16000)
     return () => {
       clearTimeout(hedge)
@@ -70,13 +70,13 @@ function HeroAttempt({ t, attempt, retry }) {
       })}
       {winner === null && (
         <div className="heroPending" role="status">
-          <img src={thumbnail(heroSources[0])} alt="" width="152" height="122" />
+          <img src={thumbnail(heroSources[0])} alt="" width="680" height="545" />
           {errors === 3 || stalled ? (
             <button type="button" className="link" onClick={retry}>
               {t('重新加载插画', 'Retry illustration')}
             </button>
           ) : (
-            t('插画加载中……', 'Loading illustration…')
+            <span className="offscreen">{t('插画加载中……', 'Loading illustration…')}</span>
           )}
         </div>
       )}
@@ -123,7 +123,7 @@ function QuestionDesk({ ctx }) {
   const quota = ctx.owner.session?.quota
   const state = ctx.familyTrial.state
   const family = !ctx.owner.session && (state === 'ready' || busy)
-  const checking = ctx.aiCapable && (ctx.owner.pending || (!ctx.owner.session && state === 'checking'))
+  const checking = ctx.aiCapable && !ctx.owner.session && state === 'checking'
   const canPlan = ref && ref.startsWith('share-')
   const blocked = ctx.noLessons
   const blockMessage =
@@ -405,6 +405,11 @@ function QuestionDesk({ ctx }) {
             <button className="link" onClick={() => go('terms')}>
               {t('价格与试用说明', 'Pricing and trial')}
             </button>
+            <span className="packTeaser">
+              {t('四课包拟价 ', 'Proposed four-pack ')}
+              {ctx.isInternational ? 'US$1.99' : '¥9.90'}
+              {t(' · 未开售，不续费', ' · Not for sale. No renewal.')}
+            </span>
           </div>
         )}
         <div className="parentEntry">

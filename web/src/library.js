@@ -64,6 +64,7 @@ export function clearLocal(owner) {
         list.filter((b) => b?.tasks && !b.familyTrial && !['local', 'adaptive'].includes(b.origin)),
       ),
     )
+  for (const i of [0, 1, 2]) localStorage.removeItem('kb-sync-v1-' + i)
   localStorage.removeItem(profileKey)
   localStorage.removeItem(settingKey)
   localStorage.removeItem(favoriteKey)

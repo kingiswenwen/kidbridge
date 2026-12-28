@@ -405,3 +405,20 @@ test('time alone routes a train question to a checked clock and rejects a repeat
   assert.match(data.lines[0], /train/)
   assert.match(data.lines[1], /3:30/)
 })
+
+test('device sync is same-site, bounded, revision checked and independent of AI calls', async (t) => {
+  const { request, requests } = await start(t, 1)
+  const sync = (body, origin) => request('family/sync', '', body, origin)
+  const base = { action: 'create', access: 'a'.repeat(64), payload: 'B'.repeat(100) }
+  assert.equal((await sync(base, 'https://example.org')).status, 403)
+  assert.equal((await sync({ ...base, payload: 'x'.repeat(24577) })).status, 413)
+  assert.equal((await sync(base)).data.version, 1)
+  assert.equal((await sync({ ...base, action: 'read', access: '1'.repeat(64) })).status, 404)
+  assert.equal((await sync({ ...base, action: 'read' })).data.payload, base.payload)
+  assert.equal((await sync({ ...base, action: 'write', version: 1 })).data.version, 2)
+  assert.equal((await sync({ ...base, action: 'write', version: 1 })).status, 409)
+  assert.equal((await sync({ ...base, action: 'delete', version: 1 })).status, 409)
+  assert.equal((await sync({ ...base, action: 'delete', version: 2 })).data.removed, true)
+  assert.equal((await sync({ ...base, action: 'write', version: 2 })).status, 404)
+  assert.equal(requests.length, 0)
+})

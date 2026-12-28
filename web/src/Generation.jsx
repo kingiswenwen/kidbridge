@@ -103,12 +103,7 @@ export function useFamilyTrial(owner, view) {
     return () => clearTimeout(id)
   }, [status])
   useEffect(() => {
-    if (
-      !aiEnabled ||
-      owner.session ||
-      owner.pending ||
-      !['home', 'plan', 'family', 'create', 'about', 'terms'].includes(view)
-    )
+    if (!aiEnabled || owner.session || !['home', 'plan', 'family', 'create', 'about', 'terms'].includes(view))
       return
     let active = true
     request('family/status', undefined, 8000)
@@ -121,7 +116,7 @@ export function useFamilyTrial(owner, view) {
     return () => {
       active = false
     }
-  }, [view, !!owner.session, owner.pending, revision])
+  }, [view, !!owner.session, revision])
   return {
     state: !aiEnabled || owner.session ? 'closed' : status.state,
     acceptance: !!status.acceptance,
