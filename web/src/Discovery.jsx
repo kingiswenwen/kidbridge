@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, TextField } from './Controls'
 import { Dial } from './Workshop'
 import { motifs, arithmeticResult } from '../../server/taskBrief.mjs'
 import { AttemptSummary } from './AttemptSummary'
@@ -53,16 +54,16 @@ import { Evidence } from './Experiments'
 
 function ReflectionChoices({ labels, selected, choose, t, en, title }) {
   return (
-    <div className="reflection spokenChoices" role="group" aria-label={title}>
+    <RadioGroup className="reflection spokenChoices" aria-label={title}>
       {labels.map((label, i) => (
         <div key={label}>
-          <button aria-pressed={selected === i} onClick={() => choose(i)}>
+          <Radio checked={selected === i} onClick={() => choose(i)}>
             {label}
-          </button>
+          </Radio>
           <Voice compact className="speakSmall" t={t} en={en} line={label} />
         </div>
       ))}
-    </div>
+    </RadioGroup>
   )
 }
 function Character() {
@@ -205,9 +206,9 @@ export function CoachNotes({ b, t, showTransfer }) {
             <p className="beforeTask">{challengeIntro(b.tasks[1], coach.paths.challenge.intro, b.en)}</p>
           )}
           {showTransfer && !b.tasks[0].workshop ? (
-            <button type="button" className="link" onClick={showTransfer}>
+            <Button type="button" variant="link" onClick={showTransfer}>
               {t('查看独立验证', 'See the independent test')} <ArrowRight aria-hidden />
-            </button>
+            </Button>
           ) : (
             <>
               <p>{b.lines[2]}</p>
@@ -248,9 +249,9 @@ export function Sample({ id, ctx, playing }) {
     return (
       <main className="sheet">
         <h1>{t('这节体验课找不到了', 'Lesson not found')}</h1>
-        <button className="secondary" onClick={() => go('home')}>
+        <Button variant="secondary" onClick={() => go('home')}>
           {t('回首页', 'Home')}
-        </button>
+        </Button>
       </main>
     )
   // Authored young-reader samples formerly repeated the first answer.
@@ -264,10 +265,10 @@ export function Sample({ id, ctx, playing }) {
   const deviceVoice = !clipFor(b.lines[0] + ' ' + b.coach.question, en)
   return (
     <main className="sheet inquiryBrief">
-      <button className="back" onClick={() => go('home')}>
+      <Button className="back" onClick={() => go('home')}>
         <ArrowLeft />
         {t('换个问题', 'Another question')}
-      </button>
+      </Button>
       <div className="preflight">
         <SceneImage b={b} />
         <div>
@@ -292,10 +293,10 @@ export function Sample({ id, ctx, playing }) {
               )}
             </p>
           )}
-          <button className="primary" onClick={() => go('discover', id)}>
+          <Button variant="primary" onClick={() => go('discover', id)}>
             <Start weight="fill" />
             {t('和孩子一起开始', 'Start together')}
-          </button>
+          </Button>
         </div>
       </div>
       <details className="reviewPaths">
@@ -310,10 +311,10 @@ export function Sample({ id, ctx, playing }) {
           'This prepared sample uses your moves for feedback and the recap. Recent visits stay here. A guardian can save a sharing summary. No AI call or individual answers are stored.',
         )}
       </p>
-      <button className="link" onClick={() => ctx.startTopic(b.topic, b.goal, b.older, b.en)}>
+      <Button variant="link" onClick={() => ctx.startTopic(b.topic, b.goal, b.older, b.en)}>
         <Sparkle />
         {t('用这个主题重新备课', 'Plan your own version')}
-      </button>
+      </Button>
     </main>
   )
 }
@@ -678,7 +679,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   return (
     <main className="inquiry" ref={stage} tabIndex={-1}>
       <div className="lessonHead">
-        <button
+        <Button
           className="back"
           onClick={() => {
             stopSpeech()
@@ -687,7 +688,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         >
           <ArrowLeft />
           {trial ? ctx.t('结束核对', 'Finish checking') : nav}
-        </button>
+        </Button>
         <span className="lessonSource">
           {b.sample
             ? t('互动样课', 'Sample')
@@ -737,7 +738,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <div className="suggestedIdeas">
               {coach.ideas.map((idea, i) => (
                 <div key={i}>
-                  <button
+                  <Button
                     className="think"
                     onClick={() => {
                       log((prev) => ({ ...prev, idea: i }))
@@ -747,12 +748,12 @@ export function CoachLesson({ ctx, b, trial = false }) {
                   >
                     {predictionLabel(b, i)}
                     <ArrowRight />
-                  </button>
+                  </Button>
                   <Voice line={predictionLabel(b, i)} t={t} en={en} compact className="speakSmall" />
                 </div>
               ))}
               <div>
-                <button
+                <Button
                   className="back"
                   onClick={() => {
                     log((prev) => ({ ...prev, idea: -1 }))
@@ -762,7 +763,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 >
                   <Question />
                   {unsure}
-                </button>
+                </Button>
                 <Voice line={unsure} t={t} en={en} compact className="speakSmall" />
               </div>
             </div>
@@ -833,14 +834,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
             }}
           />
           {page === 1 && (
-            <button type="button" className="link rethink" onClick={reset}>
+            <Button type="button" variant="link" className="rethink" onClick={reset}>
               <ArrowCounterClockwise />
               {t('重选猜想', 'Change guess')}
-            </button>
+            </Button>
           )}
           {page === 2 && canScaffold && !applying && (
-            <button
-              className="link changeWay"
+            <Button
+              variant="link"
+              className="changeWay"
               onClick={() => {
                 stopSpeech()
                 updateSecond(newAttempt())
@@ -853,7 +855,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             >
               <ArrowCounterClockwise />
               {task.support ? t('想试试挑战', 'Try a challenge') : t('拆成小步骤', 'Make it simpler')}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -903,20 +905,20 @@ export function CoachLesson({ ctx, b, trial = false }) {
               <Voice t={t} en={en} line={review.clue} compact className="speakSmall" />
             </div>
           ) : (
-            <button className="link clue" onClick={() => expand(true)}>
+            <Button variant="link" className="clue" onClick={() => expand(true)}>
               <Lightbulb />
               {t('给我一点线索', 'Give me a clue')}
-            </button>
+            </Button>
           )}
           {!finished && (
-            <button className="secondary" onClick={retryActivity}>
+            <Button variant="secondary" onClick={retryActivity}>
               {t('回去试试', 'Try again')}
-            </button>
+            </Button>
           )}
-          <button className="primary" onClick={() => advance(4)}>
+          <Button variant="primary" onClick={() => advance(4)}>
             {share}
             <ArrowRight />
-          </button>
+          </Button>
         </section>
       )}
       {page === 3 && !review && (
@@ -942,19 +944,19 @@ export function CoachLesson({ ctx, b, trial = false }) {
             </p>
             {evidence && <Voice t={t} en={en} line={talk} auto />}
             {!finished && (
-              <button className="secondary" onClick={retryActivity}>
+              <Button variant="secondary" onClick={retryActivity}>
                 <ArrowCounterClockwise />
                 {t('回去试试', 'Try again')}
-              </button>
+              </Button>
             )}
             {evidence &&
               (retell ? (
                 <p className="quoteClue">{talk}</p>
               ) : (
-                <button className="link clue" onClick={() => expand(true)}>
+                <Button variant="link" className="clue" onClick={() => expand(true)}>
                   <Lightbulb />
                   {t('给我一点线索', 'Give me a clue')}
-                </button>
+                </Button>
               ))}
             {guess && evidence && (
               <ReflectionChoices
@@ -976,10 +978,10 @@ export function CoachLesson({ ctx, b, trial = false }) {
                     : null}
             </p>
             <div className="actions">
-              <button className="primary" onClick={() => advance(4)}>
+              <Button variant="primary" onClick={() => advance(4)}>
                 {share}
                 <ArrowRight />
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -996,9 +998,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
                   : t('给家长 · 只在这一次显示', 'For grown-ups · This session only')}
           </p>
           {cursorKey && (
-            <button className="link" onClick={reset}>
+            <Button variant="link" onClick={reset}>
               {t('重新开始这节课', 'Restart lesson')}
-            </button>
+            </Button>
           )}
           <h1>{t('把刚才的发现带回家', 'Take the discovery home')}</h1>
           <p role="status" className="lessonCompletion">
@@ -1048,13 +1050,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
                     </p>
                   ))}
               {auto && (
-                <button className="link" onClick={() => ctx.go('family')}>
+                <Button variant="link" onClick={() => ctx.go('family')}>
                   {t('查看本机学习档案', 'View local profile')}
-                </button>
+                </Button>
               )}
-              <button className="primary" onClick={() => replayTask(true)}>
+              <Button variant="primary" onClick={() => replayTask(true)}>
                 {t('直接练习推荐题', 'Play recommended activity')}
-              </button>
+              </Button>
               {replay && (
                 <Dialog
                   className="personalDialog"
@@ -1127,13 +1129,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
             {coach.paths && (
               <>
                 <h2>{t('下一步，怎么接着教？', 'Where should we go next?')}</h2>
-                <div
-                  className="followRoutes"
-                  role="group"
-                  aria-label={t('选择下一个目标', 'Choose the next goal')}
-                >
+                <RadioGroup className="followRoutes" aria-label={t('选择下一个目标', 'Choose the next goal')}>
                   {['practice', 'challenge'].map((key) => (
-                    <button key={key} aria-pressed={key === nextPath} onClick={() => choosePath(key)}>
+                    <Radio key={key} checked={key === nextPath} onClick={() => choosePath(key)}>
                       {key === 'practice' ? <Lightbulb weight="duotone" /> : <Compass weight="duotone" />}
                       <strong>
                         {key === 'practice'
@@ -1144,13 +1142,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
                       <span>
                         {suggestedBrief && key === suggested ? suggestedBrief.goal : coach.paths[key].goal}
                       </span>
-                    </button>
+                    </Radio>
                   ))}
-                </div>
+                </RadioGroup>
               </>
             )}
             <label htmlFor="nextQuestion">{t('孩子还想知道什么？', 'What’s the next question?')}</label>
-            <input
+            <TextField
               id="nextQuestion"
               value={follow}
               maxLength={110}
@@ -1163,18 +1161,18 @@ export function CoachLesson({ ctx, b, trial = false }) {
               )}
             </p>
             {canTry && (
-              <button
-                className="secondary"
+              <Button
+                variant="secondary"
                 onClick={() => {
                   go('inquiry', related)
                 }}
               >
                 <Start weight="fill" />
                 {t('直接试下一课', 'Try the next sample')}
-              </button>
+              </Button>
             )}
-            <button
-              className="primary"
+            <Button
+              variant="primary"
               disabled={!follow.trim()}
               onClick={() =>
                 ctx.continueLearning(report, {
@@ -1190,7 +1188,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               {ctx.live && !ctx.noLessons
                 ? t('用 AI 备下一课', 'Plan the next AI lesson')
                 : t('带着问题去备课', 'Plan the next lesson')}
-            </button>
+            </Button>
           </div>
           <div className="offscreen">
             <Sun weight="duotone" />
@@ -1201,16 +1199,16 @@ export function CoachLesson({ ctx, b, trial = false }) {
           </div>
           <div className="actions">
             {book && (
-              <button className="secondary" onClick={() => go('stories', book.id)}>
+              <Button variant="secondary" onClick={() => go('stories', book.id)}>
                 <BookOpen />
                 {title(book, ctx.en)}
-              </button>
+              </Button>
             )}
-            <button className="secondary" onClick={reset}>
+            <Button variant="secondary" onClick={reset}>
               <ArrowCounterClockwise />
               {t('换个猜想再试', 'Try a different guess')}
-            </button>
-            <button className="link" onClick={home}>
+            </Button>
+            <Button variant="link" onClick={home}>
               <House />
               {trial
                 ? ctx.libraryTrial
@@ -1219,7 +1217,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 : b.sample
                   ? t('回首页', 'Home')
                   : t('我的内容', 'My content')}
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -1234,12 +1232,12 @@ export function CoachLesson({ ctx, b, trial = false }) {
               : t('这次的作答不会保存。', 'These answers won’t be stored.')}
           </p>
           <div className="actions">
-            <button className="secondary" onClick={home}>
+            <Button variant="secondary" onClick={home}>
               {t('离开', 'Leave')}
-            </button>
-            <button className="primary" onClick={() => ask(false)}>
+            </Button>
+            <Button variant="primary" onClick={() => ask(false)}>
               {t('继续', 'Keep going')}
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

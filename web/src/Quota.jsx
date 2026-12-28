@@ -1,3 +1,4 @@
+import { Button, Link } from './Controls'
 import { counted, quotaText } from './quotaText'
 import React, { useState, useEffect } from 'react'
 import { WarningCircle, BookOpenText, ChalkboardTeacher } from '@phosphor-icons/react'
@@ -26,16 +27,16 @@ export function PublicLimits({ t }) {
           ? t('名额暂时无法读取。', 'Limits unavailable.')
           : t('正在查看内测上限……', 'Loading limits…')}
         {limits === null && (
-          <button
+          <Button
             type="button"
-            className="link"
+            variant="link"
             onClick={() => {
               set(undefined)
               retry((n) => n + 1)
             }}
           >
             {t('重新读取名额', 'Retry limits')}
-          </button>
+          </Button>
         )}
       </p>
     )
@@ -130,9 +131,9 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
                 '文字正在使用你的 ChatGPT 套餐。API 恢复后可以续画。',
                 'Using your ChatGPT plan for text. Resume illustrations when API access returns.',
               )}{' '}
-          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+          <Link href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
             {t('管理用量', 'Manage usage')}
-          </a>
+          </Link>
         </p>
       )}
       {showPlanStatus &&
@@ -196,9 +197,9 @@ export function Quota({ ctx, kind = 'both', pages = 0, override, showPlanStatus 
               'Last 30 entries since this update. A failed or cancelled job releases the item. Sent requests still count toward the monthly limit.',
             )}
           </p>
-          <button className="link" type="button" onClick={() => owner.refresh()}>
+          <Button variant="link" type="button" onClick={() => owner.refresh()}>
             {t('刷新余额', 'Refresh balance')}
-          </button>
+          </Button>
           {data.ledger.map((row) => (
             <p key={row.eventId}>
               {new Date(row.at + 28800000).toISOString().slice(5, 19).replace('T', ' ')}

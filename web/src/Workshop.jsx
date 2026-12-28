@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, Slider, Toggle } from './Controls'
 import React, { useState } from 'react'
 import { clockAngles, motifOf } from '../../server/taskBrief.mjs'
 import { numberState, tapCell, stepCell, journeyTime, shiftHour } from './learningTools'
@@ -139,8 +140,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                   stroke="#704215"
                 />
               </svg>
-              <input
-                type="range"
+              <Slider
                 min={base}
                 max={base + max}
                 step="1"
@@ -150,16 +150,12 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                 onChange={(e) => move(Math.abs(+e.target.value - b.a))}
               />
             </div>
-            <div
-              className="numberTrack"
-              role="group"
-              aria-label={t('可点选的数轴', 'Interactive number line')}
-            >
+            <RadioGroup className="numberTrack" aria-label={t('可点选的数轴', 'Interactive number line')}>
               {labels.map((n) => (
-                <button
+                <Radio
                   key={n}
                   disabled={won}
-                  aria-pressed={value === n}
+                  checked={value === n}
                   className={
                     value === n
                       ? 'here'
@@ -176,9 +172,9 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                   onClick={() => move(Math.abs(b.a - n))}
                 >
                   {n}
-                </button>
+                </Radio>
               ))}
-            </div>
+            </RadioGroup>
           </>
         )}
         <div className="jumpCount">
@@ -212,11 +208,11 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                       filled = cells[n] === true
                     const can = n < steps && (minus || n >= b.a)
                     return (
-                      <button
+                      <Toggle
                         key={n}
                         type="button"
                         disabled={!can || won}
-                        aria-pressed={can ? filled : undefined}
+                        pressed={can ? filled : undefined}
                         className={
                           filled ? (!minus && n >= b.a ? 'added' : 'filled') : minus && can ? 'removed' : ''
                         }
@@ -232,7 +228,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                         ) : (
                           <i />
                         )}
-                      </button>
+                      </Toggle>
                     )
                   })}
                 </div>
@@ -249,25 +245,25 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
           </section>
         )}
         {!won && (
-          <button type="button" className="link toolSwitch" onClick={swap}>
+          <Button type="button" variant="link" className="toolSwitch" onClick={swap}>
             {assist ? t('换回数轴', 'Use number line') : t('换用十格框', 'Use ten-frame')}
-          </button>
+          </Button>
         )}
         <div className="actions">
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             disabled={won || jumps === 0}
             onClick={() => change(stepCell(b, state, -1))}
           >
             {minus ? t('放回一个', 'Put one back') : t('退一步', 'Step back')}
-          </button>
-          <button
-            className="primary"
+          </Button>
+          <Button
+            variant="primary"
             disabled={won || jumps >= max}
             onClick={() => change(stepCell(b, state, 1))}
           >
             {minus ? t('拿走一个', 'Take one away') : t('向前跳一步', 'Jump one')}
-          </button>
+          </Button>
         </div>
       </div>
     </>
@@ -317,25 +313,25 @@ function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
         )}
       </p>
       <div className="journeyControls">
-        <button
+        <Button
           type="button"
           disabled={won}
           aria-label={t('起点提前一小时', 'Previous starting hour')}
           onClick={() => move(shiftHour(start, -1), elapsed)}
         >
           −
-        </button>
+        </Button>
         <b>
           {t('起点', 'Start')} {start}:00
         </b>
-        <button
+        <Button
           type="button"
           disabled={won}
           aria-label={t('起点推后一小时', 'Next starting hour')}
           onClick={() => move(next, elapsed)}
         >
           +
-        </button>
+        </Button>
       </div>
       <div className="journeyTrack" style={{ '--travel': progress, '--ratio': elapsed / 60 }}>
         <div className="railBed" aria-hidden="true">
@@ -363,8 +359,8 @@ function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
             <circle cx="34" cy="29" r="5" />
           </g>
         </svg>
-        <input
-          type="range"
+        <Slider
+          overlay
           min="0"
           max="60"
           step={step}
@@ -375,24 +371,18 @@ function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
           onChange={(e) => move(start, Number(e.target.value))}
         />
       </div>
-      <div className="journeyStops">
+      <RadioGroup aria-label={t('时间点', 'Journey stops')} className="journeyStops">
         {[0, 30, 60].map((m, i) => (
-          <button
-            key={m}
-            type="button"
-            disabled={won}
-            aria-pressed={elapsed === m}
-            onClick={() => move(start, m)}
-          >
+          <Radio key={m} type="button" disabled={won} checked={elapsed === m} onClick={() => move(start, m)}>
             <span>{[t('起点', 'Start'), t('半小时', 'Halfway'), t('终点', 'End')][i]}</span>
             <b>{journeyTime(start, m).label}</b>
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       {!won && (
-        <button type="button" className="link journeyBack" onClick={back}>
+        <Button type="button" variant="link" className="journeyBack" onClick={back}>
           {t('回到大钟面', 'Back to full clock')}
-        </button>
+        </Button>
       )}
     </section>
   )
@@ -501,13 +491,13 @@ export function Workshop({
   function counter(label, down, up, group) {
     return (
       <div className={'turnDial ' + group}>
-        <button disabled={won} aria-label={label + ' −'} onClick={down}>
+        <Button disabled={won} aria-label={label + ' −'} onClick={down}>
           −
-        </button>
+        </Button>
         <b>{label}</b>
-        <button disabled={won} aria-label={label + ' +'} onClick={up}>
+        <Button disabled={won} aria-label={label + ' +'} onClick={up}>
           +
-        </button>
+        </Button>
       </div>
     )
   }
@@ -572,9 +562,8 @@ export function Workshop({
             )}
             <label>
               {t('拨动分针', 'Move the minute hand')}
-              <input
+              <Slider
                 aria-label={t('拨动分针', 'Move the minute hand')}
-                type="range"
                 min="0"
                 max={60 - tick}
                 step={tick}
@@ -610,26 +599,26 @@ export function Workshop({
       )}
       <div className="actions">
         {won ? (
-          <button
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => {
               onEvidence?.({ task, value: task.answer })
               next(false)
             }}
           >
             {t('继续', 'Continue')}
-          </button>
+          </Button>
         ) : (
           <>
-            <button className="secondary" onClick={() => guide(true)}>
+            <Button variant="secondary" onClick={() => guide(true)}>
               {t('提示', 'Hint')}
-            </button>
-            <button className="primary" onClick={check}>
+            </Button>
+            <Button variant="primary" onClick={check}>
               {t('看看结果', 'Check it')}
-            </button>
-            <button className="link" onClick={() => next(true)}>
+            </Button>
+            <Button variant="link" onClick={() => next(true)}>
               {t('先跳过', 'Skip for now')}
-            </button>
+            </Button>
           </>
         )}
       </div>

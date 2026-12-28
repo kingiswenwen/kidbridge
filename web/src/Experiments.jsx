@@ -1,3 +1,4 @@
+import { Button, Toggle } from './Controls'
 import { ShareTutor } from './ShareTutor'
 import { sharingIssue } from './learning'
 import { initialPlates, practiceResult } from './practiceBoard'
@@ -46,16 +47,16 @@ function Palette({ value, change, t, task, move, help, locked }) {
       </div>
       <div className="colorSet">
         {['red', 'yellow', 'blue'].map((id) => (
-          <button
+          <Toggle
             key={id}
             disabled={locked || (task.fixedBlue && id === 'blue')}
             className={task.fixedBlue && id === 'blue' ? 'keptPaint' : move === id ? 'nudge' : ''}
             onClick={() => change(changePaint(value, id, task, help))}
-            aria-pressed={value.includes(id)}
+            pressed={value.includes(id)}
           >
             <span style={{ background: colors[id][2] }}>{value.includes(id) && <Check weight="bold" />}</span>
             {label(id)}
-          </button>
+          </Toggle>
         ))}
       </div>
       <p>
@@ -102,25 +103,25 @@ export function Moon({
   return (
     <div className="nightLab">
       <div className="orbitRow">
-        <button
+        <Button
           className={'moonArrow' + (move === 'earlier' ? ' nudge' : '')}
           disabled={disabled}
           aria-label={t('往前看', 'Earlier')}
           onClick={older}
         >
           <CaretLeft weight="bold" />
-        </button>
+        </Button>
         <div className={'lunarDisc' + (help || opening === 0 ? ' rim' : '')}>
           <MoonGlobe phase={value} label={label} />
         </div>
-        <button
+        <Button
           className={'moonArrow' + (move === 'later' ? ' nudge' : '')}
           disabled={disabled}
           aria-label={t('往后看', 'Later')}
           onClick={later}
         >
           <CaretRight weight="bold" />
-        </button>
+        </Button>
       </div>
       <strong aria-live="polite">{explore ? t(...phases[value]) : label}</strong>
       <div className="moonTrack">
@@ -162,27 +163,27 @@ function Beans({ value, change, t, move, locked }) {
           return (
             <div key={id}>
               <Picture priority src={artPath('growth/' + stage)} alt={stages[stage]} />
-              <button
+              <Toggle
                 disabled={locked}
-                aria-pressed={wet[i]}
+                pressed={wet[i]}
                 className={move === 'water-' + i ? 'nudge' : ''}
                 onClick={() => change({ wet: wet.map((v, j) => (i === j ? !v : v)), day: 0 })}
               >
                 <Drop weight={wet[i] ? 'fill' : 'regular'} />
                 {i ? t('右', 'Right') : t('左', 'Left')} · {wet[i] ? t('湿', 'Damp') : t('干', 'Dry')}
-              </button>
+              </Toggle>
             </div>
           )
         })}
       </div>
-      <button
+      <Button
         className={'timeJump' + (move === 'time' ? ' nudge' : '')}
         disabled={locked}
         onClick={() => change({ wet, day: (day + 1) % 4 })}
       >
         {day === 3 ? <ArrowCounterClockwise /> : <ArrowRight />}
         {day === 3 ? t('从头观察', 'Watch again') : t('过一段时间', 'Let time pass')}
-      </button>
+      </Button>
       <p>
         {day && wet.some(Boolean)
           ? stages[day]
@@ -246,7 +247,7 @@ function Share({ value, change, t, task, move, locked }) {
                 <Picture priority alt="" src={words[recipient(i, task)[2]].pic} />
                 {name} · {n}
               </div>
-              <button
+              <Button
                 disabled={locked || !left}
                 aria-label={t('给' + name + '一个', 'Give one to ' + name)}
                 className={'fruitPlate' + (move === 'give-' + i ? ' nudge' : '')}
@@ -254,8 +255,8 @@ function Share({ value, change, t, task, move, locked }) {
               >
                 {pieces(n)}
                 {!locked && left > 0 && <Plus weight="bold" />}
-              </button>
-              <button
+              </Button>
+              <Button
                 disabled={locked || n <= (task.initialEach ?? 0)}
                 className={'takeFruit' + (move === 'take-' + i ? ' nudge' : '')}
                 aria-label={t('从' + name + '拿回一个', 'Take one from ' + name)}
@@ -263,7 +264,7 @@ function Share({ value, change, t, task, move, locked }) {
               >
                 <Minus />
                 {t('拿回一个', 'Take one back')}
-              </button>
+              </Button>
             </div>
           )
         })}
@@ -518,7 +519,7 @@ export function Experiment({
           </p>
           <div className="stylePicks">
             {comparison.map((color) => (
-              <button
+              <Button
                 key={color}
                 disabled={task.fixedBlue && color !== 'blue'}
                 onClick={() => {
@@ -529,7 +530,7 @@ export function Experiment({
               >
                 <i className="paintDrop" style={{ background: colors[color][2] }} />
                 {t('留' + colors[color][0] + '色', 'Keep ' + colors[color][1])}
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -565,13 +566,13 @@ export function Experiment({
       </p>
       <div className="actions" ref={controls}>
         {demo ? (
-          <button className="primary" ref={back} onClick={handBack}>
+          <Button variant="primary" ref={back} onClick={handBack}>
             <HandPointing weight="fill" />
             {t('我来试试', 'My turn')}
-          </button>
+          </Button>
         ) : won ? (
-          <button
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => {
               onEvidence?.({ task, value })
               next(false)
@@ -579,27 +580,27 @@ export function Experiment({
           >
             {returnLabel || t('继续', 'Continue')}
             <ArrowRight />
-          </button>
+          </Button>
         ) : (
           <>
             {help && move ? (
-              <button className="secondary showMove" ref={demonstrate} onClick={show}>
+              <Button variant="secondary" className="showMove" ref={demonstrate} onClick={show}>
                 <Play weight="fill" />
                 {t('演一步', 'Show me')}
-              </button>
+              </Button>
             ) : (
-              <button className="secondary" onClick={hint}>
+              <Button variant="secondary" onClick={hint}>
                 <Lightbulb />
                 {t('提示', 'Hint')}
-              </button>
+              </Button>
             )}
-            <button className="primary" onClick={tryIt}>
+            <Button variant="primary" onClick={tryIt}>
               {t('看看结果', 'Check it')}
               <Check weight="bold" />
-            </button>
-            <button className="link" onClick={() => next(true, { value, misses, uneven: uneven.current })}>
+            </Button>
+            <Button variant="link" onClick={() => next(true, { value, misses, uneven: uneven.current })}>
               {returnLabel || t('先跳过', 'Skip for now')}
-            </button>
+            </Button>
           </>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup } from './Controls'
 import { newBrief, localDraft } from './planning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint } from './lessonPosition'
@@ -112,14 +113,14 @@ function Challenge({ b, step, onResult }) {
           <div className="units">
             {Array.from({ length: count }, (_, k) =>
               step === 1 ? (
-                <button
+                <Button
                   disabled={found.includes(k)}
                   key={k}
                   onClick={() => collect(k)}
                   aria-label={t('第 ' + (k + 1) + ' 个', 'Item ' + (k + 1))}
                 >
                   {found.includes(k) ? <b>{found.indexOf(k) + 1}</b> : <Unit weight="duotone" />}
-                </button>
+                </Button>
               ) : (
                 <Unit key={k} weight="duotone" />
               ),
@@ -132,14 +133,14 @@ function Challenge({ b, step, onResult }) {
           ) : (
             <div className="answers">
               {nums.map((m) => (
-                <button
+                <Button
                   key={m}
                   disabled={won}
                   className={hint && m === count ? 'target' : ''}
                   onClick={() => pick(m === count, String(m))}
                 >
                   {m}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -153,14 +154,14 @@ function Challenge({ b, step, onResult }) {
             alt={t('两颗豆子分别放在干、湿纸巾上', 'Two beans on dry and damp paper towels')}
           />
           {[t('左边', 'Left'), t('右边', 'Right')].map((label, i) => (
-            <button
+            <Button
               key={label}
               disabled={won}
               className={mark(order[i])}
               onClick={() => pick(order[i] === 1)}
             >
               <span>{label}</span>
-            </button>
+            </Button>
           ))}
         </div>
       ) : b.index === 2 && b.mode === 0 && step === 1 ? (
@@ -170,7 +171,7 @@ function Challenge({ b, step, onResult }) {
             {order
               .map((i) => [t('绿色', 'Green'), t('黄色', 'Yellow')][i])
               .map((color, i) => (
-                <button
+                <Button
                   className={mark(order[i])}
                   key={color}
                   disabled={won}
@@ -178,7 +179,7 @@ function Challenge({ b, step, onResult }) {
                 >
                   <Leaf color={order[i] ? '#efb61c' : '#558b31'} weight="fill" />
                   {color}
-                </button>
+                </Button>
               ))}
           </div>
         </div>
@@ -194,10 +195,10 @@ function Challenge({ b, step, onResult }) {
                   const I = [Drop, Shovel][i]
                   const label = i ? t('铲子', 'Shovel') : t('水滴', 'Water')
                   return (
-                    <button className={mark(i)} key={i} onClick={() => pick(i === correct, label)}>
+                    <Button className={mark(i)} key={i} onClick={() => pick(i === correct, label)}>
                       <I weight="duotone" />
                       {label}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -209,7 +210,7 @@ function Challenge({ b, step, onResult }) {
           {order
             .map((i) => options[i])
             .map((id, i) => (
-              <button
+              <Button
                 key={i}
                 aria-label={caption(id, b.en)}
                 disabled={won}
@@ -217,7 +218,7 @@ function Challenge({ b, step, onResult }) {
                 onClick={() => pick(order[i] === correct)}
               >
                 <Picture priority src={image(id)} alt={caption(id, b.en)} />
-              </button>
+              </Button>
             ))}
         </div>
       )}
@@ -225,19 +226,19 @@ function Challenge({ b, step, onResult }) {
         {won ? feedback : missed ? support(missed) : hint ? clue : ''}
       </p>
       {won ? (
-        <button className="primary" onClick={() => finish()}>
+        <Button variant="primary" onClick={() => finish()}>
           {t('继续', 'Continue')}
           <ArrowRight />
-        </button>
+        </Button>
       ) : (
         <div className="actions">
-          <button onClick={help} className="secondary">
+          <Button onClick={help} variant="secondary">
             <Lightbulb />
             {t('提示', 'Hint')}
-          </button>
-          <button className="link" onClick={() => finish()}>
+          </Button>
+          <Button variant="link" onClick={() => finish()}>
             {t('先跳过', 'Skip for now')}
-          </button>
+          </Button>
         </div>
       )}
     </section>
@@ -288,7 +289,7 @@ export function Lesson({ ctx, b, trial }) {
     <main className="child">
       {step < 4 && <h1 className="srOnly">{titleOf(b)}</h1>}
       <div className="spread">
-        <button
+        <Button
           className="back"
           onClick={() => {
             stopSpeech()
@@ -297,7 +298,7 @@ export function Lesson({ ctx, b, trial }) {
         >
           <ArrowLeft />
           {trial ? ctx.t('结束核对', 'Finish checking') : t('休息一下', 'Take a break')}
-        </button>
+        </Button>
         <SpeechNotice t={t} compact />
         <strong>{step < b.lines.length ? stepLabel(step, b.lines, b.en) : t('回顾', 'Recap')}</strong>
       </div>
@@ -323,8 +324,8 @@ export function Lesson({ ctx, b, trial }) {
           )}
           <p className="subtitle">{b.lines[3]}</p>
           <div className="actions finishActions">
-            <button
-              className="secondary"
+            <Button
+              variant="secondary"
               onClick={() => {
                 stopSpeech()
                 record({})
@@ -333,8 +334,8 @@ export function Lesson({ ctx, b, trial }) {
               }}
             >
               {t('再玩一次', 'Play again')}
-            </button>
-            <button className="primary" onClick={handOver}>
+            </Button>
+            <Button variant="primary" onClick={handOver}>
               {trial
                 ? ctx.libraryTrial
                   ? ctx.t('回到我的内容', 'Back to my content')
@@ -343,7 +344,7 @@ export function Lesson({ ctx, b, trial }) {
                   ? t('回首页', 'Home')
                   : t('交还家长', 'Hand back to a grown-up')}
               <ArrowRight />
-            </button>
+            </Button>
           </div>
         </section>
       ) : step === 1 || step === 2 ? (
@@ -380,30 +381,26 @@ export function Lesson({ ctx, b, trial }) {
             )}
             {guided && step === 1 && <p>{goalOf(b)}</p>}
             {b.prompts?.[step - 1] && (
-              <div className="discussionDirections">
+              <RadioGroup aria-label={line} className="discussionDirections">
                 {b.prompts[step - 1].map((label, i) => (
                   <div key={i}>
-                    <button
-                      className="secondary"
-                      aria-pressed={direction === i}
-                      onClick={() => selectDirection(i)}
-                    >
+                    <Radio variant="secondary" checked={direction === i} onClick={() => selectDirection(i)}>
                       {label}
-                    </button>
+                    </Radio>
                     <Voice t={t} line={label} en={b.en} compact className="speakSmall" />
                   </div>
                 ))}
                 {direction !== null && (
                   <p role="status">{t('轮到你啦！和家人一起试试。', 'Your turn! Try it with a grown-up.')}</p>
                 )}
-              </div>
+              </RadioGroup>
             )}
             <div className="actions">
               <Voice line={line} en={b.en} t={t} auto />
-              <button className="primary" onClick={() => advance()}>
+              <Button variant="primary" onClick={() => advance()}>
                 {step === 3 ? t('讲完啦', 'All done') : t('下一步', 'Next')}
                 <ArrowRight />
-              </button>
+              </Button>
             </div>
           </div>
         </section>
@@ -411,12 +408,12 @@ export function Lesson({ ctx, b, trial }) {
       {exit && (
         <Dialog t={t} title={t('现在离开课堂？', 'Leave this lesson?')} close={() => setExit(false)}>
           <div className="actions">
-            <button className="secondary" onClick={handOver}>
+            <Button variant="secondary" onClick={handOver}>
               {t('离开', 'Leave')}
-            </button>
-            <button className="primary" onClick={() => setExit(false)}>
+            </Button>
+            <Button variant="primary" onClick={() => setExit(false)}>
               {t('继续', 'Keep going')}
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

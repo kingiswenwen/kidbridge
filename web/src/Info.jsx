@@ -1,3 +1,4 @@
+import { Button, Link } from './Controls'
 import { OwnerMenu } from './Owner'
 import { ServerFiles } from './PrivateBooks'
 import React, { useState } from 'react'
@@ -23,7 +24,7 @@ const nav = [
   ['data', '本机数据', 'Device data'],
 ]
 function Contact() {
-  return <a href={'mailto:' + contact}>{contact}</a>
+  return <Link href={'mailto:' + contact}>{contact}</Link>
 }
 export function Footer({ ctx, compact = false }) {
   const { t, go } = ctx
@@ -44,11 +45,11 @@ export function Footer({ ctx, compact = false }) {
         <div className="footerSession">
           <OwnerMenu ctx={ctx} />
           {ctx.live && (
-            <button onClick={() => go('create')}>
+            <Button onClick={() => go('create')}>
               {ctx.noLessons && ctx.noStories
                 ? t('额度和工具', 'Limits and tools')
                 : t('站长 AI 创作', 'Owner AI Studio')}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -56,18 +57,18 @@ export function Footer({ ctx, compact = false }) {
         {nav
           .filter(([id]) => !compact || id !== 'data')
           .map(([id, zh, en]) => (
-            <button key={id} onClick={() => go(id)}>
+            <Button key={id} onClick={() => go(id)}>
               {t(zh, en)}
-            </button>
+            </Button>
           ))}
-        <a
+        <Link
           href={'https://kidbridge.wynsunny.' + (cn ? 'top' : 'cn') + '/'}
           target="_blank"
           rel="noopener noreferrer"
         >
           {cn ? t('国际站', 'International site') : t('国内站', 'China site')}
           <ArrowSquareOut />
-        </a>
+        </Link>
       </div>
       <div className="footerRow">
         <span>
@@ -79,17 +80,17 @@ export function Footer({ ctx, compact = false }) {
       </div>
       {cn && (
         <div className="footerRow registration">
-          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
+          <Link href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
             辽ICP备2025069806号-1
-          </a>
-          <a
+          </Link>
+          <Link
             href="https://beian.mps.gov.cn/#/query/webSearch?code=21020402001061"
             target="_blank"
             rel="noopener noreferrer"
           >
             <img src="/static/kb2-art/beian-police.png" width="18" height="20" alt="" />
             辽公网安备21020402001061号
-          </a>
+          </Link>
         </div>
       )}
     </footer>
@@ -186,17 +187,17 @@ export function DataControls({ ctx }) {
         )}
       </p>
       <div className="actions">
-        <button className="secondary" disabled={!hasData} onClick={exportLocal}>
+        <Button variant="secondary" disabled={!hasData} onClick={exportLocal}>
           <DownloadSimple />
           {t('导出本机清单', 'Export local data')}
-        </button>
-        <button className="link" onClick={() => go('library')}>
+        </Button>
+        <Button variant="link" onClick={() => go('library')}>
           {t('逐项管理', 'Manage items')}
-        </button>
+        </Button>
       </div>
-      <button className="link" onClick={() => go('family')}>
+      <Button variant="link" onClick={() => go('family')}>
         {t('管理学习档案', 'Manage learning profiles')}
-      </button>
+      </Button>
       <ServerFiles ctx={ctx} />
       <h2>{t('清理此浏览器', 'Clear this browser')}</h2>
       <p>
@@ -210,10 +211,10 @@ export function DataControls({ ctx }) {
               'Remove local family lessons, templates, practice summaries, favorites and preferences. Private owner content and earlier site data stay intact.',
             )}
       </p>
-      <button className="link dangerLink" onClick={() => open(true)}>
+      <Button variant="link" className="dangerLink" onClick={() => open(true)}>
         <Trash />
         {t('清理本机数据', 'Clear local data')}
-      </button>
+      </Button>
       <ErrorNote>{notice}</ErrorNote>
       {ask && (
         <Confirm
@@ -273,13 +274,13 @@ export function Info({ ctx, view }) {
               </li>
             </ol>
             <div className="actions">
-              <button className="primary" onClick={() => go('inquiry', 'paint')}>
+              <Button variant="primary" onClick={() => go('inquiry', 'paint')}>
                 {t('试试调颜色', 'Try mixing colors')}
                 <ArrowRight />
-              </button>
-              <button className="secondary" onClick={() => go('subjects')}>
+              </Button>
+              <Button variant="secondary" onClick={() => go('subjects')}>
                 {t('按年龄选练习', 'Browse by age')}
-              </button>
+              </Button>
             </div>
           </section>
           <h2>{t('朗读与跟读', 'Listening and speaking')}</h2>
@@ -299,9 +300,9 @@ export function Info({ ctx, view }) {
             </p>
             <div className="guideActions">
               {ctx.noLessons ? (
-                <button className="primary quotaLocked" disabled>
+                <Button variant="primary" className="quotaLocked" disabled>
                   {t('AI 备课暂不可用', 'AI lessons unavailable')}
-                </button>
+                </Button>
               ) : (
                 <span className="guideAccess" role="status">
                   {ctx.aiCapable && ctx.owner.pending
@@ -311,10 +312,10 @@ export function Info({ ctx, view }) {
                       : t('本机模板无需登录', 'Local templates need no sign-in.')}
                 </span>
               )}
-              <button className="link" onClick={() => go('plan')}>
+              <Button variant="link" onClick={() => go('plan')}>
                 {ctx.noLessons ? t('本机模板备课', 'Use a local template') : t('去备课', 'Plan a lesson')}
                 <ArrowRight />
-              </button>
+              </Button>
             </div>
           </section>
           <h2>{t('保存在这台设备上', 'What stays on this device')}</h2>
@@ -325,10 +326,10 @@ export function Info({ ctx, view }) {
             )}
           </p>
           <div className="guideActions">
-            <a className="guidePrivacy" href="#privacy">
+            <Link className="guidePrivacy" href="#privacy">
               <span>{t('查看隐私与儿童信息说明', 'Read about privacy and children')}</span>
               <ArrowRight />
-            </a>
+            </Link>
           </div>
           <p>
             {t(
@@ -383,10 +384,10 @@ export function Info({ ctx, view }) {
               'Preferences, favorites, saved lessons and book text stay in this browser until removed. Signing out hides private creations without erasing local copies. On shared devices, review and remove copies before leaving.',
             )}
           </p>
-          <button className="link" onClick={() => go('data')}>
+          <Button variant="link" onClick={() => go('data')}>
             {t('管理本机数据', 'Manage data here')}
             <ArrowRight />
-          </button>
+          </Button>
           <p>
             {t(
               '本机保留最近打开的 12 项公开练习、实验和绘本及时间，可在“我的内容”清除。',
@@ -413,9 +414,9 @@ export function Info({ ctx, view }) {
               'Public books and common activities use recordings. Activities without recordings can preload a voice pack for local speech. Other activities may use the device voice or local synthesis. The browser may use a voice service, which may send text to a voice provider. Hosting logs may contain addresses, timestamps and request paths for site operations.',
             )}
           </p>
-          <a href="/static/kb-speech-v1/SOURCE.txt" target="_blank" rel="noreferrer">
+          <Link href="/static/kb-speech-v1/SOURCE.txt" target="_blank" rel="noreferrer">
             {t('本机语音引擎源码和许可', 'Local speech engine source and license')} · eSpeak NG
-          </a>
+          </Link>
           <h2>{t('家庭组课与云端生成', 'Family lessons and AI generation')}</h2>
           <p>
             {t(
@@ -449,13 +450,13 @@ export function Info({ ctx, view }) {
             )}
           </p>
           <p>
-            <a
+            <Link
               href="https://developers.openai.com/api/docs/guides/your-data"
               target="_blank"
               rel="noopener noreferrer"
             >
               {t('查看 OpenAI 的数据保留说明', 'OpenAI data retention policy')}
-            </a>
+            </Link>
           </p>
         </>
       )}
@@ -496,7 +497,7 @@ export function CreateHub({ ctx }) {
       </p>
       {live && <Quota ctx={ctx} />}
       <div className="creatorGrid">
-        <button onClick={() => go('plan')}>
+        <Button onClick={() => go('plan')}>
           <GraduationCap weight="duotone" />
           <strong>{freeOnly ? t('本机模板备课', 'Use a local template') : t('AI 备课', 'AI lesson')}</strong>
           <span>
@@ -511,9 +512,9 @@ export function CreateHub({ ctx }) {
                 )}
           </span>
           <ArrowRight />
-        </button>
+        </Button>
         {live && (
-          <button onClick={() => go('stories', booksBlocked ? 'mine' : 'new')}>
+          <Button onClick={() => go('stories', booksBlocked ? 'mine' : 'new')}>
             <BookOpen weight="duotone" />
             <strong>{booksBlocked ? t('我的绘本', 'My books') : t('AI 绘本', 'AI storybook')}</strong>
             <span>
@@ -528,7 +529,7 @@ export function CreateHub({ ctx }) {
                   )}
             </span>
             <ArrowRight />
-          </button>
+          </Button>
         )}
       </div>
       {!live && (
@@ -539,10 +540,10 @@ export function CreateHub({ ctx }) {
           )}
         </p>
       )}
-      <button className="link" onClick={() => go('library')}>
+      <Button variant="link" onClick={() => go('library')}>
         {t('我的内容', 'My content')}
         <ArrowRight />
-      </button>
+      </Button>
     </main>
   )
 }

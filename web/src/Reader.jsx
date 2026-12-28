@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, TextField, Toggle } from './Controls'
 import {
   languageKey as readerLanguageKey,
   positionKey as readerPositionKey,
@@ -333,8 +334,8 @@ export function Reader({ book, ctx, published }) {
     return (
       <main className="sheet printArea">
         <div className="actions">
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             onClick={() => {
               preview(false)
               ready(false)
@@ -343,13 +344,13 @@ export function Reader({ book, ctx, published }) {
           >
             <ArrowLeft />
             {t('返回阅读', 'Return to reader')}
-          </button>
-          <button className="primary" disabled={!printing} onClick={() => window.print()}>
+          </Button>
+          <Button variant="primary" disabled={!printing} onClick={() => window.print()}>
             <Printer />
             {printing
               ? t('打印或存为 PDF', 'Print or save as PDF')
               : t('正在准备插图……', 'Loading illustrations…')}
-          </button>
+          </Button>
         </div>
         <ErrorNote>{status}</ErrorNote>
         <div className="paperPages">
@@ -399,19 +400,19 @@ export function Reader({ book, ctx, published }) {
         </Dialog>
       )}
       <div className="readerBar">
-        <button className="back" onClick={back}>
+        <Button className="back" onClick={back}>
           <ArrowLeft />
           {published ? t('绘本馆', 'Stories') : t('我的创作', 'My books')}
-        </button>
-        <button className="back" onClick={() => go('home')}>
+        </Button>
+        <Button className="back" onClick={() => go('home')}>
           <HouseLine />
           {t('回首页', 'Home')}
-        </button>
+        </Button>
         {published && <Favorite name={name} slug={'stories/' + book.id} ctx={{ ...ctx, en, t }} />}
         {page.en && (
-          <div className="segments" role="group" aria-label={t('阅读语言', 'Reading language')}>
+          <RadioGroup className="segments" aria-label={t('阅读语言', 'Reading language')}>
             {['中文', 'English'].map((label, i) => (
-              <button
+              <Radio
                 key={i}
                 onClick={() => {
                   stop()
@@ -421,12 +422,12 @@ export function Reader({ book, ctx, published }) {
                     localStorage.setItem(languageKey, i ? 'en' : 'zh')
                   } catch {}
                 }}
-                aria-pressed={en === !!i}
+                checked={en === !!i}
               >
                 {label}
-              </button>
+              </Radio>
             ))}
-          </div>
+          </RadioGroup>
         )}
       </div>
       <section
@@ -496,29 +497,30 @@ export function Reader({ book, ctx, published }) {
             </p>
           )}
           {silent && published && !track(index) && (
-            <button className="link" onClick={() => ctx.listenBook('mix')}>
+            <Button variant="link" onClick={() => ctx.listenBook('mix')}>
               {t('听有配音的《绿色躲在哪儿？》', 'Listen to Where Is Green Hiding?')}
               <ArrowRight />
-            </button>
+            </Button>
           )}
           <div className="actions narrate">
-            <button className="secondary" aria-pressed={audible && !auto} onClick={() => toggleRead(false)}>
+            <Toggle variant="secondary" pressed={audible && !auto} onClick={() => toggleRead(false)}>
               {readIcon(false)}
               {readLabel(false)}
-            </button>
-            <button className="secondary" aria-pressed={auto && audible} onClick={() => toggleRead(true)}>
+            </Toggle>
+            <Toggle variant="secondary" pressed={auto && audible} onClick={() => toggleRead(true)}>
               {readIcon(true)}
               {readLabel(true)}
-            </button>
-            <button
+            </Toggle>
+            <Button
               type="button"
-              className="secondary readerStop"
+              variant="secondary"
+              className="readerStop"
               disabled={!audible && !waitingForArt}
               onClick={stop}
             >
               <StopCircle weight="fill" />
               {t('停止', 'Stop')}
-            </button>
+            </Button>
           </div>
           {failedPage !== null && failedPage !== index && (
             <div role="alert" className="readerAlert">
@@ -526,9 +528,9 @@ export function Reader({ book, ctx, published }) {
                 '下一页的插图没有加载好，连续听已暂停。',
                 'Read aloud paused because the next picture didn’t load.',
               )}
-              <button type="button" className="link" onClick={() => read(failedPage, true)}>
+              <Button type="button" variant="link" onClick={() => read(failedPage, true)}>
                 {t('重试并继续听', 'Retry and continue')}
-              </button>
+              </Button>
             </div>
           )}
           {(audible || waitingForArt) && (
@@ -544,17 +546,17 @@ export function Reader({ book, ctx, published }) {
             </div>
           )}
           <div className="turnPage">
-            <button className="secondary" disabled={!index} onClick={() => move(index - 1)}>
+            <Button variant="secondary" disabled={!index} onClick={() => move(index - 1)}>
               <CaretLeft />
               {t('上一页', 'Back')}
-            </button>
-            <button className="primary" onClick={() => move(last ? 0 : index + 1)}>
+            </Button>
+            <Button variant="primary" onClick={() => move(last ? 0 : index + 1)}>
               {last ? t('再读一次', 'Read again') : t('下一页', 'Next')}
               <CaretRight />
-            </button>
+            </Button>
           </div>
           {activity && (
-            <button
+            <Button
               className="pageDiscovery"
               onClick={() => {
                 stop()
@@ -565,24 +567,24 @@ export function Reader({ book, ctx, published }) {
               {t('动手试 · ', 'Try it · ')}
               {en ? invitation[3] : invitation[2]}
               <ArrowRight />
-            </button>
+            </Button>
           )}
           {last && experiment && (
-            <button className="more nextLab" onClick={() => go(book.subject || 'activities', book.lab)}>
+            <Button className="more nextLab" onClick={() => go(book.subject || 'activities', book.lab)}>
               <Compass />
               {t(experiment[2], experiment[3])}
               <ArrowRight />
-            </button>
+            </Button>
           )}
         </div>
       </section>
       <div className="readerTools">
-        <button className="link" disabled={busy} onClick={() => save(false)}>
+        <Button variant="link" disabled={busy} onClick={() => save(false)}>
           <FileArrowDown />
           {busy ? t('正在准备……', 'Preparing…') : t('保存双语长图', 'Save image')}
-        </button>
-        <button
-          className="link"
+        </Button>
+        <Button
+          variant="link"
           onClick={() => {
             stop()
             report('')
@@ -592,14 +594,14 @@ export function Reader({ book, ctx, published }) {
         >
           <Printer />
           {t('打印', 'Print')}
-        </button>
-        <button className="link" disabled={busy} onClick={() => (published ? send() : save(true))}>
+        </Button>
+        <Button variant="link" disabled={busy} onClick={() => (published ? send() : save(true))}>
           <ShareNetwork />
           {published ? t('分享链接', 'Share link') : t('分享图片', 'Share image')}
-        </button>
+        </Button>
         {published && ctx.live && experiment && (
-          <button
-            className="link"
+          <Button
+            variant="link"
             onClick={() =>
               ctx.startTopic(
                 name,
@@ -611,13 +613,13 @@ export function Reader({ book, ctx, published }) {
           >
             {t('用这本书备课', 'Plan a lesson')}
             <ArrowRight />
-          </button>
+          </Button>
         )}
         {!published && ctx.live && (
-          <button className="link" onClick={() => go('studio', book.id)}>
+          <Button variant="link" onClick={() => go('studio', book.id)}>
             <PaintBrush />
             {t('管理插画', 'Edit pictures')}
-          </button>
+          </Button>
         )}
       </div>
       <p className="note readerCredits">
@@ -641,13 +643,13 @@ export function Reader({ book, ctx, published }) {
             )}
           </p>
           <div className="actions">
-            <button className="secondary" onClick={() => prepare(null)}>
+            <Button variant="secondary" onClick={() => prepare(null)}>
               {t('取消', 'Cancel')}
-            </button>
-            <button className="primary" onClick={send}>
+            </Button>
+            <Button variant="primary" onClick={send}>
               <ShareNetwork />
               {t('分享或保存', 'Share or save')}
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}
@@ -655,10 +657,10 @@ export function Reader({ book, ctx, published }) {
         <Dialog title={t('分享公开绘本', 'Share a public story')} close={() => copy('')} t={t}>
           <label>
             {t('复制绘本链接', 'Copy this link')}
-            <input readOnly data-first value={shareLink} onFocus={(e) => e.target.select()} />
+            <TextField readOnly data-first value={shareLink} onFocus={(e) => e.target.select()} />
           </label>
-          <button
-            className="primary"
+          <Button
+            variant="primary"
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(shareLink)
@@ -670,7 +672,7 @@ export function Reader({ book, ctx, published }) {
           >
             <CheckCircle />
             {t('复制链接', 'Copy link')}
-          </button>
+          </Button>
         </Dialog>
       )}
     </main>

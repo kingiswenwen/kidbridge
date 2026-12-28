@@ -1,3 +1,4 @@
+import { Button, CheckField, TextField } from './Controls'
 import React, { useState, useRef, useEffect } from 'react'
 import { progressKey } from './courseProgress'
 import { linked, exchange, newCode, snapshot } from './syncStorage.js'
@@ -151,11 +152,11 @@ export function FamilySync({ ctx }) {
           </p>
           {show && <code>{channel.code}</code>}
           <div className="actions">
-            <button className="link" onClick={() => reveal(!show)}>
+            <Button variant="link" onClick={() => reveal(!show)}>
               {show ? t('隐藏同步码', 'Hide code') : t('查看同步码', 'Show code')}
-            </button>
-            <button
-              className="link"
+            </Button>
+            <Button
+              variant="link"
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(channel.code)
@@ -166,40 +167,40 @@ export function FamilySync({ ctx }) {
               }}
             >
               {copied ? t('已复制', 'Copied') : t('复制同步码', 'Copy code')}
-            </button>
-            <button className="secondary" disabled={busy} onClick={() => run('sync')}>
+            </Button>
+            <Button loading={busy} variant="secondary" disabled={busy} onClick={() => run('sync')}>
               {t('立即同步', 'Sync now')}
-            </button>
+            </Button>
           </div>
           <div className="actions">
             {(status === 'conflict' ? ['push', 'pull', 'disconnect'] : ['disconnect', 'delete']).map((k) => (
-              <button disabled={busy} key={k} className="link" onClick={() => confirm(k)}>
+              <Button disabled={busy} key={k} variant="link" onClick={() => confirm(k)}>
                 {actions[k]}
-              </button>
+              </Button>
             ))}
           </div>
         </>
       ) : (
         <>
           <label className="consentLine">
-            <input type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
+            <CheckField type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
             {t(
               '我是监护人，同意将上述内容在本站加密同步。',
               'I am the guardian and agree to encrypted sync on this site.',
             )}
           </label>
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             disabled={busy || !consent || !!code}
             onClick={async () => {
               if (await run('create', newCode())) reveal(true)
             }}
           >
             {t('为此档案生成同步码', 'Create a sync code')}
-          </button>
+          </Button>
           <label className="learnerSelect">
             {t('已有同步码？请先选空白档案', 'Already have a code? Select an empty profile first')}
-            <input
+            <TextField
               type="password"
               autoComplete="off"
               maxLength={60}
@@ -207,15 +208,15 @@ export function FamilySync({ ctx }) {
               onChange={(e) => type(e.target.value)}
             />
           </label>
-          <button
+          <Button
             disabled={busy || !consent || !code.trim()}
-            className="secondary"
+            variant="secondary"
             onClick={async () => {
               if (await run('join', code)) type('')
             }}
           >
             {t('连接另一台设备', 'Link this device')}
-          </button>
+          </Button>
         </>
       )}
       <p role="status">

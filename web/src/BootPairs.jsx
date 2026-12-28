@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import React, { useState } from 'react'
 import {
   ArrowRight,
@@ -146,27 +147,27 @@ export function BootPairs({ ctx, turn, older, next }) {
       {!counting ? (
         <div className="bootChoices">
           {round.choices[step].map((id) => (
-            <button
+            <Button
               key={id}
               aria-label={desc(id)}
               className={attempt === id ? 'needsTry' : ''}
               onClick={() => match(id)}
             >
               <Boot kind={id} right />
-            </button>
+            </Button>
           ))}
         </div>
       ) : (
         <div className="options">
           {round.answers.map((n) => (
-            <button
+            <Button
               key={n}
               className={won && n === round.total ? 'selected' : attempt === n ? 'needsTry' : ''}
               disabled={won}
               onClick={() => count(n)}
             >
               {n}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -185,15 +186,15 @@ export function BootPairs({ ctx, turn, older, next }) {
         )}
       </p>
       <div className="actions">
-        <button className="link" onClick={reset}>
+        <Button variant="link" onClick={reset}>
           <ArrowCounterClockwise />
           {t('重新配对', 'Reset')}
-        </button>
+        </Button>
         {won && (
-          <button className="primary" onClick={next}>
+          <Button variant="primary" onClick={next}>
             {t('再来一组', 'Play again')}
             <ArrowRight />
-          </button>
+          </Button>
         )}
       </div>
     </section>

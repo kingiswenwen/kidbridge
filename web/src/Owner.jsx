@@ -1,3 +1,4 @@
+import { Button, Link, TextField, Toggle } from './Controls'
 import { resumeAfterLogin } from './access'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -127,7 +128,7 @@ function SecretInput({ t, id, label, autoComplete = 'current-password', inputRef
     <div className="loginField">
       <label htmlFor={id}>{label}</label>
       <div className="passwordRow">
-        <input
+        <TextField
           id={id}
           ref={inputRef}
           name={id}
@@ -137,15 +138,15 @@ function SecretInput({ t, id, label, autoComplete = 'current-password', inputRef
           autoComplete={autoComplete}
           onChange={change}
         />
-        <button
+        <Toggle
           type="button"
           title={shown ? t('隐藏密码', 'Hide password') : t('显示密码', 'Show password')}
           aria-label={shown ? t('隐藏密码', 'Hide password') : t('显示密码', 'Show password')}
-          aria-pressed={shown}
+          pressed={shown}
           onClick={() => toggle(!shown)}
         >
           {shown ? <EyeSlash /> : <Eye />}
-        </button>
+        </Toggle>
       </div>
     </div>
   )
@@ -169,9 +170,9 @@ export function ConnectionNotice({ ctx }) {
               )}
         </p>
       </div>
-      <button className="secondary" onClick={owner.refresh} disabled={owner.checking}>
+      <Button variant="secondary" onClick={owner.refresh} disabled={owner.checking}>
         {owner.checking ? t('正在重连……', 'Reconnecting…') : t('重新连接', 'Reconnect')}
-      </button>
+      </Button>
     </aside>
   )
 }
@@ -225,15 +226,15 @@ export function OwnerMenu({ ctx }) {
   return (
     <>
       {current ? (
-        <button className="ownerLink" onClick={() => go('account')}>
+        <Button className="ownerLink" onClick={() => go('account')}>
           <UserCircle />
           {t('账号', 'Account')}
           <span className="verifiedName" title={current.username}>
             {current.username}
           </span>
-        </button>
+        </Button>
       ) : (
-        <button
+        <Button
           className="ownerLink"
           onClick={() => {
             show('')
@@ -242,7 +243,7 @@ export function OwnerMenu({ ctx }) {
         >
           <LockKey />
           {t('站长入口', 'Owner sign-in')}
-        </button>
+        </Button>
       )}
       {owner.login && !current && (
         <Dialog title={t('站长登录', 'Owner sign-in')} t={t} close={close} busy={busy} className="ownerBox">
@@ -262,7 +263,7 @@ export function OwnerMenu({ ctx }) {
                 : t('本站只提供本机模板和公开体验。', 'Local templates and public activities only.')}
             </p>
             <label htmlFor="username">{t('用户名', 'Username')}</label>
-            <input
+            <TextField
               id="username"
               name="username"
               data-first
@@ -287,20 +288,20 @@ export function OwnerMenu({ ctx }) {
                 'Repeated failures temporarily limit sign-in. Content stays in this browser.',
               )}
             </p>
-            <button disabled={busy} className="primary wide">
+            <Button type="submit" loading={busy} disabled={busy} variant="primary" className="wide">
               <LockKey />
               {busy ? t('验证中……', 'Checking…') : t('登录', 'Sign in')}
-            </button>
+            </Button>
           </form>
-          <button
-            className="link"
+          <Button
+            variant="link"
             onClick={() => {
               close()
               go('privacy')
             }}
           >
             {t('查看隐私说明', 'Privacy notice')}
-          </button>
+          </Button>
         </Dialog>
       )}
     </>
@@ -401,17 +402,17 @@ function ModelStatus({ ctx }) {
                   ? t('ChatGPT 套餐尚未授权', 'ChatGPT plan not connected')
                   : t('请在站长工具检查 ChatGPT 授权', 'Check ChatGPT access in your owner tools')}
           {' · '}
-          <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
+          <Link href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">
             {t('管理用量', 'Manage usage')}
-          </a>
+          </Link>
         </p>
       )}
       {session.features?.checkModels && (
         <>
           <div className="actions">
-            <button className="secondary" disabled={pending} onClick={verify}>
+            <Button loading={pending} variant="secondary" disabled={pending} onClick={verify}>
               {pending ? t('检查中……', 'Checking…') : t('检查 AI 连接', 'Check AI connection')}
-            </button>
+            </Button>
             <span role="status">
               {success && !textOnly
                 ? t(
@@ -491,19 +492,19 @@ export function Account({ ctx }) {
             'Public activities are open to everyone. AI creation is a private pilot.',
           )}
         </p>
-        <button className="primary" onClick={() => owner.showLogin(true)}>
+        <Button variant="primary" onClick={() => owner.showLogin(true)}>
           {t('站长登录', 'Owner sign-in')}
-        </button>
+        </Button>
       </main>
     )
   return (
     <main className="sheet account">
       <div className="spread">
         <h1>{t('账号', 'Account')}</h1>
-        <button className="secondary" disabled={busy} onClick={logout}>
+        <Button loading={busy} variant="secondary" disabled={busy} onClick={logout}>
           <SignOut />
           {t('退出登录', 'Sign out')}
-        </button>
+        </Button>
       </div>
       <p className="subtitle">
         <b>{current.username}</b> ·{' '}
@@ -515,21 +516,21 @@ export function Account({ ctx }) {
           <Quota ctx={ctx} showPlanStatus={false} />
           {ctx.noLessons && ctx.noStories ? (
             <div className="actions">
-              <button className="primary quotaLocked" disabled>
+              <Button variant="primary" className="quotaLocked" disabled>
                 <LockKey />
                 {current.quota?.textRemaining === 0
                   ? t('AI 创作 · 本月文字额度已用完', 'AI creation · No text requests left this month')
                   : t('AI 创作暂不可用', 'AI creation unavailable')}
-              </button>
-              <button className="secondary" onClick={() => go('plan')}>
+              </Button>
+              <Button variant="secondary" onClick={() => go('plan')}>
                 {t('本机模板备课', 'Use a local template')}
-              </button>
+              </Button>
             </div>
           ) : (
-            <button className="primary" onClick={() => go('create')}>
+            <Button variant="primary" onClick={() => go('create')}>
               {t('进入 AI 创作', 'Open AI Studio')}
               <ArrowRight />
-            </button>
+            </Button>
           )}
         </>
       ) : (
@@ -548,13 +549,13 @@ export function Account({ ctx }) {
         )}
       </p>
       <div className="actions">
-        <button className="secondary" onClick={() => go('library')}>
+        <Button variant="secondary" onClick={() => go('library')}>
           <BookOpenText />
           {t('我的内容', 'My content')}
-        </button>
-        <button className="link" onClick={() => go('data')}>
+        </Button>
+        <Button variant="link" onClick={() => go('data')}>
           {t('导出或删除本机内容', 'Export or remove local content')}
-        </button>
+        </Button>
       </div>
       <h2>{t('登录与隐私', 'Access & privacy')}</h2>
       <p>
@@ -563,13 +564,13 @@ export function Account({ ctx }) {
           'Sessions last 8 hours. Changing the password signs out every session on this site only. Avoid saving it on shared devices.',
         )}
       </p>
-      <button className="link" onClick={() => go('privacy')}>
+      <Button variant="link" onClick={() => go('privacy')}>
         {t('隐私与停用说明', 'Privacy and account closure')}
-      </button>
+      </Button>
       {' · '}
       {current.features?.password ? (
-        <button
-          className="link"
+        <Button
+          variant="link"
           onClick={() => {
             edit(!editing)
             show('')
@@ -577,7 +578,7 @@ export function Account({ ctx }) {
         >
           <Key />
           {t('修改本站密码', 'Change password here')}
-        </button>
+        </Button>
       ) : (
         <p className="note">
           {t(
@@ -601,9 +602,9 @@ export function Account({ ctx }) {
             autoComplete="new-password"
             label={t('确认新密码', 'Repeat new password')}
           />
-          <button className="primary" disabled={busy}>
+          <Button type="submit" loading={busy} variant="primary" disabled={busy}>
             {t('保存并重新登录', 'Save and sign in again')}
-          </button>
+          </Button>
         </form>
       )}
       <ErrorNote>{error}</ErrorNote>

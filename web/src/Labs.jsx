@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, Slider, Toggle } from './Controls'
 import { phaseType } from './experimentRules'
 import { warmArt } from './artPreviews'
 import { ShadowStage } from './ShadowStage'
@@ -13,14 +14,14 @@ export function RelatedBook({ ctx, lab }) {
   const book = featured.find((b) => b.lab === lab)
   if (!book) return null
   return (
-    <button className="labBook" onClick={() => ctx.go('stories', book.id)}>
+    <Button className="labBook" onClick={() => ctx.go('stories', book.id)}>
       <Picture src={book.cover} alt="" width="86" height="86" />
       <span>
         <small>{ctx.t('一起读一本书', 'A related story')}</small>
         <strong>{title(book, ctx.en)}</strong>
       </span>
       <ArrowRight />
-    </button>
+    </Button>
   )
 }
 function LessonNote({ ctx, line, help }) {
@@ -78,22 +79,22 @@ function Paint({ ctx }) {
           </div>
           <div className="swatches">
             {colors.map((color, i) => (
-              <button
+              <Toggle
                 key={i}
-                aria-pressed={choice.includes(i)}
+                pressed={choice.includes(i)}
                 onClick={() =>
                   set((prev) => (prev.includes(i) ? prev.filter((x) => x !== i) : [...prev.slice(-1), i]))
                 }
               >
                 <Drop weight="fill" style={{ color: color[2] }} />
                 {label(color)}
-              </button>
+              </Toggle>
             ))}
           </div>
-          <button className="link" onClick={() => set([])}>
+          <Button variant="link" onClick={() => set([])}>
             <ArrowCounterClockwise />
             {t('洗洗画笔', 'Rinse brush')}
-          </button>
+          </Button>
         </div>
       </div>
       <LessonNote
@@ -114,13 +115,13 @@ function Prediction({ t, question, options, outcome, result, reset }) {
     <div className="moveGuide">
       <strong>{question}</strong>
       {outcome === null ? (
-        <div className="actions">
+        <RadioGroup aria-label={question} className="actions">
           {options.map((label, i) => (
-            <button key={i} className="secondary" aria-pressed={choice === i} onClick={() => choose(i)}>
+            <Radio key={i} variant="secondary" checked={choice === i} onClick={() => choose(i)}>
               {label}
-            </button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       ) : (
         <p role="status">
           {t('你猜的是', 'Your guess was ')}
@@ -128,15 +129,15 @@ function Prediction({ t, question, options, outcome, result, reset }) {
           {t('。', '. ')}{' '}
           {choice === outcome ? t('和观察一致！', 'It matches! ') : t('再对照一下。', 'Compare again. ')}
           {result}
-          <button
-            className="link"
+          <Button
+            variant="link"
             onClick={() => {
               choose(null)
               reset()
             }}
           >
             {t('再猜一次', 'Guess again')}
-          </button>
+          </Button>
         </p>
       )}
     </div>
@@ -179,9 +180,9 @@ function Grow({ ctx }) {
                 <div className={'seedState stage' + stage}>
                   <Picture src={fileBase + '/growth/' + stage + '.webp'} alt={stages[stage]} />
                 </div>
-                <button
-                  className="secondary"
-                  aria-pressed={wet[i]}
+                <Toggle
+                  variant="secondary"
+                  pressed={wet[i]}
                   aria-label={
                     t(i ? '右侧纸巾' : '左侧纸巾', i ? 'Right towel' : 'Left towel') +
                     ' · ' +
@@ -194,15 +195,15 @@ function Grow({ ctx }) {
                 >
                   <Drop weight={wet[i] ? 'fill' : 'regular'} />
                   {wet[i] ? t('湿纸巾', 'Damp') : t('干纸巾', 'Dry')}
-                </button>
+                </Toggle>
               </div>
             )
           })}
         </div>
-        <button className="primary" onClick={() => setDay((day + 1) % 4)}>
+        <Button variant="primary" onClick={() => setDay((day + 1) % 4)}>
           {day === 3 ? t('再看一次', 'Start over') : t('过一段时间', 'Let time pass')}
           {day === 3 ? <ArrowCounterClockwise /> : <ArrowRight />}
-        </button>
+        </Button>
       </div>
       <LessonNote
         ctx={ctx}
@@ -240,15 +241,16 @@ function Shadows({ ctx }) {
           'The bottom shows the car from the side. Above it is the view of the screen. The lamp and screen stay still.',
         )}
       />
-      <button
-        className="secondary shadowLaunch"
+      <Button
+        variant="secondary"
+        className="shadowLaunch"
         onClick={() => {
           ctx.go('inquiry', 'shadow')
         }}
       >
         {t('和米米一起猜一猜', 'Try Mimi’s shadow lesson')}
         <ArrowRight />
-      </button>
+      </Button>
     </>
   )
 }
@@ -267,8 +269,7 @@ export const phases = [
 export function MoonRange({ value, change, label, t, disabled = false, target }) {
   return (
     <>
-      <input
-        type="range"
+      <Slider
         min={1}
         max={phases.length}
         step={1}
@@ -362,10 +363,10 @@ function Phases({ ctx }) {
           </span>
           <span>{t('残月', 'Crescent')}</span>
         </label>
-        <button className="secondary" onClick={() => set((phase + 1) % 8)}>
+        <Button variant="secondary" onClick={() => set((phase + 1) % 8)}>
           {t('下一种月相', 'Next phase')}
           <ArrowRight />
-        </button>
+        </Button>
       </div>
       <LessonNote
         ctx={ctx}

@@ -46,7 +46,7 @@
   min-height: 94px;
 }
 .game .tile:hover,
-.game .tile[aria-pressed='true'] {
+.game .tile:is([aria-checked='true'], [data-correct='true']) {
   background: #edf4d8;
   border-color: #679050;
 }

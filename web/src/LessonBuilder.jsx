@@ -1,3 +1,4 @@
+import { Button, CheckField, Dropdown, Radio, RadioGroup, TextField } from './Controls'
 import { classroomLesson, classroomTargets } from './practiceSetting'
 import { edition } from '../../server/taskBrief.mjs'
 import {
@@ -34,7 +35,6 @@ import {
   ArrowsLeftRight,
   ChatCircleDots,
   ArrowCounterClockwise,
-  CaretDown,
   Sparkle,
   ArrowRight,
   ArrowLeft,
@@ -60,19 +60,12 @@ import {
 function Selector({ value, onChange, labels, label }) {
   return (
     <label className="select">
-      <select
-        autoComplete="off"
+      <Dropdown
         aria-label={label}
         value={Number(value)}
-        onChange={(e) => onChange(!!Number(e.target.value))}
-      >
-        {labels.map((x, i) => (
-          <option key={i} value={i}>
-            {x}
-          </option>
-        ))}
-      </select>
-      <CaretDown />
+        onChange={(next) => onChange(!!next)}
+        options={labels.map((x, i) => [i, x])}
+      />
     </label>
   )
 }
@@ -171,15 +164,15 @@ export function Plan({ ctx, form, setForm }) {
         <aside className="aiAccess compactAccess">
           <div>
             <strong>{t('本机模板，无需登录', 'Local templates · No sign-in')}</strong>
-            <button
-              className="link"
+            <Button
+              variant="link"
               onClick={() => {
                 ctx.setQuestion(topic)
                 ctx.go('home')
               }}
             >
               {t('回首页定制专属课', 'Personalize on Home')}
-            </button>
+            </Button>
           </div>
         </aside>
       )}
@@ -224,7 +217,7 @@ export function Plan({ ctx, form, setForm }) {
                   : t('尚未生成课程', 'No lesson created')}
             </small>
           </div>
-          <button
+          <Button
             className="swap"
             onClick={() => {
               setDraft('')
@@ -233,7 +226,7 @@ export function Plan({ ctx, form, setForm }) {
           >
             {t('换个主题', 'Change topic')}
             <ArrowCounterClockwise />
-          </button>
+          </Button>
         </div>
         <section className="builder">
           <h1>{t('想让孩子发现什么？', 'Pick a learning goal')}</h1>
@@ -262,7 +255,7 @@ export function Plan({ ctx, form, setForm }) {
           )}
           <div className="topic" inert={waiting}>
             <span>{t('主题', 'Topic')}</span>
-            <button
+            <Button
               onClick={() => {
                 setDraft(topic)
                 setModal('topic')
@@ -270,7 +263,7 @@ export function Plan({ ctx, form, setForm }) {
             >
               {topic}
               <PencilSimple />
-            </button>
+            </Button>
           </div>
           {supported && (
             <div
@@ -283,7 +276,7 @@ export function Plan({ ctx, form, setForm }) {
                 const Icon = [Lightbulb, ArrowsLeftRight, ChatCircleDots][i] ?? Lightbulb
                 return (
                   <label className="goal" key={i}>
-                    <input
+                    <CheckField
                       type="radio"
                       name="goal"
                       checked={goal === choice}
@@ -298,7 +291,7 @@ export function Plan({ ctx, form, setForm }) {
           )}
           <label className="ownGoal" inert={waiting}>
             <PencilSimple />
-            <input
+            <TextField
               type="text"
               aria-label={t('自己写目标', 'Write your own goal')}
               placeholder={t('也可以自己写一个目标', 'Or write a goal')}
@@ -320,8 +313,9 @@ export function Plan({ ctx, form, setForm }) {
             </p>
           )}
           {previousGoal && (
-            <button
-              className="link previousGoal"
+            <Button
+              variant="link"
+              className="previousGoal"
               disabled={waiting}
               onClick={() => {
                 change({ custom: previousGoal })
@@ -329,25 +323,20 @@ export function Plan({ ctx, form, setForm }) {
               }}
             >
               {t('沿用上次手写的目标', 'Reuse my last written goal')}
-            </button>
+            </Button>
           )}
           <div className="picks" inert={waiting}>
             <label className="select">
-              <select
-                autoComplete="off"
+              <Dropdown
                 aria-label={t('年龄段', 'Age group')}
                 value={ctx.age}
                 disabled={waiting}
-                onChange={(e) => ctx.setAge(+e.target.value)}
-              >
-                <option value={0}>{t('全部年龄', 'All ages')}</option>
-                {[3, 4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n}>
-                    {t(n + ' 岁', 'Age ' + n)}
-                  </option>
-                ))}
-              </select>
-              <CaretDown />
+                onChange={(next) => ctx.setAge(next)}
+                options={[
+                  [0, t('全部年龄', 'All ages')],
+                  ...[3, 4, 5, 6, 7].map((n) => [n, t(n + ' 岁', 'Age ' + n)]),
+                ]}
+              />
             </label>
             <Selector
               label={t('课堂语言', 'Lesson language')}
@@ -408,7 +397,7 @@ export function Plan({ ctx, form, setForm }) {
                     </p>
                   )}
                   <label className="consentLine">
-                    <input
+                    <CheckField
                       type="checkbox"
                       disabled={waiting || unavailable}
                       checked={allow}
@@ -430,8 +419,9 @@ export function Plan({ ctx, form, setForm }) {
                 </>
               )}
               {!live ? (
-                <button
-                  className="primary generate"
+                <Button
+                  variant="primary"
+                  className="generate"
                   disabled={waiting}
                   onClick={() => {
                     ctx.setQuestion(topic)
@@ -442,10 +432,11 @@ export function Plan({ ctx, form, setForm }) {
                   {ctx.familyTrial.state === 'ready'
                     ? t('去首页定制 AI 课', 'Create an AI lesson on Home')
                     : t('去首页按难点组课', 'Plan by difficulty on Home')}
-                </button>
+                </Button>
               ) : (
-                <button
-                  className="primary generate modelAction quotaLocked"
+                <Button
+                  variant="primary"
+                  className="generate modelAction quotaLocked"
                   disabled={
                     !offerAI ||
                     waiting ||
@@ -466,10 +457,11 @@ export function Plan({ ctx, form, setForm }) {
                         ? t('AI 不可用 · 本月文字剩余 0 次', 'AI unavailable · 0 text requests left')
                         : t('AI 备课暂不可用', 'AI lessons unavailable')
                       : t('AI 生成全新课堂', 'Create new AI lesson')}
-                </button>
+                </Button>
               )}{' '}
-              <button
-                className="secondary generate localAction"
+              <Button
+                variant="secondary"
+                className="generate localAction"
                 disabled={waiting || (supported && noGoal)}
                 onClick={() => {
                   if (supported) generate(false)
@@ -483,7 +475,7 @@ export function Plan({ ctx, form, setForm }) {
                 {!supported
                   ? t('选择有本机模板的主题', 'Browse local templates')
                   : t('用模板备课 · 不调用 AI', 'Use lesson template · No AI')}
-              </button>
+              </Button>
               {offerAI ? (
                 <div className="aiPlan">
                   {waiting && (
@@ -495,9 +487,9 @@ export function Plan({ ctx, form, setForm }) {
                     </p>
                   )}
                   {(ctx.owner.unreachable || unavailable) && (
-                    <button className="link" onClick={ctx.owner.refresh}>
+                    <Button variant="link" onClick={ctx.owner.refresh}>
                       {t('重新检查服务', 'Check service again')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : freeOnly ? (
@@ -514,16 +506,17 @@ export function Plan({ ctx, form, setForm }) {
                 </p>
               )}
               {sampleId && !waiting && (
-                <button
+                <Button
                   type="button"
-                  className="link seeSample"
+                  variant="link"
+                  className="seeSample"
                   onClick={() => {
                     go('inquiry', sampleId)
                   }}
                 >
                   {t('另看相关互动样课', 'See a related sample lesson')}
                   <ArrowRight />
-                </button>
+                </Button>
               )}
               <ErrorNote>{problem}</ErrorNote>
             </>
@@ -567,7 +560,7 @@ export function Plan({ ctx, form, setForm }) {
               {modal === 'topic'
                 ? t('自定义主题', 'Your own topic')
                 : t('希望孩子能做到什么？', 'What will your child be able to do?')}
-              <input
+              <TextField
                 data-first
                 aria-describedby="topicScope topicMatch"
                 value={draft}
@@ -609,22 +602,22 @@ export function Plan({ ctx, form, setForm }) {
             <small className="inputCount">
               {size(draft)} / 110 {size(draft) > 110 && t('请缩短主题', 'Shorten the topic')}
             </small>
-            <button className="primary" disabled={!draft.trim() || size(draft) > 110}>
+            <Button type="submit" variant="primary" disabled={!draft.trim() || size(draft) > 110}>
               {match?.kind === 'unavailable' && !offerAI
                 ? t('保留主题，不生成', 'Keep topic only')
                 : t('确定', 'Apply')}
-            </button>
+            </Button>
           </form>
           {modal === 'topic' && (
             <div className="themes">
               {pickerTopics.map((item, i) => {
                 const name = say(form.en, item)
                 return (
-                  <button key={i} onClick={() => selectTopic(name, form.en)}>
+                  <Button key={i} onClick={() => selectTopic(name, form.en)}>
                     <LessonCover lang={form.en} compact book={profile(name, form.en, form.older)} />
                     {name}
                     <CaretRight />
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -637,10 +630,10 @@ export function Plan({ ctx, form, setForm }) {
 function Heading({ ctx, back, label, title, children }) {
   return (
     <>
-      <button className="back" onClick={back}>
+      <Button className="back" onClick={back}>
         <ArrowLeft />
         {label}
-      </button>
+      </Button>
       <div className="spread">
         <h1>{title}</h1>
         {children}
@@ -809,7 +802,8 @@ export function Outline({ ctx, b: source }) {
                       <TaskSummary task={b.tasks[i - 1]} t={t} />
                     </>
                   )}
-                  <textarea
+                  <TextField
+                    multiline
                     autoFocus
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
@@ -817,10 +811,10 @@ export function Outline({ ctx, b: source }) {
                     maxLength={180}
                   />
                   <div className="actions">
-                    <button className="secondary" disabled={!draft.trim()} onClick={save}>
+                    <Button variant="secondary" disabled={!draft.trim()} onClick={save}>
                       {t('保存', 'Save')}
-                    </button>
-                    <button onClick={() => setEdit(-1)}>{t('取消', 'Cancel')}</button>
+                    </Button>
+                    <Button onClick={() => setEdit(-1)}>{t('取消', 'Cancel')}</Button>
                   </div>
                 </div>
               ) : (
@@ -832,8 +826,8 @@ export function Outline({ ctx, b: source }) {
               )}
             </div>
             {edit < 0 && !b.tasks?.[0]?.workshop && (
-              <button
-                className="ico"
+              <Button
+                variant="ico"
                 aria-label={t('编辑第 ' + (i + 1) + ' 步', 'Edit step ' + (i + 1))}
                 onClick={() => {
                   setDraft(line)
@@ -841,15 +835,15 @@ export function Outline({ ctx, b: source }) {
                 }}
               >
                 <PencilSimple />
-              </button>
+              </Button>
             )}
           </div>
         ))}
       </div>
-      <button className="primary" disabled={edit >= 0} onClick={build}>
+      <Button variant="primary" disabled={edit >= 0} onClick={build}>
         {t('下一步 · 家长确认', 'Continue to parent review')}
         <ArrowRight />
-      </button>
+      </Button>
     </main>
   )
 }
@@ -909,13 +903,13 @@ export function Preview({ ctx, b: source }) {
           />
         </details>
       )}
-      <div className="segments">
+      <RadioGroup aria-label={t('家长确认步骤', 'Review steps')} className="segments">
         {(b.coach ? coachStages : sceneNames).map((s, j) => (
-          <button key={j} aria-pressed={i === j} onClick={() => set(j)}>
+          <Radio key={j} checked={i === j} onClick={() => set(j)}>
             {say(en, s)}
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <section className="preview media" tabIndex={-1} id="transferScene">
         {(i === 0 || !b.tasks) && b.cover ? (
           <LessonCover book={b} />
@@ -945,19 +939,19 @@ export function Preview({ ctx, b: source }) {
         </div>
       </section>
       <div className="actions">
-        <button className="secondary" onClick={() => go('trial', b.id)}>
+        <Button variant="secondary" onClick={() => go('trial', b.id)}>
           <Play />
           {t('家长先做一遍', 'Check the activities')}
-        </button>
-        <button
-          className="primary"
+        </Button>
+        <Button
+          variant="primary"
           onClick={() => {
             if (storeLesson({ ...source, ready: true })) go('play', b.id)
           }}
         >
           <CheckCircle />
           {t('确认并开始上课', 'Confirm & start lesson')}
-        </button>
+        </Button>
       </div>
     </main>
   )

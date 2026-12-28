@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { thumbnail as publicMini } from './artPreviews'
 import React, { useState } from 'react'
 import { Picture } from './Commons'
@@ -46,8 +47,8 @@ function Cached({ src, priority, english, reader, thumbnail, onRetryArt, ...prop
             ? 'The full picture didn’t load. You can still read this page.'
             : '清晰插图未载入，仍可朗读本页。'}
         </p>
-        <button
-          className="secondary"
+        <Button
+          variant="secondary"
           onClick={() => {
             onRetryArt?.()
             noMini(false)
@@ -55,7 +56,7 @@ function Cached({ src, priority, english, reader, thumbnail, onRetryArt, ...prop
           }}
         >
           {english ? 'Retry illustration' : '重新加载插画'}
-        </button>
+        </Button>
       </div>
     )
   }

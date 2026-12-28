@@ -1,3 +1,4 @@
+import { Button, Slider } from './Controls'
 import React, { useId } from 'react'
 import { ArrowLeft, ArrowRight, Lamp, ProjectorScreen } from '@phosphor-icons/react'
 import { shadowStops, shadowSize } from './coachSteps'
@@ -147,9 +148,9 @@ export function ShadowTheater({ value, t, change, locked = false }) {
         </g>
       </svg>
       {change && (
-        <input
+        <Slider
+          overlay
           className="carSlider"
-          type="range"
           min="0"
           max="4"
           step="1"
@@ -168,7 +169,7 @@ export function ShadowStage({ value, change, t, move, locked }) {
     <div className="shadowStage">
       <ShadowTheater value={value} change={change} t={t} locked={locked} />
       <div className="carControls">
-        <button
+        <Button
           disabled={locked || value === 0}
           className={move === 'near' ? 'nudge' : ''}
           onClick={() => change(value - 1)}
@@ -176,8 +177,8 @@ export function ShadowStage({ value, change, t, move, locked }) {
           <ArrowLeft />
           <Lamp weight="fill" />
           {t('靠近灯', 'To lamp')}
-        </button>
-        <button
+        </Button>
+        <Button
           disabled={locked || value === 4}
           className={move === 'far' ? 'nudge' : ''}
           onClick={() => change(value + 1)}
@@ -185,7 +186,7 @@ export function ShadowStage({ value, change, t, move, locked }) {
           {t('靠近幕布', 'To screen')}
           <ProjectorScreen weight="duotone" />
           <ArrowRight />
-        </button>
+        </Button>
       </div>
       <p aria-live="polite">{position(value, t)}</p>
     </div>

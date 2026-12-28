@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup } from './Controls'
 import './activityArt'
 import React from 'react'
 import {
@@ -64,14 +65,14 @@ export function GuideCard({ row, ctx, slug }) {
   const name = t(zh, eng)
   return (
     <article className={'entryItem kind-' + key}>
-      <button className="entryTile" onClick={() => go(...slug.split('/'))}>
+      <Button className="entryTile" onClick={() => go(...slug.split('/'))}>
         {pic ? <Picture className="pic" src={pic} /> : <Icon className="cardIcon" weight="duotone" />}
         <span className="entryText">
           <strong>{name}</strong>
           <small>{t(a, b)}</small>
           <Meta en={en} min={min} minutes={minutes} />
         </span>
-      </button>
+      </Button>
       <Favorite slug={slug} name={name} ctx={ctx} />
     </article>
   )
@@ -94,22 +95,16 @@ export function GuideGroup({ view, ctx, list }) {
   return (
     <>
       {science && (
-        <div className="scienceTopics" role="group" aria-label={t('科学主题', 'Science topics')}>
+        <RadioGroup className="scienceTopics" aria-label={t('科学主题', 'Science topics')}>
           {scienceTopics.map(([id, zh, en]) => {
             const n = scienceList(list, age, id).length
             return (
-              <button
-                type="button"
-                key={id}
-                aria-pressed={topic === id}
-                disabled={!n}
-                onClick={() => setTopic(id)}
-              >
+              <Radio type="button" key={id} checked={topic === id} disabled={!n} onClick={() => setTopic(id)}>
                 {t(zh, en)} <span>{n}</span>
-              </button>
+              </Radio>
             )
           })}
-        </div>
+        </RadioGroup>
       )}
       <p className="catalogCount" role="status">
         {science && topic !== 'all'

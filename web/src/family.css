@@ -71,7 +71,6 @@ a {
   overflow-wrap: anywhere;
 }
 button,
-select,
 input,
 textarea {
   font-variant-numeric: tabular-nums;
@@ -355,33 +354,6 @@ button svg {
 .sectionBar h2 {
   font-size: clamp(23px, 2.1vw, 31px);
   color: #1c332a;
-}
-.ages,
-.chips,
-.creatorTabs {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.ages button,
-.chips button,
-.creatorTabs button {
-  font-weight: 610;
-  border: 1px solid #ddd7c9;
-  color: #515c4f;
-  min-height: 44px;
-  font-size: 16px;
-  padding: 8px 18px;
-  border-radius: 24px;
-  white-space: nowrap;
-}
-.ages button[aria-pressed='true'],
-.chips button[aria-pressed='true'],
-.creatorTabs button[aria-pressed='true'] {
-  color: white;
-  background: var(--pine);
-  border-color: var(--pine);
 }
 .smallAges button {
   font-size: 15px;
@@ -948,16 +920,6 @@ button svg {
 .entryText .activityMeta {
   margin-top: 3px;
 }
-.bookmark {
-  color: #52665a;
-  background-color: #fffdf6;
-  border: 1px solid #e9e3d3;
-  border-radius: 50%;
-  width: 44px;
-  height: 44px;
-  font-size: 20px;
-  flex: none;
-}
 .entryItem .bookmark,
 .bookTile .bookmark {
   position: absolute;
@@ -976,14 +938,6 @@ button svg {
   right: 10px;
   top: 10px;
   box-shadow: 0 2px 10px #00000011;
-}
-.bookmark[aria-pressed='true'],
-.bookmark[aria-pressed='true']:hover {
-  color: #b24c23;
-  background-color: #fff2e0;
-}
-.bookmark:hover {
-  background-color: #f2ecd9;
 }
 .later {
   margin: 26px 0 10px;
@@ -1037,7 +991,7 @@ button svg {
   color: #8d311e;
   animation: nudge 0.32s ease;
 }
-.game .tile[aria-pressed='true']:enabled {
+.game .tile:is([aria-checked='true'], [data-correct='true']):enabled {
   background: #fff1be;
   border-color: #c88e34;
 }
@@ -1133,20 +1087,6 @@ button svg {
 .study .cardRow .tile img,
 .study .pairGame .tile img {
   object-fit: contain;
-}
-.voiceBtn[aria-pressed='true'],
-.narrate button[aria-pressed='true'] {
-  background: #e5efdb;
-  color: var(--pine);
-  border-color: var(--pine);
-}
-.spinning {
-  animation: turn 1s linear infinite;
-}
-@keyframes turn {
-  to {
-    transform: rotate(360deg);
-  }
 }
 @media (max-width: 1070px) {
   .shelves {
@@ -1351,7 +1291,7 @@ button svg {
   margin: 18px 0;
   gap: 16px;
 }
-.planPage select {
+.planPage .kbDropdown {
   height: 52px;
   font-size: 18px;
 }
@@ -1379,20 +1319,6 @@ button svg {
 }
 .book figcaption {
   overflow-wrap: anywhere;
-}
-.dialogTop {
-  display: grid;
-  grid-template-columns: 1fr 44px;
-  gap: 8px;
-  margin: 0 0 16px;
-}
-.dialogTop h2 {
-  margin: 0;
-}
-dialog {
-  max-height: 90dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 dialog .actions {
   margin-top: 20px;
@@ -1759,13 +1685,10 @@ dialog p {
     margin: 10px 0;
     gap: 10px;
   }
-  .planPage select {
+  .planPage .kbDropdown {
     font-size: 16px;
     height: 47px;
     padding-left: 10px;
-  }
-  .planPage .select svg {
-    right: 9px;
   }
   .planPage .generate {
     min-height: 55px;
@@ -2958,7 +2881,7 @@ button.speechInline {
   color: #234630;
   line-height: 1.45;
 }
-.discussionDirections button[aria-pressed='true'] {
+.discussionDirections button[aria-checked='true'] {
   background: #e6efd8;
 }
 .discussionDirections .speakSmall {

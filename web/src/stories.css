@@ -247,18 +247,10 @@
 }
 .studio input,
 .studio textarea,
-.studio select {
+.studio .kbDropdown {
   font-weight: 500;
   font-size: 17px;
   min-width: 0;
-}
-.studio select {
-  min-height: 50px;
-  border-radius: 12px;
-  background: #fff;
-  padding: 10px 14px;
-  border: 1px solid #bdaf9c;
-  max-width: 100%;
 }
 .settingRow {
   display: grid;
@@ -496,10 +488,6 @@
   }
   .settingRow {
     gap: 8px;
-  }
-  .settingRow select {
-    font-size: 16px;
-    padding: 8px 5px;
   }
   .settingRow label {
     font-size: 15px;

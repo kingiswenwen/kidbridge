@@ -120,23 +120,6 @@
   align-items: center;
   position: relative;
 }
-.kidAge select {
-  background: #f1f4e9;
-  color: #28533c;
-  border: 0;
-  font-weight: 650;
-  font-size: 16px;
-  border-radius: 14px;
-  appearance: none;
-  padding: 0 39px 0 18px;
-  height: 48px;
-  min-width: 94px;
-}
-.kidAge svg {
-  position: absolute;
-  right: 13px;
-  pointer-events: none;
-}
 .questActions .primary {
   border-radius: 16px;
   padding: 13px 19px;
@@ -1007,10 +990,6 @@
   .askPaper {
     padding: 11px 13px;
   }
-  .kidAge select {
-    height: 46px;
-    min-width: 85px;
-  }
   .questActions .primary {
     font-size: 16px;
     padding-inline: 15px;
@@ -1166,9 +1145,6 @@
     font-size: 16px;
     min-height: 49px;
     border-radius: 14px;
-  }
-  .kidAge select {
-    font-size: 16px;
   }
   .shuffleQuestion {
     font-size: 13px;
@@ -1337,13 +1313,6 @@
   }
   .meetBunny {
     left: -13%;
-  }
-  .kidAge select {
-    padding-inline: 12px 28px;
-    min-width: 76px;
-  }
-  .kidAge svg {
-    right: 7px;
   }
   .curiosityHome .sectionBar h2 {
     font-size: 19px;
@@ -1559,7 +1528,7 @@ dialog.bookTry {
   background: #fffef7;
   font-weight: 650;
 }
-.reflection button[aria-pressed='true'] {
+.reflection button[aria-checked='true'] {
   background: var(--pine);
   color: white;
 }
@@ -1615,16 +1584,6 @@ dialog.bookTry {
 .shareSetup label {
   font-size: 14px;
   font-weight: 650;
-}
-.shareSetup select {
-  display: block;
-  background: var(--paper);
-  min-height: 46px;
-  padding: 5px 10px;
-  font-size: 16px;
-  border: 1px solid #95a692;
-  color: inherit;
-  border-radius: 12px;
 }
 .shareSetup .secondary {
   min-height: 46px;
@@ -2187,41 +2146,6 @@ dialog.personalDialog {
   font-weight: 600;
   font-size: 16px;
 }
-.learnerSelect select {
-  display: block;
-  width: auto;
-  min-width: 112px;
-  border: 1px solid #a9bfa6;
-  border-radius: 12px;
-  min-height: 44px;
-  padding: 5px 14px;
-  background: #fffefb;
-  color: #214f37;
-  appearance: auto;
-}
-.stylePicks {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin: 14px 0;
-}
-.stylePicks button {
-  border-radius: 14px;
-  min-height: 44px;
-  flex: 1;
-  min-width: 80px;
-  font-size: 15px;
-  font-weight: 650;
-  padding: 8px;
-  color: #33543b;
-  background: #f4f0e6;
-  border: 1px solid #dfdccb;
-}
-.stylePicks button[aria-pressed='true'] {
-  color: white;
-  background: #214f37;
-  border-color: #214f37;
-}
 .shareTutor,
 .briefGoal,
 .learningReport {
@@ -2456,14 +2380,19 @@ dialog.personalDialog {
 }
 .planSelectors .learnerSelect {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   margin: 4px 0 14px;
   gap: 4px;
   min-width: 0;
   font-size: 15px;
 }
-.planSelectors select {
+.planSelectors .kbDropdown {
   width: 100%;
   min-width: 0;
+}
+.learnerPrefs .planSelectors {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
 .learnerPrefs {
   padding: 16px 20px;

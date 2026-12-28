@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, Toggle } from './Controls'
 import { thumbnail, displaySource } from './artPreviews'
 import { useDecodedImage } from './imageCache'
 import React, { useState, useEffect, useRef } from 'react'
@@ -124,9 +125,9 @@ export function Dialog({ title, close, t, children, className = '', busy = false
     >
       <div className="spread dialogTop">
         <h2>{title}</h2>
-        <button type="button" className="ico" disabled={busy} aria-label={t('关闭', 'Close')} onClick={close}>
+        <Button type="button" variant="ico" disabled={busy} aria-label={t('关闭', 'Close')} onClick={close}>
           <X />
-        </button>
+        </Button>
       </div>
       {children}
     </dialog>
@@ -138,12 +139,12 @@ export function Confirm({ ctx, title, close, message, confirm, label }) {
     <Dialog title={title} close={close} t={t}>
       <p>{message}</p>
       <div className="actions confirmActions">
-        <button className="secondary" data-first onClick={close}>
+        <Button variant="secondary" data-first onClick={close}>
           {t('取消', 'Cancel')}
-        </button>
-        <button className="primary danger" onClick={confirm}>
+        </Button>
+        <Button variant="primary" className="danger" onClick={confirm}>
           {label || t('删除', 'Delete')}
-        </button>
+        </Button>
       </div>
     </Dialog>
   )
@@ -167,9 +168,14 @@ export function AgeNotice({ ctx }) {
           : t(' · 更改会同步到首页和全站', ' · Applies site-wide, including Home.')}
       </span>
       {previousAge !== null && (
-        <button type="button" className="link undoAge" onClick={() => ctx.setAge(previousAge, true)}>
+        <Button
+          type="button"
+          variant="link"
+          className="undoAge"
+          onClick={() => ctx.setAge(previousAge, true)}
+        >
           {t('撤销', 'Undo')}
-        </button>
+        </Button>
       )}
       <span className="ageRule">
         {age
@@ -189,42 +195,41 @@ export function AgePick({ ctx, small = false }) {
   const { t, en, age, setAge } = ctx
   return (
     <div className="ageControl">
-      <div
+      <RadioGroup
         className={'ages' + (small ? ' smallAges' : '')}
-        role="group"
         aria-label={t('适合年龄', 'Suggested age')}
       >
         {[0, 3, 4, 5, 6, 7].map((year) => (
-          <button key={year} aria-pressed={age === year} onClick={() => setAge(year)}>
+          <Radio key={year} checked={age === year} onClick={() => setAge(year)}>
             {showAge(year, en)}
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <AgeNotice ctx={ctx} />
     </div>
   )
 }
 export function Back({ ctx, label, to = 'home' }) {
   return (
-    <button className="back" onClick={() => ctx.go(...to.split('/'))}>
+    <Button className="back" onClick={() => ctx.go(...to.split('/'))}>
       <ArrowLeft />
       {label || ctx.t('返回首页', 'Home')}
-    </button>
+    </Button>
   )
 }
 export function Favorite({ ctx, slug, name }) {
   const active = ctx.favorites.includes(slug)
   const label = active ? ctx.t('取消收藏', 'Unsave') : ctx.t('收藏', 'Save')
   return (
-    <button
+    <Toggle
       className="bookmark"
       title={label}
       aria-label={label + ' · ' + name}
-      aria-pressed={active}
+      pressed={active}
       onClick={() => ctx.toggleFavorite(slug)}
     >
       <BookmarkSimple weight={active ? 'fill' : 'regular'} />
-    </button>
+    </Toggle>
   )
 }
 export function Meta({ en, min, minutes }) {
@@ -242,7 +247,7 @@ export function SubjectCards({ ctx }) {
   return (
     <div className="subjectCards">
       {[...subjects, ['activities', '科学', 'Science', 6]].map(([slug, zh, en, num]) => (
-        <button key={slug} className={'subjectCard ' + slug} onClick={() => go(slug)}>
+        <Button key={slug} className={'subjectCard ' + slug} onClick={() => go(slug)}>
           <Picture src={spot(num)} width={224} height={224} priority />
           <span>
             <strong>{t(zh, en)}</strong>
@@ -260,7 +265,7 @@ export function SubjectCards({ ctx }) {
             </small>
           </span>
           <CaretRight />
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -269,15 +274,15 @@ export function CreationLinks({ ctx, at }) {
   const { t, go, live } = ctx
   if (!live) return null
   return (
-    <div className="creatorTabs" role="group" aria-label={t('AI 创作', 'AI Studio')}>
-      <button aria-pressed={at === 'plan'} onClick={() => go('plan')}>
+    <RadioGroup className="creatorTabs" aria-label={t('AI 创作', 'AI Studio')}>
+      <Radio checked={at === 'plan'} onClick={() => go('plan')}>
         <Sparkle />
         {ctx.noLessons ? t('本机模板', 'Local templates') : t('AI 备课', 'AI lessons')}
-      </button>
-      <button aria-pressed={at === 'stories'} onClick={() => go('stories', ctx.noStories ? 'mine' : 'new')}>
+      </Radio>
+      <Radio checked={at === 'stories'} onClick={() => go('stories', ctx.noStories ? 'mine' : 'new')}>
         <BookOpen />
         {ctx.noStories ? t('我的绘本', 'My books') : t('AI 绘本', 'AI stories')}
-      </button>
-    </div>
+      </Radio>
+    </RadioGroup>
   )
 }

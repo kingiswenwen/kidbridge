@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, TextField } from './Controls'
 import { courseProgress, progressKey } from './courseProgress'
 import { lessonAgeLabel } from './lessonAge'
 import { teachingLanguage } from './topicSubjects'
@@ -74,22 +75,22 @@ export function Library({ ctx, id }) {
     <main className="sheet library">
       <div className="sectionBar">
         <h1>{t('我的内容', 'My content')}</h1>
-        <button className="secondary" onClick={() => go('plan')}>
+        <Button variant="secondary" onClick={() => go('plan')}>
           <NotePencil />
           {t('备一节课', 'Plan a lesson')}
-        </button>
+        </Button>
       </div>
-      <button className="link" onClick={() => go('family')}>
+      <Button variant="link" onClick={() => go('family')}>
         {t('学习档案与练习建议', 'Learning profiles and recommendations')} <ArrowRight />
-      </button>
+      </Button>
       <p className="note storageNote">
         {t(
           '默认存本机。可在学习档案连接另一台设备，续上最近一节已审核家庭 AI 课。',
           'Saved locally by default. Link devices in Profiles to resume your last approved family AI lesson.',
         )}{' '}
-        <button className="link" onClick={() => go('data')}>
+        <Button variant="link" onClick={() => go('data')}>
           {t('管理数据', 'Manage data')}
-        </button>
+        </Button>
       </p>
       {!owner.session && !owner.pending && !owner.unreachable && ctx.aiCapable && (
         <p className="libraryAccess">
@@ -97,9 +98,9 @@ export function Library({ ctx, id }) {
             '站长的私有课程和绘本需在原浏览器登录查看。',
             'Private lessons and books require owner sign-in in the original browser.',
           )}{' '}
-          <button className="link" onClick={() => owner.showLogin(true)}>
+          <Button variant="link" onClick={() => owner.showLogin(true)}>
             {t('站长登录', 'Owner sign-in')}
-          </button>
+          </Button>
         </p>
       )}
       <details className="pageQuestion">
@@ -114,15 +115,15 @@ export function Library({ ctx, id }) {
         </p>
         {history.map(({ route, time }) => (
           <div key={route}>
-            <button className="link" onClick={() => go(...route.split('/'))}>
+            <Button variant="link" onClick={() => go(...route.split('/'))}>
               {activityName(route, t)}
-            </button>{' '}
+            </Button>{' '}
             · {new Date(time).toLocaleDateString(en ? 'en-US' : 'zh-CN')}
           </div>
         ))}
         {!!history.length && (
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             onClick={() => {
               try {
                 clearRecent()
@@ -133,16 +134,16 @@ export function Library({ ctx, id }) {
             }}
           >
             {t('清除学习记录', 'Clear learning history')}
-          </button>
+          </Button>
         )}
       </details>
-      <div className="chips" role="group" aria-label={t('筛选内容', 'Content filters')}>
+      <RadioGroup className="chips" aria-label={t('筛选内容', 'Content filters')}>
         {sections.map(([key, label]) => (
-          <button key={key} aria-pressed={page === key} onClick={() => go('library', key)}>
+          <Radio key={key} checked={page === key} onClick={() => go('library', key)}>
             {label}
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <LegacyShelf
         ctx={ctx}
         lessons={has('lessons') ? ctx.legacyLessons : []}
@@ -181,15 +182,15 @@ export function Library({ ctx, id }) {
                   )}
           </p>
           <div className="actions">
-            <button className="primary" onClick={() => go(page === 'lessons' ? 'plan' : 'activities')}>
+            <Button variant="primary" onClick={() => go(page === 'lessons' ? 'plan' : 'activities')}>
               {page === 'lessons'
                 ? t('选择本机模板', 'Choose a local template')
                 : t('体验精选样课', 'Try a featured lesson')}
               <ArrowRight />
-            </button>
-            <button className="secondary" onClick={() => go('stories')}>
+            </Button>
+            <Button variant="secondary" onClick={() => go('stories')}>
               {t('选绘本', 'Choose a story')}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -244,35 +245,35 @@ export function Library({ ctx, id }) {
                         · {lessonAgeLabel(b, en)}
                       </small>
                       <div className="actions">
-                        <button className="primary" onClick={() => go('trial', b.id)}>
+                        <Button variant="primary" onClick={() => go('trial', b.id)}>
                           {resume(b, true)}
                           <ArrowRight />
-                        </button>
-                        <button className="secondary" onClick={() => go(b.ready ? 'play' : 'outline', b.id)}>
+                        </Button>
+                        <Button variant="secondary" onClick={() => go(b.ready ? 'play' : 'outline', b.id)}>
                           {b.ready ? resume(b, false) : t('继续编辑', 'Edit draft')}
                           <ArrowRight />
-                        </button>
+                        </Button>
                         {b.ready && !b.index && !b.topic && !b.custom && !b.tasks && (
-                          <button className="secondary" onClick={() => go('stories', 'tree')}>
+                          <Button variant="secondary" onClick={() => go('stories', 'tree')}>
                             <BookOpen />
                             {t('只听故事', 'Story only')}
-                          </button>
+                          </Button>
                         )}
-                        <button className="link" onClick={() => ctx.planAgain(b)}>
+                        <Button variant="link" onClick={() => ctx.planAgain(b)}>
                           {t('改编', 'Remix')}
-                        </button>
-                        <button className="link" onClick={() => edit(b)}>
+                        </Button>
+                        <Button variant="link" onClick={() => edit(b)}>
                           {t('改名', 'Rename')}
-                        </button>
+                        </Button>
                       </div>
                     </div>
-                    <button
-                      className="ico"
+                    <Button
+                      variant="ico"
                       aria-label={t('删除课程', 'Delete lesson') + ' · ' + card.title}
                       onClick={() => request(b)}
                     >
                       <Trash />
-                    </button>
+                    </Button>
                   </article>
                 )
               })}
@@ -286,10 +287,10 @@ export function Library({ ctx, id }) {
                   <StoryCard key={b.id} book={b} ctx={ctx} edit={() => edit(b, true)} />
                 ))}
               </div>
-              <button className="link" onClick={() => go('stories', 'mine')}>
+              <Button variant="link" onClick={() => go('stories', 'mine')}>
                 {t('管理自制绘本', 'Manage creations')}
                 <ArrowRight />
-              </button>
+              </Button>
             </section>
           )}
           {!!hasFav && (
@@ -330,11 +331,17 @@ export function Library({ ctx, id }) {
           <form onSubmit={save}>
             <label>
               {t('作品名称', 'Title')}
-              <input data-first required maxLength={60} value={name} onChange={(e) => set(e.target.value)} />
+              <TextField
+                data-first
+                required
+                maxLength={60}
+                value={name}
+                onChange={(e) => set(e.target.value)}
+              />
             </label>
-            <button disabled={!name.trim()} className="primary wide">
+            <Button type="submit" disabled={!name.trim()} variant="primary" className="wide">
               {t('保存', 'Save')}
-            </button>
+            </Button>
           </form>
         </Dialog>
       )}

@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup, Slider, Toggle } from './Controls'
 import { warmArt } from './artPreviews'
 import { visit } from './activityLog'
 import { phoneticClip } from './speech'
@@ -73,10 +74,10 @@ function Answer({ ctx, state, restart, next, explanation }) {
             <Check />
             {explanation || t('做到了！', 'You did it!')}
           </strong>
-          <button className="primary" onClick={next}>
+          <Button variant="primary" onClick={next}>
             {t('再来一个', 'Next one')}
             <ArrowRight />
-          </button>
+          </Button>
         </>
       ) : state ? (
         <>
@@ -85,10 +86,10 @@ function Answer({ ctx, state, restart, next, explanation }) {
         </>
       ) : null}
       {restart && (
-        <button className="link" onClick={restart}>
+        <Button variant="link" onClick={restart}>
           <ArrowClockwise />
           {t('重新摆', 'Reset')}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -180,11 +181,11 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
   const pile = (n, interactive = false) =>
     Array.from({ length: n }, (_, i) =>
       interactive ? (
-        <button
+        <Toggle
           key={i}
           aria-label={t('第 ' + (i + 1) + ' 个', 'Item ' + (i + 1))}
           className={moved.includes(i) ? 'marked' : ''}
-          aria-pressed={moved.includes(i)}
+          pressed={moved.includes(i)}
           disabled={state === true || moved.includes(i) || (action && moved.length >= b)}
           onClick={() => {
             setMoved((current) => (current.includes(i) ? current : [...current, i]))
@@ -193,7 +194,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
         >
           <Picture id={icon} />
           {!action && moved.includes(i) && <span className="ordinal">{moved.indexOf(i) + 1}</span>}
-        </button>
+        </Toggle>
       ) : (
         <Picture key={i} id={icon} alt={t(words[icon].zh, words[icon].en)} />
       ),
@@ -225,7 +226,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
       {mode === 'compare' ? (
         <div className="trays">
           {[a, b].map((amount, i) => (
-            <button
+            <Button
               key={i}
               aria-label={
                 t(i ? '右边' : '左边', i ? 'Right' : 'Left') +
@@ -237,7 +238,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
               onClick={() => pick(i)}
             >
               {pile(amount)}
-            </button>
+            </Button>
           ))}
         </div>
       ) : mode === 'pattern' ? (
@@ -299,7 +300,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
       {mode !== 'compare' && (
         <div className="options">
           {buttons.map((v) => (
-            <button
+            <Button
               key={v}
               aria-label={
                 mode === 'pattern' ? t(words[patternIcons[v]].zh, words[patternIcons[v]].en) : undefined
@@ -313,7 +314,7 @@ function MathRound({ ctx, mode, older, turn, next, start }) {
               onClick={() => pick(v)}
             >
               {mode === 'pattern' ? <PatternItem id={patternIcons[v]} t={t} /> : v}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -382,22 +383,22 @@ function Pages({ ctx, items, render, theme }) {
         <p className="reviewNote">{t('点一张图，复习这个单词。', 'Pick a picture to review the word.')}</p>
         <div className="wordRecap">
           {items.map((w, index) => (
-            <button key={w.id} onClick={() => move('review', index)}>
+            <Button key={w.id} onClick={() => move('review', index)}>
               <Picture id={w.id} alt="" />
               <span lang="en">{w.en}</span>
               {!ctx.en && <small>{w.zh}</small>}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="actions">
-          <button className="primary" onClick={() => move('replay')}>
+          <Button variant="primary" onClick={() => move('replay')}>
             <ArrowClockwise />
             {t('再玩一次', 'Play again')}
-          </button>
-          <button className="secondary" onClick={() => ctx.go('english')}>
+          </Button>
+          <Button variant="secondary" onClick={() => ctx.go('english')}>
             {t('选下一组', 'Choose another set')}
             <ArrowRight />
-          </button>
+          </Button>
         </div>
       </section>
     )
@@ -407,23 +408,23 @@ function Pages({ ctx, items, render, theme }) {
         {render(items[i], i)}
       </div>
       {mode === 'review' ? (
-        <button className="secondary backToSet" onClick={() => move('return')}>
+        <Button variant="secondary" className="backToSet" onClick={() => move('return')}>
           <ArrowLeft />
           {t('回到完成页', 'Back to results')}
-        </button>
+        </Button>
       ) : (
         <div className="pager">
-          <button className="secondary" disabled={!!theme && i === 0} onClick={() => move('previous')}>
+          <Button variant="secondary" disabled={!!theme && i === 0} onClick={() => move('previous')}>
             <ArrowLeft />
             {t('上一张', 'Previous')}
-          </button>
+          </Button>
           <span aria-live="polite" aria-atomic="true">
             {i + 1} / {items.length}
           </span>
-          <button className="primary" onClick={() => move('next')}>
+          <Button variant="primary" onClick={() => move('next')}>
             {last && theme ? t('完成', 'Finish') : t('下一张', 'Next')}
             {last && theme ? <Check /> : <ArrowRight />}
-          </button>
+          </Button>
         </div>
       )}
     </>
@@ -445,9 +446,9 @@ function WordCard({ ctx, w, kind }) {
   }
   return (
     <div className="wordCard">
-      <button onClick={read} aria-label={t('点图听发音', 'Tap to listen')}>
+      <Button onClick={read} aria-label={t('点图听发音', 'Tap to listen')}>
         <Picture id={w.id} />
-      </button>
+      </Button>
       <div>
         <p className="tag">{t('点图听发音', 'Tap the picture to listen')}</p>
         <h2>{spelling ? w.pinyin : line}</h2>
@@ -456,10 +457,10 @@ function WordCard({ ctx, w, kind }) {
             <div className="formula">
               {w.initial} + {w.final} → {w.initial + w.final}
             </div>
-            <button className="link" onClick={() => !repeated(w.character) && speak(w.character, false)}>
+            <Button variant="link" onClick={() => !repeated(w.character) && speak(w.character, false)}>
               <SpeakerHigh />
               {w.character}
-            </button>{' '}
+            </Button>{' '}
             · {w.zh}
           </>
         ) : (
@@ -472,10 +473,10 @@ function WordCard({ ctx, w, kind }) {
                 : t('点图片，看中文意思。', 'Tap the picture to see the Chinese meaning.')}
             </p>
             {kind !== 'sentence' && (
-              <button className="link" onClick={() => !repeated(w.sentence) && speak(w.sentence, true)}>
+              <Button variant="link" onClick={() => !repeated(w.sentence) && speak(w.sentence, true)}>
                 <SpeakerHigh />
                 {w.sentence}
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -516,35 +517,31 @@ function SoundBoard({ ctx, mode }) {
         <div className="soundSections">
           {grouped && (
             <>
-              <button
-                className="ico"
+              <Button
+                variant="ico"
                 aria-label={t('上一组声母', 'Previous group')}
                 onClick={() => switchGroup(-1)}
               >
                 <ArrowLeft />
-              </button>
+              </Button>
               <span aria-live="polite">{t('第 ' + (group + 1) + ' 组', 'Group ' + (group + 1))} / 7</span>
-              <button
-                className="ico"
-                aria-label={t('下一组声母', 'Next group')}
-                onClick={() => switchGroup(1)}
-              >
+              <Button variant="ico" aria-label={t('下一组声母', 'Next group')} onClick={() => switchGroup(1)}>
                 <ArrowRight />
-              </button>
+              </Button>
             </>
           )}
-          <button className="link" aria-expanded={showAll} onClick={() => expand(!showAll)}>
+          <Button variant="link" aria-expanded={showAll} onClick={() => expand(!showAll)}>
             {grouped ? t('全部声母', 'All sounds') : t('分组练习', 'Small groups')}
-          </button>
+          </Button>
         </div>
       )}
-      <div className="keys">
+      <RadioGroup aria-label={t('选择发音', 'Choose a sound')} className="keys">
         {items.map(
           (v, k) =>
             (!grouped || (k >= boundaries[group] && k < boundaries[group + 1])) && (
-              <button
+              <Radio
                 key={k}
-                aria-pressed={i === k}
+                checked={i === k}
                 onClick={() => {
                   if (repeated(mode + k)) return
                   set(k)
@@ -552,10 +549,10 @@ function SoundBoard({ ctx, mode }) {
                 }}
               >
                 {mode === 'tone' ? v[1] : v[0]}
-              </button>
+              </Radio>
             ),
         )}
-      </div>
+      </RadioGroup>
       <div className="soundExample">
         <b>{mode === 'tone' ? example : symbol}</b>
         <h2>{(mode === 'tone' ? symbol : example) + ' · ' + text}</h2>
@@ -608,19 +605,19 @@ export function Subjects({ ctx, view, id }) {
     <main className={'sheet study' + (current ? ' inActivity' : '')}>
       {current && (
         <div className="practiceHead">
-          <button className="back" onClick={() => go(id === 'sequence' ? 'stories' : view)}>
+          <Button className="back" onClick={() => go(id === 'sequence' ? 'stories' : view)}>
             <ArrowLeft />
             {t('返回', 'Back')}
-          </button>
+          </Button>
           <h1>{title}</h1>
           <Favorite ctx={ctx} slug={view + '/' + id} name={title} />
         </div>
       )}
       {!current && view !== 'subjects' && (
-        <button className="back" onClick={() => go('subjects')}>
+        <Button className="back" onClick={() => go('subjects')}>
           <ArrowLeft />
           {t('返回', 'Back')}
-        </button>
+        </Button>
       )}
       {!current && (
         <div className="sectionBar">
@@ -656,11 +653,11 @@ export function Subjects({ ctx, view, id }) {
             </SpeechNotice>
           )}
           {view === 'math' && (
-            <div className="switches">
+            <RadioGroup aria-label={t('数字范围', 'Number range')} className="switches">
               {[false, true].map((v) => (
-                <button
+                <Radio
                   key={String(v)}
-                  aria-pressed={v === older}
+                  checked={v === older}
                   onClick={() => {
                     stopSpeech()
                     setOlder(v)
@@ -668,9 +665,9 @@ export function Subjects({ ctx, view, id }) {
                   }}
                 >
                   {v ? t('10 以内', 'Up to 10') : t('5 以内', 'Up to 5')}
-                </button>
+                </Radio>
               ))}
-            </div>
+            </RadioGroup>
           )}
         </div>
       ) : (
@@ -725,8 +722,8 @@ export function Subjects({ ctx, view, id }) {
       )}
       {ctx.live && current && (
         <div className="topicFollow">
-          <button
-            className="link"
+          <Button
+            variant="link"
             onClick={() =>
               ctx.startTopic(
                 title,
@@ -739,7 +736,7 @@ export function Subjects({ ctx, view, id }) {
           >
             {t('家长用这个主题备课', 'Plan a lesson on this topic')}
             <ArrowRight />
-          </button>
+          </Button>
         </div>
       )}
     </main>
@@ -761,9 +758,9 @@ function ColorCards({ ctx }) {
       ]}
       render={([i, color, zh]) => (
         <div className="wordCard">
-          <button aria-label={color} onClick={() => !repeated(color) && speak(color, true)}>
+          <Button aria-label={color} onClick={() => !repeated(color) && speak(color, true)}>
             <Picture id={i} />
-          </button>
+          </Button>
           <div>
             <h2>
               {color} · {zh}
@@ -910,12 +907,12 @@ function MotionLab({ ctx, orbit }) {
         </div>
       )}
       <div className="actions">
-        <button className="primary" onClick={() => run(!running)}>
+        <Button variant="primary" onClick={() => run(!running)}>
           {running ? <Pause /> : <Play />}
           {running ? t('暂停', 'Pause') : t('转起来', 'Start')}
-        </button>
-        <button
-          className="secondary"
+        </Button>
+        <Button
+          variant="secondary"
           onClick={() => {
             add(!extra)
             run(true)
@@ -928,10 +925,10 @@ function MotionLab({ ctx, orbit }) {
             : extra
               ? t('两个齿轮', 'Two gears')
               : t('加个齿轮', 'Add a gear')}
-        </button>
+        </Button>
         {!orbit && (
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             onClick={() => {
               flip(!reverse)
               run(true)
@@ -939,12 +936,11 @@ function MotionLab({ ctx, orbit }) {
           >
             <ArrowClockwise />
             {t('换方向', 'Reverse')}
-          </button>
+          </Button>
         )}
         <label className="speedField">
           {t('调速度', 'Speed')} · {speed}×{' '}
-          <input
-            type="range"
+          <Slider
             aria-label={t('调速度', 'Speed')}
             aria-valuetext={t(speed + ' 倍速度', speed + '× speed')}
             min=".25"
@@ -1016,16 +1012,16 @@ function Balance({ ctx, older, next }) {
         ))}
       </div>
       <div className="actions">
-        <button className="secondary" disabled={won || !count} onClick={() => adjust(-1)}>
+        <Button variant="secondary" disabled={won || !count} onClick={() => adjust(-1)}>
           {t('拿走一个', 'Take one')}
-        </button>
-        <button className="secondary" disabled={won || count >= max} onClick={() => adjust(1)}>
+        </Button>
+        <Button variant="secondary" disabled={won || count >= max} onClick={() => adjust(1)}>
           {t('放入一个', 'Add one')}
-        </button>
+        </Button>
         {!won && (
-          <button className="primary" onClick={verify}>
+          <Button variant="primary" onClick={verify}>
             {t('检查一下', 'Check')}
-          </button>
+          </Button>
         )}
       </div>
       <Answer ctx={ctx} state={result} next={next} />

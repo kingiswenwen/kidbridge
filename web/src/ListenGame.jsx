@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import React, { useState, useEffect } from 'react'
 import { SpeakerHigh, Lightbulb, CheckCircle, ArrowRight } from '@phosphor-icons/react'
 import { Voice } from './Voice'
@@ -43,8 +44,8 @@ export function Listening({ ctx, cn }) {
             'Turn up the sound and tap what you hear. A bilingual clue is always available.',
           )}
         </p>
-        <button
-          className="primary"
+        <Button
+          variant="primary"
           onClick={() => {
             set(true)
             play(w.id)
@@ -52,7 +53,7 @@ export function Listening({ ctx, cn }) {
         >
           <SpeakerHigh />
           {t('开始听', 'Start listening')}
-        </button>
+        </Button>
       </div>
     )
   return <Find key={w.id} ctx={ctx} cn={cn} word={w} next={next} unavailable={unheard === w.id} />
@@ -87,10 +88,10 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
       <h2>{t('听一听，找出对应的图。', 'Listen and find the picture.')}</h2>
       <div className="actions">
         {correct && (
-          <button className="primary" onClick={next}>
+          <Button variant="primary" onClick={next}>
             {t('下一个词', 'Next word')}
             <ArrowRight />
-          </button>
+          </Button>
         )}
         <Voice
           line={line}
@@ -101,9 +102,9 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
           onError={revealText}
         />
         {!correct && !needsText && (
-          <button className="link" onClick={() => reveal(!show)}>
+          <Button variant="link" onClick={() => reveal(!show)}>
             {show ? t('收起提示', 'Hide clue') : t('文字提示', 'Show clue')}
-          </button>
+          </Button>
         )}
       </div>
       <p className="matchClue" aria-live="polite">
@@ -115,7 +116,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
       </p>
       <div className="matches">
         {options.map((id) => (
-          <button
+          <Button
             key={id}
             aria-label={cn ? words[id].zh : words[id].en}
             className={
@@ -132,7 +133,7 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
           >
             <Picture className="pic" src={words[id].pic} alt={cn ? words[id].zh : words[id].en} priority />
             {correct && id === w.id && <CheckCircle weight="fill" />}
-          </button>
+          </Button>
         ))}
       </div>
       {correct ? (

@@ -224,6 +224,6 @@
 .journeyStops {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .journeyStops button {display:grid;justify-items:center;padding:6px 2px;gap:2px;background:#fffdf7;color:#274e3c;border:1px solid #aac0ab;border-radius:12px;font-size:16px}
 .journeyStops button span {font-size:13px}
-.journeyStops button[aria-pressed=true] {color:#fff;background:#205639;border-color:#205639}
+.journeyStops button[aria-checked=true] {color:#fff;background:#205639;border-color:#205639}
 .journeyStops button:disabled {opacity:1}
 .hourJourney .journeyBack {min-height:44px;text-decoration:underline;font-size:15px;margin-top:4px}
