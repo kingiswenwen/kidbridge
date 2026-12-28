@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup } from './Controls'
 import { Workshop } from './Workshop'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
@@ -198,32 +199,32 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
             {count ? basket(count) : <span>{t('空篮子', 'Empty basket')}</span>}
           </div>
           <div className="actions controls">
-            <button
+            <Button
               className={'secondary' + (hint && count > target ? ' target' : '')}
               disabled={won || !count}
               onClick={() => adjust(-1)}
             >
               {t('拿走一个', 'Take one')}
-            </button>
+            </Button>
             <output aria-live="polite">{count}</output>
-            <button
+            <Button
               className={'secondary' + (hint && count < target ? ' target' : '')}
               disabled={won || count >= max}
               onClick={() => adjust(1)}
             >
               {t('放入一个', 'Add one')}
-            </button>
+            </Button>
           </div>
           {!won && (
-            <button className="primary" onClick={() => verify(count)}>
+            <Button variant="primary" onClick={() => verify(count)}>
               {t('检查一下', 'Check')}
-            </button>
+            </Button>
           )}
         </>
       ) : (
         <div className="quantityCompare">
           {values.map((v, i) => (
-            <button
+            <Button
               className={'quantityTray' + (attempt === v ? (won ? ' selected' : ' needsTry') : '')}
               key={i}
               onClick={() => verify(v)}
@@ -232,7 +233,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
             >
               {basket(v)}
               {(hint || won) && <b>{v}</b>}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -241,8 +242,8 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
       </p>
       <div className="actions">
         {won ? (
-          <button
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => {
               onEvidence?.({ task, value: building ? count : values })
               next(false)
@@ -250,11 +251,11 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
           >
             {t('继续', 'Continue')}
             <ArrowRight />
-          </button>
+          </Button>
         ) : (
           <>
-            <button
-              className="secondary"
+            <Button
+              variant="secondary"
               onClick={() => {
                 onHelp?.({ type: 'hint' })
                 guide(true)
@@ -264,10 +265,10 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
             >
               <Lightbulb />
               {t('提示', 'Hint')}
-            </button>
-            <button className="link" onClick={() => next(true)}>
+            </Button>
+            <Button variant="link" onClick={() => next(true)}>
               {t('先跳过', 'Skip for now')}
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -459,10 +460,10 @@ function StandardTask({
             </div>
           ))}
         </div>
-        <button className="primary" onClick={() => showSequence(false)}>
+        <Button variant="primary" onClick={() => showSequence(false)}>
           {t('打乱顺序，我来排', 'Mix them up')}
           <ArrowRight />
-        </button>
+        </Button>
       </section>
     )
   return (
@@ -535,7 +536,7 @@ function StandardTask({
             {right.map((i) => (
               <div key={i}>
                 {read(task.options[i])}
-                <button
+                <Button
                   className={
                     'tile' + (wrong === i ? ' needsTry' : '') + (guide && i === done.length ? ' target' : '')
                   }
@@ -544,16 +545,16 @@ function StandardTask({
                 >
                   {task.pictures && <Picture priority alt="" src={task.pictures[i]} />}
                   {task.options[i]}
-                </button>
+                </Button>
               </div>
             ))}
           </div>
         </>
       ) : task.kind === 'pair' ? (
         <div className="pairGame">
-          <div>
+          <RadioGroup aria-label={t('选左边的伙伴', 'Choose on the left')}>
             {left.map((i) => (
-              <button
+              <Radio
                 key={i}
                 aria-label={task.options[i]}
                 className={
@@ -561,7 +562,7 @@ function StandardTask({
                   (guide && selected === null && i === left.find((n) => !done.includes(n)) ? ' target' : '')
                 }
                 disabled={done.includes(i)}
-                aria-pressed={selected === i}
+                checked={selected === i}
                 onClick={() => {
                   if (selected === i && task.matchEnglish === false) return
                   pick(i)
@@ -576,12 +577,12 @@ function StandardTask({
                   task.options[i]
                 )}
                 {done.includes(i) && <Check />}
-              </button>
+              </Radio>
             ))}
-          </div>
+          </RadioGroup>
           <div>
             {right.map((i) => (
-              <button
+              <Button
                 key={i}
                 className={
                   'tile' + (wrong === i ? ' needsTry' : '') + (guide && selected === i ? ' target' : '')
@@ -591,7 +592,7 @@ function StandardTask({
               >
                 {task.matches[i]}
                 {done.includes(i) && <Check />}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -599,7 +600,7 @@ function StandardTask({
         <>
           <div className="pieces">
             {countArt.map((i) => (
-              <button
+              <Button
                 key={i}
                 aria-label={t('点数', 'Count item') + ' ' + (i + 1)}
                 className={guide && i === countArt.find((n) => !marked.includes(n)) ? 'target' : ''}
@@ -611,12 +612,12 @@ function StandardTask({
               >
                 <Art name={task.object} />
                 {marked.includes(i) && <span className="ordinal">{marked.indexOf(i) + 1}</span>}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="answers">
             {numbers.map((n) => (
-              <button
+              <Button
                 key={n}
                 disabled={won || marked.length !== task.amount}
                 className={wrong === n ? 'needsTry' : ''}
@@ -626,7 +627,7 @@ function StandardTask({
                 }}
               >
                 {n}
-              </button>
+              </Button>
             ))}
           </div>
           {marked.length !== task.amount && (
@@ -638,12 +639,12 @@ function StandardTask({
           {left.map((i) => (
             <div key={i}>
               {read(task.options[i])}
-              <button
+              <Button
                 className={
                   'tile' + (wrong === i ? ' needsTry' : '') + (guide && i === task.answer ? ' target' : '')
                 }
                 disabled={won || !phaseReady}
-                aria-pressed={selected === i}
+                data-correct={selected === i}
                 onClick={() => {
                   pick(i === task.answer ? i : null)
                   wrongPick(i)
@@ -656,7 +657,7 @@ function StandardTask({
                   <ProjectorScreen className="storySymbol" weight="duotone" />
                 )}
                 {task.options[i]}
-              </button>
+              </Button>
             </div>
           ))}
         </div>
@@ -666,8 +667,8 @@ function StandardTask({
       </p>
       <div className="actions">
         {!won && (
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             onClick={() => {
               highlight(true)
               wrongPick(null)
@@ -676,17 +677,17 @@ function StandardTask({
           >
             <Lightbulb />
             {t('提示', 'Hint')}
-          </button>
+          </Button>
         )}
         {(task.kind === 'order' || task.kind === 'pair') && (
-          <button className="link" onClick={reset}>
+          <Button variant="link" onClick={reset}>
             <ArrowCounterClockwise />
             {t('重来', 'Reset')}
-          </button>
+          </Button>
         )}
         {won ? (
-          <button
-            className="primary"
+          <Button
+            variant="primary"
             onClick={() => {
               onEvidence?.(
                 moonTest
@@ -702,12 +703,12 @@ function StandardTask({
           >
             {standalone ? t('下一组', 'Next round') : t('继续', 'Continue')}
             <ArrowRight />
-          </button>
+          </Button>
         ) : (
           !standalone && (
-            <button className="link" onClick={() => next(true, moonTest ? { phase } : undefined)}>
+            <Button variant="link" onClick={() => next(true, moonTest ? { phase } : undefined)}>
               {t('跳过', 'Skip')}
-            </button>
+            </Button>
           )
         )}
       </div>

@@ -58,24 +58,48 @@ try {
     await page.goto(url.href)
     await page.waitForFunction((label) => document.body.innerText.includes(label), international ? en : cn)
     if (path === 'home') {
-      assert.doesNotMatch(await page.locator('body').innerText(), /正在连接 AI|核对中|Checking AI access|Checking…/)
+      assert.doesNotMatch(
+        await page.locator('body').innerText(),
+        /正在连接 AI|核对中|Checking AI access|Checking…/,
+      )
       await page.locator('.familyOffer [role=status]').waitFor()
       const action = page.locator('.questActions button[type="submit"]')
       assert.equal(await action.isEnabled(), true)
-      assert.match(await action.innerText(), international ? /Plan on device|Create AI lesson/ : /本机智能组课|定制 AI 课/)
+      assert.match(
+        await action.innerText(),
+        international ? /Plan on device|Create AI lesson/ : /本机智能组课|定制 AI 课/,
+      )
     }
     if (path === 'family') {
-      const interest = page.locator('.learnerPrefs label:last-child select option')
-      const names = (await interest.allTextContents()).map(label=>label.trim().normalize('NFKC').toLowerCase())
+      const settings = page.getByRole('combobox', { name: international ? 'Favorite setting' : '喜欢的情境' })
+      await settings.click()
+      const interest = page.getByRole('listbox').getByRole('option')
+      await interest.first().waitFor()
+      const names = (await interest.allTextContents()).map((label) =>
+        label.trim().normalize('NFKC').toLowerCase(),
+      )
       assert.ok(names.length >= 6)
       assert.equal(new Set(names).size, names.length)
+      await settings.press('Escape')
+      await page.getByRole('listbox').waitFor({ state: 'hidden' })
+      assert.equal(await settings.evaluate((node) => node === document.activeElement), true)
     }
     if (['home', 'terms', 'family', 'plan', 'privacy'].includes(path))
-      assert.doesNotMatch(await page.locator('body').innerText(), /家长预览|正式上课|parent preview|preview lesson|试课|试播|试玩|\btrial\b|[¥￥]|(?:US|CN)?\$\d|课包|价格|绑卡|付费|退款|续费|pricing|four-pack|refund|renewal/i)
+      assert.doesNotMatch(
+        await page.locator('body').innerText(),
+        /家长预览|正式上课|parent preview|preview lesson|试课|试播|试玩|\btrial\b|[¥￥]|(?:US|CN)?\$\d|课包|价格|绑卡|付费|退款|续费|pricing|four-pack|refund|renewal/i,
+      )
     assert.equal(await page.locator('meta[name="kidbridge-release"]').getAttribute('content'), expected)
     assert.equal(
       await page.locator('meta[name="kidbridge-region"]').getAttribute('content'),
       international ? 'international' : 'domestic',
+    )
+    assert.equal(
+      await page
+        .locator('select, button:not(.kbButton), input:not([data-kb]), textarea:not([data-kb])')
+        .count(),
+      0,
+      path,
     )
     await page.evaluate(() => Promise.all([...document.images].map((img) => img.decode())))
     assert.equal(

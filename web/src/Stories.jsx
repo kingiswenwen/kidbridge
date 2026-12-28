@@ -1,3 +1,4 @@
+import { Button, Radio, RadioGroup } from './Controls'
 import { LegacyShelf } from './LegacyShelf'
 import { readingAction } from './readingProgress'
 import { BookImage, coverFor, warmImage } from './BookImage'
@@ -19,13 +20,13 @@ function FeaturedRead({ ctx, book }) {
   const name = title(book, en)
   return (
     <article className="shelfFeature">
-      <button
+      <Button
         className="featureArt"
         onClick={() => go('stories', book.id)}
         aria-label={name + ' · ' + readingAction(book, true, t)}
       >
         <BookImage priority src={coverFor(book)} alt="" width={440} height={440} />
-      </button>
+      </Button>
       <div className="featureText">
         <span className="eyebrow">
           <span>{t('数学新书', 'New · Math')}</span>
@@ -35,18 +36,18 @@ function FeaturedRead({ ctx, book }) {
         <p>{t(...book.about)}</p>
       </div>
       <div className="featureActions">
-        <button className="primary" onClick={() => ctx.listenBook(book.id)}>
+        <Button variant="primary" onClick={() => ctx.listenBook(book.id)}>
           <SpeakerHigh weight="duotone" />
           {t('连续听', 'Listen')}
-        </button>
-        <button className="secondary" onClick={() => go('stories', book.id)}>
+        </Button>
+        <Button variant="secondary" onClick={() => go('stories', book.id)}>
           <BookOpen />
           {readingAction(book, true, t)}
-        </button>
-        <button className="more" onClick={() => go('math', 'boots')}>
+        </Button>
+        <Button className="more" onClick={() => go('math', 'boots')}>
           {t('玩雨靴配对', 'Play the matching game')}
           <ArrowRight />
-        </button>
+        </Button>
       </div>
       <Favorite name={name} slug="stories/boots" ctx={ctx} />
     </article>
@@ -76,8 +77,9 @@ function StoriesHome({ ctx, mine }) {
       <div className="sectionBar">
         <h1>{t('绘本馆', 'Stories')}</h1>
         {live && (
-          <button
-            className="primary quotaLocked"
+          <Button
+            variant="primary"
+            className="quotaLocked"
             disabled={ctx.noStories}
             onClick={() => {
               ctx.clearStorySeed()
@@ -88,18 +90,18 @@ function StoriesHome({ ctx, mine }) {
             {ctx.noStories
               ? t('暂不能新建绘本', 'New books unavailable')
               : t('AI 创作绘本', 'Create AI story')}
-          </button>
+          </Button>
         )}
       </div>
       {owner.session && (
-        <div className="chips">
-          <button aria-pressed={!mine} onClick={() => go('stories')}>
+        <RadioGroup aria-label={t('绘本来源', 'Book source')} className="chips">
+          <Radio checked={!mine} onClick={() => go('stories')}>
             {t('精选绘本', 'Featured')}
-          </button>
-          <button aria-pressed={mine} onClick={() => go('stories', 'mine')}>
+          </Radio>
+          <Radio checked={mine} onClick={() => go('stories', 'mine')}>
             {t('我的创作', 'My books')} · {privateBooks.length}
-          </button>
-        </div>
+          </Radio>
+        </RadioGroup>
       )}
       {mine ? (
         <>
@@ -116,15 +118,15 @@ function StoriesHome({ ctx, mine }) {
             <div className="empty center">
               <BookOpen size={72} weight="duotone" />
               <h2>{t('本机还没有自制绘本', 'No creations on this device yet')}</h2>
-              <button className="secondary" onClick={() => go('stories')}>
+              <Button variant="secondary" onClick={() => go('stories')}>
                 {t('先读精选绘本', 'Read a featured story')}
-              </button>
+              </Button>
             </div>
           )}
-          <button className="link serverLink" onClick={() => go('data')}>
+          <Button variant="link" className="serverLink" onClick={() => go('data')}>
             <Cloud />
             {t('管理服务器文件', 'Manage server files')}
-          </button>
+          </Button>
         </>
       ) : (
         <>
@@ -173,9 +175,9 @@ export function Stories({ ctx, id, edit }) {
         <main className="sheet">
           <h1>{t('此书已移出书架', 'Book withdrawn')}</h1>
           <LegacyShelf ctx={ctx} books={[saved]} />
-          <button className="secondary" onClick={() => go('stories', 'mine')}>
+          <Button variant="secondary" onClick={() => go('stories', 'mine')}>
             {t('我的创作', 'My books')}
-          </button>
+          </Button>
         </main>
       )
     if (saved)
@@ -199,14 +201,14 @@ export function Stories({ ctx, id, edit }) {
               'Check the site, browser and whether creation is enabled here.',
             )}
       </p>
-      <button className="primary" onClick={() => go('stories')}>
+      <Button variant="primary" onClick={() => go('stories')}>
         {t('回绘本馆', 'Browse stories')}
         <ArrowRight />
-      </button>
+      </Button>
       {!owner.session && (
-        <button className="link" onClick={() => owner.showLogin(true)}>
+        <Button variant="link" onClick={() => owner.showLogin(true)}>
           {t('站长登录', 'Owner sign-in')}
-        </button>
+        </Button>
       )}
     </main>
   )

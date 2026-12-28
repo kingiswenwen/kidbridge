@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import React from 'react'
 import { archiveGroups } from './contentPolicy'
 
@@ -16,17 +17,17 @@ export function LegacyShelf({ ctx, lessons = [], books = [] }) {
           'Earlier copies stay on this device, grouped by topic. Export a backup to see the originals. The links below open reviewed templates or featured books.',
         )}
       </p>
-      <button className="link" onClick={() => go('data')}>
+      <Button variant="link" onClick={() => go('data')}>
         {t('查看清单并导出备份', 'Inventory and backup')}
-      </button>
+      </Button>
       {archiveGroups(lessons, books, en).map(({ key, label, count, topic, book }) => (
         <div key={key} className="archiveRow">
           <strong>
             {label} · {count}{' '}
             {book ? t('本', count === 1 ? 'book' : 'books') : t('节', count === 1 ? 'lesson' : 'lessons')}
           </strong>
-          <button
-            className="link"
+          <Button
+            variant="link"
             onClick={() =>
               book ? go('stories') : topic ? ctx.startTopic(topic, '', ctx.lessonOlder, en) : go('plan')
             }
@@ -36,7 +37,7 @@ export function LegacyShelf({ ctx, lessons = [], books = [] }) {
               : topic
                 ? t('查看新版模板', 'See new template')
                 : t('另选主题', 'Choose a topic')}
-          </button>
+          </Button>
         </div>
       ))}
     </details>

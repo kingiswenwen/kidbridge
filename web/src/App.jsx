@@ -1,3 +1,4 @@
+import { Button, Link } from './Controls'
 import { classroomLesson } from './practiceSetting'
 import { clearProgress } from './courseProgress'
 import { useFamilySync } from './FamilySync.jsx'
@@ -113,12 +114,12 @@ class RouteBoundary extends React.Component {
             'Check the connection and try again. Saved content is kept.',
           )}
         </p>
-        <button className="primary" onClick={() => location.reload()}>
+        <Button variant="primary" onClick={() => location.reload()}>
           {t('重新加载', 'Reload')}
-        </button>
-        <a className="back" href="#home">
+        </Button>
+        <Link className="back" href="#home">
           {t('回首页', 'Home')}
-        </a>
+        </Link>
       </main>
     )
   }
@@ -531,9 +532,9 @@ export function App() {
       return (
         <main className="sheet">
           <h1>{t('等待连接', 'Waiting for a connection')}</h1>
-          <button className="secondary" onClick={() => go('home')}>
+          <Button variant="secondary" onClick={() => go('home')}>
             {t('回首页', 'Home')}
-          </button>
+          </Button>
         </main>
       )
     if (view === 'account') return <Account ctx={ctx} />
@@ -545,9 +546,9 @@ export function App() {
         <main className="sheet">
           <h1>{t('此课已移出课堂', 'Lesson withdrawn')}</h1>
           <LegacyShelf ctx={ctx} lessons={[archived]} />
-          <button className="secondary" onClick={() => go('library')}>
+          <Button variant="secondary" onClick={() => go('library')}>
             {t('回到我的内容', 'My content')}
-          </button>
+          </Button>
         </main>
       )
     if (review && active) {
@@ -576,13 +577,13 @@ export function App() {
           </p>
         )}
         {review && !owner.session && aiEnabled && (
-          <button className="secondary" onClick={() => owner.showLogin(true)}>
+          <Button variant="secondary" onClick={() => owner.showLogin(true)}>
             {t('站长登录后重试', 'Owner sign-in')}
-          </button>
+          </Button>
         )}
-        <button className="primary" onClick={() => go(review ? 'library' : 'home')}>
+        <Button variant="primary" onClick={() => go(review ? 'library' : 'home')}>
           {review ? t('我的内容', 'My content') : t('返回首页', 'Home')}
-        </button>
+        </Button>
       </main>
     )
   }
@@ -590,28 +591,28 @@ export function App() {
     <div className={en ? 'app en' : 'app'}>
       {!immersed && (
         <header>
-          <button className="skip" onClick={() => stage.current?.focus()}>
+          <Button className="skip" onClick={() => stage.current?.focus()}>
             {t('跳到内容', 'Skip to content')}
-          </button>
-          <button
+          </Button>
+          <Button
             className="brand"
             onClick={() => go('home')}
             aria-label={t('彩虹桥 KidBridge 首页', 'KidBridge home')}
           >
             <img src={fileBase + '/logo.svg'} alt="" />
             {t('彩虹桥', 'KidBridge')} {!en && <span>KidBridge</span>}
-          </button>
+          </Button>
           <nav aria-label={t('主导航', 'Main navigation')}>
             {nav.map(([key, name]) => (
-              <button key={key} aria-current={key === selected ? 'page' : undefined} onClick={() => go(key)}>
+              <Button key={key} aria-current={key === selected ? 'page' : undefined} onClick={() => go(key)}>
                 {name}
-              </button>
+              </Button>
             ))}
           </nav>
-          <button className="lang" onClick={lang} aria-label={t('Switch to English', '切换为中文')}>
+          <Button className="lang" onClick={lang} aria-label={t('Switch to English', '切换为中文')}>
             <Globe />
             {t('EN', '中文')}
-          </button>
+          </Button>
           {aiEnabled && owner.pending && owner.remembered && (
             <span
               className="accountPending skeleton topOwner"
@@ -624,13 +625,13 @@ export function App() {
           {aiEnabled &&
             !owner.pending &&
             (owner.session ? (
-              <button className="topOwner" title={owner.session.username} onClick={() => go('account')}>
+              <Button className="topOwner" title={owner.session.username} onClick={() => go('account')}>
                 {t('账号', 'Account')}
-              </button>
+              </Button>
             ) : owner.unreachable && owner.remembered ? (
-              <button className="topOwner" disabled={owner.checking} onClick={owner.refresh}>
+              <Button className="topOwner" disabled={owner.checking} onClick={owner.refresh}>
                 {t('重新连接', 'Reconnect')}
-              </button>
+              </Button>
             ) : null)}
         </header>
       )}
@@ -639,9 +640,9 @@ export function App() {
       {error && (
         <div className="saveError">
           <ErrorNote>{error}</ErrorNote>
-          <button className="link" onClick={() => show('')}>
+          <Button variant="link" onClick={() => show('')}>
             {t('关闭', 'Close')}
-          </button>
+          </Button>
         </div>
       )}
       <div className="stage" data-view={view} data-item={id} ref={stage} tabIndex="-1">

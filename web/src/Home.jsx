@@ -1,3 +1,4 @@
+import { Button, Dropdown, TextField } from './Controls'
 import { Notebook } from '@phosphor-icons/react'
 import { directions } from './learning'
 import { topicLanguage } from './lessonLanguage'
@@ -13,7 +14,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
-  CaretDown,
   Play,
   Sparkle,
   Shuffle,
@@ -72,9 +72,9 @@ function HeroAttempt({ t, attempt, retry }) {
         <div className="heroPending" role="status">
           <img src={thumbnail(heroSources[0])} alt="" width="680" height="545" />
           {errors === 3 || stalled ? (
-            <button type="button" className="link" onClick={retry}>
+            <Button type="button" variant="link" onClick={retry}>
               {t('重新加载插画', 'Retry illustration')}
-            </button>
+            </Button>
           ) : (
             <span className="offscreen">{t('插画加载中……', 'Loading illustration…')}</span>
           )}
@@ -253,7 +253,8 @@ function QuestionDesk({ ctx }) {
         >
           <div className="questInput">
             <PencilSimple aria-hidden className="editQuestion" />
-            <textarea
+            <TextField
+              multiline
               rows="2"
               value={question}
               onChange={(e) => set(e.target.value)}
@@ -268,7 +269,7 @@ function QuestionDesk({ ctx }) {
                 'How can two friends share seven strawberries?',
               )}
             />
-            <button
+            <Button
               type="button"
               aria-label={t('换个问题', 'Another question')}
               className="shuffleQuestion"
@@ -276,31 +277,27 @@ function QuestionDesk({ ctx }) {
             >
               <Shuffle weight="bold" />
               {t('换一个', 'Shuffle')}
-            </button>
+            </Button>
             <small className="inputCount" aria-live="polite">
               {size} / 110 {size > 110 && t('请缩短问题', 'Shorten the question')}
             </small>
           </div>
           <div className="questActions">
             <label className="kidAge">
-              <select
-                autoComplete="off"
+              <Dropdown
                 aria-label={t('孩子的年龄', 'Child’s age')}
                 value={age}
-                onChange={(e) => ctx.setAge(+e.target.value)}
-              >
-                <option value={0}>{t('全部年龄', 'All ages')}</option>
-                {[3, 4, 5, 6, 7].map((n) => (
-                  <option key={n} value={n}>
-                    {t(n + ' 岁', 'Age ' + n)}
-                  </option>
-                ))}
-              </select>
-              <CaretDown />
+                onChange={(next) => ctx.setAge(next)}
+                options={[
+                  [0, t('全部年龄', 'All ages')],
+                  ...[3, 4, 5, 6, 7].map((n) => [n, t(n + ' 岁', 'Age ' + n)]),
+                ]}
+              />
             </label>
-            <button
+            <Button
+              loading={busy}
               type="submit"
-              className="primary"
+              variant="primary"
               disabled={busy || !value || size > 110}
               aria-describedby={blocked ? 'homeLimit' : undefined}
             >
@@ -328,7 +325,7 @@ function QuestionDesk({ ctx }) {
                 </>
               )}
               <ArrowRight />
-            </button>
+            </Button>
           </div>
         </form>
         {checking && (
@@ -388,24 +385,24 @@ function QuestionDesk({ ctx }) {
               </span>
             )}
             {family && canPlan && (
-              <button className="link" onClick={() => openPanel('device')}>
+              <Button variant="link" onClick={() => openPanel('device')}>
                 {t('也可本机组课', 'Plan locally')}
-              </button>
+              </Button>
             )}
             {state === 'used' && (
-              <button className="link" onClick={() => go('library')}>
+              <Button variant="link" onClick={() => go('library')}>
                 {t('打开我的内容', 'My content')}
-              </button>
+              </Button>
             )}
             {['offline', 'busy', 'running', 'limited'].includes(state) && (
-              <button className="link" onClick={ctx.familyTrial.refresh}>
+              <Button variant="link" onClick={ctx.familyTrial.refresh}>
                 {t('重新检查', 'Check again')}
-              </button>
+              </Button>
             )}
           </div>
         )}
         <div className="parentEntry">
-          <button className="demoEntry" onClick={() => openPanel('demo')}>
+          <Button className="demoEntry" onClick={() => openPanel('demo')}>
             <span className="pairGlyph" aria-hidden="true">
               <i />
               <i />
@@ -416,18 +413,18 @@ function QuestionDesk({ ctx }) {
               <small>{t('30 秒互动演示 · 不调用 AI', '30-second demo · No AI call')}</small>
             </span>
             <ArrowRight />
-          </button>
-          <button className="openProfiles" onClick={() => go('family')}>
+          </Button>
+          <Button className="openProfiles" onClick={() => go('family')}>
             <Notebook weight="duotone" />
             {t('学习档案', 'Profiles')}
-          </button>
+          </Button>
         </div>
         {latest && (
-          <button className="link resumeFocus" onClick={() => go('family')}>
+          <Button variant="link" className="resumeFocus" onClick={() => go('family')}>
             {t('上次建议', 'Last suggestion')} ·{' '}
             {latest.issue ? t(...directions[latest.issue]) : t('再练平均分', 'Practise sharing')}{' '}
             <ArrowRight />
-          </button>
+          </Button>
         )}
         {panel && (
           <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
@@ -453,7 +450,7 @@ function QuestionDesk({ ctx }) {
             {matchHint()}
           </span>
           {sample && (
-            <button type="button" className="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
+            <Button type="button" variant="link" onClick={() => (!direct ? go('inquiry', ref) : open())}>
               {!direct ? <Play weight="fill" /> : <Sparkle weight="fill" />}
               {!direct
                 ? t('体验互动样课', 'Explore sample')
@@ -461,20 +458,20 @@ function QuestionDesk({ ctx }) {
                   ? t('使用本机模板', 'Local template')
                   : t('家长备课', 'Plan a lesson')}
               <ArrowUpRight />
-            </button>
+            </Button>
           )}
         </div>
         {blocked && canPlan && (
-          <button className="link" onClick={() => openPanel('device')}>
+          <Button variant="link" onClick={() => openPanel('device')}>
             {t('本机智能组课', 'Plan on device')}
-          </button>
+          </Button>
         )}
         {blocked && (
           <div id="homeLimit" className="aiUnavailable">
-            <button type="button" disabled>
+            <Button type="button" disabled>
               <Sparkle />
               {t('AI 备课', 'Plan with AI')}
-            </button>
+            </Button>
             <span role="status">{blockMessage}</span>
           </div>
         )}
@@ -496,23 +493,23 @@ export function Home({ ctx }) {
     <main className="landing curiosityHome">
       <QuestionDesk key={String(en)} ctx={ctx} />
       <div className="familyShortcut">
-        <button className="link" onClick={() => go('about')}>
+        <Button variant="link" onClick={() => go('about')}>
           <BookOpen />
           <span>{t('家长指南 · 怎样陪孩子玩？', 'Family guide · How to play together')}</span>
           <ArrowRight />
-        </button>
+        </Button>
       </div>
       <section className="questionShelf">
         <div className="sectionBar">
           <h2>{t('还想知道什么？', 'More to explore')}</h2>
-          <button className="more" onClick={() => go('activities')}>
+          <Button className="more" onClick={() => go('activities')}>
             {t('全部实验', 'All activities')}
             <ArrowRight />
-          </button>
+          </Button>
         </div>
         <div className="questionGrid">
           {topicsForAge(ctx.age).map((o, i) => (
-            <button
+            <Button
               className={'questionCard topic-' + o.id}
               key={o.id}
               onClick={() => go('inquiry', matchQuestion(t(...o.name)))}
@@ -532,27 +529,27 @@ export function Home({ ctx }) {
                 </strong>
               </span>
               <ArrowUpRight />
-            </button>
+            </Button>
           ))}
         </div>
       </section>
       <section className="quickStart">
         <div className="sectionBar">
           <h2>{t('选一门，直接玩', 'Pick a subject')}</h2>
-          <button className="more" onClick={() => go('subjects')}>
+          <Button className="more" onClick={() => go('subjects')}>
             {t('全部学科', 'All subjects')}
             <ArrowRight />
-          </button>
+          </Button>
         </div>
         <SubjectCards ctx={ctx} />
       </section>
       <section className="homeStories">
         <div className="sectionBar">
           <h2>{t('和故事里的朋友一起读', 'Read with a friend')}</h2>
-          <button className="more" onClick={() => go('stories')}>
+          <Button className="more" onClick={() => go('stories')}>
             {t('绘本馆', 'All stories')}
             <ArrowRight />
-          </button>
+          </Button>
         </div>
         <div className="booksQuick">
           {featured
@@ -562,22 +559,22 @@ export function Home({ ctx }) {
               const { id } = book
               return (
                 <article key={id}>
-                  <button aria-label={title(book, en)} onClick={() => go('stories', id)}>
+                  <Button aria-label={title(book, en)} onClick={() => go('stories', id)}>
                     <BookImage src={coverFor(book)} alt="" width={225} height={225} />
-                  </button>
+                  </Button>
                   <div>
                     <h3>{title(book, en)}</h3>
-                    <button className="link" onClick={() => go('stories', id)}>
+                    <Button variant="link" onClick={() => go('stories', id)}>
                       {readingAction(book, true, t)}
-                    </button>
-                    <button
-                      className="link"
+                    </Button>
+                    <Button
+                      variant="link"
                       aria-label={t('听绘本', 'Listen') + ' · ' + title(book, en)}
                       onClick={() => ctx.listenBook(id)}
                     >
                       <BookOpen />
                       {t('听绘本', 'Listen')}
-                    </button>
+                    </Button>
                   </div>
                 </article>
               )

@@ -93,8 +93,8 @@ nav button,
   min-height: 66px;
   font-size: 28px;
 }
-.switches [aria-pressed='true'],
-.keys [aria-pressed='true'],
+.switches [aria-checked='true'],
+.keys [aria-checked='true'],
 .options button.selected,
 .matches .selected {
   background: #e1f2dc;
@@ -916,20 +916,6 @@ header nav {
   gap: 8px;
   flex-wrap: wrap;
   margin: 16px 0;
-}
-.scienceTopics button {
-  min-height: 44px;
-  font-size: 15px;
-  font-weight: 600;
-  border-radius: 22px;
-  border: 1px solid #c6d0ba;
-  padding: 8px 14px;
-  gap: 9px;
-}
-.scienceTopics button[aria-pressed='true'] {
-  color: white;
-  background: var(--green);
-  border-color: var(--green);
 }
 .scienceTopics span {
   font-variant-numeric: tabular-nums;

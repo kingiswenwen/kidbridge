@@ -1,3 +1,5 @@
+import { Button } from './Controls'
+import { Confirm } from './Commons'
 import { edition, validCover } from '../../server/taskBrief.mjs'
 import React, { useState, useEffect, useRef } from 'react'
 import { request, problemText, aiEnabled } from './catalog'
@@ -336,41 +338,50 @@ export function JobNotice({ ctx }) {
             </p>
           )}
           {problem && (
-            <button className="link" onClick={g.check}>
+            <Button variant="link" onClick={g.check}>
               {t('再查进度', 'Check again')}
-            </button>
+            </Button>
           )}
           {(j.target || j.kind === 'images') && g.item !== (j.target || j.id) && (
-            <button
-              className="link"
+            <Button
+              variant="link"
               onClick={() => go(j.kind === 'plan' ? 'outline' : 'studio', j.target || j.id)}
             >
               {t('打开作品', 'Open work')}
-            </button>
+            </Button>
           )}
-          <button className="link" onClick={() => go('library')}>
+          <Button variant="link" onClick={() => go('library')}>
             {t('我的内容', 'My content')}
-          </button>
-          {(!busy || problem) && (
-            <button
-              className="link"
-              onClick={() => {
-                if (
-                  !busy ||
-                  window.confirm(
-                    t(
-                      '停止追踪将无法自动收回结果，服务器可能仍在生成。',
-                      'Stop tracking? This may lose the result of a running job.',
-                    ),
-                  )
-                )
-                  g.dismiss(j.kind)
-              }}
-            >
-              {busy ? t('停止追踪', 'Stop tracking') : t('关闭', 'Dismiss')}
-            </button>
-          )}
+          </Button>
+          {(!busy || problem) && <DismissJob ctx={ctx} busy={busy} kind={j.kind} />}
         </div>
       )
     })
+}
+
+function DismissJob({ ctx, busy, kind }) {
+  const { t, generation } = ctx
+  const [asking, ask] = useState(false)
+  const label = t('停止追踪', 'Stop tracking')
+  const dismiss = () => generation.dismiss(kind)
+  return (
+    <>
+      <Button variant="link" onClick={() => (busy ? ask(true) : dismiss())}>
+        {busy ? label : t('关闭', 'Dismiss')}
+      </Button>
+      {asking && busy && (
+        <Confirm
+          ctx={ctx}
+          title={label}
+          label={label}
+          close={() => ask(false)}
+          confirm={dismiss}
+          message={t(
+            '停止追踪将无法自动收回结果，服务器可能仍在生成。',
+            'Stop tracking? This may lose the result of a running job.',
+          )}
+        />
+      )}
+    </>
+  )
 }

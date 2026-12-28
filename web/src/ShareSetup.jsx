@@ -1,3 +1,4 @@
+import { Button, Dropdown } from './Controls'
 import React, { useState } from 'react'
 import { ArrowRight, Scales } from '@phosphor-icons/react'
 import { shareId, items, itemName } from './discoveries'
@@ -28,16 +29,13 @@ export function ShareSetup({ ctx, initial }) {
       >
         <label>
           {t('物品', 'Item')}
-          <select value={kind} onChange={(e) => item(e.target.value)} required>
-            <option value="" disabled>
-              {t('选一种', 'Choose')}
-            </option>
-            {items.map((id) => (
-              <option key={id} value={id}>
-                {itemName(id, en)}
-              </option>
-            ))}
-          </select>
+          <Dropdown
+            aria-label={t('物品', 'Item')}
+            value={kind}
+            onChange={item}
+            required
+            options={[['', t('选一种', 'Choose'), true], ...items.map((id) => [id, itemName(id, en)])]}
+          />
         </label>
         {[
           [n, count, 19, t('总数', 'Total')],
@@ -45,22 +43,19 @@ export function ShareSetup({ ctx, initial }) {
         ].map(([v, fn, max, title]) => (
           <label key={title}>
             {title}
-            <select value={v} required onChange={(e) => fn(e.target.value)}>
-              <option value="" disabled>
-                –
-              </option>
-              {Array.from({ length: max }, (_, i) => (
-                <option key={i} value={i + 2}>
-                  {i + 2}
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              aria-label={title}
+              value={v}
+              required
+              onChange={fn}
+              options={[['', '–', true], ...Array.from({ length: max }, (_, i) => [i + 2, i + 2])]}
+            />
           </label>
         ))}
-        <button className="secondary" type="submit" disabled={!kind || !enough}>
+        <Button variant="secondary" type="submit" disabled={!kind || !enough}>
           {t('确认并查看', 'See activity')}
           <ArrowRight />
-        </button>
+        </Button>
       </form>
       {n && k && !enough ? (
         <p role="status">

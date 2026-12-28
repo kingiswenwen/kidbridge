@@ -1,3 +1,4 @@
+import { Button, CheckField } from './Controls'
 import { draftInventory, inventoryLabel } from './draftInventory'
 import { bookKey } from './guide'
 import { forgetImages } from './BookImage'
@@ -58,7 +59,7 @@ export function DeleteBook({ ctx, book, close, onDone, remoteOnly = false }) {
       )}
       {!remoteOnly && owner.session.features?.erase && (
         <label className="consentLine">
-          <input
+          <CheckField
             type="checkbox"
             checked={remote}
             onChange={(e) => set(e.target.checked)}
@@ -83,13 +84,13 @@ export function DeleteBook({ ctx, book, close, onDone, remoteOnly = false }) {
       </p>
       <ErrorNote>{error}</ErrorNote>
       <div className="actions">
-        <button className="secondary" onClick={close} disabled={working} data-first>
+        <Button variant="secondary" onClick={close} disabled={working} data-first>
           {t('取消', 'Cancel')}
-        </button>
-        <button className="primary danger" disabled={working} onClick={remove}>
+        </Button>
+        <Button variant="primary" className="danger" disabled={working} onClick={remove}>
           <Trash />
           {remote ? t('确认永久删除', 'Erase permanently') : t('只删本机', 'Remove here')}
-        </button>
+        </Button>
       </div>
     </Dialog>
   )
@@ -146,9 +147,9 @@ export function ServerFiles({ ctx }) {
     <section className="remoteList">
       <div className="sectionBar">
         <h2>{t('本站服务器上的作品', 'Files on this server')}</h2>
-        <button className="link" onClick={() => update(revision + 1)}>
+        <Button variant="link" onClick={() => update(revision + 1)}>
           {t('刷新', 'Refresh')}
-        </button>
+        </Button>
       </div>
       <p>
         {t(
@@ -195,9 +196,9 @@ export function ServerFiles({ ctx }) {
               ))}
             </ul>
           )}
-          <button className="secondary" onClick={download}>
+          <Button variant="secondary" onClick={download}>
             {t('导出服务器清单', 'Export server inventory')}
-          </button>
+          </Button>
           <small>
             {t(
               '包含全部草稿的编号前缀、日期、图片数和核对状态，不含私人正文或插画。',
@@ -225,10 +226,15 @@ export function ServerFiles({ ctx }) {
                       {item.running ? t(' · 正在绘制', ' · In progress') : ''}
                     </small>
                   </div>
-                  <button className="link dangerLink" disabled={item.running} onClick={() => select(item)}>
+                  <Button
+                    variant="link"
+                    className="dangerLink"
+                    disabled={item.running}
+                    onClick={() => select(item)}
+                  >
                     <Trash />
                     {t('删服务器文件', 'Erase server files')}
-                  </button>
+                  </Button>
                 </article>
               )
             })}

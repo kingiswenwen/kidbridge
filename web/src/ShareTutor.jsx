@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import React from 'react'
 import { place, sharesMatch } from './experimentRules'
 import { friendName } from './coachSteps'
@@ -34,7 +35,7 @@ export function ShareTutor({ task, values, method, change, t }) {
           const take = !equal && n > each && n > (task.initialEach ?? 0)
           const name = friendName(i, t, task)
           return (
-            <button
+            <Button
               type="button"
               key={i}
               disabled={!give && !take}
@@ -63,7 +64,7 @@ export function ShareTutor({ task, values, method, change, t }) {
                   {n} {take ? '−' : give ? '＋' : ''}
                 </b>
               )}
-            </button>
+            </Button>
           )
         })}
       </div>

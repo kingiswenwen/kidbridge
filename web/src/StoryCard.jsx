@@ -1,3 +1,4 @@
+import { Button } from './Controls'
 import { readingAction } from './readingProgress'
 import { BookImage, coverFor } from './BookImage'
 import { SpeakerHigh } from '@phosphor-icons/react'
@@ -15,7 +16,7 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
   const cover = published ? coverFor(b) : imageSource(b.pages[0])
   return (
     <article className="bookTile">
-      <button
+      <Button
         className="bookEntry"
         onClick={() => go('stories', b.id)}
         disabled={!published && !ctx.owner.session}
@@ -61,9 +62,9 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
           {complete ? readingAction(b, published, t) : t('打开草稿', 'Open draft')}
           <ArrowRight />
         </span>
-      </button>
+      </Button>
       {published && (
-        <button
+        <Button
           className={'playStory' + (recording(b.id, 0, en) ? '' : ' systemStory')}
           onClick={() => ctx.listenBook(b.id)}
           aria-label={
@@ -72,23 +73,23 @@ export function StoryCard({ book: b, ctx, published = false, edit, erase }) {
         >
           <SpeakerHigh weight="duotone" />
           {recording(b.id, 0, en) ? t('连续听', 'Listen') : t('设备朗读', 'Device voice')}
-        </button>
+        </Button>
       )}
       {published ? (
         <Favorite name={name} ctx={ctx} slug={'stories/' + b.id} />
       ) : (
         <div className="actions">
           {edit && (
-            <button className="link" onClick={edit}>
+            <Button variant="link" onClick={edit}>
               <PencilSimple />
               {t('改名', 'Rename')}
-            </button>
+            </Button>
           )}
           {erase && (
-            <button className="link dangerLink" onClick={erase}>
+            <Button variant="link" className="dangerLink" onClick={erase}>
               <Trash />
               {t('删除', 'Delete')}
-            </button>
+            </Button>
           )}
         </div>
       )}

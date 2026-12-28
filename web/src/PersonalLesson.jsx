@@ -1,3 +1,4 @@
+import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
 import { statedAge, checkedArithmetic, workshopFor } from '../../server/taskBrief.mjs'
 import { adaptiveLesson, predictFocus } from './adaptive'
 import React, { useState } from 'react'
@@ -65,9 +66,9 @@ export function TutorDemo({ ctx, close, topic }) {
           'Try a starting example or start empty. Check when ready.',
         )}
       </p>
-      <div className="stylePicks">
-        <button
-          aria-pressed={index === -1}
+      <RadioGroup aria-label={t('摆法', 'Starting example')} className="stylePicks">
+        <Radio
+          checked={index === -1}
           onClick={() => {
             pick(-1)
             change(Array(task.shares).fill(0))
@@ -75,11 +76,11 @@ export function TutorDemo({ ctx, close, topic }) {
           }}
         >
           {t('空盘试试', 'Start empty')}
-        </button>
+        </Radio>
         {[...examples, Array(task.shares).fill(Math.floor(task.target / task.shares))].map((row, i) => (
-          <button
+          <Radio
             key={i}
-            aria-pressed={i === index}
+            checked={i === index}
             onClick={() => {
               pick(i)
               change(row)
@@ -87,27 +88,27 @@ export function TutorDemo({ ctx, close, topic }) {
             }}
           >
             {row.join(' · ')}
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <div className="freePlates">
         {values.map((n, i) => (
           <div key={i}>
-            <button
+            <Button
               disabled={n === 0}
               aria-label={t('从第' + (i + 1) + '盘拿一个', 'Take one from plate ' + (i + 1))}
               onClick={() => change(place(values, task.target, i, -1))}
             >
               −
-            </button>
+            </Button>
             <strong>{n}</strong>
-            <button
+            <Button
               disabled={values.reduce((a, b) => a + b, 0) >= task.target}
               aria-label={t('给第' + (i + 1) + '盘一个', 'Give one to plate ' + (i + 1))}
               onClick={() => change(place(values, task.target, i, 1))}
             >
               ＋
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -115,15 +116,15 @@ export function TutorDemo({ ctx, close, topic }) {
         {t('盘外还有 ', 'Left outside · ')}
         {task.target - values.reduce((sum, n) => sum + n, 0)}
       </p>
-      <button
-        className="secondary"
+      <Button
+        variant="secondary"
         onClick={() => {
           check(true)
           if (!done) observe(sharingIssue(task, values))
         }}
       >
         {t('检查我的摆法', 'Check my arrangement')}
-      </button>
+      </Button>
       {checked && !done && <p role="status">{t('再试试下面的办法。', 'Try the approach below.')}</p>}
       {method && (index >= 0 || issue) && (
         <ShareTutor t={t} method={method} task={task} values={values} change={change} />
@@ -144,10 +145,10 @@ export function TutorDemo({ ctx, close, topic }) {
           <NextPractice ctx={ctx} report={report} />
         </div>
       )}
-      <button className="primary" onClick={() => go('discover', id)}>
+      <Button variant="primary" onClick={() => go('discover', id)}>
         {t('让孩子从头试一遍', 'Start from the beginning')}
         <ArrowRight />
-      </button>
+      </Button>
     </Dialog>
   )
 }
@@ -259,15 +260,15 @@ export function PersonalLesson({ ctx, topic, close }) {
         <div className="briefGoal" role="alert">
           {t('问题中的年龄与所选年龄不一致。', 'The age in the question differs from your selection.')}
           {typedAge >= 3 && typedAge <= 7 ? (
-            <button
-              className="link"
+            <Button
+              variant="link"
               onClick={() => {
                 ctx.setAge(typedAge)
                 accept(false)
               }}
             >
               {t('改为 ' + typedAge + ' 岁', 'Use age ' + typedAge)}
-            </button>
+            </Button>
           ) : (
             t('支持 3–7 岁，请先核对问题。', 'Please check the age. Lessons support ages 3–7.')
           )}
@@ -283,37 +284,30 @@ export function PersonalLesson({ ctx, topic, close }) {
       )}
       <label className="learnerSelect">
         {t('孩子年龄', 'Age')}
-        <select
+        <Dropdown
+          aria-label={t('孩子年龄', 'Age')}
           value={age}
-          onChange={(e) => {
-            ctx.setAge(+e.target.value)
+          onChange={(next) => {
+            ctx.setAge(next)
             accept(false)
           }}
-        >
-          <option disabled value={0}>
-            {t('请选择', 'Choose')}
-          </option>
-          {[3, 4, 5, 6, 7].map((n) => (
-            <option key={n} value={n}>
-              {n}
-            </option>
-          ))}
-        </select>
+          options={[[0, t('请选择', 'Choose'), true], ...[3, 4, 5, 6, 7].map((n) => [n, n])]}
+        />
       </label>
-      <div className="stylePicks">
+      <RadioGroup aria-label={t('教法', 'Teaching style')} className="stylePicks">
         {styles.map((pair, i) => (
-          <button
+          <Radio
             key={i}
-            aria-pressed={style === i}
+            checked={style === i}
             onClick={() => {
               choose(i)
               accept(false)
             }}
           >
             {t(...pair)}
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <LearnerSelect
         ctx={ctx}
         onChange={(index) => {
@@ -328,7 +322,7 @@ export function PersonalLesson({ ctx, topic, close }) {
       />
       {theme && (
         <label className="consentLine">
-          <input
+          <CheckField
             type="checkbox"
             checked={useInterest}
             onChange={(e) => {
@@ -341,7 +335,7 @@ export function PersonalLesson({ ctx, topic, close }) {
       )}
       {next ? (
         <label className="consentLine">
-          <input
+          <CheckField
             type="checkbox"
             checked={useNext}
             onChange={(e) => {
@@ -355,7 +349,7 @@ export function PersonalLesson({ ctx, topic, close }) {
         </label>
       ) : adapted !== basic ? (
         <label className="consentLine">
-          <input
+          <CheckField
             type="checkbox"
             checked={include}
             onChange={(e) => {
@@ -428,7 +422,11 @@ export function PersonalLesson({ ctx, topic, close }) {
         </p>
       )}
       <label className="consentLine">
-        <input type="checkbox" checked={allow} onChange={(e) => accept(e.target.checked ? approval : null)} />
+        <CheckField
+          type="checkbox"
+          checked={allow}
+          onChange={(e) => accept(e.target.checked ? approval : null)}
+        />
         {t(
           '我是监护人，以上内容不含儿童个人信息，同意发送给 OpenAI。生成后我会先审核。',
           'I am a guardian. This contains no child personal data. I agree to send it to OpenAI and review the lesson before play.',
@@ -444,10 +442,10 @@ export function PersonalLesson({ ctx, topic, close }) {
             ? t('请先移除联系方式或长串数字。', 'Remove contact information or long numbers first.')
             : error}
       </ErrorNote>
-      <button className="primary quickGenerate" disabled={blocked} onClick={send}>
+      <Button loading={busy} variant="primary" className="quickGenerate" disabled={blocked} onClick={send}>
         <Sparkle />
         {family ? t('生成这一课', 'Generate my lesson') : t('生成专属课', 'Generate lesson')}
-      </button>
+      </Button>
     </Dialog>
   )
 }
@@ -484,16 +482,12 @@ export function DeviceLesson({ ctx, topic, close }) {
         />
         <label className="learnerSelect">
           {t('年龄', 'Age')}
-          <select value={age} onChange={(e) => ctx.setAge(+e.target.value)}>
-            <option value={0} disabled>
-              {t('请选择', 'Choose')}
-            </option>
-            {[3, 4, 5, 6, 7].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
+          <Dropdown
+            aria-label={t('年龄', 'Age')}
+            value={age}
+            onChange={(next) => ctx.setAge(next)}
+            options={[[0, t('请选择', 'Choose'), true], ...[3, 4, 5, 6, 7].map((n) => [n, n])]}
+          />
         </label>
       </div>
       <strong>
@@ -505,20 +499,20 @@ export function DeviceLesson({ ctx, topic, close }) {
               ? t('从你的描述推测，可以改', 'Suggested from your question · editable')
               : t('选一个练习重点', 'Choose a focus')}
       </strong>
-      <div className="stylePicks">
+      <RadioGroup aria-label={t('练习重点', 'Practice focus')} className="stylePicks">
         {Object.entries(directions).map(([key, pair]) => (
-          <button key={key} aria-pressed={issue === key} onClick={() => pick(key)}>
+          <Radio key={key} checked={issue === key} onClick={() => pick(key)}>
             {t(...pair)}
-          </button>
+          </Radio>
         ))}
-      </div>
-      <div className="stylePicks">
+      </RadioGroup>
+      <RadioGroup aria-label={t('教法', 'Teaching style')} className="stylePicks">
         {styles.map((pair, i) => (
-          <button key={i} aria-pressed={style === i} onClick={() => choose(i)}>
+          <Radio key={i} checked={style === i} onClick={() => choose(i)}>
             {t(...pair)}
-          </button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       <div className="briefGoal">
         <strong>{b.title}</strong>
         <p>
@@ -540,8 +534,9 @@ export function DeviceLesson({ ctx, topic, close }) {
       {failed && (
         <p role="alert">{t('本机保存失败，请检查存储空间。', 'Check device storage and try again.')}</p>
       )}
-      <button
-        className="primary quickGenerate"
+      <Button
+        variant="primary"
+        className="quickGenerate"
         disabled={!age}
         onClick={() => {
           const id = crypto.randomUUID()
@@ -552,7 +547,7 @@ export function DeviceLesson({ ctx, topic, close }) {
       >
         {age ? t('保存并审核这节课', 'Save and review lesson') : t('请先选择年龄', 'Select an age first')}
         <ArrowRight />
-      </button>
+      </Button>
     </Dialog>
   )
 }

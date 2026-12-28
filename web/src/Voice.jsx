@@ -1,3 +1,4 @@
+import { Button, Toggle } from './Controls'
 import React, { useSyncExternalStore, useEffect, useState, useRef } from 'react'
 import { SpeakerHigh, SpeakerSlash, StopCircle, SpinnerGap } from '@phosphor-icons/react'
 import { words } from './materials'
@@ -106,16 +107,17 @@ export function Voice({
             : label || t('朗读', 'Listen')
   const Icon = loading ? SpinnerGap : playing ? StopCircle : failed ? SpeakerSlash : SpeakerHigh
   const button = (
-    <button
+    <Toggle
+      aria-busy={loading || undefined}
       type="button"
       className={className + ' voiceBtn' + (compact ? ' compactVoice' : '')}
       aria-label={compact ? copy + ' · ' + line : undefined}
-      aria-pressed={!!active}
+      pressed={!!active}
       onClick={tap}
     >
       <Icon weight="duotone" className={loading ? 'spinning' : ''} />
       {!compact && copy}
-    </button>
+    </Toggle>
   )
   if (!preview) return button
   const message = loading
@@ -222,9 +224,9 @@ export function LessonAudioClue({ task, t, en }) {
     <div className="audioClue" role="status">
       {failureReason(reason, t)}
       {parts.length > 0 && parts.every((part) => clipFor(part, en)) && (
-        <button className="link" onClick={() => play(0)}>
+        <Button variant="link" onClick={() => play(0)}>
           {t('听录音线索 · 总数、物品、人数', 'Hear clues · total, item, friends')}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -240,7 +242,7 @@ export function SpeechNotice({ t, children = null, compact = false }) {
     const explanation = failureReason(reason, t)
     if (compact)
       return (
-        <button
+        <Button
           type="button"
           className="speechInline failed"
           onClick={retry}
@@ -249,21 +251,21 @@ export function SpeechNotice({ t, children = null, compact = false }) {
         >
           <SpeakerSlash />
           {t('重试', 'Retry')}
-        </button>
+        </Button>
       )
     return (
       <span className="speechInline failed" role="status" aria-label={explanation} title={explanation}>
         <SpeakerSlash />
-        <button type="button" onClick={retry}>
+        <Button type="button" onClick={retry}>
           {t('重试朗读', 'Retry audio')}
-        </button>
+        </Button>
         <span lang={/[一-龥]/.test(line) ? 'zh-CN' : 'en'}>{line}</span>
       </span>
     )
   }
   const title = status === 'starting' ? t('准备朗读', 'Loading') : t('正在朗读', 'Playing')
   return (
-    <button
+    <Button
       className="speechInline"
       type="button"
       title={title}
@@ -273,6 +275,6 @@ export function SpeechNotice({ t, children = null, compact = false }) {
       <StopCircle weight="fill" />
       {!compact && title + ' · '}
       {t('停止', 'Stop')}
-    </button>
+    </Button>
   )
 }

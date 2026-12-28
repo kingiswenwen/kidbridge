@@ -1,3 +1,4 @@
+import { Button, CheckField, Dropdown, Link, TextField, Toggle } from './Controls'
 import { BookImage } from './BookImage'
 import React, { useState, useRef, useEffect } from 'react'
 import {
@@ -48,20 +49,19 @@ function Select({ t, label, value, options, update }) {
   return (
     <label>
       {label}
-      <select value={value} onChange={(e) => update(e.target.value)}>
-        {options.map(([v, z, a]) => (
-          <option key={v} value={v}>
-            {t(z, a)}
-          </option>
-        ))}
-      </select>
+      <Dropdown
+        aria-label={label}
+        value={value}
+        onChange={update}
+        options={options.map(([v, z, a]) => [v, t(z, a)])}
+      />
     </label>
   )
 }
 function Adult({ t, checked, onChange, art = false }) {
   return (
     <label className="consentLine">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <CheckField type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {art
           ? t(
@@ -83,9 +83,9 @@ function Retention({ t }) {
         '输入草稿暂存本标签页。生成结果在服务端暂存最多约一小时，本机保存后即清除服务端暂存。本站服务器保留约 90 天角色设定，私人插画需另行删除。',
         'This tab keeps your input. Results are buffered on the server until saved locally or for about an hour. This site keeps character details for about 90 days. Private illustrations can be deleted separately.',
       )}{' '}
-      <a href="#privacy" target="_blank" rel="noreferrer">
+      <Link href="#privacy" target="_blank" rel="noreferrer">
         {t('隐私说明', 'Privacy details')}
-      </a>
+      </Link>
     </p>
   )
 }
@@ -180,10 +180,10 @@ export function NewStory({ ctx }) {
                     'There are too few illustration requests for these pages.',
                   )}
           </p>
-          <button className="link" onClick={() => go('stories', 'mine')}>
+          <Button variant="link" onClick={() => go('stories', 'mine')}>
             {t('打开已有绘本', 'Open my books')}
             <ArrowRight />
-          </button>
+          </Button>
         </div>
       )}
       <div className="workflow">
@@ -197,7 +197,7 @@ export function NewStory({ ctx }) {
         <fieldset disabled={busy}>
           <label>
             {t('虚构主角昵称', 'Made-up name')}
-            <input
+            <TextField
               maxLength={12}
               required
               value={form.name}
@@ -230,7 +230,8 @@ export function NewStory({ ctx }) {
           </div>
           <label>
             {t('故事想法', 'Story idea')}
-            <textarea
+            <TextField
+              multiline
               value={form.idea}
               aria-invalid={ideaSize > 120}
               rows={3}
@@ -244,7 +245,7 @@ export function NewStory({ ctx }) {
           </label>
           <div className="spread">
             <label className="consentLine">
-              <input
+              <CheckField
                 type="checkbox"
                 checked={form.science}
                 onChange={(e) => change('science', e.target.checked)}
@@ -303,17 +304,23 @@ export function NewStory({ ctx }) {
           )}
         </p>
         {owner.unreachable && (
-          <button type="button" className="link" onClick={owner.refresh}>
+          <Button type="button" variant="link" onClick={owner.refresh}>
             {t('连接中断，重试', 'Reconnect')}
-          </button>
+          </Button>
         )}
         <ErrorNote>{problem}</ErrorNote>
-        <button className="primary wide" disabled={!!missing || busy || blocked}>
+        <Button
+          type="submit"
+          loading={busy}
+          variant="primary"
+          className="wide"
+          disabled={!!missing || busy || blocked}
+        >
           <Sparkle />
           {busy
             ? t('正在写故事，请稍候……', 'Writing your story…')
             : t('生成双语文字草稿', 'Create a bilingual draft')}
-        </button>
+        </Button>
         <p className="note" role="status">
           {busy
             ? t(
@@ -392,25 +399,25 @@ function PageReview({ book, i, t, flag, approve, approved, disabled }) {
           {t('对照原文', 'Chinese text cues')} · {detail.join(' · ')}
         </p>
       )}
-      <a href={imageSource(p)} target="_blank" rel="noreferrer">
+      <Link href={imageSource(p)} target="_blank" rel="noreferrer">
         {t('放大看图', 'Inspect full image')}
-      </a>
+      </Link>
       <div className="actions">
         {issues.map(([label], j) => (
-          <button
+          <Toggle
             type="button"
-            className="secondary"
-            aria-pressed={selected.includes(j)}
+            variant="secondary"
+            pressed={selected.includes(j)}
             key={j}
             onClick={() => select((prev) => (prev.includes(j) ? prev.filter((x) => x !== j) : [...prev, j]))}
           >
             {label}
-          </button>
+          </Toggle>
         ))}
       </div>
       {selected.length ? (
-        <button
-          className="secondary"
+        <Button
+          variant="secondary"
           disabled={disabled}
           onClick={() =>
             flag(
@@ -422,11 +429,11 @@ function PageReview({ book, i, t, flag, approve, approved, disabled }) {
           }
         >
           {t('带着问题去重绘', 'Review redraw instructions')}
-        </button>
+        </Button>
       ) : (
-        <button className="link" disabled={disabled} onClick={() => approve(!approved)}>
+        <Button variant="link" disabled={disabled} onClick={() => approve(!approved)}>
           {approved ? t('重新核对', 'Check again') : t('确认图文相符', 'Confirm illustration matches')}
-        </button>
+        </Button>
       )}
     </details>
   )
@@ -620,10 +627,10 @@ export function StoryEditor({ ctx, saved }) {
       <div className="sectionBar">
         <h1>{name}</h1>
         {all && (
-          <button className="primary" disabled={!approved} onClick={() => go('stories', index)}>
+          <Button variant="primary" disabled={!approved} onClick={() => go('stories', index)}>
             <BookOpen />
             {t('阅读绘本', 'Read story')}
-          </button>
+          </Button>
         )}
       </div>
       <p className="subtitle">
@@ -682,15 +689,15 @@ export function StoryEditor({ ctx, saved }) {
             {t('已完成插图', 'Illustrations')}　{finished(saved)} / {saved.pages.length}
           </b>
           {state.running && account.features?.cancel && (
-            <button className="secondary" disabled={busy || state.pausing} onClick={() => pause(true)}>
+            <Button variant="secondary" disabled={busy || state.pausing} onClick={() => pause(true)}>
               {t('取消绘制', 'Cancel drawing')}
-            </button>
+            </Button>
           )}
           {state.running && account.features?.pause && (
-            <button className="secondary" disabled={busy || state.pausing} onClick={() => pause()}>
+            <Button variant="secondary" disabled={busy || state.pausing} onClick={() => pause()}>
               <Pause />
               {state.pausing ? t('正在暂停', 'Pausing') : t('画完这页暂停', 'Pause after page')}
-            </button>
+            </Button>
           )}
         </div>
         {finished(saved) > 0 && (
@@ -750,8 +757,8 @@ export function StoryEditor({ ctx, saved }) {
       )}
       <ErrorNote>{warning}</ErrorNote>
       {live && (blocked || owner.unreachable) && (
-        <button
-          className="secondary"
+        <Button
+          variant="secondary"
           onClick={() => {
             owner.refresh()
             sync()
@@ -759,15 +766,20 @@ export function StoryEditor({ ctx, saved }) {
         >
           <ArrowClockwise />
           {t('重新检查进度', 'Check progress')}
-        </button>
+        </Button>
       )}
       {live && !state.running && !all && (
-        <button className="primary wide" disabled={!canPaint || !completeText} onClick={() => paint()}>
+        <Button
+          variant="primary"
+          className="wide"
+          disabled={!canPaint || !completeText}
+          onClick={() => paint()}
+        >
           <PaintBrush />
           {locked
             ? t('继续画空白页', 'Illustrate missing pages')
             : t('确认文字，开始绘制', 'Approve and illustrate')}
-        </button>
+        </Button>
       )}
       {live && !completeText && (
         <p className="notice">
@@ -807,7 +819,8 @@ export function StoryEditor({ ctx, saved }) {
                 <>
                   <label>
                     {t('中文', 'Chinese')} · {p.zh.length}/{max}
-                    <textarea
+                    <TextField
+                      multiline
                       value={p.zh}
                       disabled={stop || blocked}
                       rows={2}
@@ -818,7 +831,8 @@ export function StoryEditor({ ctx, saved }) {
                   {saved.bilingual && (
                     <label>
                       English
-                      <textarea
+                      <TextField
+                        multiline
                         value={p.en || ''}
                         disabled={stop || blocked}
                         maxLength={300}
@@ -832,7 +846,8 @@ export function StoryEditor({ ctx, saved }) {
               {!locked && (
                 <label>
                   {t('本页画面要求（可选）', 'Page directions (optional)')} · {(p.artNote || '').length}/120
-                  <textarea
+                  <TextField
+                    multiline
                     disabled={stop || blocked}
                     value={p.artNote || ''}
                     rows={2}
@@ -866,8 +881,8 @@ export function StoryEditor({ ctx, saved }) {
                 />
               )}
               {live && (!p.imageUrl || account.features?.redraw) && (
-                <button
-                  className="link"
+                <Button
+                  variant="link"
                   disabled={!canPaint || !completeText}
                   onClick={() => {
                     if (!p.imageUrl) return paint(i)
@@ -877,15 +892,15 @@ export function StoryEditor({ ctx, saved }) {
                 >
                   <PaintBrush />
                   {p.imageUrl ? t('重绘这一页', 'Redraw page') : t('只画这一页', 'Draw this page')}
-                </button>
+                </Button>
               )}
             </div>
           </article>
         )
       })}
       {live && !agreed && !stop && completeText && !all && (
-        <button
-          className="link"
+        <Button
+          variant="link"
           onClick={() => {
             reviewZone.current?.scrollIntoView({ block: 'center' })
             reviewZone.current?.querySelector('input')?.focus({ preventScroll: true })
@@ -893,27 +908,27 @@ export function StoryEditor({ ctx, saved }) {
         >
           {t('绘制前请核对最新文字，回到审核处', 'Review your latest text before illustrating')}
           <ArrowRight />
-        </button>
+        </Button>
       )}
       <div className="actions tailTools">
         {all ? (
-          <button className="primary" disabled={!approved} onClick={() => go('stories', index)}>
+          <Button variant="primary" disabled={!approved} onClick={() => go('stories', index)}>
             <BookOpen />
             {t('阅读绘本', 'Read story')}
-          </button>
+          </Button>
         ) : (
           live && (
-            <button className="primary" disabled={!canPaint || !completeText} onClick={() => paint()}>
+            <Button variant="primary" disabled={!canPaint || !completeText} onClick={() => paint()}>
               <PaintBrush />
               {t('绘制所有空白页', 'Draw all missing pages')}
-            </button>
+            </Button>
           )
         )}
         {live && (
-          <button className="link" disabled={stop} onClick={() => ctx.remake(saved)}>
+          <Button variant="link" disabled={stop} onClick={() => ctx.remake(saved)}>
             {t('换个想法，另做一本', 'Create a new version')}
             <ArrowRight />
-          </button>
+          </Button>
         )}
       </div>
       <ErrorNote>{warning}</ErrorNote>
@@ -930,7 +945,8 @@ export function StoryEditor({ ctx, saved }) {
               '本页纠错（可选，仅填虚构内容，随本页发送给 OpenAI）',
               'Optional page correction sent to OpenAI. Fictional details only.',
             )}
-            <textarea
+            <TextField
+              multiline
               value={correction}
               onChange={(e) => correct(e.target.value)}
               placeholder={t('例如，保留小刺猬，去掉天空中的月亮', 'Keep the hedgehog. Remove the Moon.')}
@@ -944,16 +960,16 @@ export function StoryEditor({ ctx, saved }) {
             )}
           </p>
           <div className="actions">
-            <button className="secondary" onClick={() => ask(null)} data-first>
+            <Button variant="secondary" onClick={() => ask(null)} data-first>
               {t('取消', 'Cancel')}
-            </button>
-            <button
-              className="primary"
+            </Button>
+            <Button
+              variant="primary"
               disabled={!canPaint || correction.length > 120}
               onClick={() => paint(redraw, true)}
             >
               {t('确认重绘', 'Redraw')}
-            </button>
+            </Button>
           </div>
         </Dialog>
       )}

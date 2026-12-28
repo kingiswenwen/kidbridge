@@ -1,3 +1,4 @@
+import { Button, Dropdown } from './Controls'
 import { AttemptSummary } from './AttemptSummary'
 import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
@@ -25,19 +26,15 @@ export function LearnerSelect({ ctx, onChange }) {
   return (
     <label className="learnerSelect">
       {t('本机学习档案', 'Local learner')}
-      <select
+      <Dropdown
+        aria-label={t('本机学习档案', 'Local learner')}
         value={learning.index}
-        onChange={(e) => {
-          learning.select(+e.target.value)
-          onChange?.(+e.target.value)
+        onChange={(next) => {
+          learning.select(next)
+          onChange?.(next)
         }}
-      >
-        {learners.map((pair, i) => (
-          <option key={i} value={i}>
-            {t(...pair)}
-          </option>
-        ))}
-      </select>
+        options={learners.map((pair, i) => [i, t(...pair)])}
+      />
     </label>
   )
 }
@@ -122,15 +119,15 @@ function SkillPractice({ ctx, report, plan }) {
       <h3>
         {t('课后下一题', 'After class · Next problem')} · {title}
       </h3>
-      <button className="primary" onClick={() => set(true)}>
+      <Button variant="primary" onClick={() => set(true)}>
         {t('直接玩下一题', 'Play next problem')}
         <ArrowRight />
-      </button>
+      </Button>
       {plan && (
-        <button className="link" onClick={() => ctx.continueLearning(report)}>
+        <Button variant="link" onClick={() => ctx.continueLearning(report)}>
           {t('带着建议设计下一课', 'Plan the next lesson')}
           <ArrowRight />
-        </button>
+        </Button>
       )}
       {open && (
         <Dialog
@@ -292,8 +289,8 @@ export function NextPractice({ ctx, report, plan = false }) {
         <h3>{inSetting(ctx.learning.profile?.interest, b.en, path.question)}</h3>
         <p>{path.goal}</p>
         {plan && (
-          <button
-            className="link"
+          <Button
+            variant="link"
             onClick={() =>
               ctx.continueLearning(report, {
                 topic: path.question,
@@ -304,7 +301,7 @@ export function NextPractice({ ctx, report, plan = false }) {
             }
           >
             {t('带着建议设计下一课', 'Plan the next lesson')}
-          </button>
+          </Button>
         )}
       </div>
     )
@@ -341,15 +338,15 @@ export function NextPractice({ ctx, report, plan = false }) {
           ),
         }[report.issue] || t('换一组物品，试试能否自己完成。', 'Try a fresh example independently.')}
       </p>
-      <button className="primary" onClick={() => ctx.practiceNext(report)}>
+      <Button variant="primary" onClick={() => ctx.practiceNext(report)}>
         {t('用新题再练一次', 'Try a new problem')}
         <ArrowRight />
-      </button>
+      </Button>
       {plan && (
-        <button className="link" onClick={() => ctx.continueLearning(report)}>
+        <Button variant="link" onClick={() => ctx.continueLearning(report)}>
           {t('带着建议去设计下一课', 'Plan the next lesson')}
           <ArrowRight />
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -378,9 +375,9 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
           ) : (
             t('本次摘要不在本机档案中', 'This summary is not in the local profile')
           )}{' '}
-          <button className="link" onClick={() => ctx.go('family')}>
+          <Button variant="link" onClick={() => ctx.go('family')}>
             {t('查看档案', 'View profile')}
-          </button>
+          </Button>
         </p>
       ) : trial ? (
         <p>{t('家长这次操作不会写入档案。', 'This parent check is not saved to the profile.')}</p>
@@ -389,13 +386,12 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
           <LearnerSelect ctx={ctx} onChange={(index) => choose(learning.data?.[index]?.[0]?.style ?? 0)} />
           <label className="learnerSelect">
             {t('下次想怎么学', 'Next time')} · {showAge(age, ctx.en)}
-            <select value={style} onChange={(e) => choose(+e.target.value)}>
-              {styles.map((pair, i) => (
-                <option value={i} key={i}>
-                  {t(...pair)}
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              aria-label={t('下次想怎么学', 'Next time')}
+              value={style}
+              onChange={choose}
+              options={styles.map((pair, i) => [i, t(...pair)])}
+            />
           </label>
           <p className="note">
             {t(
@@ -403,8 +399,8 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
               'A guardian can save the last five summaries in this browser. Others on this device can see them. No individual answers are kept.',
             )}
           </p>
-          <button
-            className="secondary"
+          <Button
+            variant="secondary"
             disabled={learning.failed && !learning.data}
             onClick={() => {
               const ref = crypto.randomUUID()
@@ -421,14 +417,14 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
             }}
           >
             {t('保存摘要，安排下次练习', 'Save and plan the next practice')}
-          </button>
+          </Button>
         </>
       ) : (
         <p role="status">
           <CheckCircle /> {t('已保存到', 'Saved to')} {t(...learners[saved])}{' '}
-          <button className="link" onClick={() => ctx.go('family')}>
+          <Button variant="link" onClick={() => ctx.go('family')}>
             {t('查看档案', 'View profile')}
-          </button>
+          </Button>
         </p>
       )}
       {learning.failed && (
@@ -455,45 +451,39 @@ function Preferences({ ctx }) {
       <div className="planSelectors">
         <label className="learnerSelect">
           {t('档案年龄', 'Profile age')}
-          <select
+          <Dropdown
+            aria-label={t('档案年龄', 'Profile age')}
             value={age}
-            onChange={(e) => {
-              const value = +e.target.value
+            onChange={(value) => {
               if (learning.configure({ age: value, interest })) {
                 setAge(value)
                 ctx.setAge(value)
                 mark(true)
               }
             }}
-          >
-            <option value={0}>{t('未设置', 'Not set')}</option>
-            {[3, 4, 5, 6, 7].map((n) => (
-              <option key={n} value={n}>
-                {t(n + ' 岁', 'Age ' + n)}
-              </option>
-            ))}
-          </select>
+            options={[
+              [0, t('未设置', 'Not set')],
+              ...[3, 4, 5, 6, 7].map((n) => [n, t(n + ' 岁', 'Age ' + n)]),
+            ]}
+          />
         </label>
         <label className="learnerSelect">
           {t('喜欢的情境', 'Favorite setting')}
-          <select
+          <Dropdown
+            aria-label={t('喜欢的情境', 'Favorite setting')}
             value={interest}
-            onChange={(e) => {
-              const value = e.target.value
+            onChange={(value) => {
               if (learning.configure({ age, interest: value })) {
                 setInterest(value)
                 ctx.setAge(age)
                 mark(true)
               }
             }}
-          >
-            <option value="">{t('不指定', 'No preference')}</option>
-            {interestOptions(ctx.en).map(({ id, label, icon }) => (
-              <option key={id} value={id}>
-                {icon} {label}
-              </option>
-            ))}
-          </select>
+            options={[
+              ['', t('不指定', 'No preference')],
+              ...interestOptions(ctx.en).map(({ id, label, icon }) => [id, icon + ' ' + label]),
+            ]}
+          />
         </label>
       </div>
       <p className="note">
@@ -576,9 +566,9 @@ export function Family({ ctx }) {
               </p>
             )}
             {recent.age !== undefined && recent.age !== ctx.age && (
-              <button className="link" onClick={() => ctx.setAge(recent.age)}>
+              <Button variant="link" onClick={() => ctx.setAge(recent.age)}>
                 {t('全站切换到', 'Use this age across the site')} · {showAge(recent.age, ctx.en)}
-              </button>
+              </Button>
             )}
             <ReportText t={t} report={recent} />
             <div className="actions">
@@ -591,9 +581,9 @@ export function Family({ ctx }) {
               <ReportText report={record} t={t} />
             </details>
           ))}
-          <button className="link" onClick={() => set(true)}>
+          <Button variant="link" onClick={() => set(true)}>
             {t('清除此档案的摘要', 'Clear this profile’s summaries')}
-          </button>
+          </Button>
         </>
       ) : (
         <section className="learningReport">
@@ -604,9 +594,9 @@ export function Family({ ctx }) {
               'Finish the activity and choose “Hand to a grown-up” to review the support used before saving.',
             )}
           </p>
-          <button className="primary" onClick={() => go('discover', 'share-8-banana-3')}>
+          <Button variant="primary" onClick={() => go('discover', 'share-8-banana-3')}>
             {t('开始练习', 'Start practice')}
-          </button>
+          </Button>
         </section>
       )}
       {ask && (
