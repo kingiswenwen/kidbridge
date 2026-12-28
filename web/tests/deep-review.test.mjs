@@ -117,3 +117,27 @@ test('in-flight and decoded images share one request, and logout discards only p
   assert(!imageReady(secret))
   assert(imageReady(url))
 })
+
+test('a failed public decode gets one shared fresh request, private images get no automatic retry', async (t) => {
+  const old = globalThis.Image
+  let n = 0
+  globalThis.Image = class {
+    async decode() {
+      if (++n === 1) throw Error('bad cached image')
+    }
+  }
+  t.after(() => {
+    if (old) globalThis.Image = old
+    else delete globalThis.Image
+  })
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push(options.cache)
+    return new Response(new Uint8Array([1]), { status: url.startsWith('/static/') ? 200 : 503 })
+  })
+  const url = '/static/test-failed-decode.webp'
+  const [a, b] = await Promise.all([warmImage(url), warmImage(url)])
+  assert(a && b === a)
+  assert.equal(await warmImage('/storybook-images/test-missing/1.png'), null)
+  assert.deepEqual(requests, ['force-cache', 'reload', 'no-store'])
+})

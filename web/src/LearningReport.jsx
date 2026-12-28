@@ -4,7 +4,7 @@ import { motifs, workshopTopic, workshopLesson } from '../../server/taskBrief.mj
 import React, { useState } from 'react'
 import { ArrowRight, Notebook, CheckCircle } from '@phosphor-icons/react'
 import { sampleRef, portion } from './discoveries'
-import { showAge } from './guide'
+import { showAge, courseKey, safeList, validLesson } from './guide'
 import {
   learners,
   directions,
@@ -117,7 +117,50 @@ function SkillPractice({ ctx, report, plan }) {
     </div>
   )
 }
-export function ReportText({ report: r, t, demo = false }) {
+function savedActivity(id) {
+  return safeList(courseKey).find((b) => b?.id === id && b.familyTrial && b.coach?.paths && validLesson(b))
+}
+export function ReportText({ report: r, t, demo = false, ideaLabel }) {
+  const idea =
+    r.idea === -1
+      ? t('我还不确定', 'I’m not sure yet')
+      : r.activity
+        ? savedActivity(r.activity)?.coach.ideas[r.idea]?.label
+        : r.workshop
+          ? workshopLesson(r.workshop, t(false, true), { cover: { focus: 'star' } }).coach.ideas[r.idea]
+              ?.label
+          : [t('可能有剩余', 'There might be extras'), t('也许刚好分完', 'It might work out exactly')][r.idea]
+  return (
+    <>
+      {r.trial && (
+        <p>{t('家长试播 · 不计入独立完成次数', 'Parent preview · Excluded from independent progress')}</p>
+      )}
+      {(ideaLabel || idea) && (
+        <p>
+          <strong>{t('起始想法', 'Starting idea')}</strong> · {ideaLabel || idea}
+        </p>
+      )}
+      {r.hints !== undefined && (
+        <p>
+          <strong>{t('提示次数', 'Hints requested')}</strong> · {r.hints}
+        </p>
+      )}
+      <PracticeResult report={r} t={t} demo={demo} />
+    </>
+  )
+}
+function PracticeResult({ report: r, t, demo }) {
+  if (r.activity)
+    return (
+      <div className="reportText">
+        <p>{savedActivity(r.activity)?.title || t('互动练习', 'Activity')}</p>
+        <ObservedSteps t={t} steps={r.steps} />
+        <p>
+          {t('独立新题', 'New challenge')} ·{' '}
+          {r.transfer ? t('已完成', 'Completed') : t('未完成', 'Not completed')}
+        </p>
+      </div>
+    )
   if (r.workshop) return <SkillResult report={r} t={t} />
   const each = Math.floor(r.total / r.people),
     remainder = r.total % r.people
@@ -201,6 +244,32 @@ export function ReportText({ report: r, t, demo = false }) {
 }
 export function NextPractice({ ctx, report, plan = false }) {
   const { t, en } = ctx
+  if (report.activity) {
+    const b = savedActivity(report.activity)
+    const path = b?.coach.paths[report.helped || !report.transfer ? 'practice' : 'challenge']
+    if (!path) return <p>{t('原课已移除。', 'Original lesson removed.')}</p>
+    return (
+      <div className="nextPractice">
+        <h3>{path.question}</h3>
+        <p>{path.goal}</p>
+        {plan && (
+          <button
+            className="link"
+            onClick={() =>
+              ctx.continueLearning(report, {
+                topic: path.question,
+                goal: path.goal,
+                en: b.en,
+                style: report.style,
+              })
+            }
+          >
+            {t('带着建议设计下一课', 'Plan the next lesson')}
+          </button>
+        )}
+      </div>
+    )
+  }
   if (report.workshop) return <SkillPractice ctx={ctx} report={report} plan={plan} />
   const { count, object, shares } = sampleRef(practiceFor(report))
   const amount = portion(count, object, en)
@@ -241,10 +310,10 @@ export function NextPractice({ ctx, report, plan = false }) {
     </div>
   )
 }
-export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKey }) {
+export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKey, auto, ideaLabel }) {
   const { t, learning } = ctx
   const [saved, mark] = useState(report.ref ? learning.index : null)
-  const [style, choose] = useState(learning.records[0]?.style ?? 0)
+  const [style, choose] = useState(report.style ?? learning.records[0]?.style ?? 0)
   return (
     <section className="learningReport">
       <h2>
@@ -253,9 +322,23 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
           ? t('家长报告 · 动手练习', 'Family report · Hands-on practice')
           : t('家长报告 · 平均分', 'Family report · Sharing')}
       </h2>
-      <ReportText report={report} t={t} />
+      <ReportText report={report} t={t} ideaLabel={ideaLabel} />
       <NextPractice report={{ ...report, style }} ctx={ctx} plan />
-      {trial ? (
+      {auto ? (
+        <p role="status">
+          {learning.records.some((r) => r.ref === report.ref) ? (
+            <>
+              <CheckCircle /> {t('已自动记入本机档案', 'Saved automatically to')} ·{' '}
+              {t(...learners[learning.index])}
+            </>
+          ) : (
+            t('本次摘要不在本机档案中', 'This summary is not in the local profile')
+          )}{' '}
+          <button className="link" onClick={() => ctx.go('family')}>
+            {t('查看档案', 'View profile')}
+          </button>
+        </p>
+      ) : trial ? (
         <p>{t('试玩回顾不写入学习档案。', 'Trial feedback is not added to profiles.')}</p>
       ) : saved === null ? (
         <>
@@ -325,8 +408,12 @@ function Preferences({ ctx }) {
           <select
             value={age}
             onChange={(e) => {
-              setAge(+e.target.value)
-              mark(false)
+              const value = +e.target.value
+              if (learning.configure({ age: value, interest })) {
+                setAge(value)
+                ctx.setAge(value)
+                mark(true)
+              }
             }}
           >
             <option value={0}>{t('未设置', 'Not set')}</option>
@@ -342,14 +429,18 @@ function Preferences({ ctx }) {
           <select
             value={interest}
             onChange={(e) => {
-              setInterest(e.target.value)
-              mark(false)
+              const value = e.target.value
+              if (learning.configure({ age, interest: value })) {
+                setInterest(value)
+                ctx.setAge(age)
+                mark(true)
+              }
             }}
           >
             <option value="">{t('不指定', 'No preference')}</option>
             {Object.entries(motifs).map(([id, [zh, en, icon]]) => (
               <option key={id} value={id}>
-                {icon} {t(zh, en)}
+                {icon} {t(zh, id === 'train' ? 'Trains' : en)}
               </option>
             ))}
           </select>
@@ -361,21 +452,7 @@ function Preferences({ ctx }) {
           'Saved here for future lessons. You can remove the setting before sending. No nickname or answers are sent.',
         )}
       </p>
-      <div className="actions">
-        <button
-          className="secondary"
-          disabled={!profile}
-          onClick={() => {
-            if (learning.configure({ age, interest })) {
-              ctx.setAge(age)
-              mark(true)
-            }
-          }}
-        >
-          {t('保存年龄与兴趣', 'Save preferences')}
-        </button>
-        {saved && <span role="status">{t('本机已保存', 'Saved here')}</span>}
-      </div>
+      {saved && <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>}
       <h3>{t('新题掌握情况', 'New challenge progress')}</h3>
       <p>
         {progress.attempted
@@ -406,8 +483,8 @@ export function Family({ ctx }) {
       <h1>{t('学习档案', 'Learning profiles')}</h1>
       <p>
         {t(
-          '为孩子选一个代号，不用填写姓名。保存年龄与兴趣，课后由家长选择记录均分、加减法和钟表练习摘要。',
-          'Choose a nickname instead of a real name. Save age and interests here. A guardian can save sharing, arithmetic and clock summaries after practice.',
+          '为孩子选一个代号，不用填写姓名。年龄和兴趣在本机自动保存。家庭 AI 课自动记录最近 5 次练习摘要，试播单独标记。',
+          'Choose a nickname instead of a real name. Age and interests save here automatically, along with the last five family AI practice summaries. Previews are labeled.',
         )}
       </p>
       <LearnerSelect
@@ -430,9 +507,11 @@ export function Family({ ctx }) {
               {t('最近一次', 'Latest practice')} ·{' '}
               {recent.issue
                 ? t(...directions[recent.issue])
-                : recent.workshop
-                  ? workshopTopic(recent.workshop, ctx.en)
-                  : t('平均分', 'Equal shares')}
+                : recent.activity
+                  ? t('互动练习', 'Activity')
+                  : recent.workshop
+                    ? workshopTopic(recent.workshop, ctx.en)
+                    : t('平均分', 'Equal shares')}
             </h2>
             {recent.style !== undefined && (
               <p>

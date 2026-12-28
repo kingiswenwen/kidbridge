@@ -19,6 +19,7 @@ export const learners = [
   ['小鸭', 'Duck'],
 ]
 export const directions = {
+  retry: ['先拆成小步骤，再独立验证', 'Try smaller steps, then check independently'],
   far: ['步数过多，试试逐个核对', 'Moved too far. Check each step'],
   short: ['步数不足，试试十格框', 'Too few steps. Try a ten-frame'],
   hour: ['先找短时针', 'Check the short hour hand'],
@@ -86,6 +87,35 @@ export function practiceFor(report) {
 }
 export function cleanReport(r) {
   const ref = typeof r?.ref === 'string' && /^[a-f0-9-]{36}$/.test(r.ref) ? { ref: r.ref } : {}
+  if (typeof r?.trial === 'boolean') ref.trial = r.trial
+  if (Number.isSafeInteger(r?.hints) && r.hints >= 0) ref.hints = r.hints
+  if ([-1, 0, 1].includes(r?.idea)) ref.idea = r.idea
+  if (r?.activity) {
+    if (
+      typeof r.activity !== 'string' ||
+      !/^[a-f0-9-]{36}$/.test(r.activity) ||
+      !ref.ref ||
+      !Array.isArray(r.steps)
+    )
+      return null
+    const steps = ['first', 'practice', 'test']
+      .filter((step) => r.steps.some((row) => row?.step === step && row.issue === 'retry'))
+      .map((step) => ({ step, issue: 'retry' }))
+    return {
+      ...ref,
+      activity: r.activity,
+      steps,
+      issue: steps.length ? 'retry' : null,
+      helped: r.helped === true,
+      done: r.done === true,
+      transfer: r.transfer === true,
+      ...(['skipped', 'supported', 'independent', 'corrected'].includes(r.challenge) && {
+        challenge: r.challenge,
+      }),
+      ...([0, 1, 2].includes(r.style) && { style: r.style }),
+      ...([0, 3, 4, 5, 6, 7].includes(r.age) && { age: r.age }),
+    }
+  }
   if (r?.workshop) {
     if (!validWorkshop(r.workshop) || ![r.done, r.transfer, r.helped].every((v) => typeof v === 'boolean'))
       return null
@@ -163,7 +193,9 @@ export function saveLearning(storage, index, report) {
   const data = readLearning(storage)
   const record = cleanReport(report)
   if (report !== null && !record) throw Error('invalid entry')
-  data[index] = record ? [record, ...data[index]].slice(0, 5) : []
+  data[index] = record
+    ? [record, ...data[index].filter((row) => !record.ref || row.ref !== record.ref)].slice(0, 5)
+    : []
   storage.setItem(profileKey, JSON.stringify(data))
   return data
 }
@@ -296,7 +328,7 @@ export function saveSettings(storage, index, { age, interest }) {
   return all
 }
 export function sharingProgress(records) {
-  const known = records.filter((r) => r.challenge)
+  const known = records.filter((r) => r.challenge && !r.trial)
   const completed = known.filter((r) => r.challenge !== 'skipped')
   return {
     attempted: completed.length,

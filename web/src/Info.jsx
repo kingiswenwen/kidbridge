@@ -409,14 +409,14 @@ export function Info({ ctx, view }) {
         <>
           <p>
             {t(
-              '为便于刷新后接着上课，当前标签页会保留课内步骤和各阶段的错法类别，关掉标签页后不再保留未主动保存的错法。已存家庭互动课按本机代号分别保存试玩和正式课的步骤、分支与完成或跳过状态，重开可继续。不会保存猜想、逐题答案或盘面。可删除课程或清理本机数据。',
-              'To resume after a refresh, this tab keeps the current step and mistake categories until closed. Saved family lessons keep trial and class progress separately per profile in this browser, including completed and skipped steps. Delete the lesson or clear local data to remove it. No individual answers, guesses or boards are saved.',
+              '家庭互动课按本机代号分别保存试播和正式课进度，包括完成或跳过的步骤，重开可继续。删除课程可清除进度，学习摘要在档案中另行清除。不保存逐题答案或盘面。',
+              'Family lessons save preview and class progress separately by local profile, including completed and skipped steps. Delete a lesson to clear progress. Clear learning summaries separately in Profiles. Individual answers and boards are not saved.',
             )}
           </p>
           <p>
             {t(
-              '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风，不保存孩子的逐题作答。课堂按本次操作调整，监护人可选存练习摘要。',
-              'Public activities do not require sign-in, child accounts, microphones or cameras. Activities adapt during play. We do not retain individual answers. Guardians can save summaries.',
+              '公开练习不用登录。彩虹桥不要求儿童账号，不开启摄像头或麦克风，不保存孩子的逐题作答。课堂按本次操作调整，家庭 AI 课会在本机记录学习摘要。',
+              'Public activities do not require sign-in, child accounts, microphones or cameras. Activities adapt during play. We do not retain individual answers. Family AI practice summaries are saved in this browser.',
             )}
           </p>
           <h2>{t('本机存储', 'In this browser')}</h2>
@@ -438,8 +438,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '家长可在本机为每个代号保存年龄和兴趣偏好，均分、加减法和钟表课后可手动保存摘要。每个代号保留最近 5 次的年龄选项、教法偏好、教学题量、钟面目标、分配人数、分阶段错法类型和完成情况，直到清除或被新摘要替换。共用设备可见。可在学习档案清除，或在本机数据导出。勾选的兴趣和教学建议会写入可见目标，监护人确认后才随请求发送。',
-              'Guardians may save age and interest preferences and up to five sharing, arithmetic or clock summaries per profile here, including age and style preferences, totals, group sizes, error categories and completion. They are visible on shared devices until replaced or cleared. Clear them in Profiles or export under Device data. Selected interests and suggestions appear in the goal. Only the confirmed goal goes with the question.',
+              '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄和预设兴趣。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含试播标记、起始策略、提示次数、教学目标、教法和各阶段错法类别。试播不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣和建议）、年龄段和语言会用于生成。',
+              'Editing a profile or confirming a family AI lesson saves age and preset interests in this browser. Family AI activities automatically update the last five summaries with preview status, initial strategy, hint count, teaching targets, approach, error categories and progress. Previews do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests and suggestions), age band and language.',
             )}
           </p>
           <h2>{t('声音与网站访问', 'Voices and visits')}</h2>

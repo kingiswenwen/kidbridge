@@ -373,3 +373,35 @@ test('API only authors the arithmetic story, never the answer, and out-of-band p
   await request('family/jobs', cookie, { ...job, id })
   assert.equal((await result(cookie, id)).state, 'failed')
 })
+
+test('time alone routes a train question to a checked clock and rejects a repeated misreading', async (t) => {
+  let calls = 0
+  const { session, request, result } = await start(t, 6, false, 10, true, (body) => {
+    const { properties } = body.response_format.json_schema.schema
+    assert.deepEqual(properties.cover.properties.focus.enum, ['train'])
+    assert.match('A train leaves', new RegExp(properties.opening.pattern))
+    assert.doesNotMatch(body.messages[1].content, /3:30|six/)
+    assert(!properties.first)
+    return {
+      title: 'Train Clock',
+      opening: ++calls === 1 ? 'The train clock says six.' : 'A train waits by the clock.',
+      reflection: 'How did you set it?',
+      home: 'Talk about clocks together.',
+      cover: { focus: 'train', accent: 'star', palette: 'meadow', layout: 'window' },
+    }
+  })
+  const { cookie } = await session()
+  const job = task()
+  job.input = personalRequest(
+    'My 7-year-old loves trains and reads 3:30 as six.',
+    true,
+    7,
+    'Observe the hands.',
+  )
+  await request('family/jobs', cookie, job)
+  const { data } = await result(cookie, job.id)
+  assert.equal(calls, 2)
+  assert.deepEqual(data.tasks[0].workshop, { type: 'clock', h: 3, m: 30 })
+  assert.match(data.lines[0], /train/)
+  assert.match(data.lines[1], /3:30/)
+})

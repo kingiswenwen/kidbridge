@@ -30,7 +30,7 @@ export function clearProgress(b) {
 
 // A reload must retain the distinction between an early correction and a
 // later challenge. Keep only controlled categories until the tab is closed.
-// Permanently associating a summary with a profile requires a guardian save.
+// Family AI summaries are stored separately in the local profile.
 export function teachingState(events = {}, challenge) {
   const result = {}
   for (const stage of ['first', 'practice', 'test']) {
@@ -38,6 +38,8 @@ export function teachingState(events = {}, challenge) {
     if (['hour', 'minute', 'short', 'far', 'compare', 'round', 'excess', 'retry'].includes(tag))
       result[stage] = tag
   }
+  if (Number.isSafeInteger(events?.hints) && events.hints >= 0) result.hints = events.hints
+  if ([-1, 0, 1].includes(events?.idea)) result.idea = events.idea
   if (events?.help === true) result.help = true
   return {
     events: result,

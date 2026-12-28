@@ -102,3 +102,59 @@ test('new practice changes quantity and goals never leak the learner or old prof
   assert.throws(() => personalRequest(topic, false, 0, 'goal'))
   assert.throws(() => personalRequest('x'.repeat(111), true, 5, 'goal'))
 })
+
+test('trial updates a single profile entry without counting as child mastery or copying raw answers', async () => {
+  const { sharingProgress, workshopReport, nextBrief, profileGoal, saveSettings } = await import(
+    '../src/learning.js'
+  )
+  const { motifOf, workshopFor } = await import('../../server/taskBrief.mjs')
+  const mem = new Map()
+  const storage = { getItem: (k) => mem.get(k), setItem: (k, v) => mem.set(k, v) }
+  assert.equal(motifOf('training'), undefined)
+  for (const q of ['3:30 + trains', '列车 ３：３０', 'My kid loves trains and reads 3:30 as six.']) {
+    assert.deepEqual(workshopFor(q), { type: 'clock', h: 3, m: 30 })
+    assert.equal(motifOf(q), 'train')
+  }
+  const settings = saveSettings(storage, 1, { age: 7, interest: motifOf('恐龙') })
+  const report = {
+    ...workshopReport(workshopFor('18−9'), { first: 'far' }, {}, null),
+    ref: crypto.randomUUID(),
+    trial: true,
+    idea: 1,
+    hints: 2,
+    raw: 'private',
+  }
+  saveLearning(storage, 1, report)
+  saveLearning(storage, 1, { ...report, done: true, challenge: 'independent' })
+  const [other, rows] = readLearning(storage)
+  assert.equal(other.length, 0)
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].done, true)
+  assert.equal(rows[0].hints, 2)
+  assert.equal(rows[0].idea, 1)
+  assert.equal(sharingProgress(rows).attempted, 0)
+  const next = nextBrief(rows[0], false)
+  const goal = profileGoal(next.goal, settings[1].interest, false, next.topic)
+  assert.match(goal, /恐龙.*十格框/)
+  assert.doesNotMatch(JSON.stringify(rows), /private/)
+  assert.doesNotMatch(
+    JSON.stringify(personalRequest(next.topic, false, 7, goal)),
+    /trial|hints|idea|private|far/,
+  )
+})
+
+test('non-math preview stores a lesson reference and retry stage without free text', async () => {
+  const { cleanReport } = await import('../src/learning.js')
+  const row = cleanReport({
+    ref: crypto.randomUUID(),
+    activity: crypto.randomUUID(),
+    trial: true,
+    steps: [{ step: 'test', issue: 'retry', answer: 'private' }],
+    idea: 0,
+    hints: 1,
+    challenge: 'corrected',
+  })
+  assert.deepEqual(row.steps, [{ step: 'test', issue: 'retry' }])
+  assert.equal(row.issue, 'retry')
+  assert.equal(cleanReport({ ...row, activity: 'private' }), null)
+})
