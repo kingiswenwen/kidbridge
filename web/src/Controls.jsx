@@ -48,7 +48,7 @@ export function Slider({ overlay, ...props }) {
 
 // Keep the same button DOM for illustrated choices and separate narration controls.
 // Only the selected (or first available) answer is a Tab stop in each group.
-export function RadioGroup({ children, ...props }) {
+export function RadioGroup({ children, graded = false, ...props }) {
   const root = useRef(null)
   const options = () => Array.from(root.current.querySelectorAll('[role="radio"]:enabled'))
   useLayoutEffect(() => {
@@ -73,10 +73,11 @@ export function RadioGroup({ children, ...props }) {
     if (target === undefined || i < 0) return
     event.preventDefault()
     items[target].focus()
-    if (i !== target) items[target].click()
+    // An answer click is graded immediately. Browsing must never submit a guess.
+    if (!graded && i !== target) items[target].click()
   }
   return (
-    <div {...props} ref={root} role="radiogroup" onKeyDown={move}>
+    <div {...props} ref={root} role="radiogroup" data-graded={graded || undefined} onKeyDown={move}>
       {children}
     </div>
   )

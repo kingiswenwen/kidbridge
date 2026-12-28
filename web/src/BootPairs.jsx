@@ -1,4 +1,4 @@
-import { Button } from './Controls'
+import { Button, Radio, RadioGroup } from './Controls'
 import React, { useState } from 'react'
 import {
   ArrowRight,
@@ -145,31 +145,33 @@ export function BootPairs({ ctx, turn, older, next }) {
         ))}
       </div>
       {!counting ? (
-        <div className="bootChoices">
+        <RadioGroup graded className="bootChoices" aria-label={line}>
           {round.choices[step].map((id) => (
-            <Button
+            <Radio
+              checked={attempt === id}
               key={id}
               aria-label={desc(id)}
               className={attempt === id ? 'needsTry' : ''}
               onClick={() => match(id)}
             >
               <Boot kind={id} right />
-            </Button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       ) : (
-        <div className="options">
+        <RadioGroup graded className="options" aria-label={line}>
           {round.answers.map((n) => (
-            <Button
+            <Radio
+              checked={won ? n === round.total : attempt === n}
               key={n}
               className={won && n === round.total ? 'selected' : attempt === n ? 'needsTry' : ''}
               disabled={won}
               onClick={() => count(n)}
             >
               {n}
-            </Button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       )}
       <p role="status" className={attempt !== null ? 'tryAgain' : 'pairHelp'}>
         {won ? (

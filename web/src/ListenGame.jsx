@@ -1,4 +1,4 @@
-import { Button } from './Controls'
+import { Button, Radio, RadioGroup } from './Controls'
 import React, { useState, useEffect } from 'react'
 import { SpeakerHigh, Lightbulb, CheckCircle, ArrowRight } from '@phosphor-icons/react'
 import { Voice } from './Voice'
@@ -114,9 +114,14 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
             ? t('开头提示：', 'Starts with ') + listeningCue(w, cn) + '…'
             : ''}
       </p>
-      <div className="matches">
+      <RadioGroup
+        graded
+        className="matches"
+        aria-label={t('听一听，找出对应的图。', 'Listen and find the picture.')}
+      >
         {options.map((id) => (
-          <Button
+          <Radio
+            checked={attempt === id}
             key={id}
             aria-label={cn ? words[id].zh : words[id].en}
             className={
@@ -133,9 +138,9 @@ function Find({ ctx, cn, word: w, next, unavailable }) {
           >
             <Picture className="pic" src={words[id].pic} alt={cn ? words[id].zh : words[id].en} priority />
             {correct && id === w.id && <CheckCircle weight="fill" />}
-          </Button>
+          </Radio>
         ))}
-      </div>
+      </RadioGroup>
       {correct ? (
         <>
           {!cn && (

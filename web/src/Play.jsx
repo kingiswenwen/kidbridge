@@ -222,9 +222,10 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
           )}
         </>
       ) : (
-        <div className="quantityCompare">
+        <RadioGroup graded className="quantityCompare" aria-label={line}>
           {values.map((v, i) => (
-            <Button
+            <Radio
+              checked={attempt === v}
               className={'quantityTray' + (attempt === v ? (won ? ' selected' : ' needsTry') : '')}
               key={i}
               onClick={() => verify(v)}
@@ -233,9 +234,9 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
             >
               {basket(v)}
               {(hint || won) && <b>{v}</b>}
-            </Button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       )}
       <p className={attempt !== null && !won ? 'feedback tryAgain' : 'feedback'} role="status">
         {copy}
@@ -615,9 +616,10 @@ function StandardTask({
               </Button>
             ))}
           </div>
-          <div className="answers">
+          <RadioGroup graded className="answers" aria-label={line}>
             {numbers.map((n) => (
-              <Button
+              <Radio
+                checked={won ? n === task.amount : wrong === n}
                 key={n}
                 disabled={won || marked.length !== task.amount}
                 className={wrong === n ? 'needsTry' : ''}
@@ -627,24 +629,24 @@ function StandardTask({
                 }}
               >
                 {n}
-              </Button>
+              </Radio>
             ))}
-          </div>
+          </RadioGroup>
           {marked.length !== task.amount && (
             <p>{t('先逐个点一遍，再选数字。', 'Tap every object, then choose the number.')}</p>
           )}
         </>
       ) : (
-        <div className="cardRow">
+        <RadioGroup graded className="cardRow" aria-label={line}>
           {left.map((i) => (
             <div key={i}>
               {read(task.options[i])}
-              <Button
+              <Radio
+                checked={(selected ?? wrong) === i}
                 className={
                   'tile' + (wrong === i ? ' needsTry' : '') + (guide && i === task.answer ? ' target' : '')
                 }
                 disabled={won || !phaseReady}
-                data-correct={selected === i}
                 onClick={() => {
                   pick(i === task.answer ? i : null)
                   wrongPick(i)
@@ -657,10 +659,10 @@ function StandardTask({
                   <ProjectorScreen className="storySymbol" weight="duotone" />
                 )}
                 {task.options[i]}
-              </Button>
+              </Radio>
             </div>
           ))}
-        </div>
+        </RadioGroup>
       )}
       <p className={wrong !== null ? 'feedback tryAgain' : 'feedback'} role="status">
         {tip}

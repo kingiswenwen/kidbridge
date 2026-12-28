@@ -31,6 +31,7 @@ function Challenge({ b, step, onResult }) {
   const t = (zh, en) => choose(b, zh, en)
   const [hint, setHint] = useState(false)
   const [won, setWon] = useState(false)
+  const [choice, select] = useState(null)
   const [found, setFound] = useState([])
   const counting = b.mode === 1
   const sequence = b.mode === 2
@@ -81,8 +82,9 @@ function Challenge({ b, step, onResult }) {
     setHint(true)
     speak(clue, b.en)
   }
-  function pick(ok) {
+  function pick(ok, value) {
     if (won) return
+    select(value)
     if (!ok) {
       miss(missed + 1)
       setHint(missed >= 2)
@@ -131,22 +133,23 @@ function Challenge({ b, step, onResult }) {
               {found.length} / {count}
             </strong>
           ) : (
-            <div className="answers">
+            <RadioGroup graded className="answers" aria-label={b.lines[step]}>
               {nums.map((m) => (
-                <Button
+                <Radio
+                  checked={choice === String(m)}
                   key={m}
                   disabled={won}
                   className={hint && m === count ? 'target' : ''}
                   onClick={() => pick(m === count, String(m))}
                 >
                   {m}
-                </Button>
+                </Radio>
               ))}
-            </div>
+            </RadioGroup>
           )}
         </div>
       ) : seed && step === 2 ? (
-        <div className="experiment">
+        <RadioGroup graded className="experiment" aria-label={b.lines[step]}>
           <Picture
             priority
             style={{ transform: order[0] ? 'scaleX(-1)' : 'none' }}
@@ -154,34 +157,36 @@ function Challenge({ b, step, onResult }) {
             alt={t('两颗豆子分别放在干、湿纸巾上', 'Two beans on dry and damp paper towels')}
           />
           {[t('左边', 'Left'), t('右边', 'Right')].map((label, i) => (
-            <Button
+            <Radio
+              checked={choice === i}
               key={label}
               disabled={won}
               className={mark(order[i])}
-              onClick={() => pick(order[i] === 1)}
+              onClick={() => pick(order[i] === 1, i)}
             >
               <span>{label}</span>
-            </Button>
+            </Radio>
           ))}
-        </div>
+        </RadioGroup>
       ) : b.index === 2 && b.mode === 0 && step === 1 ? (
         <div className="water">
           <Picture priority src={image(1)} alt={t('团团的围巾', 'Tuantuan’s scarf')} />
-          <div className="answers">
+          <RadioGroup graded className="answers" aria-label={b.lines[step]}>
             {order
               .map((i) => [t('绿色', 'Green'), t('黄色', 'Yellow')][i])
               .map((color, i) => (
-                <Button
+                <Radio
+                  checked={choice === i}
                   className={mark(order[i])}
                   key={color}
                   disabled={won}
-                  onClick={() => pick(order[i] === 1)}
+                  onClick={() => pick(order[i] === 1, i)}
                 >
                   <Leaf color={order[i] ? '#efb61c' : '#558b31'} weight="fill" />
                   {color}
-                </Button>
+                </Radio>
               ))}
-          </div>
+          </RadioGroup>
         </div>
       ) : seed ? (
         <div className="water">
@@ -190,37 +195,43 @@ function Challenge({ b, step, onResult }) {
           ) : (
             <>
               <Picture priority src={image(2)} alt={t('种下种子', 'A planted seed')} />
-              <div className="answers">
+              <RadioGroup graded className="answers" aria-label={b.lines[step]}>
                 {order.map((i) => {
                   const I = [Drop, Shovel][i]
                   const label = i ? t('铲子', 'Shovel') : t('水滴', 'Water')
                   return (
-                    <Button className={mark(i)} key={i} onClick={() => pick(i === correct, label)}>
+                    <Radio
+                      checked={choice === label}
+                      className={mark(i)}
+                      key={i}
+                      onClick={() => pick(i === correct, label)}
+                    >
                       <I weight="duotone" />
                       {label}
-                    </Button>
+                    </Radio>
                   )
                 })}
-              </div>
+              </RadioGroup>
             </>
           )}
         </div>
       ) : (
-        <div className="photos">
+        <RadioGroup graded className="photos" aria-label={b.lines[step]}>
           {order
             .map((i) => options[i])
             .map((id, i) => (
-              <Button
+              <Radio
+                checked={choice === i}
                 key={i}
                 aria-label={caption(id, b.en)}
                 disabled={won}
                 className={mark(order[i])}
-                onClick={() => pick(order[i] === correct)}
+                onClick={() => pick(order[i] === correct, i)}
               >
                 <Picture priority src={image(id)} alt={caption(id, b.en)} />
-              </Button>
+              </Radio>
             ))}
-        </div>
+        </RadioGroup>
       )}
       <p aria-live="polite" className={missed && !won ? 'feedback tryAgain' : 'feedback'}>
         {won ? feedback : missed ? support(missed) : hint ? clue : ''}
