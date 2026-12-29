@@ -11,6 +11,7 @@ import { config } from './fixture.mjs'
 import { mockDesign } from './lesson-response.mjs'
 import { edition } from '../../server/taskBrief.mjs'
 import { openAI } from '../../server/provider.mjs'
+import { validateTeaching } from '../../server/activity.mjs'
 import { personalRequest } from '../../web/src/learning.js'
 
 function task() {
@@ -174,6 +175,49 @@ test('acceptance mode keeps duplicate protection but allows repeated lessons in 
     assert.equal(requests.length, i + 1)
   }
   assert.deepEqual((await session(cookie)).data, { edition, state: 'limited', acceptance: true })
+})
+test('the family b/p request accepts a kitten scene but never an invented ordering or a pronunciation key', async (t) => {
+  const story = {
+    opening: '小猫从口袋里掏出闪亮的卡片。',
+    cover: { focus: 'cat', accent: 'book', palette: 'meadow', layout: 'hills' },
+  }
+  let data = story
+  const { session, request, requests, result } = await start(t, 10, false, 20, true, () => data)
+  const { cookie } = await session()
+  const topic = '孩子4岁喜欢小猫，拼音b和p总是分不清，ba和pa读起来也混怎么办？'
+  async function generate() {
+    const job = task()
+    job.input = personalRequest(topic, false, 4, '感受送气的区别。')
+    assert.equal((await request('family/jobs', cookie, job)).status, 200)
+    return result(cookie, job.id)
+  }
+  const first = await generate()
+  assert.equal(first.state, 'done')
+  assert.equal(requests.length, 1)
+  assert.deepEqual(requests[0].response_format.json_schema.schema.required, ['opening', 'cover'])
+  assert.equal(first.data.lines[0], story.opening)
+  assert.deepEqual(first.data.tasks[0].options, ['八 bā', '趴 pā'])
+  assert.deepEqual(first.data.tasks[1].options, ['波 bō', '坡 pō'])
+  const unchecked = structuredClone(first.data)
+  unchecked.tasks[0] = {
+    kind: 'order',
+    options: ['ba-小鸟', 'Pa-蛋糕', 'pa-恐龙蛋'],
+    hint: '试一试。',
+    feedback: '排好了。',
+  }
+  assert.throws(() => validateTeaching(unchecked.lines, unchecked.tasks, unchecked.coach, false), {
+    status: 400,
+  })
+  for (const invalid of [
+    { ...story, opening: '小猫把小鸟读作 ba，蛋糕读作 Pa。' },
+    { ...story, first: { kind: 'order', options: ['ba-小鸟', 'Pa-蛋糕', 'pa-恐龙蛋'] } },
+  ]) {
+    data = invalid
+    const rejected = await generate()
+    assert.equal(rejected.state, 'failed')
+    assert.equal(rejected.data, undefined)
+    assert.equal(rejected.charge.settlement, 'returned')
+  }
 })
 test('the structured sharing story cannot choose the arithmetic or override the user’s inventory', async (t) => {
   let bad = false
@@ -485,4 +529,131 @@ test('device sync is same-site, bounded, revision checked and independent of AI 
   assert.equal((await sync({ ...base, action: 'delete', version: 2 })).data.removed, true)
   assert.equal((await sync({ ...base, action: 'write', version: 2 })).status, 404)
   assert.equal(requests.length, 0)
+})
+
+test('the five family questions receive self-contained boards and no unrequested settings', async (t) => {
+  const cover = (focus, accent) => ({ focus, accent, layout: 'hills', palette: 'meadow' })
+  const cases = [
+    [
+      '孩子3岁喜欢积木，3块红色圆形积木和2块黄色方形积木哪个多？数的时候总是漏掉一块怎么办？',
+      3,
+      { opening: '小兔正在摆积木。', cover: cover('block', 'rabbit') },
+      (b) => {
+        const [a, c] = b.tasks
+        assert.deepEqual(
+          [a.kind, a.a, a.b, a.tones, a.shapes],
+          ['compare', 3, 2, ['red', 'yellow'], ['round', 'square']],
+        )
+        assert.equal(c.kind, 'compare')
+        assert.ok(c.a < c.b)
+      },
+    ],
+    [
+      '孩子4岁喜欢小猫，拼音b和p总是分不清，ba和pa读起来也混怎么办？',
+      4,
+      { opening: '小猫和你一起翻开神秘卡片。', cover: cover('cat', 'book') },
+      (b) => {
+        assert.deepEqual(
+          b.tasks.map((task) => task.options[task.answer]),
+          ['趴 pā', '波 bō'],
+        )
+        assert.match(b.tasks[0].clues[0], /手背/)
+      },
+    ],
+    [
+      'My 5-year-old loves birds. Share 15 grapes equally among 5 birds. How many each?',
+      5,
+      {
+        title: 'Grapes for Birds',
+        opening: 'The birds are ready to share grapes.',
+        home: 'Draw birds together.',
+        reflection: 'How can we check the plates?',
+        practiceIntro: 'Check each plate.',
+        challengeIntro: 'Try these grapes yourself.',
+        cover: cover('bird', 'leaf'),
+      },
+      (b) => {
+        const boards = [b.tasks[0], b.coach.support.task, b.tasks[1]]
+        assert.equal(boards[0].target, 15)
+        assert.equal(new Set(boards.map((x) => x.target)).size, 3)
+        assert.ok(boards.every((x) => x.object === 'grape' && x.shares === 5))
+        assert.match(boards[0].feedback, /3/)
+      },
+    ],
+    [
+      'My 6-year-old loves space. Is 4:30 or 5:00 later, and where is the minute hand at half past?',
+      6,
+      {
+        title: 'Space Clock',
+        opening: 'Bunny checks a clock among the stars.',
+        home: 'Find a clock together.',
+        reflection: 'How did you read the hands?',
+        cover: cover('star', 'moon'),
+      },
+      (b) => {
+        assert.match(b.tasks[0].feedback, /points to 6/)
+        assert.match(b.lines[2], /later/)
+        assert.match(b.tasks[1].feedback, /5:00 is 30 minutes later than 4:30/)
+      },
+    ],
+    [
+      'My 6-year-old keeps answering 13-6=8. How can we check with fingers or ten frames? Use stars.',
+      6,
+      {
+        title: 'Counting Stars',
+        opening: 'Bunny counts the stars after some float away.',
+        home: 'Draw stars with a grown-up.',
+        reflection: 'How did you check?',
+        cover: cover('star', 'moon'),
+      },
+      (b) => {
+        assert.deepEqual(
+          [b.tasks[0], b.coach.support.task, b.tasks[1]].map((x) => x.options[x.answer]),
+          ['7', '10', '8'],
+        )
+      },
+    ],
+  ]
+  const { personalGoal, lessonInterests, lessonGoal } = await import('../../web/src/learning.js')
+  const { currentLesson } = await import('../../web/src/contentPolicy.js')
+  const { validLesson } = await import('../../web/src/guide.js')
+  for (const [topic, age, model, check] of cases) {
+    const en = age >= 5
+    const profile = en
+      ? { interest: 'train', interestGoal: 'trains and telling time' }
+      : { interest: 'dinosaur', interestGoal: '恐龙和恐龙蛋' }
+    const { scene, effectiveInterestGoal } = lessonInterests(profile, topic, true)
+    const goal = lessonGoal({
+      topic,
+      en,
+      style: 0,
+      selectedGoal: personalGoal(topic, en, 0),
+      scene,
+      interestGoal: effectiveInterestGoal,
+    })
+    const { session, request, result, requests } = await start(t, 5, false, 10, true, () => model)
+    const { cookie } = await session()
+    const job = { ...task(), input: personalRequest(topic, en, age, goal) }
+    assert.equal((await request('family/jobs', cookie, job)).status, 200, topic)
+    const info = await result(cookie, job.id)
+    assert.equal(info.state, 'done', JSON.stringify([topic, info.error]))
+    assert.equal(requests.length, 1)
+    const prompt = requests[0].messages[1].content
+    assert.doesNotMatch(prompt + JSON.stringify(info.data), /恐龙|火车|trains?|dinosaurs?/i)
+    if (age === 6) assert.doesNotMatch(prompt, /\d/)
+    const b = {
+      ...info.data,
+      topic,
+      en,
+      id: randomUUID(),
+      generationId: job.id,
+      familyTrial: true,
+      custom: goal,
+      index: 0,
+      mode: 0,
+      art: [1, 2, 3, 4],
+    }
+    assert(validLesson(b) && currentLesson(b), topic)
+    check(b)
+  }
 })

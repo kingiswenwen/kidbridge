@@ -95,9 +95,10 @@ function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
   const suggestions = topicsForAge(age)
   const [panel, openPanel] = React.useState('')
-  const [editOptions, setEditOptions] = React.useState(false)
+  const [editOptions, setEditOptions] = React.useState(ctx.familyRequest?.options.editOptions ?? false)
   const latest = ctx.learning.records[0]
   const busy = ctx.generation.busy('plan')
+  const generating = ctx.familyRequest?.state === 'running'
   const question =
     ctx.question ??
     (age && age < 5
@@ -123,7 +124,7 @@ function QuestionDesk({ ctx }) {
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const quota = ctx.owner.session?.quota
   const state = ctx.familyTrial.state
-  const family = !ctx.owner.session && (state === 'ready' || busy)
+  const family = !ctx.owner.session && (state === 'ready' || busy || !!ctx.familyRequest)
   const checking = ctx.aiCapable && !ctx.owner.session && state === 'checking'
   const [slowAccess, setSlowAccess] = React.useState(false)
   React.useEffect(() => {
@@ -147,7 +148,7 @@ function QuestionDesk({ ctx }) {
             ? t('今日备课名额已用完。', 'No lesson slots left today.')
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
   const action = homeChoice({ live: live || family || checking, blocked, tailored })
-  const inline = action === 'ai' && !ctx.owner.session && !busy
+  const inline = action === 'ai' && !ctx.owner.session && (!busy || generating)
   React.useEffect(() => {
     if (inline || checking || busy || panel) return
     if (ctx.recommendation?.topic === value && (family || (live && !blocked))) openPanel('ai')
@@ -260,6 +261,7 @@ function QuestionDesk({ ctx }) {
               multiline
               rows="2"
               value={question}
+              readOnly={generating}
               onChange={(e) => set(e.target.value)}
               onFocus={(e) => {
                 if (active >= 0 || tailored) e.currentTarget.select()
@@ -275,6 +277,7 @@ function QuestionDesk({ ctx }) {
             <Button
               type="button"
               aria-label={t('换个问题', 'Another question')}
+              disabled={generating}
               className="shuffleQuestion"
               onClick={() => set(t(...suggestions[(active + 1) % suggestions.length].name))}
             >
@@ -290,6 +293,7 @@ function QuestionDesk({ ctx }) {
               <Dropdown
                 aria-label={t('孩子的年龄', 'Child’s age')}
                 value={age}
+                disabled={generating}
                 onChange={(next) => ctx.setAge(next)}
                 options={[
                   [0, t('全部年龄', 'All ages')],
@@ -339,13 +343,16 @@ function QuestionDesk({ ctx }) {
           </div>
           {inline && (
             <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
-              <PersonalLesson
-                ctx={ctx}
-                topic={size <= 110 ? value : ''}
-                close={ctx.clearRecommendation}
-                inline
-                editOptions={editOptions}
-              />
+              <fieldset className="homeSettings" disabled={generating}>
+                <PersonalLesson
+                  key={ctx.learning.index}
+                  ctx={ctx}
+                  topic={size <= 110 ? value : ''}
+                  close={ctx.clearRecommendation}
+                  inline
+                  editOptions={editOptions}
+                />
+              </fieldset>
             </React.Suspense>
           )}
         </form>

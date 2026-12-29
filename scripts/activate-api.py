@@ -14,7 +14,8 @@ import tarfile
 import tempfile
 import time
 
-MODULES = {
+LESSON_MODULES = {"countLesson.mjs", "pinyinLesson.mjs"}
+MODULES = LESSON_MODULES | {
     "index.mjs",
     "http.mjs",
     "owner.mjs",
@@ -36,9 +37,13 @@ APP = INSTALL / "app"
 
 def checksums(root):
     modules = MODULES
+    # Backups from earlier installations may lack both checked lesson builders.
+    # A candidate must always contain the full manifest (enforced in unpack).
+    if not any((root / f).exists() or (root / f).is_symlink() for f in LESSON_MODULES):
+        modules = modules - LESSON_MODULES
     # The pre-preview release has seven modules. Back it up as-is.
     if not (root / 'preview.cjs').exists() and not (root / 'preview.cjs').is_symlink():
-        modules = MODULES - {'preview.cjs'}
+        modules = modules - {'preview.cjs'}
     if any(not (root / f).is_file() or (root / f).is_symlink() for f in modules):
         raise ValueError("Unexpected module layout")
     return {
@@ -108,8 +113,8 @@ def install_modules(source, expected):
             dest.chmod(0o644)
         for filename in sorted(expected):
             os.replace(pending / filename, APP / filename)
-        if 'preview.cjs' not in expected:
-            (APP / 'preview.cjs').unlink(missing_ok=True)
+        for name in MODULES - expected.keys():
+            (APP / name).unlink(missing_ok=True)
     if checksums(APP) != expected:
         raise RuntimeError("Installation verification failed")
 

@@ -164,8 +164,8 @@ export function AgeNotice({ ctx }) {
       <span role="status">
         {showAge(age, en)}
         {previousAge !== null
-          ? t(' · 已同步到首页和全站', ' · Synced site-wide, including Home.')
-          : t(' · 更改会同步到首页和全站', ' · Applies site-wide, including Home.')}
+          ? t(' · 已同步首页和筛选，档案年龄不变', ' · Home and filters updated. Profile age unchanged.')
+          : t(' · 联动首页和筛选，档案年龄不变', ' · Applies to Home and filters. Profile age stays the same.')}
       </span>
       {previousAge !== null && (
         <Button

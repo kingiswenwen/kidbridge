@@ -21,7 +21,7 @@ import {
   MicrophoneStage,
 } from '@phosphor-icons/react'
 import { Picture, Meta, Favorite } from './Commons'
-import { descriptions, spot, forAge, activityCount, scienceTopics, scienceList } from './guide'
+import { descriptions, spot, forAge, activityCount, scienceFilters } from './guide'
 import { words, catalogs, slides, sequences, groups } from './materials'
 const icons = {
   Scales,
@@ -80,8 +80,8 @@ export function GuideCard({ row, ctx, slug }) {
 export function GuideGroup({ view, ctx, list }) {
   const { age, t } = ctx
   const [topic, setTopic] = React.useState('all')
-  const science = view === 'activities'
-  const main = science ? scienceList(list, age, topic) : forAge(list, age)
+  const science = view === 'activities' ? scienceFilters(list, age, topic) : null
+  const main = science ? science.items : forAge(list, age)
   const cards = (items) => (
     <div className="shelves">
       {items.map((row) => (
@@ -94,20 +94,17 @@ export function GuideGroup({ view, ctx, list }) {
   const themes = main.filter(([id]) => wordSets.has(id))
   return (
     <>
-      {science && (
+      {science && science.topics.length > 0 && (
         <RadioGroup className="scienceTopics" aria-label={t('科学主题', 'Science topics')}>
-          {scienceTopics.map(([id, zh, en]) => {
-            const n = scienceList(list, age, id).length
-            return (
-              <Radio type="button" key={id} checked={topic === id} disabled={!n} onClick={() => setTopic(id)}>
-                {t(zh, en)} <span>{n}</span>
-              </Radio>
-            )
-          })}
+          {science.topics.map(({ id, zh, en, items }) => (
+            <Radio type="button" key={id} checked={science.topic === id} onClick={() => setTopic(id)}>
+              {t(zh, en)} <span>{items.length}</span>
+            </Radio>
+          ))}
         </RadioGroup>
       )}
       <p className="catalogCount" role="status">
-        {science && topic !== 'all'
+        {science && science.topic !== 'all'
           ? t(
               '当前显示 ' + main.length + ' 项，共 ' + list.length + ' 项',
               'Showing ' + main.length + ' of ' + list.length + ' activities',

@@ -1,15 +1,17 @@
 import { Button, Radio, RadioGroup } from './Controls'
+import { blockName } from '../../server/countLesson.mjs'
+import { Block, BlockSpread, BlockBaskets, isBlockBoard } from './BlockBoard'
 import { Workshop } from './Workshop'
-import { domestic } from './guide'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
 import './activityArt'
 import { discussionInventory } from './discussions'
 import { portion } from './discoveries'
 import { goalName, phaseType } from './experimentRules'
-import { Experiment, Moon, Swatches } from './Experiments'
+import { Experiment, Grape, Moon, Swatches } from './Experiments'
 import { Voice, speakStep, ManualNarration, useLessonFeedback } from './Voice'
-import { stopSpeech } from './speech'
+import { phoneticClip, stopSpeech } from './speech'
+import { pinyinReading } from '../../server/pinyinLesson.mjs'
 import { Picture } from './Commons'
 import React, { useState, useEffect } from 'react'
 import {
@@ -31,6 +33,8 @@ import { words, choices } from './materials'
 import { shuffled, scramble, orderedPick, matchPick, solution } from './gameRules'
 
 export function Art({ name, alt = '' }) {
+  if (name === 'grape') return <Grape className="lessonPic" />
+  if (name === 'block') return <Block />
   const symbol = { cookie: '🍪', dinosaur: '🦕', rocket: '🚀' }[name]
   if (symbol)
     return (
@@ -52,6 +56,7 @@ export function Art({ name, alt = '' }) {
 // Show the actual inventory before the child chooses a method. No plate groups yet.
 export function LessonArt({ b, index = 0 }) {
   const task = b.tasks?.[index === 0 ? 0 : index - 1]
+  if (isBlockBoard(task)) return <BlockSpread task={task} label={b.lines[index] || b.title} />
   const inventory = task?.lab === 'share' ? task : discussionInventory(b, index)
   const subject = subjectOf(b.topic)
   if (!inventory && subject) return <TopicArt subject={subject} en={b.en} />
@@ -70,11 +75,17 @@ export function LessonArt({ b, index = 0 }) {
     </div>
   )
 }
+export function taskAnswer(task, t) {
+  const answer = task.kind === 'experiment' ? goalName(task, t) : solution(task)
+  if (task.kind !== 'compare' || !isBlockBoard(task)) return answer
+  const i = Number(answer) === task.a ? 0 : 1
+  return t(blockName(task, i, false), blockName(task, i, true)) + ' · ' + answer
+}
 export function TaskSummary({ task, t }) {
   const name = task.workshop
     ? task.workshop.type === 'clock'
       ? t('拨动钟面', 'Set the clock')
-      : domestic && task.workshop.type === 'subtraction'
+      : task.workshop.type === 'subtraction'
         ? t('数轴与十格框', 'Number line and ten-frame')
         : t('数轴跳步', 'Number line')
     : {
@@ -87,7 +98,7 @@ export function TaskSummary({ task, t }) {
       }[task.kind] || t('选择', 'Choose')
   return (
     <small className="taskSummary">
-      {name} · {t('答案', 'Answer')} {task.kind === 'experiment' ? goalName(task, t) : solution(task)}
+      {name} · {t('答案', 'Answer')} {taskAnswer(task, t)}
       <br />
       {t('提示', 'Hint')} · {task.hint}
       {task.feedback && (
@@ -108,7 +119,7 @@ export function TaskSummary({ task, t }) {
 }
 // Keep the answer independent of the random left/right placement. All interaction
 // state lives only in this scene. The network sees neither taps nor mistakes.
-function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEvidence }) {
+function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEvidence, previouslyMissed }) {
   const speak = useLessonFeedback()
   const [values] = useState(() => shuffled([task.a, task.b]))
   const [count, put] = useState(0)
@@ -116,6 +127,8 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
   const [hint, guide] = useState(false)
   const [misses, miss] = useState(0)
   const building = task.kind === 'build'
+  const blocks = isBlockBoard(task)
+  const paired = blocks && (misses > 0 || hint || !!previouslyMissed)
   const target = Number(solution(task))
   const won = attempt === target
   const max = task.amount > 5 ? 10 : 5
@@ -136,26 +149,33 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
         'One basket has ' + task.a + '. The other has ' + task.b + '.',
       )
   const cue = (level) =>
-    level === 1
-      ? t('逐个点着数，再和要求比一比。', 'Count one at a time. Compare with the goal.')
-      : level === 2
-        ? building
-          ? count < target
-            ? t(
-                '篮子里有 ' + count + ' 个，先添一个再数。',
-                'There are ' + count + ' items. Add one, then count again.',
-              )
+    blocks && level === 1
+      ? less
+        ? t('每块点一次。哪一边先配完、没有剩下？', 'Tap each block once. Which side runs out first?')
+        : t(
+            '把两边排齐，每块点一次。哪边有多出来的积木？',
+            'Tap each block once. Which side has blocks without a partner?',
+          )
+      : level === 1
+        ? t('逐个点着数，再和要求比一比。', 'Count one at a time. Compare with the goal.')
+        : level === 2
+          ? building
+            ? count < target
+              ? t(
+                  '篮子里有 ' + count + ' 个，先添一个再数。',
+                  'There are ' + count + ' items. Add one, then count again.',
+                )
+              : t(
+                  '篮子里有 ' + count + ' 个，先拿走一个再数。',
+                  'There are ' + count + ' items. Take one out and count again.',
+                )
             : t(
-                '篮子里有 ' + count + ' 个，先拿走一个再数。',
-                'There are ' + count + ' items. Take one out and count again.',
+                '左右各取一个配成对，看看哪边有剩下的。',
+                'Pair one from each basket. Which side still has extras?',
               )
-          : t(
-              '左右各取一个配成对，看看哪边有剩下的。',
-              'Pair one from each basket. Which side still has extras?',
-            )
-        : building
-          ? t('对照目标 ' + target + ' 个。', 'Compare with the target of ' + target + '. ') + explanation
-          : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
+          : building
+            ? t('对照目标 ' + target + ' 个。', 'Compare with the target of ' + target + '. ') + explanation
+            : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
   const copy = won ? task.feedback : attempt !== null ? cue(misses) : hint ? task.hint : ''
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
   function verify(n) {
@@ -188,8 +208,14 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
         <h2>{line}</h2>
         <Voice t={t} line={line} en={en} prelude={prelude} auto compact className="speakSmall" />
       </div>
-      <p className="mathPrompt">{instruction}</p>
-      {misses >= 2 && !won && (
+      <p className="mathPrompt">
+        {paired && !won
+          ? t('点一点，横着配成对，再选一组。', 'Tap to count, match across, then choose a group.')
+          : blocks
+            ? t('选出一组积木。', 'Choose a group of blocks.')
+            : instruction}
+      </p>
+      {!blocks && (misses >= 2 || (building && task.object === 'block' && misses > 0)) && !won && (
         <div className="moveGuide">
           {building
             ? '●'.repeat(count) + ' / ' + '○'.repeat(target)
@@ -224,6 +250,8 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
             </Button>
           )}
         </>
+      ) : blocks ? (
+        <BlockBaskets {...{ task, values, en, speak, attempt, verify, won, line, paired }} />
       ) : (
         <RadioGroup graded className="quantityCompare" aria-label={line}>
           {values.map((v, i) => (
@@ -348,10 +376,14 @@ function StandardTask({
     const clue =
       level === 1
         ? {
-            count: t('看看最后一个点到的标记。', 'Look at the last item you tapped.'),
+            count: isBlockBoard(task)
+              ? t('每块积木对应一个点，从头数一遍。', 'Each dot stands for a block. Count the dots again.')
+              : t('看看最后一个点到的标记。', 'Look at the last item you tapped.'),
             order: t('回想刚刚发生的事。', 'Think back to what just happened.'),
             pair: t('先看左边，再找它的伙伴。', 'Look on the left, then find its partner.'),
-          }[task.kind] || t('再听一次问题，找找关键的词。', 'Listen again. Which words matter?')
+          }[task.kind] ||
+          task.clues?.[option] ||
+          t('再听一次问题，找找关键的词。', 'Listen again. Which words matter?')
         : level === 2
           ? {
               order: t(
@@ -444,9 +476,20 @@ function StandardTask({
     setTip(t('配对成功！', 'A match!') + ' ' + task.options[i] + ' · ' + task.matches[i])
     if (after.length === left.length) finish()
   }
-  const read = (label, english = en) => (
-    <Voice line={label} en={english} t={t} compact className="speakSmall" />
-  )
+  const read = (label, english = en) => {
+    const han = task.pinyin && pinyinReading(label)
+    const clip = han === '波' || han === '坡' ? phoneticClip('initials', han === '波' ? 'b' : 'p') : undefined
+    return (
+      <Voice
+        line={han || label}
+        en={han ? false : english}
+        clip={clip}
+        t={t}
+        compact
+        className="speakSmall"
+      />
+    )
+  }
   if (listenFirst)
     return (
       <section className="challenge game">
@@ -515,7 +558,7 @@ function StandardTask({
         </h2>
         {read(line)}
       </div>
-      {attempts.current >= 2 && !won && (
+      {attempts.current >= (task.kind === 'count' && isBlockBoard(task) ? 1 : 2) && !won && (
         <div className="moveGuide">
           {task.kind === 'count'
             ? '● '.repeat(task.amount)
@@ -614,7 +657,11 @@ function StandardTask({
                   speak(String(marked.length + 1), en)
                 }}
               >
-                <Art name={task.object} />
+                {isBlockBoard(task) ? (
+                  <Block task={task} group={i < task.split ? 0 : 1} />
+                ) : (
+                  <Art name={task.object} />
+                )}
                 {marked.includes(i) && <span className="ordinal">{marked.indexOf(i) + 1}</span>}
               </Button>
             ))}

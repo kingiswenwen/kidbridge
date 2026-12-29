@@ -1,4 +1,12 @@
-import { motifs, motifOf, workshopTopic, validWorkshop, workshopLesson } from '../../server/taskBrief.mjs'
+import {
+  motifs,
+  motifOf,
+  spaceTopic,
+  workshopTopic,
+  validWorkshop,
+  workshopLesson,
+} from '../../server/taskBrief.mjs'
+import { namesInterest } from './learning.js'
 
 // The value stored in the profile stays independent of its localized label.
 export function interestOptions(en, source = motifs) {
@@ -14,6 +22,11 @@ export function interestOptions(en, source = motifs) {
 }
 
 const scenes = {
+  space: {
+    place: ['太空站', 'the space station'],
+    object: ['颗星星', 'star', 'stars'],
+    clock: ['太空站要按时发出信号。', 'The space station needs to send a signal on time.'],
+  },
   dinosaur: {
     place: ['恐龙谷', 'Dinosaur Valley'],
     object: ['枚恐龙蛋', 'dinosaur egg', 'dinosaur eggs'],
@@ -42,7 +55,8 @@ const scenes = {
 }
 
 export function inSetting(interest, en, line) {
-  if (!line || !Object.hasOwn(scenes, interest) || motifOf(line) === interest) return line
+  if (!line || !Object.hasOwn(scenes, interest) || motifOf(line) || spaceTopic(line) || namesInterest(line))
+    return line
   const place = scenes[interest].place[+en]
   return en ? 'At ' + place + ', ' + line[0].toLowerCase() + line.slice(1) : '在' + place + '，' + line
 }
@@ -121,7 +135,12 @@ export function storyReview(interest, en, line, kind) {
 export function classroomLesson(source) {
   const first = source.tasks?.[0]?.workshop
   if (!validWorkshop(first) || !source.coach?.support) return source
-  const interest = source.motif || motifOf(source.topic) || motifOf(source.custom)
+  const interest =
+    motifOf(source.topic) ||
+    (spaceTopic(source.topic) && 'space') ||
+    source.motif ||
+    motifOf(source.custom) ||
+    (spaceTopic(source.custom) ? 'space' : undefined)
   const checked = workshopLesson(first, source.en, {
     cover: source.cover || { focus: 'star' },
     title: source.title,
@@ -152,6 +171,8 @@ export function classroomLesson(source) {
         : { first: '火车准备出发。', practice: '先看火车站的整点钟面。', test: '另一班火车准备出发。' }
       if (step !== 'practice' || spec.m === 0) return heading[step] + (source.en ? ' ' : '') + line
     }
+    if (spec.type === 'clock' && Object.hasOwn(scenes, interest))
+      return scenes[interest].clock[+source.en] + (source.en ? ' ' : '') + line
     return practicePrompt(spec, interest, source.en, line)
   }
   lines[3] = storyReview(interest, source.en, lines[3], first.type)

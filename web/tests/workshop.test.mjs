@@ -157,7 +157,7 @@ test('a tab reload can recover stage-level error categories but never submitted 
   assert.deepEqual(readTeaching('different', storage), teachingState())
 })
 
-test('domestic take-away stories use verified quantities, including the saved dinosaur prompt', () => {
+test('both sites’ take-away stories use verified quantities, including the saved dinosaur prompt', () => {
   const topic = '有16颗恐龙蛋，拿走8颗，还剩几颗？'
   const first = { type: 'subtraction', a: 16, b: 8 }
   for (const text of [
@@ -209,7 +209,7 @@ test('domestic take-away stories use verified quantities, including the saved di
       lines: ['有16枚恐龙蛋。', '拿走8枚。', '还剩几个？', '说一说。'],
     }),
   )
-  assert.equal(workshopFor(topic, false), null)
+  assert.deepEqual(workshopFor(topic, false), first)
   assert.deepEqual(workshopFor('16 - 8', false), first)
 })
 
@@ -241,4 +241,41 @@ test('ambiguous stories never turn into a different lesson or consume an unrelat
       assert.equal(test.workshop.type, 'subtraction')
       assert.notEqual(arithmeticResult(test.workshop), a - b)
     }
+})
+
+test('English subtraction stories cannot bypass the checked board in either region', () => {
+  for (const topic of [
+    '13 stars minus 6',
+    '13‐6 stars',
+    '13 stars. Take away 6. How many are left?',
+    'Thirteen stars, remove six, one at a time.',
+  ]) {
+    assert.deepEqual(workshopFor(topic, false), { type: 'subtraction', a: 13, b: 6 }, topic)
+  }
+  for (const topic of [
+    '13 stars. Take away 6. Then add 1.',
+    '13-6 and subtract 2',
+    '13 stars. Take away 6 (13-5)',
+  ])
+    assert(!checkedArithmetic({ topic }, false), topic)
+})
+test('later time stays correct through a half-hour comparison and a saved report', () => {
+  for (const [topic, start, end] of [
+    ['Which is later, 5:00 or 4:30?', 4, 5],
+    ['11:30 和 12:00 哪个更晚？', 11, 12],
+    ['12:30 or 1:00, which is later?', 12, 1],
+  ]) {
+    const b = lesson(topic, true)
+    const first = b.tasks[0].workshop
+    assert.deepEqual(first, { type: 'clock', h: start, m: 30, compareMinutes: 30 })
+    assert.equal(b.tasks[1].options[0], end + ':00')
+    const row = cleanReport({
+      ...workshopReport(first, {}, { first: true, test: true }),
+      wrong: { test: [end * 60, end * 60 + 30] },
+    })
+    assert.deepEqual(row.workshop, first)
+    assert.deepEqual(row.wrong.test, [end * 60 + 30])
+    assert(currentLesson(b))
+    assert(!currentLesson({ ...b, tasks: [b.tasks[0], b.tasks[0]] }))
+  }
 })

@@ -195,6 +195,17 @@ function Beans({ value, change, t, move, locked }) {
     </div>
   )
 }
+// A single berry is one counter. A bunch would be ambiguous to count.
+export function Grape({ className = '' }) {
+  return (
+    <svg className={'grapeDot ' + className} viewBox="0 0 32 32" width="1em" height="1em" aria-hidden="true">
+      <path d="M15 11Q16 6 21 3" stroke="#546f37" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+      <path d="M16 9Q7 11 6 2Q15 1 16 9" fill="#648a36" />
+      <circle cx="16" cy="19" r="11" fill="#9257b7" stroke="#582f80" strokeWidth="2" />
+      <ellipse cx="12" cy="15" rx="3" ry="2.5" fill="#e5c9ef" />
+    </svg>
+  )
+}
 function Piece({ src, object }) {
   const [ready, loaded] = useState(false)
   const symbol =
@@ -214,7 +225,7 @@ function Piece({ src, object }) {
     }[object] || '●'
   return (
     <span key={object} className="sharePiece" aria-hidden="true">
-      {!ready && symbol}
+      {!ready && (object === 'grape' ? <Grape /> : symbol)}
       {src && (
         <img
           src={src}

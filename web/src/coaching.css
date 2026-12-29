@@ -263,6 +263,68 @@
   position: relative;
   z-index: 1;
 }
+.plates5 {
+  gap: 8px;
+}
+.plates5 > div {
+  flex: 1;
+}
+.plates5 .animal {
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.plates5 .animal img {
+  width: 36px;
+}
+.plates5 .fruitPlate {
+  min-height: 80px;
+  padding: 5px;
+  gap: 3px;
+  border-radius: 18px;
+}
+.plates5 .sharePiece,
+.plates5 .fruitPlate img {
+  width: 1em;
+  height: 1em;
+  font-size: clamp(18px, 5vw, 24px);
+}
+.inquiry .fieldGame .plates5 .takeFruit {
+  width: 100%;
+  padding-inline: 1px;
+  font-size: 14px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.plates5 .takeFruit svg {
+  display: none;
+}
+.matchRows:has(> :nth-child(5)) .dotRail {
+  gap: 2px;
+}
+.turnSlots:has(> :nth-child(5)) button {
+  padding-inline: 3px;
+}
+.freePlates:has(> :nth-child(5)) {
+  gap: 5px;
+}
+.freePlates:has(> :nth-child(5)) > div {
+  padding-inline: 3px;
+}
+@media (max-width: 600px) {
+  .plates5,
+  .turnSlots:has(> :nth-child(5)) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .plates5 > div,
+  .turnSlots:has(> :nth-child(5)) > button {
+    flex: 0 0 calc((100% - 16px) / 3);
+  }
+}
 @media (max-width: 540px) {
   .inquiry .shareLab .looseFruit {
     min-height: 51px;
@@ -760,6 +822,15 @@
 .reviewBoards .resultPlates > div {
   gap: 2px;
   padding: 6px 1px;
+  min-width: 0;
+}
+.resultPlates:has(> :nth-child(5)) {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+}
+.resultPlates:has(> :nth-child(5)) > div {
+  padding-inline: 1px;
   min-width: 0;
 }
 .reviewBoards .sharePiece,

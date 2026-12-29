@@ -21,7 +21,7 @@ export function consolidation(b, support, trial = false) {
   const previous = support ? b.coach.support.task : independent
   const t = (zh, en) => (b.en ? en : zh)
   // A scaffold must lead to the previewed transfer, never back to task one.
-  if (support && (trial || first.workshop || first.lab === 'share')) {
+  if (support && (b.familyTrial || trial || first.workshop || first.lab === 'share')) {
     if (!distinctSupport(b)) return null
     return {
       intro:
@@ -32,6 +32,9 @@ export function consolidation(b, support, trial = false) {
       transfer: true,
     }
   }
+  // Family lessons already include the exact independent exercise that
+  // the parent reviewed. Do not append an unreviewed fourth board.
+  if (b.familyTrial) return null
   if (first.lab === 'share') {
     const shares = first.shares ?? 2
     const total = first.target

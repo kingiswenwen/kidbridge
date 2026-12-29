@@ -53,6 +53,79 @@ test('the home form shows the actual goal and requires an explicit guardian acti
     learning: { records: [], index: 0, profile: {} },
   })
   assert.doesNotMatch(english, /<dialog|type="submit"|disabled=/)
-  assert.match(english, /Goal · 7 · English.*id="guardianConsent".*As guardian, I agree.*OpenAI.*review before play/)
+  assert.match(
+    english,
+    /Goal · 7 · English.*id="guardianConsent".*As guardian, I agree.*OpenAI.*review before play/,
+  )
   assert.match(english, /aria-describedby="guardianConsent".*Agree and create this lesson/)
+
+  const learning = {
+    records: [],
+    index: 0,
+    profile: { age: 7, interest: 'dinosaur', interestGoal: '用恐龙蛋倒数' },
+    usesInterest: () => false,
+  }
+  const withoutInterest = render({
+    learning,
+    topic: '蓝色和黄色的积木一共有几块？',
+    age: 3,
+    editOptions: true,
+  })
+  assert.match(withoutInterest, /用档案里的兴趣/)
+  assert.match(withoutInterest, /兴趣目标.*value=""/)
+  assert.doesNotMatch(withoutInterest, /恐龙|颜料|checked=""|quickGenerate[^>]*disabled=/)
+  const newTopic = render({
+    learning: { ...learning, usesInterest: () => true },
+    topic: '孩子4岁喜欢小猫，拼音b和p总是分不清，ba和pa读起来也混怎么办？',
+    age: 4,
+    editOptions: true,
+  })
+  assert.match(newTopic, /小猫.*声母 b 和 p/)
+  assert.doesNotMatch(newTopic, /恐龙|quickGenerate[^>]*disabled=/)
+
+  const { Family } = await vite.ssrLoadModule('/src/LearningReport.jsx')
+  for (const [age, expected] of [
+    [7, '7 岁'],
+    [0, '未设置'],
+  ]) {
+    const ctx = { t: (zh) => zh, age: 3, learning: { ...learning, profile: { age, interest: '' } }, sync: {} }
+    const profile = renderToStaticMarkup(createElement(Family, { ctx }))
+    assert.ok(profile.includes(expected))
+    assert.doesNotMatch(profile, /3 岁/)
+  }
+
+  // Restore the actual hook from tab storage, without mounting or starting any jobs.
+  const { useLearning } = await vite.ssrLoadModule('/src/useLearning.js')
+  const tab = new Map()
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (k) => tab.get(k),
+      setItem: (k, v) => tab.set(k, v),
+      removeItem: (k) => tab.delete(k),
+    },
+  })
+  t.after(() =>
+    previous
+      ? Object.defineProperty(globalThis, 'sessionStorage', previous)
+      : delete globalThis.sessionStorage,
+  )
+  function reload() {
+    let result
+    function Profile() {
+      result = useLearning()
+      return null
+    }
+    renderToStaticMarkup(createElement(Profile))
+    return result
+  }
+  reload().setInterestEnabled(false)
+  assert.equal(reload().usesInterest(0), false)
+  reload().select(1)
+  assert.equal(reload().usesInterest(1), true)
+  reload().select(0)
+  assert.equal(reload().usesInterest(0), false)
+  reload().setInterestEnabled(true)
+  assert.equal(reload().usesInterest(0), true)
 })

@@ -27,7 +27,10 @@ test('interest applies to the checked local problem, including the new hour and 
   assert.throws(() => practicePrompt({ type: 'clock', h: 16, m: 20 }, 'train', true))
 })
 test('translated interest labels are unique, keep original keys and reject duplicate display names', () => {
-  assert.deepEqual(interestOptions(true).map((row) => row.label), ['Trains', 'Rocket', 'Dinosaur', 'Ocean', 'Forest'])
+  assert.deepEqual(
+    interestOptions(true).map((row) => row.label),
+    ['Trains', 'Rocket', 'Dinosaur', 'Ocean', 'Forest'],
+  )
   const duplicate = { ...motifs, extra: [' 火车 ', 'TRAINS', '🛤️'] }
   for (const en of [true, false]) {
     const rows = interestOptions(en, duplicate)
@@ -120,4 +123,40 @@ test('parent check links and saved profiles remain compatible', () => {
   assert.ok(resumeAfterLogin('#parent-check/example'))
   const source = { tasks: [{ lab: 'share' }] }
   assert.equal(classroomLesson(source), source)
+})
+
+test('space lessons keep their objects and comparison question through all three checked stages', () => {
+  for (const topic of [
+    'My 6-year-old loves space. Is 4:30 or 5:00 later, and where is the minute hand at half past?',
+    '13 - 6 stars',
+  ]) {
+    const spec = workshopFor(topic)
+    const source = {
+      ...workshopLesson(spec, true, {
+        opening: 'The space station needs help.',
+        reflection: 'How did you check?',
+        cover: { focus: 'star' },
+      }),
+      motif: 'train',
+      custom: 'trains and telling time',
+      topic,
+      en: true,
+    }
+    const b = classroomLesson(source)
+    assert.equal(b.motif, 'space')
+    for (const line of [b.lines[1], b.lines[2], b.lines[3], b.coach.support.line]) {
+      assert.match(line, /space station/i)
+      assert.doesNotMatch(line, /trains?|ticket/i)
+    }
+    if (spec.type === 'clock') {
+      assert.match(b.lines[2], /which is later.*5:00.*4:30/i)
+      assert.doesNotMatch(b.lines[2], /set the clock to 5:00/i)
+      assert.deepEqual(classroomTargets(b), ['4:30', '4:00', '5:00'])
+    } else {
+      assert.match(b.lines[1], /13 stars.*6.*13 − 6/)
+      assert.match(b.lines[2], /14 stars.*6.*14 − 6/)
+    }
+  }
+  assert.equal(inSetting('dinosaur', false, '小猫的拼音卡'), '小猫的拼音卡')
+  assert.equal(inSetting('train', true, 'Kitten sounds'), 'Kitten sounds')
 })

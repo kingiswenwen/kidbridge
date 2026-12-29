@@ -93,6 +93,13 @@ export function scienceList(list, age, topic) {
   const ids = scienceTopics.find(([id]) => id === topic)?.[3]
   return ids ? eligible.filter(([id]) => ids.includes(id)) : eligible
 }
+export function scienceFilters(list, age, requested) {
+  const topics = scienceTopics
+    .map(([id, zh, en]) => ({ id, zh, en, items: scienceList(list, age, id) }))
+    .filter(({ items }) => items.length > 0)
+  const selected = topics.find(({ id }) => id === requested) ?? topics[0]
+  return { topics, topic: selected?.id ?? 'all', items: selected?.items ?? [] }
+}
 // A vocabulary theme counts as one activity, just like its card in the list.
 export function activityCount(list, age, en) {
   const n = forAge(list, age).length

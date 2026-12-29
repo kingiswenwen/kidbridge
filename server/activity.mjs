@@ -1,4 +1,5 @@
 import { clean, chinese, ServiceError } from './provider.mjs'
+import { unsupportedPinyin } from './pinyinLesson.mjs'
 import { pictures, division } from './taskBrief.mjs'
 function phrase(value, n) {
   return typeof value === 'string' && /\p{Script=Han}/u.test(value) ? chinese(value, n) : clean(value, n)
@@ -147,21 +148,113 @@ export function validateCoach(coach, tasks, ageGroup, en, guided = false) {
 
 // Reject explicit contradictions before a parent is asked to review a new
 // lesson. These checks cover the machine-readable mechanics, not factual review.
-function spokenNumbers(line) {
-  const english = 'zero one two three four five six seven eight nine ten'.split(' ')
-  return [
-    ...line
-      .toLowerCase()
-      .matchAll(
-        /\d+|[零一二三四五六七八九十两]+(?=\s*[颗根片个只朵位枚张人本])|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
-      ),
-  ].map(([n]) =>
-    /^\d+$/.test(n)
-      ? Number(n)
-      : n.length === 1
-        ? '零一二三四五六七八九十'.indexOf(n.replace('两', '二'))
-        : english.indexOf(n),
+const numberWords =
+  'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
+    ' ',
   )
+const numberWord = new RegExp('\\b(' + numberWords.join('|') + ')\\b', 'g')
+const units = '颗根片个只朵位枚张人本块辆条棵件把份杯盒盘篮支头'
+const classifier = new RegExp('^[' + units + ']')
+const zhNumber = new RegExp('[零一二三四五六七八九十两]+(?=\\s*(?:[' + units + ']|$))', 'gu')
+const askCount = new RegExp('多少|几[' + units + ']|\\bhow many\\b', 'i')
+function quantities(text) {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(numberWord, (word) => String(numberWords.indexOf(word)))
+    .replace(zhNumber, (word) => {
+      const zh = '零一二三四五六七八九十'
+      const value = word.replace('两', '二')
+      if (value.length < 2) return String(zh.indexOf(value))
+      if (/^十[一二三四五六七八九]$/.test(value)) return String(10 + zh.indexOf(value[1]))
+      return value === '二十' ? '20' : word
+    })
+}
+function spokenNumbers(line) {
+  return (quantities(line).match(/\d+/g) || []).map(Number)
+}
+
+// A choice does not display a comparison board. Only the question itself is
+// evidence: an earlier scene, answer options, clues and feedback are not.
+function checkQuantityQuestion(line, options, answer) {
+  if (/after (?:the )?first share\b|第一份分完后/i.test(line)) invalid()
+  if (askCount.test(line)) {
+    const total = /一共|总共|合起来|总数|加起来|\b(?:altogether|in all|total)\b/i.test(line)
+    const given = spokenNumbers(line)
+    if (
+      answer !== undefined &&
+      !given.length &&
+      /这里|图中|图里|还剩|有多少[颗块枚只个]|有几[颗块枚只个]|\b(?:are there|do you see|are left|in the picture)\b/i.test(
+        line,
+      )
+    )
+      invalid()
+    const guesses = options.map((label) => {
+      const values = spokenNumbers(label.trim())
+      if (
+        values.length !== 1 ||
+        (total &&
+          /[红黄蓝绿紫橙](?:色|积木)|\b(?:red|yellow|blue|green|purple|orange) blocks?\b/i.test(label))
+      )
+        invalid()
+      return values[0]
+    })
+    if (new Set(guesses).size !== guesses.length) invalid()
+    if (total) {
+      if (given.length === 2) {
+        // Only combine two simple groups. A per-person amount or a change in
+        // inventory requires an explicit sharing or arithmetic board.
+        if (/每|拿走|用掉|还剩|\b(?:per|each|left|remove|take away)\b/i.test(line)) invalid()
+        const sum = given[0] + given[1]
+        if (answer === undefined ? !guesses.includes(sum) : guesses[answer] !== sum) invalid()
+      } else if (answer !== undefined) invalid()
+    }
+    return
+  }
+  if (answer === undefined) return
+  const more =
+    /更多|多一?些|最多|多[，,]?还是|数量更?大|(?:哪|谁|比)[^。？！?]{0,12}(?<!样)多(?:[呀呢啊些吗?？]|$)|\b(?:more|most|greater number)\b/i.test(
+      line,
+    )
+  const fewer =
+    /更少|少一?些|最少|少[，,]?还是|数量更?小|(?:哪|谁|比)[^。？！?]{0,12}少(?:[呀呢啊些吗?？]|$)|\b(?:less|fewer|fewest|smaller number)\b/i.test(
+      line,
+    )
+  if (!more && !fewer) return
+  // A change in light or water is an observation, not an inventory.
+  if (
+    /(?:亮面|光线|阳光|水分)(?:更|比较)?[多少]|更[多少]的?(?:亮面|光线|阳光|水分)|\b(?:more|less) (?:of (?:the )?(?:lit|moon|light)|water|light|sunlight|visible|lit)\b/i.test(
+      line,
+    )
+  )
+    return
+  if (more === fewer || options.length !== 2) invalid()
+  const stem = quantities(line.replace(/\bwhich one\b/gi, 'which'))
+  const counts = [...stem.matchAll(/\d+/g)]
+  if (
+    counts.length !== 2 ||
+    Number(counts[0][0]) === Number(counts[1][0]) ||
+    counts.some(([n]) => Number(n) > 20) ||
+    /[.\-]\d|没有|比(?!较)|至少|至多|\b(?:not|than)\b/.test(stem)
+  )
+    invalid()
+  const labels = options.map((s) => s.normalize('NFKC').toLowerCase().trim().replace(/^the /, ''))
+  const items = counts.map((count) => {
+    const rest = stem
+      .slice(count.index + count[0].length)
+      .trimStart()
+      .replace(classifier, '')
+      .trimStart()
+    return labels.findIndex(
+      (label) =>
+        rest.startsWith(label) &&
+        /^(?:$|\s*(?:[,.?、]|和|与|还有|以及|或|and\b|or\b))/.test(rest.slice(label.length)),
+    )
+  })
+  if (items.includes(-1) || items[0] === items[1]) invalid()
+  const [first, second] = counts.map(([n]) => Number(n))
+  const firstWins = more ? first > second : first < second
+  if (items[firstWins ? 0 : 1] !== answer) invalid()
 }
 function checkInstruction(line, task) {
   if (task.kind === 'build' && !spokenNumbers(line).includes(task.amount)) invalid()
@@ -223,6 +316,7 @@ function checkInstruction(line, task) {
   }
 }
 export function validateTeaching(lines, tasks, coach, en) {
+  if (unsupportedPinyin(lines, tasks, coach)) invalid()
   const all = [...tasks, coach.support.task]
   const speech = [
     ...lines,
@@ -243,7 +337,16 @@ export function validateTeaching(lines, tasks, coach, en) {
     )
       invalid()
   }
-  checkInstruction(lines[1], tasks[0])
-  checkInstruction(lines[2], tasks[1])
-  checkInstruction(coach.support.line, coach.support.task)
+  checkQuantityQuestion(
+    coach.question,
+    coach.ideas.map(({ label }) => label),
+  )
+  for (const [line, task] of [
+    [lines[1], tasks[0]],
+    [lines[2], tasks[1]],
+    [coach.support.line, coach.support.task],
+  ]) {
+    if (task.kind === 'choice' && !task.workshop) checkQuantityQuestion(line, task.options, task.answer)
+    checkInstruction(line, task)
+  }
 }

@@ -1,3 +1,13 @@
+// The frame and the recap count the same objects.
+export const workshopCounters = {
+  dinosaur: '🥚',
+  train: '🎟️',
+  rocket: '🚀',
+  ocean: '🐚',
+  forest: '🌰',
+  space: '⭐',
+}
+
 // Preserve each counter's position while the same quantity is shown on either tool.
 export function numberState(spec, jumps = 0) {
   const minus = spec.type === 'subtraction'

@@ -1,4 +1,5 @@
-import { domestic } from './guide.js'
+import { countFor } from '../../server/countLesson.mjs'
+import { pinyinFor } from '../../server/pinyinLesson.mjs'
 import { cleanStats } from './answerStats.js'
 import { sharesMatch, validExperiment } from './experimentRules.js'
 import { shareId, matchQuestion, sampleRef, portion } from './discoveries.js'
@@ -12,8 +13,10 @@ import {
   workshopFor,
   familyBoard,
   validShare,
+  shareCounts,
   motifOf,
   motifs,
+  spaceTopic,
 } from '../../server/taskBrief.mjs'
 
 export const profileKey = 'kb-family-learning-v1'
@@ -37,12 +40,19 @@ export function demoBoards(topic, age = 5) {
   const candidate = sampleRef(matchQuestion(topic))
   const spec = familyBoard({ topic, ageGroup: age && age < 5 ? '3-4' : '5-6' })
   const ref = validShare(spec)
-    ? { count: spec.target, object: spec.object, shares: spec.shares }
+    ? { count: spec.target, object: spec.object, shares: spec.shares, recipient: spec.recipient }
     : candidate?.kind === 'share' && candidate.count
       ? candidate
       : sampleRef('share-8-banana-3')
   const { count: target, object, shares } = ref
-  const task = { kind: 'experiment', lab: 'share', object, target, shares }
+  const task = {
+    kind: 'experiment',
+    lab: 'share',
+    object,
+    target,
+    shares,
+    ...(ref.recipient === 'bird' && { recipient: 'bird' }),
+  }
   const each = Math.floor(target / shares)
   const remainder = target % shares
   const rows = []
@@ -52,7 +62,7 @@ export function demoBoards(topic, age = 5) {
   uneven[0]++
   uneven[shares - 1]--
   rows.push(uneven)
-  return { task, examples: rows, id: shareId(target, object, shares) }
+  return { task, examples: rows, id: shareId(target, object, shares, ref.recipient) }
 }
 export function sharingIssue(task, values) {
   if (
@@ -79,6 +89,7 @@ export function reportFor(task, issue, helped, outcomes, step = 'first') {
     transfer: outcomes.test === true,
     total: task.target,
     people: task.shares ?? 2,
+    ...(task.recipient === 'bird' && { recipient: 'bird' }),
   }
 }
 export function practiceFor(report) {
@@ -87,7 +98,7 @@ export function practiceFor(report) {
   const n = start === report.total ? (report.issue === 'round' ? people : people + 1) : start
   // Vary the representation as well as the inventory.
   const object = { compare: 'orange', excess: 'strawberry', round: 'apple' }[report.issue] || 'banana'
-  return shareId(n, object, people)
+  return shareId(n, object, people, report.recipient)
 }
 // Only explicit wrong checks in verified number and clock activities, never slider motion.
 export function comparisons(spec, wrong) {
@@ -145,13 +156,13 @@ export function cleanReport(r) {
   if (r?.workshop) {
     if (!validWorkshop(r.workshop) || ![r.done, r.transfer, r.helped].every((v) => typeof v === 'boolean'))
       return null
-    const { type, h, m, a, b } = r.workshop
+    const { type, h, m, a, b, compareMinutes } = r.workshop
     const rows = comparisons(r.workshop, r.wrong)
     if (rows.length) ref.wrong = Object.fromEntries(rows.map((row) => [row.step, row.values]))
     const issue = (v) => ((type === 'clock' ? ['hour', 'minute'] : ['short', 'far']).includes(v) ? v : null)
     return {
       ...ref,
-      workshop: type === 'clock' ? { type, h, m } : { type, a, b },
+      workshop: type === 'clock' ? { type, h, m, ...(compareMinutes && { compareMinutes }) } : { type, a, b },
       issue: issue(r.issue),
       done: r.done,
       helped: r.helped,
@@ -173,7 +184,7 @@ export function cleanReport(r) {
     !r ||
     !(r.issue === null || ['excess', 'compare', 'round'].includes(r.issue)) ||
     ![r.done, r.helped, r.transfer].every((x) => typeof x === 'boolean') ||
-    ![2, 3, 4].includes(r.people) ||
+    !shareCounts.includes(r.people) ||
     !Number.isInteger(r.total) ||
     r.total < r.people ||
     r.total > 20
@@ -205,6 +216,7 @@ export function cleanReport(r) {
     transfer,
     total,
     people,
+    ...(r.recipient === 'bird' && { recipient: 'bird' }),
   }
 }
 export function readLearning(storage) {
@@ -232,6 +244,11 @@ export const styles = [
   ['放进故事里', 'Story'],
   ['先猜再验证', 'Predict first'],
 ]
+export function namesInterest(text = '') {
+  return /喜欢|最爱|爱玩|热爱|感兴趣|爱好|迷上|着迷|痴迷|小猫|猫咪|小鸟|\b(?:loves?|likes?|adores?|favorite|favourite|obsessed with|interested in|is into|fond of|kittens?|cats?|birds?)\b/i.test(
+    text,
+  )
+}
 export function personalGoal(topic, en, style, report) {
   const t = (a, b) => (en ? b : a)
   const method = t(
@@ -241,7 +258,7 @@ export function personalGoal(topic, en, style, report) {
       ['先猜结果，操作后再比较。', 'Predict, test, then compare.'],
     ][style],
   )
-  const tool = workshopFor(topic, domestic)
+  const tool = workshopFor(topic)
   if (tool && report?.workshop?.type === tool.type && report.issue) {
     const help = {
       hour: t('先找到蓝色短针，再观察它怎样随分针移动。', 'Watch how the short hand moves as minutes pass.'),
@@ -254,10 +271,28 @@ export function personalGoal(topic, en, style, report) {
     }
     return method + (en ? ' ' : '') + help[report.issue]
   }
-  if (domestic && tool?.type === 'subtraction')
+  if (tool?.type === 'subtraction' && spaceTopic(topic))
+    return (
+      method +
+      t(
+        '用星星练习倒数，对照数轴和十格框验算。',
+        ' Count back with stars. Check on a number line and a ten-frame.',
+      )
+    )
+  if (tool?.type === 'subtraction')
     return (
       method +
       t('用数轴和十格框练习倒数，再换新题独立验证。', ' Count back with a ten-frame and a number line.')
+    )
+  if (tool?.type === 'clock' && spaceTopic(topic))
+    return (
+      method +
+      (tool.m === 30
+        ? t(
+            '用太空站的钟对照时间，观察分针在半点的位置。',
+            ' Read the space station clock. Where is the minute hand at half past?',
+          )
+        : t('拨动太空站的钟，观察时针和分针的变化。', ' Move both hands on the space station clock.'))
     )
   if (tool)
     return (
@@ -265,10 +300,28 @@ export function personalGoal(topic, en, style, report) {
       (en ? ' ' : '') +
       (tool.type === 'clock'
         ? t('拨动分针，观察短时针在两个数字间怎样移动。', 'Move the minute hand and track the hour hand.')
-        : tool.type === 'subtraction'
-          ? t('用数轴倒退。拿走一步，十格框就少一个。', 'Count back on a number line, one step at a time.')
-          : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
+        : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
     )
+  const blocks = countFor({ topic })
+  if (blocks)
+    return (
+      method +
+      (blocks.kind === 'compare'
+        ? t('把两种积木一一配对，比较数量。', ' Pair blocks to compare the two groups.')
+        : t('每块积木只点一次，数清两种颜色的总数。', ' Count every block once across both colors.'))
+    )
+  if (pinyinFor({ topic })) {
+    const cat = /小猫|猫咪|\b(?:cats?|kittens?)\b/i.test(topic)
+    return (
+      method +
+      (cat
+        ? t(
+            '和小猫一起感受送气的区别，辨认声母 b 和 p。',
+            ' Help a kitten tell b and p apart by the puff of air.',
+          )
+        : t('感受送气的区别，辨认声母 b 和 p。', ' Feel the puff of air to tell b and p apart.'))
+    )
+  }
   const kind =
     sampleRef(matchQuestion(topic))?.kind ||
     (/蓝.*黄|黄.*蓝|blue.*yellow|yellow.*blue/i.test(topic) ? 'paint' : null)
@@ -306,7 +359,8 @@ export function personalGoal(topic, en, style, report) {
             '保留问题中的情境，先拆解难点，再换一个例子独立验证。',
             'Keep the setting. Simplify, then try a new case.',
           ))
-  return method + (en ? ' ' : '') + focus
+  const birds = share && /小鸟|只鸟|\bbirds?\b/i.test(topic)
+  return method + (birds ? t('帮小鸟分一分。', ' Share with the birds. ') : en ? ' ' : '') + focus
 }
 export function personalRequest(topic, en, age, goal) {
   const value = topic.trim()
@@ -351,7 +405,11 @@ export function readSettings(storage) {
     return { age: row.age, interest: row.interest, ...(interestGoal && { interestGoal }) }
   })
 }
-export function saveSettings(storage, index, { age, interest, interestGoal }) {
+export function saveSettings(storage, index, changes) {
+  const all = readSettings(storage)
+  const previous = all[index]
+  const { age, interest } = { ...previous, ...changes }
+  const interestGoal = changes.interestGoal ?? (previous?.interest === interest ? previous?.interestGoal : '')
   if (
     !Number.isInteger(index) ||
     !learners[index] ||
@@ -360,11 +418,33 @@ export function saveSettings(storage, index, { age, interest, interestGoal }) {
     (interestGoal !== undefined && !validInterestGoal(interestGoal))
   )
     throw Error('invalid learner')
-  const all = readSettings(storage)
-  const goal = (interestGoal ?? all[index].interestGoal)?.trim()
+  const goal = interestGoal?.trim()
   all[index] = { age, interest, ...(goal && { interestGoal: goal }) }
   storage.setItem(settingKey, JSON.stringify(all))
   return all
+}
+
+// The current question wins over profile defaults. A blank edit is deliberate,
+// while null means the parent has not touched the field in this form.
+export function lessonInterests(profile, topic, enabled, editedGoal = null) {
+  const theme = (text) => motifOf(text) || (spaceTopic(text) ? 'space' : '')
+  const subject = theme(topic)
+  const saved = profile?.interest || ''
+  const savedGoal = profile?.interestGoal || ''
+  const compatible = subject ? subject === (theme(savedGoal) || saved) : !namesInterest(topic)
+  const available = !!(savedGoal || (!subject && saved)) && compatible
+  const effectiveInterestGoal = editedGoal ?? (enabled && available ? savedGoal : '')
+  const custom = theme(effectiveInterestGoal)
+  const scene =
+    enabled &&
+    compatible &&
+    !subject &&
+    (!custom || custom === saved) &&
+    !namesInterest(effectiveInterestGoal)
+      ? saved
+      : ''
+  const motif = subject || custom || scene || undefined
+  return { available, scene, effectiveInterestGoal, motif }
 }
 export function sharingProgress(records) {
   const known = records.filter((r) => r.challenge && !r.trial)
@@ -389,8 +469,17 @@ export function nextBrief(report, en) {
   }
   const { count, object, shares } = sampleRef(practiceFor(report))
   const topic = en
-    ? 'How can ' + shares + ' friends share ' + portion(count, object, true) + ' equally?'
-    : portion(count, object, false) + '平均分给 ' + shares + ' 位朋友，怎么分？'
+    ? 'How can ' +
+      shares +
+      (report.recipient === 'bird' ? ' birds' : ' friends') +
+      ' share ' +
+      portion(count, object, true) +
+      ' equally?'
+    : portion(count, object, false) +
+      '平均分给 ' +
+      shares +
+      (report.recipient === 'bird' ? ' 只小鸟' : ' 位朋友') +
+      '，怎么分？'
   return {
     topic,
     issue: report.issue,
@@ -400,7 +489,8 @@ export function nextBrief(report, en) {
   }
 }
 export function profileGoal(goal, interest, en, topic) {
-  if (!Object.hasOwn(motifs, interest) || motifOf(topic)) return goal
+  if (!Object.hasOwn(motifs, interest) || motifOf(topic) || spaceTopic(topic) || namesInterest(topic))
+    return goal
   const scene = {
     train: ['在火车站，', 'At the train station, '],
     dinosaur: ['在恐龙谷里，', 'In Dinosaur Valley, '],
@@ -430,7 +520,7 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
     clock: 'Compare both hands.',
     subtraction: 'Count back in steps.',
     addition: 'Count forward in steps.',
-  }[focus || workshopFor(topic, domestic)?.type]
+  }[focus || workshopFor(topic)?.type]
   const method = styles[style][+en]
   const hint = en ? cue : directions[focus]?.[0]
   return profileGoal([method, hint, custom].filter(Boolean).join(' · '), scene, en, topic)
@@ -439,7 +529,7 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
 export function practiceWorkshop(report) {
   const spec = report.workshop
   const transfer = nextWorkshop(spec)
-  if (spec.type === 'clock') return { ...spec, h: (spec.h % 12) + 1 }
+  if (spec.type === 'clock') return { type: 'clock', m: spec.m, h: (spec.h % 12) + 1 }
   if (spec.type === 'subtraction' && spec.a > 10 && spec.a - spec.b < 10) {
     const a = spec.a - 1
     if (a >= spec.b && a !== transfer.a) return { ...spec, a }

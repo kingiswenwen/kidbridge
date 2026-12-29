@@ -108,7 +108,7 @@ export function DataControls({ ctx }) {
     list.length +
     ctx.favorites.length +
     Number(!!ctx.age || !!preferences().language) +
-    Number(!!ctx.learning.settings?.some((row) => row.age || row.interest)) +
+    Number(!!ctx.learning.settings?.some((row) => row.age || row.interest || row.interestGoal)) +
     Number(!!ctx.learning.data?.some((rows) => rows.length))
   function exportLocal() {
     try {
@@ -396,8 +396,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄、预设兴趣和自填的兴趣目标。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含家长操作标记、起始策略、各题首答是否正确、尝试和提示次数、教学目标、教法和各阶段错法类别。家长操作不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣、兴趣目标和建议）、年龄段和语言会用于生成。',
-              'Editing a profile or confirming a family AI lesson saves age, preset interests and your interest goal in this browser. Family AI activities automatically update the last five summaries with a parent activity label, initial strategy, first-check outcomes, attempt and hint counts, teaching targets, approach, error categories and progress. Parent checks do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests, your interest goal and suggestions), age band and language.',
+              '档案按代号在本机保存年龄、喜欢的情境和兴趣目标。备课和筛选不改档案年龄。备课时若使用档案兴趣，提交时会保存你手动修改的兴趣目标。取消勾选后，此标签页不会带入该档案的情境和兴趣目标。生成中或失败的原题和选项暂存于此标签页，刷新后可恢复。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含家长操作标记、起始策略、各题首答是否正确、尝试和提示次数、教学目标、教法和各阶段错法类别。家长操作不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣、兴趣目标和建议）、年龄段和语言会用于生成。',
+              'This browser saves age, setting and interest goal by profile. Lessons and filters leave the profile age unchanged. With saved interests enabled, submitting a lesson saves your goal edits. Turning them off excludes both the saved setting and goal for this profile in this tab. This tab keeps the question and options for pending or failed requests so you can reload. Family AI activities automatically update the last five summaries with a parent activity label, initial strategy, first-check outcomes, attempt and hint counts, teaching targets, approach, error categories and progress. Parent checks do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests, your interest goal and suggestions), age band and language.',
             )}
           </p>
           <h2>{t('可选的跨设备同步', 'Optional device sync')}</h2>

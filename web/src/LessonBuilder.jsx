@@ -1,7 +1,6 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup, TextField } from './Controls'
 import { classroomLesson, classroomTargets } from './practiceSetting'
 import { practiceBoard } from './practiceBoard'
-import { goalName } from './experimentRules'
 import { solution } from './gameRules'
 import { edition } from '../../server/taskBrief.mjs'
 import {
@@ -30,7 +29,7 @@ import { problemText } from './catalog'
 
 import { CoachNotes } from './Discovery'
 import { matchQuestion } from './discoveries'
-import { LessonArt, TaskSummary } from './Play'
+import { LessonArt, TaskSummary, taskAnswer } from './Play'
 import {
   PencilSimple,
   Lightbulb,
@@ -671,7 +670,7 @@ function LessonSequence({ b, t, review = false }) {
             <strong>{labels[i]}</strong> · {task.initialEach ? intro + ' ' : ''}
             {line}
             <br />
-            {t('答案', 'Answer')} · {task.kind === 'experiment' ? goalName(task, t) : solution(task)}
+            {t('答案', 'Answer')} · {taskAnswer(task, t)}
           </p>
         ))}
       </section>

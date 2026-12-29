@@ -97,3 +97,23 @@ class PrivateApiRelease(unittest.TestCase):
             api.install_modules(backup, before)
             self.assertFalse((self.app / 'preview.cjs').exists())
             self.assertEqual(api.checksums(self.app), before)
+
+    def test_restores_old_installation_without_checked_builders(self):
+        backup = self.base / 'before-lessons'
+        backup.mkdir()
+        for name in api.MODULES - api.LESSON_MODULES:
+            (backup / name).write_text('old')
+        self.archive(api.MODULES)
+        after = api.unpack(self.bundle, self.stage)
+        before = api.checksums(backup)
+        with patch.object(api, 'INSTALL', self.base), patch.object(api, 'APP', self.app):
+            api.install_modules(self.stage, after)
+            api.install_modules(backup, before)
+            self.assertEqual(api.checksums(self.app), before)
+            for name in api.LESSON_MODULES:
+                self.assertFalse((self.app / name).exists())
+            self.archive(set(before))
+            incomplete = self.base / 'incomplete'
+            incomplete.mkdir()
+            with self.assertRaises(ValueError):
+                api.unpack(self.bundle, incomplete)
