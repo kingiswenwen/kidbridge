@@ -63,8 +63,8 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   // basket, ties and unsupported amounts must be fixed before submission.
   const plain = { records: [], index: 0, profile: {} }
   for (const [topic, amounts] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', '2 块红色积木和 3 块蓝色积木'],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', '3 块红色积木和 2 块蓝色积木'],
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', '4 块红色积木和 5 块蓝色积木'],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', '5 块红色积木和 4 块蓝色积木'],
   ]) {
     const html = render({ learning: plain, topic })
     assert.ok(html.includes('起始题 · ' + amounts))

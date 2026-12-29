@@ -100,7 +100,7 @@ function PathNotes({ path, t }) {
 
 function ResultScene({ evidence, b, t }) {
   if (!evidence) return <SceneImage b={b} />
-  const { task, value } = evidence.second?.task?.workshop ? evidence.second : evidence
+  const { task, value } = evidence
   const board = task.workshop
   if (board && Object.hasOwn(workshopCounters, b.motif)) {
     const clock = board.type === 'clock'
@@ -146,6 +146,17 @@ function ResultScene({ evidence, b, t }) {
       )}
       <figcaption>{task.feedback}</figcaption>
     </figure>
+  )
+}
+
+const familyBlockComparison = (b) =>
+  b.familyTrial && b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0])
+
+export function blockRouteNote(b, t) {
+  if (!familyBlockComparison(b)) return null
+  return t(
+    '起始题不用提示就一次答对，直接做独立验证。答错、用提示或跳过起始题时，先做分步练习，再做独立验证。答错后自动切换到一一配对、逐块点数，算 1 次提示。',
+    'A correct first answer without hints leads straight to the independent check. A miss, a hint or a skip adds guided practice before that check. After a miss, the blocks line up for matching and counting. This automatic switch counts as one hint.',
   )
 }
 
@@ -231,10 +242,12 @@ export function CoachNotes({ b, t, showTransfer }) {
         </p>
       )}
       <p className="routingNote">
-        {t(
-          '猜想没有对错。第一次没对上，调整后完成，仍可挑战。要过提示、看过示范、多次尝试或跳过，就先分步练习。',
-          'Guesses are open. A first try or a single correction leads to a challenge. Hints, demonstrations, repeated attempts or a skip lead to smaller steps.',
-        )}
+        {t('猜想没有对错。', 'Guesses are open. ')}
+        {blockRouteNote(b, t) ||
+          t(
+            '第一次没对上，调整后完成，仍可挑战。要过提示、看过示范、多次尝试或跳过，就先分步练习。',
+            'A first try or a single correction leads to a challenge. Hints, demonstrations, repeated attempts or a skip lead to smaller steps.',
+          )}
       </p>
     </div>
   )
@@ -324,6 +337,7 @@ export function Sample({ id, ctx, playing }) {
 export function CoachLesson({ ctx, b, trial = false }) {
   const { go } = ctx
   const { coach, en } = b
+  const comparingBlocks = familyBlockComparison(b)
   const speak = useLessonFeedback()
   const t = (a, c) => (en ? c : a)
   const [cursorKey] = useState(() => progressKey(b, ctx.learning.index, trial))
@@ -363,7 +377,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     misses: events.first
       ? Math.min(2, (events.stats?.first?.attempts || 1) - Number(events.stats?.first?.state === 'passed'))
       : 0,
-    hint: start.page === 1 ? !!events.stats?.first?.hints : !!start.support,
+    hint: start.page === 1 || comparingBlocks ? !!events.stats?.first?.hints : !!start.support,
   }))
   const [skipped, skip] = useState(start.outcomes.first === false)
   const [secondTry, updateSecond] = useState(() => ({
@@ -488,7 +502,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const reply =
     guess?.reply || t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
   const activeKey = task.support ? 'practice' : 'challenge'
-  const secondReason = pathReason(secondTry, !finished)
+  // Returning from guided practice must not erase help already used on the independent check.
+  const testHint = secondTry.hint || (comparingBlocks && !!events.stats?.test?.hints)
+  const secondReason = pathReason({ ...secondTry, hint: testHint }, !finished)
   const suggested = needsSupport(secondReason) || retell || scene.support ? 'practice' : activeKey
   const nextPath = selectedPath || suggested
   const chosen = coach.paths?.[nextPath]
@@ -573,9 +589,11 @@ export function CoachLesson({ ctx, b, trial = false }) {
     spoken: storyReview(b.motif, en, shared.spoken, 'share'),
   }
   const reflectionQuestion = workshop ? b.lines[3] : storyReview(b.motif, en, b.lines[3])
-  const reviewTask = evidence?.second?.task?.workshop ? evidence.second.task : evidence?.task
+  // The picture, caption and spoken clue refer to the same completed board.
+  const reviewEvidence =
+    evidence?.second && (evidence.second.task.workshop || comparingBlocks) ? evidence.second : evidence
   const talk = retell
-    ? reviewTask?.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
+    ? reviewEvidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
     : reflectionQuestion
   const home = () => (trial ? ctx.endTrial(b.id) : b.sample ? go('home') : go('library'))
   function reflectNow(choice) {
@@ -811,6 +829,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             prelude={page === 1 ? reply : bridge}
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
             previouslyMissed={!!events[phase]}
+            previouslyHinted={!!events.stats?.[phase]?.hints}
             onHelp={observe}
             onSolved={() => log((prev) => ({ ...prev, stats: recordAction(prev.stats, phase, 'pass') }))}
             next={(didSkip, progress) => {
@@ -820,7 +839,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 setChallenge(
                   didSkip
                     ? 'skipped'
-                    : secondTry.demo || secondTry.hint || secondTry.misses > 1
+                    : secondTry.demo || testHint || secondTry.misses > 1
                       ? 'supported'
                       : secondTry.misses
                         ? 'corrected'
@@ -934,7 +953,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {page === 3 && !review && (
         <section className="askScene retellScene">
-          <ResultScene evidence={evidence} b={b} t={t} />
+          <ResultScene evidence={reviewEvidence} b={b} t={t} />
           <div className="conversation">
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
             {guess && (
@@ -1039,7 +1058,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 <AttemptSummary report={summary} t={t} />
               ) : (
                 <p>
-                  {t('提示次数', 'Hints requested')} · {events.hints || 0}
+                  {t('提示次数', 'Hints used')} · {events.hints || 0}
                 </p>
               )}
               {!summary?.stats &&
@@ -1169,10 +1188,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
               onChange={(e) => editQuestions({ ...edits, [nextPath]: e.target.value })}
             />
             <p className="note">
-              {t(
-                '备课时只带入问题和目标，可先修改。不附带孩子的作答。',
-                'Edit the question before planning. No answers go with it.',
-              )}
+              {comparingBlocks
+                ? t(
+                    '下一课沿用本课年龄。可以先修改问题，不会带入孩子的作答。',
+                    'The next lesson uses the same age. You can edit the question. No answers go with it.',
+                  )
+                : t(
+                    '备课时只带入问题和目标，可先修改。不附带孩子的作答。',
+                    'Edit the question before planning. No answers go with it.',
+                  )}
             </p>
             {canTry && (
               <Button
@@ -1193,6 +1217,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                   topic: follow.trim(),
                   goal: theme,
                   en: b.en,
+                  ...(comparingBlocks && { age: b.ageYears }),
                   issue: suggestedBrief?.topic === follow ? suggestedBrief.issue : null,
                   workshop: suggestedBrief?.workshop,
                 })

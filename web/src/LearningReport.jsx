@@ -1,5 +1,6 @@
 import { Button, Dropdown, TextField } from './Controls'
 import { AttemptSummary } from './AttemptSummary'
+import { isBlockBoard } from './BlockBoard'
 import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
 import { Workshop } from './Workshop'
@@ -208,7 +209,7 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
       ) : (
         r.hints !== undefined && (
           <p>
-            <strong>{t('提示次数', 'Hints requested')}</strong> · {r.hints}
+            <strong>{t('提示次数', 'Hints used')}</strong> · {r.hints}
           </p>
         )
       )}
@@ -340,6 +341,7 @@ export function NextPractice({ ctx, report, plan = false, interest = ctx.learnin
                 goal: path.goal,
                 en: b.en,
                 style: report.style,
+                ...(b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0]) && { age: b.ageYears }),
               })
             }
           >

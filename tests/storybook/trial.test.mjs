@@ -541,9 +541,9 @@ test('plain counting problems get a verified comparison without a material or tw
   }))
   const { cookie } = await session()
   for (const [topic, a, b] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 2, 3],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 3, 2],
-    ['My child guesses which group has more and skips numbers when counting to five.', 3, 2],
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 4, 5],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 5, 4],
+    ['My child guesses which group has more and skips numbers when counting to five.', 5, 4],
   ]) {
     const en = topic.startsWith('My')
     const input = personalRequest(topic, en, 7, personalGoal(topic, en, 0))
@@ -558,6 +558,14 @@ test('plain counting problems get a verified comparison without a material or tw
     assert.deepEqual([data.tasks[0].a, data.tasks[0].b], [a, b])
     assert.ok(data.coach.question.includes(String(a)) && data.coach.question.includes(String(b)))
     const boards = [data.tasks[0], data.coach.support.task, data.tasks[1]]
+    assert.deepEqual(
+      boards.map(({ a, b }) => [Math.min(a, b), Math.max(a, b)]),
+      [
+        [4, 5],
+        [3, 4],
+        [5, 6],
+      ],
+    )
     assert.equal(new Set(boards.map((task) => [task.a, task.b].join('/'))).size, 3)
     assert.equal(data.tasks[1].a > data.tasks[1].b, a < b)
     const lines = [data.lines[1], data.coach.support.line, data.lines[2]]
@@ -617,8 +625,8 @@ test('the story may name the two visible groups without taking over their counts
         assert.deepEqual(
           out.data.tasks.map(({ a, b }) => [a, b]),
           [
-            [2, 3],
-            [4, 2],
+            [4, 5],
+            [6, 5],
           ],
         )
       }
@@ -714,7 +722,7 @@ test('open block comparisons take the checked family route in both languages', a
       [
         [3, 2],
         [2, 1],
-        [2, 4],
+        [3, 5],
       ],
     )
     for (const board of boards) {
