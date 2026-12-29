@@ -20,6 +20,7 @@ import {
   acceptsDesign,
 } from './taskBrief.mjs'
 import { validateTask, lessonMeta, validateCoach, validateTeaching } from './activity.mjs'
+import { countIssue } from './countLesson.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID, randomBytes, createHmac } from 'node:crypto'
 import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -429,6 +430,13 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       const spec = familyBoard(input)
       if (spec && !validShare(spec))
         throw new ServiceError(400, '请核对均分题，使用 2–20 个物品和 2–5 位朋友，每人至少一个。')
+      if (!spec && countIssue(input))
+        throw new ServiceError(
+          400,
+          input.en
+            ? 'Leave both group sizes blank or give two different counts from 1 to 5, such as 2 red blocks and 3 blue blocks.'
+            : '比较积木时可以不写数量，或给出两组不同的数量，每组 1–5 块，例如 2 块红积木和 3 块蓝积木。',
+        )
       if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
       run('INSERT INTO familyAttempts VALUES(?,?,?)', id, network, now())
     }

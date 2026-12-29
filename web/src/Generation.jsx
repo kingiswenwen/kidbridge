@@ -1,9 +1,10 @@
 import { Button } from './Controls'
 import { Confirm } from './Commons'
 import { edition, validCover } from '../../server/taskBrief.mjs'
+import { countFor } from '../../server/countLesson.mjs'
 import React, { useState, useEffect, useRef } from 'react'
 import { request, problemText, aiEnabled } from './catalog'
-import { validLesson, courseKey, safeList, updateItem } from './guide'
+import { validLesson, courseKey, safeList, updateItem, parseRoute } from './guide'
 import { verifiedFamily } from './contentPolicy'
 import { shelf, writeBook, mergeImages } from './library'
 
@@ -75,6 +76,7 @@ function failedJob(job, details) {
   return {
     kind,
     id,
+    route: job.route,
     state: 'failed',
     ...details,
     ...(job.family && options && { form, options }),
@@ -175,6 +177,7 @@ export function useGeneration(owner, go, view, item, trial, learner) {
   const [jobs, setJobs] = useState(readJobs)
   const [retry, check] = useState(0)
   const [trouble, error] = useState({})
+  const [progress, setProgress] = useState(null)
   const latest = useRef(owner)
   latest.current = owner
   useEffect(() => {
@@ -227,8 +230,17 @@ export function useGeneration(owner, go, view, item, trial, learner) {
           if (!valid()) return
           error((old) => (old[id] ? { ...old, [id]: false } : old))
           if (!family) latest.current.applyQuota(info.quota)
-          if (info.state === 'running') return later(1300)
           if (info.id !== id || info.kind !== kind) throw Error('Mismatched job')
+          if (info.state === 'running') {
+            // A second family request means the service is revising a rejected draft.
+            // Do not infer stages from elapsed time or display provider usage.
+            if (family) {
+              const requests = info.charge?.requests
+              const stage = requests === 0 ? 'connecting' : requests > 1 ? 'revising' : 'designing'
+              setProgress((old) => (old?.id === id && old.stage === stage ? old : { id, stage }))
+            }
+            return later(1300)
+          }
           if (info.state === 'done') {
             if (info.charge && info.charge.settlement !== 'spent') throw Error('Unsettled result')
             const target = save(job, info.data)
@@ -238,13 +250,21 @@ export function useGeneration(owner, go, view, item, trial, learner) {
               return
             }
             const origin = job.options?.learner
-            write(kind, { kind, id, state: 'done', target, at: Date.now(), learner: origin })
+            const open = location.hash === job.route && (origin == null || origin === learner)
+            write(kind, {
+              kind,
+              id,
+              state: 'done',
+              target,
+              at: Date.now(),
+              learner: origin,
+              ...(family && !open && { deferred: true }),
+            })
             request(path + 'ack', { id }, 12000)
               .then(() => refresh())
               .catch(() => {})
             if (kind === 'story') remember('story', null)
-            if (location.hash === job.route && (origin == null || origin === learner))
-              go(kind === 'story' ? 'studio' : 'outline', target)
+            if (open) go(kind === 'story' ? 'studio' : 'outline', target)
           } else if (info.state === 'saved') write(kind, null)
           else if (['failed', 'interrupted', 'expired'].includes(info.state))
             write(
@@ -319,27 +339,168 @@ export function useGeneration(owner, go, view, item, trial, learner) {
     busy,
     start,
     trouble,
+    progress,
     check() {
       error({})
       check((n) => n + 1)
     },
   }
 }
+function familyError(job, blocks, t) {
+  const status = job.error?.status
+  if (job.reviewFailed || job.charge?.failure === 'validation') {
+    if (blocks?.kind === 'compare') {
+      const fewer = blocks.direction === 'fewer'
+      return t(
+        '没法核对 AI 写的情境和积木题是否一致，这节课未保存。可以只问“比一比，哪组积木更' +
+          (fewer ? '少' : '多') +
+          '？”系统会自动选好每组的数量。',
+        'We couldn’t verify that the AI draft matched the block activity, so it wasn’t saved. Try “Which group has ' +
+          (fewer ? 'fewer' : 'more') +
+          ' blocks?” We’ll choose both amounts.',
+      )
+    }
+    if (blocks)
+      return t(
+        '无法确认 AI 写的内容和数数题一致，这节课未保存。可以只问“一共有几块积木？”',
+        'We couldn’t verify the counting lesson, so it wasn’t saved. Try “How many blocks are there in all?”',
+      )
+    return t(
+      '无法确认 AI 写的内容和练习相符，这节课未保存。请只保留一个问题，去掉额外的情境或兴趣目标。',
+      'We couldn’t verify the AI draft against the activity, so it wasn’t saved. Ask one question and remove extra story details or interest goals.',
+    )
+  }
+  if (status === 504)
+    return t(
+      '等待 AI 回答超时，这节课未保存。问题已保留，可以先做练习，稍后再生成。',
+      'The AI took too long. Your question is here, but no lesson was saved. Practise now or try again later.',
+    )
+  if (status === 429)
+    return t(
+      '暂时无法提交，请稍后重新检查可用状态。',
+      'Submissions are paused. Check availability again later.',
+    )
+  if ([502, 503].includes(status))
+    return t(
+      '生成服务中断或结果已过期。请先查看“我的内容”，找不到这节课时再生成。',
+      'The service stopped or the result expired. Check My content before creating the lesson again.',
+    )
+  return problemText(job.error, t)
+}
+
+function Elapsed({ at, t }) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.floor((now - at) / 1000))
+  return <span role="timer">{t('已等待 ' + seconds + ' 秒', seconds + ' s elapsed')}</span>
+}
+
+function progressText(job, progress, blocks, t) {
+  if (progress?.id !== job.id) return t('正在确认提交状态……', 'Checking submission…')
+  if (progress.stage === 'connecting') return t('正在连接生成服务……', 'Connecting to the lesson service…')
+  if (progress.stage === 'revising')
+    return t('初稿需要调整，AI 正在修改……', 'The AI is revising the first draft…')
+  return blocks
+    ? t('AI 正在为积木练习编写开场……', 'The AI is writing the opening for the block activity…')
+    : t('AI 正在设计练习和提示……', 'The AI is designing activities and clues…')
+}
+
+// Keep the ticket for recovery, but show feedback next to its own question only.
+export function FamilyJobNotice({ ctx, edit }) {
+  const { t, go, generation: g, familyTrial } = ctx
+  const job = g.jobs.find((j) => j.family)
+  if (!job || (job.options?.learner ?? job.learner ?? ctx.learning.index) !== ctx.learning.index) return null
+  const busy = job.state === 'running'
+  const problem = busy && g.trouble[job.id]
+  const failed = job.state === 'failed'
+  if (failed && job.options && ctx.familyRequest?.id !== job.id) return null
+  if (job.state === 'done' && !job.deferred) return null
+  const blocks = countFor({ topic: job.form?.topic, goal: job.form?.custom })
+  return (
+    <div className="familyJob">
+      <strong>
+        {t('AI 备课', 'AI lesson')} #{job.id.slice(0, 8)}
+      </strong>{' '}
+      {problem ? (
+        <>
+          <p role="status">
+            {t(
+              '暂时无法核对或保存，未重复提交。请检查网络和本机存储空间。',
+              'Could not check or save. No duplicate request sent. Check your connection and browser storage.',
+            )}
+          </p>
+          <Button variant="link" onClick={g.check}>
+            {t('再查进度', 'Check again')}
+          </Button>
+        </>
+      ) : busy ? (
+        <>
+          <Elapsed key={job.id} at={job.at} t={t} />
+          <p role="status">
+            {progressText(job, g.progress, blocks, t)}{' '}
+            {t(
+              '完成后自动打开大纲。刷新只查进度。',
+              'The outline will open here. Refreshing only checks progress.',
+            )}
+          </p>
+        </>
+      ) : failed ? (
+        <>
+          <p role="status">{familyError(job, blocks, t)}</p>
+          {!familyTrial.acceptance && Number.isInteger(familyTrial.attemptsLeft) && (
+            <p>
+              {t(
+                '当前还可提交 ' + familyTrial.attemptsLeft + ' 次。',
+                'Submissions remaining · ' + familyTrial.attemptsLeft,
+              )}
+            </p>
+          )}
+          <Button variant="link" onClick={edit}>
+            {t('修改问题', 'Edit question')}
+          </Button>
+          {blocks && (
+            <Button variant="link" onClick={() => go('math', blocks.kind)}>
+              {blocks.kind === 'compare'
+                ? t('先练数量比较', 'Practise comparing')
+                : t('先练数数', 'Practise counting')}
+            </Button>
+          )}
+          <Button variant="link" onClick={() => go('library')}>
+            {t('我的内容', 'My content')}
+          </Button>
+        </>
+      ) : (
+        <Button
+          variant="link"
+          onClick={() => {
+            g.dismiss(job.kind)
+            go('outline', job.target)
+          }}
+        >
+          {t('已保存，查看大纲', 'Saved · Open outline')}
+        </Button>
+      )}
+      {(!busy || problem) && <DismissJob ctx={ctx} busy={busy} kind={job.kind} />}
+    </div>
+  )
+}
+
 export function JobNotice({ ctx }) {
   const { t, go, generation: g } = ctx
   const last = g.jobs.filter((j) => j.state === 'done').sort((a, b) => b.at - a.at)[0]
   return g.jobs
-    .filter(
-      (j) => !j.family || (j.options?.learner ?? j.learner ?? ctx.learning.index) === ctx.learning.index,
-    )
-    .filter(
-      (j) =>
-        j.state !== 'done' ||
-        (j === last &&
-          !(j.family && ['outline', 'preview'].includes(g.view)) &&
-          Date.now() - j.at < 3600000 &&
-          (j.target === g.item || g.view === 'library' || g.view === 'create' || g.view === 'home')),
-    )
+    .filter((j) => {
+      if (j.family) return false
+      if (j.state === 'running') return true
+      if (j.state === 'failed') {
+        const [view, item] = parseRoute(typeof j.route === 'string' ? j.route : '')
+        return g.view === view && g.item === item
+      }
+      return j === last && Date.now() - j.at < 3600000 && j.target === g.item
+    })
     .map((j) => {
       const busy = j.state === 'running'
       const name =
@@ -359,39 +520,12 @@ export function JobNotice({ ctx }) {
               : busy
                 ? t('生成中，刷新可继续查看', 'Generating. Progress survives reload.')
                 : j.state === 'failed'
-                  ? j.family && (j.reviewFailed || j.charge?.failure === 'validation')
-                    ? t(
-                        'AI 写出的课程未通过检查，未保存。可用原问题重试。',
-                        'The AI draft failed review and was not saved. You can retry the same question.',
-                      )
-                    : j.family && [502, 503, 504].includes(j.error?.status)
-                      ? t(
-                          '生成服务暂时未能完成这节课。保留原问题，可稍后重试。',
-                          'The service could not finish this lesson. You can retry your original question.',
-                        )
-                      : j.family && j.error?.status === 429
-                        ? t('暂时无法生成，请稍后重试。', 'Please try again later.')
-                        : problemText(j.error, t)
+                  ? problemText(j.error, t)
                   : j.partial
                     ? t('待续画或核对', 'Review remaining pages')
                     : t('已保存', 'Saved')}
           </strong>{' '}
-          {j.state === 'failed' && j.family && (
-            <p>
-              {ctx.familyTrial.acceptance
-                ? t(
-                    '可用原问题重新生成，不限课次。',
-                    'You can retry the same question. There is no lesson limit.',
-                  )
-                : Number.isInteger(ctx.familyTrial.attemptsLeft)
-                  ? t(
-                      '当前还可提交 ' + ctx.familyTrial.attemptsLeft + ' 次。',
-                      'Submissions remaining · ' + ctx.familyTrial.attemptsLeft,
-                    )
-                  : t('正在检查是否可以重试。', 'Checking whether you can retry.')}
-            </p>
-          )}
-          {!j.family && j.state === 'failed' && j.charge?.settlement === 'returned' && (
+          {j.state === 'failed' && j.charge?.settlement === 'returned' && (
             <p>
               {t(
                 '本次未生成新草稿。作品名额已释放，已计 ' +

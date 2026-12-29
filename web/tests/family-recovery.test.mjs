@@ -142,3 +142,72 @@ test('family lesson recovery is tab-only, private to the learner and never submi
   assert.doesNotMatch(lesson(running), /retry this lesson/)
   assert.equal(posts.length, 2)
 })
+
+test('family progress and actionable failures stay with the original question, not the global banner', async (t) => {
+  const vite = await createServer({
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  })
+  t.after(() => vite.close())
+  const { JobNotice, FamilyJobNotice } = await vite.ssrLoadModule('/src/Generation.jsx')
+  const id = 'f811b2d4-example'
+  const base = {
+    id,
+    kind: 'plan',
+    family: true,
+    at: Date.now() - 90000,
+    form: { topic: '孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？' },
+    options: { learner: 1 },
+  }
+  function render(changes, options = {}) {
+    const job = { ...base, ...changes }
+    const ctx = {
+      t: (zh, en) => (options.english ? en : zh),
+      learning: { index: options.index ?? 1 },
+      generation: {
+        jobs: [job],
+        view: options.view ?? 'home',
+        item: '',
+        trouble: options.trouble ? { [id]: true } : {},
+        progress: options.progress,
+      },
+      familyTrial: { acceptance: true },
+      familyRequest: options.edited ? null : job,
+    }
+    return renderToStaticMarkup(createElement(options.view ? JobNotice : FamilyJobNotice, { ctx }))
+  }
+  const running = { state: 'running' }
+  assert.match(render(running), /role="timer">已等待 \d+ 秒.*正在确认提交状态/)
+  assert.match(render(running, { progress: { id, stage: 'connecting' } }), /正在连接生成服务/)
+  assert.match(render(running, { progress: { id, stage: 'designing' } }), /积木练习编写开场.*刷新只查进度/)
+  assert.match(
+    render(
+      { ...running, form: { topic: '恐龙吃了 16 − 8 个苹果' } },
+      { progress: { id, stage: 'designing' } },
+    ),
+    /设计练习和提示/,
+  )
+  assert.match(
+    render(running, { progress: { id, stage: 'revising' }, english: true }),
+    /revising the first draft/,
+  )
+  assert.match(render(running, { trouble: true }), /未重复提交.*再查进度/)
+  const failed = { state: 'failed', charge: { failure: 'validation', requests: 2 } }
+  const failure = render(failed)
+  assert.match(failure, /#f811b2d4.*未保存.*哪组积木更多.*自动选好.*修改问题.*先练数量比较/)
+  assert.doesNotMatch(failure, /原问题重试|原问题重新生成|请求|请求次数/)
+  assert.match(
+    render({ state: 'failed', reviewFailed: true }, { english: true }),
+    /Which group has more blocks.*choose both amounts.*Edit question/,
+  )
+  assert.match(render({ state: 'failed', error: { status: 504 } }), /回答超时.*先练数量比较/)
+  assert.equal(render(failed, { edited: true }), '')
+  assert.equal(render(failed, { index: 2 }), '')
+  const saved = { state: 'done', target: 'lesson' }
+  assert.equal(render(saved), '')
+  assert.match(render({ ...saved, deferred: true }), /已保存，查看大纲/)
+  for (const view of ['home', 'outline', 'preview', 'family', 'library', 'stories'])
+    for (const job of [running, failed, { ...saved, deferred: true }]) assert.equal(render(job, { view }), '')
+})

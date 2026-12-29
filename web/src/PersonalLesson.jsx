@@ -1,4 +1,5 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
+import { blockName, countFor, countIssue } from '../../server/countLesson.mjs'
 import {
   statedAge,
   checkedArithmetic,
@@ -229,6 +230,8 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
   const tooLong = [...goal.normalize('NFKC')].length > 110
   const board = familyBoard({ topic, goal, ageGroup: age >= 5 ? '5-6' : '3-4' })
   const invalidShare = board && !validShare(board)
+  const blocks = family && !board && countFor({ topic, goal })
+  const invalidGroups = family && !board && !blocks && countIssue({ topic, goal }) === 'groups'
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
   const preparing = family && (ctx.familyTrial.state === 'checking' || owner.pending)
@@ -252,6 +255,7 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
     !!goalConflict ||
     invalidMath ||
     invalidShare ||
+    invalidGroups ||
     contact ||
     tooLong ||
     (family ? ctx.familyTrial.state !== 'ready' : !ctx.live) ||
@@ -341,6 +345,14 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
           {t(
             '请写清 2–20 件同类物品和 2–5 位朋友，例如 8 块饼干分给 3 位朋友。',
             'Name one kind of item (2–20) and 2–5 friends. For example, share 8 cookies among 3 friends.',
+          )}
+        </p>
+      )}
+      {invalidGroups && (
+        <p role="alert">
+          {t(
+            '比较积木时，可以不写数量，由系统来选。也可以写两组不同的数量，每组 1–5 块，例如“3 块红积木和 2 块蓝积木，哪组多？”',
+            'Leave out both amounts and we’ll choose them, or give two different amounts of 1–5 blocks each. Try “3 red blocks and 2 blue blocks. Which group has more?”',
           )}
         </p>
       )}
@@ -470,6 +482,14 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
           {validShare(board) && (
             <p>
               {t('本课盘面', 'Sharing activity')} · {sharingCopy(board, en).line}
+            </p>
+          )}
+          {blocks && (
+            <p>
+              {t('起始题', 'First activity')} ·{' '}
+              {[blocks.a, blocks.b]
+                .map((n, i) => n + (en ? ' ' : ' 块') + blockName(blocks, i, en, n === 1))
+                .join(en ? ' and ' : '和 ')}
             </p>
           )}
         </div>

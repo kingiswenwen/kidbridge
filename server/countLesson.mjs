@@ -1,5 +1,6 @@
 import {
   edition,
+  items,
   layouts,
   palettes,
   motifs,
@@ -37,23 +38,63 @@ const quantity = (s) => {
 function countingGoal(q, match) {
   const before = q.slice(0, match.index)
   const after = q.slice(match.index + match[0].length)
-  if (/数到\s*$/.test(before)) return !/^\s*[个块红蓝黄绿紫橙积]/.test(after)
+  if (/从\s*$/.test(before) && /^\s*(?:开始)?数到/.test(after)) return true
+  if (/\bcount(?:s|ed|ing)? from\s+$/.test(before) && /^\s+to\b/.test(after)) return true
+  if (/(?:数到|漏掉?|漏数|跳过)了?(?:数字)?\s*$/.test(before)) return !/^\s*[个块红蓝黄绿紫橙积]/.test(after)
   return (
-    /\bcount(?:s|ed|ing)?\s+(?:up\s+)?to\s+$/.test(before) &&
+    /\b(?:count(?:s|ed|ing)? (?:from \w+ |up )?to|skip(?:s|ped|ping)?|miss(?:es|ed|ing)?)\s+$/.test(before) &&
     !/^\s+(?:blocks?|red|blue|yellow|green|purple|orange|round|square|triangular)\b/.test(after)
   )
 }
+// Keep named objects and experiments on their own paths. Story settings
+// (a dinosaur, rocket or star theme) can still accompany a block board.
+const otherObjects = Object.entries(items)
+  .filter(([id]) => !['dinosaur', 'rocket', 'star'].includes(id))
+  .map(([id, [zh, en]]) => new RegExp(zh.slice(1) + '|\\b(?:' + id + '|' + en + ')\\b'))
+
+function openComparison(q) {
+  // Infer a teaching aid from a counting difficulty or group comparison,
+  // never from "more", "compare" or a bare number alone.
+  const comparing =
+    /数量比较|比较数量|比(?:较)?多少|哪一?[组堆排篮边](?:的?(?:数量|东西))?(?:比较|[有更最])?[多少](?!少)/.test(
+      q,
+    ) ||
+    /\bcompar(?:e|ing) (?:the |two |2 )?(?:quantities|amounts|groups|sets)\b/.test(q) ||
+    /\bwhich (?:group|pile|row|basket|side|set) (?:has|have|contains?) (?:more|fewer|less)\b/.test(q)
+  const counting =
+    /数数|数到了?\s*[\d一二两三四五六七八九十几]|跳着数|漏数/.test(q) ||
+    /\bcount(?:s|ed|ing)? (?:from \w+ |up )?to (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
+      q,
+    ) ||
+    /\bcounting(?=[,.!? ]*$| (?:numbers|is|and|without|skills)\b)/.test(q)
+  if (!comparing && !counting) return false
+  if (
+    /糖果|小球|恐龙蛋|水量|阳光|光线|影子|月亮|种子|\b(?:candy|balls?|water|sunlight|light|shadows?|moon|seeds?)\b/.test(
+      q,
+    )
+  )
+    return false
+  return !otherObjects.some((name) => name.test(q))
+}
 export function countFor(input) {
+  const result = parseCount(input)
+  return result === 'groups' ? null : result
+}
+export function countIssue(input) {
+  return parseCount(input) === 'groups' ? 'groups' : ''
+}
+function parseCount(input) {
   if (typeof input?.topic !== 'string') return null
-  const q = input.topic
-    .normalize('NFKC')
-    .toLowerCase()
+  const topic = input.topic.normalize('NFKC').toLowerCase()
+  const implicit = !/积木|\bblocks?\b/.test(topic)
+  if ((implicit && !openComparison(topic)) || lessonWorkshop(input)) return null
+  const q = topic
     .replace(
       /(?:\d+|[三四五六七]|three|four|five|six|seven)\s*(?:周?岁|[- ]?years?[- ]old|yo\b)|\baged?\s*\d+/g,
       '',
     )
     .replace(
-      /一个一个|一块一块|一起|一共(?=\s*[几多])|两种|两[堆组篮排]|\bwhich one\b|\btwo (?:groups|piles|baskets|colors)\b/g,
+      /一个一个|一块一块|一起|一共(?=\s*[几多])|两种|(?:两|(?<!\d)2)\s*[堆组篮排]|\bwhich one\b|\bone (?:group|pile|basket|set|row)\b|\b(?:two|2) (?:groups|piles|baskets|colors|sets|rows)\b/g,
       ' ',
     )
     .replace(
@@ -61,18 +102,19 @@ export function countFor(input) {
       ' ',
     )
     .trim()
-  if (!/积木|\bblocks?\b/.test(q) || lessonWorkshop(input)) return null
   if (
-    /均分|分给|平分|分成|拼音|加法|减法|拿走|形状|叠高|比高|排列规律|\b(share|split|divide|taller|pattern|shapes?|pinyin)\b/.test(
+    /均分|分给|平分|分成|拼音|加法|减法|拿走|形状|叠高|比高|排列规律|\b(share|sharing|split|divide|taller|pattern|shapes?|pinyin)\b/.test(
       q,
     )
   )
     return null
   const compare =
-    /比较多少|比多少|比一比|比数量|谁[的更最]*[多少]|哪.{0,10}[多少](?!少)|[更最][多少]|[多少]一些|\b(?:compare|more|fewer|less)\b/.test(
+    implicit ||
+    /数量比较|比(?:较)?(?:多少|数量)|比一比|谁[的更最]*[多少]|哪.{0,10}[多少](?!少)|[更最][多少]|[多少]一些|\b(?:compare|more|fewer|less)\b/.test(
       q,
     )
-  const total = /一共|总共|合起来|总数|加起来|\b(?:in all|altogether|total)\b/i.test(input.topic)
+  const total = /一共|总共|合起来|总数(?!不清|不对|错)|加起来|\b(?:in all|altogether|total)\b/.test(topic)
+  if (implicit && total) return null
   if (
     !compare &&
     !total &&
@@ -88,7 +130,8 @@ export function countFor(input) {
   ]
   const groups = compare && !total ? numbers.filter((match) => !countingGoal(q, match)) : numbers
   const amounts = groups.map(([n]) => quantity(n))
-  if (amounts.length > 2 || amounts.some((n) => n < 1 || n > 5) || /\d[.,/]\d/.test(q)) return null
+  if (amounts.length > 2 || amounts.some((n) => n < 1 || n > 5) || /\d[.,/]\d|[-−负]\s*\d/.test(q))
+    return compare && !total ? 'groups' : null
   const named = [
     ...new Set(
       [...q.matchAll(/[红蓝黄绿紫橙]|\b(?:red|blue|yellow|green|purple|orange)\b/g)].map(([word]) =>
@@ -102,17 +145,15 @@ export function countFor(input) {
   const tones = [first, second]
   const forms = [
     ...q.matchAll(/圆形?|方形|正方形|方块|三角形?|\b(?:round|circular|circles?|squares?|triangular)\b/g),
-  ].map(([word]) =>
-    /圆|round|circ/.test(word) ? 'round' : /方|square/.test(word) ? 'square' : 'triangular',
-  )
+  ].map(([word]) => (/圆|round|circ/.test(word) ? 'round' : /方|square/.test(word) ? 'square' : 'triangular'))
   const figures = [forms[0] || '', forms[1] || '']
   if (compare && !total) {
     // An open example can supply a whole board. Never guess a missing
     // second amount in a partially specified comparison.
-    if (amounts.length === 1) return null
+    if (amounts.length === 1) return 'groups'
     // Keep the original open board for saved prompts without a counting goal.
     const [a, b] = amounts.length ? amounts : numbers.length ? [3, 2] : [2, 3]
-    if (a === b) return null
+    if (a === b) return 'groups'
     const fewer = /(?:更少|最少|少一些|哪.{0,8}(?<!多)少|谁[的更最]*少)|\b(?:fewer|less)\b/.test(q)
     return { kind: 'compare', a, b, tones, shapes: figures, direction: fewer ? 'fewer' : 'more' }
   }
