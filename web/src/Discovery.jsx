@@ -196,7 +196,7 @@ export function blockRouteNote(b, t) {
 
 export function blockReflection(b, task) {
   const pair = blockPair(task, b.en)
-  const prompt = storyReview(b.motif, b.en, b.lines[3])
+  const prompt = task.scene ? b.lines[3] : storyReview(b.motif, b.en, b.lines[3])
   return b.en ? 'Look back at ' + pair + '. ' + prompt : '再看看' + pair + '。' + prompt
 }
 
@@ -603,7 +603,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
       : null
   const bridge =
     comparingBlocks && page === 2 && !extra
-      ? t('跳过第 3 步分步练习，直接试试新题。', 'We skipped practice in step 3. Try a new question.')
+      ? t('跳过第 3 步分步练习，直接试试新题。', 'We skipped practice in step 3. Try a new question.') +
+        (task.task.scene ? ' ' + intro : '')
       : optional
         ? t(
             '上题已完成，跳过分步题 ' + optional + '，直接挑战新题。',

@@ -96,10 +96,29 @@ test('an open comparison uses the same checked boards as a fully specified examp
 })
 
 test('natural family questions get verifiable groups even after sync removes the private question', () => {
-  for (const [topic, en, check] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', false, [6, 5]],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', false, [4, 5]],
-    ['My child skips numbers when counting to five and guesses which group has more.', true, [4, 5]],
+  const garden = {
+    opening: '小兔蹦蹦跳跳地来找胡萝卜。',
+    transfer: '小兔来到了下一片菜地。',
+    cover: { ...story.cover, focus: 'rabbit', accent: 'leaf' },
+  }
+  const orchard = {
+    opening: '苹果滚到了篮子旁。',
+    transfer: '新摘的苹果送到了。',
+    cover: { ...story.cover, focus: 'apple', accent: 'tree' },
+  }
+  for (const [topic, en, check, scene] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', false, [6, 5], garden],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', false, [4, 5], orchard],
+    [
+      'My child skips numbers when counting to five and guesses which group has more.',
+      true,
+      [4, 5],
+      {
+        ...garden,
+        opening: 'Rabbits hop over to the carrots.',
+        transfer: 'The rabbits reach a new garden.',
+      },
+    ],
   ]) {
     const goal = personalGoal(topic, en, 0)
     assert.match(goal, en ? /Count up to 5 one at a time.*one-to-one/ : /逐一点数.*一一对应/)
@@ -107,14 +126,14 @@ test('natural family questions get verifiable groups even after sync removes the
     const board = countFor(request)
     assert.equal(board.kind, 'compare')
     const course = {
-      ...lesson(topic, en, goal, en ? { ...story, opening: 'Bunny brings the blocks.' } : story, 7),
+      ...lesson(topic, en, goal, scene, 7),
       ready: true,
       id: crypto.randomUUID(),
       generationId: crypto.randomUUID(),
     }
     const [first, test] = course.tasks
     assert.deepEqual([first.a, first.b], [board.a, board.b])
-    assert.deepEqual([first.a, first.b].sort(), [4, 5])
+    assert.deepEqual([first.a, first.b].sort(), [scene === orchard ? 4 : 3, 5])
     assert.deepEqual([test.a, test.b], check)
     assert.notEqual(first.a, first.b)
     assert([first.a, first.b].every((n) => Number.isInteger(n) && n > 0 && n <= 5))
@@ -173,16 +192,17 @@ test('explicit limits cover both paths, goals, sync and the next lesson in eithe
     assert.ok(goal.length <= 110)
     assert.ok(goal.includes(String(limit)))
     assert.match(goal, en ? /count.*one-to-one/i : /逐一点数.*一一对应/)
-    const course = lesson(
-      topic,
-      en,
-      goal,
-      {
-        opening: en ? 'Bunny brings blocks to the train.' : '小兔带着积木坐火车。',
-        cover: { ...story.cover, accent: 'car' },
-      },
-      7,
-    )
+    const data = countFor({ topic, goal }).scene
+      ? {
+          opening: en ? 'Bears bring tickets to the train.' : '小熊带着车票来坐火车。',
+          transfer: en ? 'Bears hurry to the next train.' : '小熊又来到新的站台。',
+          cover: { ...story.cover, focus: 'car', accent: 'backpack' },
+        }
+      : {
+          opening: en ? 'Bunny brings blocks to the train.' : '小兔带着积木坐火车。',
+          cover: { ...story.cover, accent: 'car' },
+        }
+    const course = lesson(topic, en, goal, data, 7)
     function verify(b) {
       assert(distinctSupport(b))
       const [first, test] = b.tasks
@@ -198,7 +218,7 @@ test('explicit limits cover both paths, goals, sync and the next lesson in eithe
       assert.equal(countFor({ topic: question })?.limit, limit)
       for (const teaching of [goal, personalGoal(question, en, 1)]) {
         assert.equal(countFor({ topic: question, goal: teaching })?.limit, limit)
-        verify(lesson(question, en, teaching, { cover: course.cover, opening: course.lines[0] }, 7))
+        verify(lesson(question, en, teaching, data, 7))
       }
     }
   }
@@ -376,7 +396,17 @@ test('cover, shuffled trays and corrective matching rows keep each color paired 
 test('comparison size grows with age and both suggested briefs are ready for the next lesson', () => {
   for (const en of [false, true]) {
     const topic = en ? 'My child guesses which group has fewer.' : '孩子数到5总漏数，哪一组少也靠猜。'
-    const data = en ? { ...story, opening: 'Bunny brings the blocks.' } : story
+    const data = en
+      ? {
+          opening: 'Ducks waddle past the umbrellas.',
+          transfer: 'Ducks come to a new puddle.',
+          cover: { ...story.cover, focus: 'duck', accent: 'umbrella' },
+        }
+      : {
+          opening: '苹果滚到了篮子旁。',
+          transfer: '新摘的苹果送到了。',
+          cover: { ...story.cover, focus: 'apple', accent: 'tree' },
+        }
     for (const age of [3, 4, 5, 6, 7]) {
       const b = lesson(topic, en, undefined, data, age)
       const [first, last] = b.tasks

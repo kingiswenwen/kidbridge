@@ -998,9 +998,22 @@
   .stage > .inquiry:has(.askScene .blockSpread, .blockBoard) {
     width: min(100% - 64px, 1210px);
   }
+  .inquiry .askScene:has(.blockSpread) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .inquiry .askScene > .lessonCover:has(.blockSpread) {
     width: 100%;
-    min-height: clamp(310px, 45svh, 490px);
+    min-height: clamp(310px, 56svh, min(54vw, 680px));
+  }
+  .askScene .lessonCover:has(.blockSpread) .coverIllustration {
+    width: 100%;
+    aspect-ratio: 1.6;
+  }
+  .askScene .blockSpread {
+    gap: clamp(12px, 3svh, 32px);
+  }
+  .askScene .blockSpread .toyBlock {
+    max-width: none;
   }
   .inquiry .askScene:has(.blockSpread) .think {
     min-height: clamp(62px, 8svh, 88px);

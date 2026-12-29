@@ -357,6 +357,11 @@ export function useGeneration(owner, go, view, item, trial, learner) {
 function familyError(job, blocks, t) {
   const status = job.error?.status
   if (job.reviewFailed || job.charge?.failure === 'validation') {
+    if (blocks?.scene)
+      return t(
+        '没法核对 AI 写的情境和比较题是否一致，这节课未保存。请保留数数范围和一个比较问题再试。',
+        'The story did not match the comparison, so it wasn’t saved. Try again with a counting limit and a single comparison question.',
+      )
     if (blocks?.kind === 'compare') {
       const fewer = blocks.direction === 'fewer'
       return t(
@@ -411,6 +416,11 @@ function progressText(job, progress, blocks, t) {
   if (progress.stage === 'connecting') return t('正在连接生成服务……', 'Connecting to the lesson service…')
   if (progress.stage === 'revising')
     return t('初稿需要调整，AI 正在修改……', 'The AI is revising the first draft…')
+  if (blocks?.scene)
+    return t(
+      'AI 正在编写配对故事和验证情境……',
+      'The AI is writing a matching story and a new scene for the check…',
+    )
   return blocks
     ? t('AI 正在为积木练习编写开场……', 'The AI is writing the opening for the block activity…')
     : t('AI 正在设计练习和提示……', 'The AI is designing activities and clues…')

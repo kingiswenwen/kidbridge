@@ -1,5 +1,5 @@
 import { Button, Radio, RadioGroup } from './Controls'
-import { blockName } from '../../server/countLesson.mjs'
+import { blockName, blockUnit } from '../../server/countLesson.mjs'
 import { Block, BlockSpread, BlockBaskets, blockOption, blockQuestion, isBlockBoard } from './BlockBoard'
 import { Workshop } from './Workshop'
 import { TopicArt } from './TopicArt'
@@ -120,7 +120,9 @@ export function TaskSummary({ task, t }) {
 // A hint can reveal the matching rows without a wrong answer. Praise a
 // correction only after an actual miss on this board, including after reload.
 export function blockFeedback(task, missed, t) {
-  return task.object === 'block' && missed ? t('改对了！', 'You fixed it! ') + task.feedback : task.feedback
+  return (isBlockBoard(task) || task.object === 'block') && missed
+    ? t('改对了！', 'You fixed it! ') + task.feedback
+    : task.feedback
 }
 // Keep the explanation tied to the selected group even when the trays swap sides.
 export function blockCorrection(task, picked, level, en) {
@@ -131,22 +133,20 @@ export function blockCorrection(task, picked, level, en) {
   const partner = blockName(task, 1 - i, en, other === 1)
   const t = (zh, english) => (en ? english : zh)
   const reason = t(
-    `这次选反啦！你选的${chosen}有 ${picked} 块，比${partner}的 ${other} 块${smaller ? '少' : '多'}。`,
+    `这次选反啦！你选的${chosen}有 ${picked} ${blockUnit(task, i)}，比${partner}的 ${other} ${blockUnit(task, 1 - i)}${smaller ? '少' : '多'}。`,
     `Not quite. You chose ${picked} ${chosen}. That’s ${smaller ? 'fewer' : 'more'} than ${other} ${partner}. `,
   )
+  if (task.scene && level <= 1) return reason + task.hint + t('配完再选一次吧。', ' Then choose again.')
   // At prediction time the child can only select a whole group.
   if (level === 0)
+    return reason + t('拖动或点选，配完再选一次吧。', 'Drag or tap to match all pairs, then choose again.')
+  if (level >= 3)
     return (
       reason +
-      t(
-        '拖动或点选，配完再选一次吧。',
-        'Drag or tap to match all pairs, then choose again.',
-      )
+      t(`再试试 ${other} ${blockUnit(task, 1 - i)}${partner}。`, `Try the group with ${other} ${partner}.`)
     )
-  if (level >= 3)
-    return reason + t(`再试试 ${other} 块${partner}。`, `Try the group with ${other} ${partner}.`)
   if (level === 2)
-    return reason + t('看看连线，哪边还有没配对的积木？', 'Follow the lines. Which side has unpaired blocks?')
+    return reason + t('看看连线，哪边还有没配对的？', 'Follow the lines. Which side has unpaired items?')
   return (
     reason +
     (smaller
@@ -208,12 +208,14 @@ function QuantityTask({
   const max = task.amount > 5 ? 10 : 5
   const less = task.direction === 'fewer'
   const blockPrompt = !paired
-    ? t('选出一组积木。', 'Choose a group of blocks.')
+    ? task.guided
+      ? t('从上往下数，再选一组。', 'Count from top to bottom, then choose a group.')
+      : t('每个只数一次，再选一组。', 'Count each item once, then choose a group.')
     : matchingNeeded
-      ? t('每块只配一次，配完再选。', 'Match each block once, then choose.')
+      ? t('每个只配一次，配完再选。', 'Match each item once, then choose.')
       : less
         ? t('哪边先配完？', 'Which side ran out first?')
-        : t('哪边还有多出来的积木？', 'Which side has blocks left over?')
+        : t('哪边还有没配对的？', 'Which side has extras?')
   const instruction = building
     ? t('请摆出 ' + target + ' 个。', 'Put ' + target + ' in the basket.')
     : less
@@ -295,7 +297,7 @@ function QuantityTask({
           {retrying ? copy : blockPrompt}
         </p>
       ) : (
-        (!won || task.object !== 'block') && <p className="mathPrompt">{instruction}</p>
+        (!won || (!blocks && task.object !== 'block')) && <p className="mathPrompt">{instruction}</p>
       )}
       {!blocks && (misses >= 2 || (building && task.object === 'block' && misses > 0)) && !won && (
         <div className="moveGuide">
@@ -357,7 +359,7 @@ function QuantityTask({
         </p>
       )}
       <div className="actions">
-        {(won || blocks) && copy && task.object === 'block' && <BlockReadback line={copy} t={t} en={en} />}
+        {copy && (blocks || (won && task.object === 'block')) && <BlockReadback line={copy} t={t} en={en} />}
         {won ? (
           <Button
             variant="primary"

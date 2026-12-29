@@ -67,8 +67,9 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   // basket, ties and unsupported amounts must be fixed before submission.
   const plain = { records: [], index: 0, profile: {} }
   for (const [topic, amounts] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', '4 块红色积木和 5 块蓝色积木'],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', '5 块红色积木和 4 块蓝色积木'],
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', '3 只小兔和 5 根胡萝卜'],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', '5 个苹果和 4 个篮子'],
+    ['数到5，哪一组积木比较多？', '5 块红色积木和 4 块蓝色积木'],
   ]) {
     const html = render({ learning: plain, topic })
     assert.ok(html.includes('起始题 · ' + amounts))
@@ -173,8 +174,14 @@ test('the home form shows the actual goal and requires an explicit guardian acti
     const lesson = countLesson(
       { en, topic, ageGroup: '7' },
       {
-        opening: localize('小兔带来积木。', 'Bunny brings the blocks.'),
-        cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
+        opening: localize('果园里，苹果等着装进篮子。', 'The rabbits hop over to the carrots.'),
+        transfer: localize('新的苹果送到了。', 'Rabbits arrive at the garden gate.'),
+        cover: {
+          focus: localize('apple', 'rabbit'),
+          accent: localize('tree', 'leaf'),
+          palette: 'meadow',
+          layout: 'hills',
+        },
       },
     )
     for (const { question, goal } of Object.values(lesson.coach.paths)) {
@@ -208,6 +215,7 @@ test('the home form shows the actual goal and requires an explicit guardian acti
       assert.match(next, /data-kb="check" type="checkbox"\/><span>(用档案里的兴趣|Use saved interest)/)
       assert.match(next, /checked=""\/><span>(沿用报告建议|Use the report suggestion)/)
       assert.doesNotMatch(next, /恐龙|train|lessonBlockReason|quickGenerate[^>]*disabled=/i)
+      assert.doesNotMatch(next, /积木|\bblocks?\b/i)
       assert.ok(next.includes(goal))
       const previousTicket = {
         state: 'failed',

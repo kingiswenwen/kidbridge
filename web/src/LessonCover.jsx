@@ -104,7 +104,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
         )}
       </div>
       {!dinosaur &&
-        (share || blocks) &&
+        (share || (blocks && !book.tasks[0].scene)) &&
         book.tasks[0].object !== book.motif &&
         Object.hasOwn(motifs, book.motif) && (
           <div className="coverAccent motifArt" aria-hidden="true">

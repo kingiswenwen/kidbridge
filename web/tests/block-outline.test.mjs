@@ -42,8 +42,14 @@ test('five numbered steps share the classroom counts in the outline, details and
       const lesson = countLesson(
         { topic, en, ageGroup: familyAgeGroup(ageYears) },
         {
-          opening: translate('小兔带来积木。', 'Bunny brings the blocks.'),
-          cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
+          opening: translate('果园里，苹果等着装进篮子。', 'The rabbits hop over to the carrots.'),
+          transfer: translate('新的苹果送到了。', 'Rabbits arrive at the garden gate.'),
+          cover: {
+            focus: translate('apple', 'rabbit'),
+            accent: translate('tree', 'leaf'),
+            palette: 'meadow',
+            layout: 'hills',
+          },
         },
       )
       const b = { ...lesson, familyTrial: true, en, ageYears, topic, index: 0, mode: 0, id: 'blocks' }
@@ -110,6 +116,8 @@ test('five numbered steps share the classroom counts in the outline, details and
         if (page > 0) {
           const count = prompt.match(/\d+/g).reduce((sum, n) => sum + Number(n), 0)
           assert.equal(preview.match(/class="lessonSymbol toyBlock"/g).length, count)
+          const objects = en ? /data-piece="(?:rabbit|carrot)"/g : /data-piece="(?:apple|basket)"/g
+          assert.equal(preview.match(objects).length, count)
         }
       }
     }

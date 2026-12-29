@@ -909,10 +909,15 @@ export function Outline({ ctx, b: source }) {
                   />
                   {invalidOpening && (
                     <p role="alert">
-                      {t(
-                        '开场只写小兔带来积木的情境，题目和数量由课堂提供。',
-                        'Keep the opening about Bunny bringing blocks. The lesson supplies the question and counts.',
-                      )}
+                      {b.tasks[0].scene
+                        ? t(
+                            '开场要提到题里的两种物品，先不说数量和答案。',
+                            'Name both items in the opening. Leave out counts and answers.',
+                          )
+                        : t(
+                            '开场只写小兔带来积木的情境，题目和数量由课堂提供。',
+                            'Keep the opening about Bunny bringing blocks. The lesson supplies the question and counts.',
+                          )}
                     </p>
                   )}
                   <div className="actions">
