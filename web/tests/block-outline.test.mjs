@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { checkedCountLesson, countLesson, familyAgeGroup } from '../../server/countLesson.mjs'
-import { coachProgress } from '../src/lessons.js'
+import { blockPair, checkedCountLesson, countLesson, familyAgeGroup } from '../../server/countLesson.mjs'
+import { coachProgress, stepLabel } from '../src/lessons.js'
 
-test('the reviewed Guess and Try prompts share a board, with a smaller board only for Practice', async (t) => {
+test('five numbered steps share the classroom counts in the outline, details and preview', async (t) => {
   const vite = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)),
     configFile: false,
@@ -24,6 +24,13 @@ test('the reviewed Guess and Try prompts share a board, with a smaller board onl
   })
   t.after(() => vite.close())
   const { Outline, Preview } = await vite.ssrLoadModule('/src/LessonBuilder.jsx')
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'history')
+  const state = { kbStep: null }
+  Object.defineProperty(globalThis, 'history', { configurable: true, value: { state } })
+  t.after(() =>
+    previous ? Object.defineProperty(globalThis, 'history', previous) : delete globalThis.history,
+  )
+  t.mock.method(performance, 'getEntriesByType', () => [{ type: 'reload' }])
   for (const en of [false, true]) {
     const translate = (zh, english) => (en ? english : zh)
     const topic = translate(
@@ -41,7 +48,9 @@ test('the reviewed Guess and Try prompts share a board, with a smaller board onl
       )
       const b = { ...lesson, familyTrial: true, en, ageYears, topic, index: 0, mode: 0, id: 'blocks' }
       assert.ok(checkedCountLesson(b))
-      const prompts = [b.coach.question, b.lines[1], b.coach.support.line, b.lines[2]]
+      const pair = blockPair(b.tasks[1], en)
+      const reflection = translate('再看看' + pair + '。', 'Look back at ' + pair + '. ') + b.lines[3]
+      const prompts = [b.coach.question, b.lines[1], b.coach.support.line, b.lines[2], reflection]
       if (ageYears === 7)
         assert.deepEqual(
           prompts.map((s) => s.match(/\d+/g).map(Number)),
@@ -49,23 +58,48 @@ test('the reviewed Guess and Try prompts share a board, with a smaller board onl
             [5, 4],
             [5, 4],
             [4, 3],
-            [5, 6],
+            [4, 5],
+            [4, 5],
           ],
         )
-      const stages = coachProgress(2, en, true)
-        .stages.slice(0, 4)
-        .map((names) => translate(...names))
-      stages[2] += translate('（需要帮助时）', ' (if needed)')
+      const stages = coachProgress(2, en, true).stages.map((names) => translate(...names))
+      const labels = stages.map((_, i) => stepLabel(i, stages, en))
+      const names = [...stages]
+      names[2] += translate('（需要帮助时）', ' (if needed)')
       for (const component of [Outline, Preview]) {
         const html = renderToStaticMarkup(createElement(component, { b, ctx }))
         const plan = html.match(/<section class="lessonSequence">(.*?)<\/section>/s)[1]
+        assert.doesNotMatch(html, /第 [1-4]\/4 步|Step [1-4] of 4|3 个互动步骤|3 interactive steps/)
+        assert.deepEqual(
+          [...plan.matchAll(/class="sceneNumber">([^<]+)/g)].map((m) => m[1]),
+          labels,
+        )
         const rows = [...plan.matchAll(/<strong>([^<]+)<\/strong> · ([^<]+)/g)]
         assert.deepEqual(
           rows.map(([, name, line]) => [name, line]),
-          stages.map((s, i) => [s, prompts[i]]),
+          names.map((s, i) => [s, prompts[i]]),
         )
-        assert.doesNotMatch(html, /aria-label="(?:编辑第|Edit step) [234]/)
-        if (component === Outline) assert.match(html, /aria-label="(?:编辑第|Edit step) 1/)
+        assert.doesNotMatch(html, /aria-label="(?:编辑第|Edit step) [2345]/)
+        if (component === Outline) {
+          assert.match(html, /aria-label="(?:编辑第|Edit step) 1/)
+          const scenes = html.split('class="scene"').slice(1)
+          assert.equal(scenes.length, 5)
+          scenes.forEach((scene, i) => {
+            assert.ok(scene.includes(labels[i]))
+            assert.ok(scene.includes(prompts[i]))
+          })
+        }
+      }
+      for (const [page, prompt] of prompts.entries()) {
+        state.kbStep = { kind: 'blockPreview', page }
+        const html = renderToStaticMarkup(createElement(Preview, { b, ctx }))
+        const preview = html.match(/<section class="preview media"(.*?)<\/section>/s)[1]
+        assert.ok(preview.includes(labels[page] + ' · ' + stages[page]))
+        assert.ok(preview.includes(prompt + '</h2>'))
+        if (page > 0) {
+          const count = prompt.match(/\d+/g).reduce((sum, n) => sum + Number(n), 0)
+          assert.equal(preview.match(/class="lessonSymbol toyBlock"/g).length, count)
+        }
       }
     }
   }

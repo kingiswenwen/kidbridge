@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
 test('the first profile render includes local controls while private content still waits', async (t) => {
@@ -16,7 +16,11 @@ test('the first profile render includes local controls while private content sti
   const location = new URL('https://kidbridge.wynsunny.top/#family')
   const globals = {
     location,
-    document: { querySelector: () => null },
+    document: {
+      documentElement: { dataset: {} },
+      querySelector: (selector) =>
+        selector === 'meta[name=kidbridge-release]' ? { content: 'abcdef1234' } : null,
+    },
     window: { addEventListener() {}, removeEventListener() {} },
     history: { state: {} },
     localStorage: { getItem: () => null },
@@ -41,9 +45,38 @@ test('the first profile render includes local controls while private content sti
     const render = () => renderToStaticMarkup(createElement(App))
     const html = render()
     assert.ok(html.includes('<h1>' + heading + '</h1>'))
-    assert.match(html, /role="combobox"/)
+    assert.doesNotMatch(html, /<select\b|role="combobox"/)
+    for (const label of query
+      ? ['本机学习档案', '档案年龄', '喜欢的情境']
+      : ['Local learner', 'Profile age', 'Favorite setting']) {
+      assert.ok(html.includes('aria-label="' + label + '" role="radiogroup"'))
+    }
+    assert.equal(html.match(/role="radio" aria-checked="true"/g)?.length, 3)
+    assert.ok(html.includes((query ? '版本' : 'Version') + ' abcdef1'))
     assert.doesNotMatch(html, /class="routeWait"/)
+    for (const [path, title] of [
+      ['library', query ? '我的内容' : 'My content'],
+      ['stories', query ? '绘本馆' : 'Stories'],
+      ['subjects', query ? '学科乐园' : 'Subjects'],
+    ]) {
+      location.hash = '#' + path
+      assert.doesNotMatch(render(), /class="routeWait"|loadingPanel/)
+      // Resolve only the public page JS. The private session remains pending.
+      const stream = await renderToReadableStream(createElement(App))
+      await stream.allReady
+      await stream.cancel()
+      const ready = render()
+      assert.ok(ready.includes('<h1>' + title + '</h1>'), path)
+      assert.doesNotMatch(ready, /class="routeWait"|loadingPanel/)
+    }
+    location.hash = '#library/books'
+    assert.doesNotMatch(render(), /class="routeWait"|<h1>/)
+    document.documentElement.dataset.launchStart = performance.now() - 500
+    assert.match(render(), query ? /我的内容加载中……/ : /Loading my content…/)
     location.hash = '#library'
-    assert.match(render(), /class="routeWait"/)
+    const waitingForSession = render()
+    assert.match(waitingForSession, /loadingPanel/)
+    assert.doesNotMatch(waitingForSession, /暂无新版作品|No current drafts/)
+    delete document.documentElement.dataset.launchStart
   }
 })

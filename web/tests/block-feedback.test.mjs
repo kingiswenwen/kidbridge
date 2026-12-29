@@ -59,7 +59,7 @@ test('a miss explains the selected color, quantities and relation before guiding
   assert.match(blockCorrection(task, 4, 0, false), /红色圆形积木有 4 块.*蓝色方形积木的 5 块少.*再选一次/)
   assert.match(
     blockCorrection(task, 4, 1, false),
-    /选反.*红色圆形积木有 4 块，比蓝色方形积木的 5 块少.*每块点一次/,
+    /选反.*红色圆形积木有 4 块，比蓝色方形积木的 5 块少.*每块只配一次/,
   )
   assert.match(
     blockCorrection(fewer, 5, 1, false),

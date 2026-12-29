@@ -1,6 +1,6 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup, TextField } from './Controls'
 import { classroomLesson, classroomTargets } from './practiceSetting'
-import { familyBlockComparison } from './BlockBoard'
+import { BlockSpread, familyBlockComparison } from './BlockBoard'
 import { checkedCountLesson } from '../../server/countLesson.mjs'
 import { nextScene } from './experimentRules'
 import { practiceBoard } from './practiceBoard'
@@ -30,7 +30,7 @@ import { Quota } from './Quota'
 import { discussionArt, discussionInventory } from './discussions'
 import { problemText } from './catalog'
 
-import { CoachNotes, blockRouteNote } from './Discovery'
+import { CoachNotes, blockReflection, blockRouteNote } from './Discovery'
 import { matchQuestion } from './discoveries'
 import { LessonArt, TaskSummary, taskAnswer } from './Play'
 import {
@@ -54,7 +54,7 @@ import {
   image,
   sceneNames,
   coachStages,
-  coachProgress,
+  practiceStages,
   coachOverview,
   stepPrompt,
   stepLabel,
@@ -652,23 +652,59 @@ function focusTransfer() {
   scene?.focus({ preventScroll: true })
   scene?.scrollIntoView({ block: 'center' })
 }
-function LessonSequence({ b, t, review = false }) {
+// Stored lessons have four authored lines. Project the optional practice board
+// into its own position for review without modifying what is saved or synced.
+function reviewSteps(b, lines = b.lines) {
+  if (!familyBlockComparison(b))
+    return lines.map((line, i) => ({
+      stage: (b.coach ? coachStages : sceneNames)[i],
+      line: stepPrompt(line, i),
+      task: b.tasks?.[i - 1],
+    }))
+  const [first, check] = b.tasks
+  return [
+    { line: lines[0] + ' ' + b.coach.question, question: b.coach.question, board: first },
+    { line: lines[1], task: first, board: first },
+    { ...practiceBoard(b), board: b.coach.support.task },
+    { line: lines[2], task: check, board: check },
+    { line: blockReflection(b, check), board: check },
+  ].map((step, i) => ({ ...step, stage: practiceStages[i] }))
+}
+
+function LessonSequence({ b, t, steps, review = false }) {
   const targets = classroomTargets(b)
   const blockRoute = blockRouteNote(b, t)
-  if (!targets.length && !review && !blockRoute) return null
-  const labels = blockRoute
-    ? [
-        say(b.en, coachStages[1]),
-        coachProgress(2, b.en, true).name + t('（需要帮助时）', ' (if needed)'),
-        say(b.en, coachStages[2]),
-      ]
-    : [
-        t('起始题', 'First activity'),
-        t('可选分步题', 'Optional practice'),
-        t('独立验证', 'Independent check'),
-      ]
+  if (blockRoute) {
+    return (
+      <section className="lessonSequence">
+        <h3>{t('题目与答案', 'Questions and answers')}</h3>
+        {steps.map(({ stage, question, line, task }, i) => (
+          <p key={i}>
+            <span className="sceneNumber">{stepLabel(i, steps, b.en)}</span>{' '}
+            <strong>
+              {say(b.en, stage)}
+              {i === 2 && t('（需要帮助时）', ' (if needed)')}
+            </strong>{' '}
+            · {question || line}
+            {task && (
+              <>
+                <br />
+                {t('答案', 'Answer')} · {taskAnswer(task, t)}
+              </>
+            )}
+          </p>
+        ))}
+        <p>{blockRoute}</p>
+      </section>
+    )
+  }
+  if (!targets.length && !review) return null
+  const labels = [
+    t('起始题', 'First activity'),
+    t('可选分步题', 'Optional practice'),
+    t('独立验证', 'Independent check'),
+  ]
   if (!targets.length) {
-    // Guess and Try share the opening board. Practice is a separate, conditional step.
     const playback = { ...b, lines: b.lines.map(stepPrompt) }
     const rows = [
       nextScene(playback, 0, false, false),
@@ -678,15 +714,8 @@ function LessonSequence({ b, t, review = false }) {
     return (
       <section className="lessonSequence">
         <h3>{t('题目与答案', 'Questions and answers')}</h3>
-        {blockRoute && <p>{blockRoute}</p>}
         {rows.map(({ task, line, intro }, i) => (
           <p key={i}>
-            {blockRoute && i === 0 && (
-              <>
-                <strong>{say(b.en, coachStages[0])}</strong> · {b.coach.question}
-                <br />
-              </>
-            )}
             <strong>{labels[i]}</strong> · {task.initialEach ? intro + ' ' : ''}
             {line}
             <br />
@@ -750,6 +779,8 @@ export function Outline({ ctx, b: source }) {
 
   const changed = lines.map((x, j) => (j === edit ? draft.trim() : x))
   const blocks = familyBlockComparison(b)
+  const steps = reviewSteps(b, lines)
+  const testIndex = steps.length - 2
   const invalidOpening = blocks && edit === 0 && !checkedCountLesson({ ...source, lines: changed })
   function save() {
     if (invalidOpening) return
@@ -816,23 +847,25 @@ export function Outline({ ctx, b: source }) {
                 )
               : t('本机互动模板，点击铅笔可改写每一步。', 'Local activities. Edit each step below.')}
       </p>
-      {b.coach && (
+      {b.coach && !blocks && (
         <p className="note">
           {t(...coachOverview)}
           {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
         </p>
       )}
-      {!family && <LessonSequence b={b} t={t} />}
+      {!family && <LessonSequence b={b} t={t} steps={steps} />}
       {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
       <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
-        {lines.map((line, i) => (
+        {steps.map(({ stage, line, board, question, task }, i) => (
           <div
             className="scene"
             key={i}
-            tabIndex={i === 2 ? -1 : undefined}
-            id={i === 2 ? 'transferScene' : undefined}
+            tabIndex={i === testIndex ? -1 : undefined}
+            id={i === testIndex ? 'transferScene' : undefined}
           >
-            {b.cover && !b.tasks ? (
+            {board ? (
+              <BlockSpread task={board} label={question || line} />
+            ) : b.cover && !b.tasks ? (
               <LessonCover compact book={b} />
             ) : b.tasks || discussionInventory(b, i) ? (
               <LessonArt b={b} index={i} />
@@ -851,12 +884,11 @@ export function Outline({ ctx, b: source }) {
             )}
             <div>
               <strong>
-                <span className="sceneNumber">{stepLabel(i, lines, b.en)}</span>{' '}
-                {say(b.en, (b.coach ? coachStages : sceneNames)[i])}
+                <span className="sceneNumber">{stepLabel(i, steps, b.en)}</span> {say(b.en, stage)}
               </strong>
               {edit === i ? (
                 <div className="editable">
-                  {b.tasks?.[i - 1] && (
+                  {task && (
                     <>
                       <p className="note">
                         {t(
@@ -864,7 +896,7 @@ export function Outline({ ctx, b: source }) {
                           'This changes the wording only. Check it against the existing task and answer.',
                         )}
                       </p>
-                      <TaskSummary task={b.tasks[i - 1]} t={t} />
+                      <TaskSummary task={task} t={t} />
                     </>
                   )}
                   <TextField
@@ -892,9 +924,9 @@ export function Outline({ ctx, b: source }) {
                 </div>
               ) : (
                 <>
-                  <p>{stepPrompt(line, i)}</p>
+                  <p>{line}</p>
                   <PlanChoices book={b} index={i} t={t} />
-                  {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
+                  {task && <TaskSummary task={task} t={t} />}
                 </>
               )}
             </div>
@@ -903,7 +935,7 @@ export function Outline({ ctx, b: source }) {
                 variant="ico"
                 aria-label={t('编辑第 ' + (i + 1) + ' 步', 'Edit step ' + (i + 1))}
                 onClick={() => {
-                  setDraft(line)
+                  setDraft(lines[i])
                   setEdit(i)
                 }}
               >
@@ -921,7 +953,7 @@ export function Outline({ ctx, b: source }) {
       {family ? (
         <section>
           <h2>{t('家长确认', 'Parent review')}</h2>
-          <LessonSequence b={b} t={t} review />
+          <LessonSequence b={b} t={t} steps={steps} review />
           <details className="reviewPaths">
             <summary>
               {edit >= 0
@@ -955,11 +987,16 @@ export function Preview({ ctx, b: source }) {
   const { go } = ctx
   const en = b.en
   const t = (zh, english) => (en ? english : zh)
-  const [i, set] = usePosition('preview')
-  useCheckpoint('preview', i)
-  const stageName = say(en, (b.coach ? coachStages : sceneNames)[i])
+  const blocks = familyBlockComparison(b)
+  const steps = reviewSteps(b)
+  // Four-step previews use different indices for Test and Reflect.
+  const cursor = blocks ? 'blockPreview' : 'preview'
+  const [i, set] = usePosition(cursor)
+  useCheckpoint(cursor, i)
+  const { stage, line, question, board, task } = steps[i]
+  const stageName = say(en, stage)
   const tabTitle =
-    stepLabel(i, b.lines, en) + ' ' + stageName + ' · ' + t('家长确认', 'Parent review') + ' · KidBridge'
+    stepLabel(i, steps, en) + ' ' + stageName + ' · ' + t('家长确认', 'Parent review') + ' · KidBridge'
   React.useEffect(() => {
     document.title = tabTitle
   }, [tabTitle])
@@ -985,13 +1022,13 @@ export function Preview({ ctx, b: source }) {
             'Check the questions and answers. Your attempts are kept separate from your child’s progress.',
         )}
       </p>
-      {b.coach && (
+      {b.coach && !blocks && (
         <p className="note">
           {t(...coachOverview)}
           {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
         </p>
       )}
-      <LessonSequence b={b} t={t} />
+      <LessonSequence b={b} t={t} steps={steps} />
       {b.coach && (
         <details className="reviewPaths">
           <summary>{t('核对猜想、提示和分支', 'Review predictions and both paths')}</summary>
@@ -1000,22 +1037,24 @@ export function Preview({ ctx, b: source }) {
             t={t}
             showTransfer={(e) => {
               e.currentTarget.closest('details').open = false
-              set(2)
+              set(steps.length - 2)
               requestAnimationFrame(focusTransfer)
             }}
           />
         </details>
       )}
       <RadioGroup aria-label={t('家长确认步骤', 'Review steps')} className="segments">
-        {(b.coach ? coachStages : sceneNames).map((s, j) => (
+        {steps.map(({ stage }, j) => (
           <Radio key={j} checked={i === j} onClick={() => set(j)}>
-            {say(en, s)}
+            {say(en, stage)}
           </Radio>
         ))}
       </RadioGroup>
       <section className="preview media" tabIndex={-1} id="transferScene">
         {(i === 0 || !b.tasks) && b.cover ? (
           <LessonCover book={b} />
+        ) : board ? (
+          <BlockSpread task={board} label={question || line} />
         ) : b.tasks || discussionInventory(b, i) ? (
           <LessonArt b={b} index={i} />
         ) : (
@@ -1033,12 +1072,12 @@ export function Preview({ ctx, b: source }) {
         )}
         <div>
           <p className="littleLabel">
-            {stepLabel(i, b.lines, b.en)} · {stageName}
+            {stepLabel(i, steps, b.en)} · {stageName}
           </p>
-          <h2>{stepPrompt(b.lines[i], i)}</h2>
+          <h2>{line}</h2>
           <PlanChoices book={b} index={i} t={t} />
-          {b.tasks?.[i - 1] && <TaskSummary task={b.tasks[i - 1]} t={t} />}
-          <Voice preview line={stepPrompt(b.lines[i], i)} en={b.en} t={t} />
+          {task && <TaskSummary task={task} t={t} />}
+          <Voice preview line={line} en={b.en} t={t} />
         </div>
       </section>
       <div className="actions">

@@ -87,6 +87,23 @@ export function Radio({ checked, ...props }) {
   return <Button role="radio" aria-checked={checked} {...props} />
 }
 
+// Show all short options at once, with the same value/label pairs as Dropdown.
+export function ChoiceField({ label, options, value, onChange, className = '' }) {
+  return (
+    <div className={'kbChoiceField ' + className}>
+      <strong>{label}</strong>
+      <RadioGroup aria-label={label}>
+        {options.map(([key, text, icon]) => (
+          <Radio key={key} checked={key === value} onClick={() => key !== value && onChange(key)}>
+            {icon && <span aria-hidden>{icon}</span>}
+            {text}
+          </Radio>
+        ))}
+      </RadioGroup>
+    </div>
+  )
+}
+
 // A select-only combobox. Focus stays on the trigger. The list must live in the
 // same modal top layer as the trigger, outside its scrolling form/label.
 export function Dropdown({ value, options, onChange, disabled, required, 'aria-label': label }) {

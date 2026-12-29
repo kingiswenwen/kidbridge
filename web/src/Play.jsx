@@ -138,16 +138,20 @@ export function blockCorrection(task, picked, level, en) {
   if (level === 0)
     return (
       reason +
-      t('一块一块数完两组，再选一次吧。', 'Count the blocks in each group one by one, then choose again.')
+      t(
+        '左右各点一块，配完所有对子再选一次吧。',
+        'Tap one block on each side. Finish all pairs, then choose again.',
+      )
     )
   if (level >= 3)
     return reason + t(`再试试 ${other} 块${partner}。`, `Try the group with ${other} ${partner}.`)
-  if (level === 2) return reason + t('两边各点一块，配成一对。', 'Tap one on each side to make a pair.')
+  if (level === 2)
+    return reason + t('看看连线，哪边还有没配对的积木？', 'Follow the lines. Which side has unpaired blocks?')
   return (
     reason +
     (smaller
-      ? t('每块点一次，哪边有多出来的积木？', 'Tap each block once. Which side has extras?')
-      : t('每块点一次，哪边先配完？', 'Tap each block once. Which side runs out first?'))
+      ? t('每块只配一次，哪边有多出来的积木？', 'Pair each block only once. Which side has extras?')
+      : t('每块只配一次，哪边先配完？', 'Pair each block only once. Which side runs out first?'))
   )
 }
 export function quantityMiss(task, n, paired, t) {
@@ -189,16 +193,25 @@ function QuantityTask({
   const [attempt, check] = useState(null)
   const [hint, guide] = useState(false)
   const [misses, miss] = useState(0)
+  const [matching, match] = useState({ pairs: [], extras: [] })
   const building = task.kind === 'build'
   const blocks = isBlockBoard(task)
   // A restored pairing board has already moved past the prediction.
   const [resumePaired] = useState(blocks && !justPredicted && (previouslyMissed || previouslyHinted))
   const missed = misses > 0 || !!previouslyMissed
   const paired = blocks && (missed || hint || !!previouslyHinted)
+  const matchingNeeded = paired && matching.pairs.length < Math.min(...values)
   const target = Number(solution(task))
   const won = attempt === target
   const max = task.amount > 5 ? 10 : 5
   const less = task.direction === 'fewer'
+  const blockPrompt = !paired
+    ? t('选出一组积木。', 'Choose a group of blocks.')
+    : matchingNeeded
+      ? t('左右各点一块，配成一对。', 'Tap one block on each side to make a pair.')
+      : less
+        ? t('哪边先配完？', 'Which side ran out first?')
+        : t('哪边还有多出来的积木？', 'Which side has blocks left over?')
   const instruction = building
     ? t('请摆出 ' + target + ' 个。', 'Put ' + target + ' in the basket.')
     : less
@@ -242,7 +255,7 @@ function QuantityTask({
   const retrying = attempt !== null && !won
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
   function verify(n) {
-    if (won) return
+    if (won || matchingNeeded) return
     check(n)
     if (n === target) onSolved?.()
     if (n !== target) {
@@ -277,11 +290,7 @@ function QuantityTask({
       {/* Keep the reason above the newly expanded rows on a small screen. */}
       {blocks && !won ? (
         <p className={retrying ? 'feedback tryAgain' : 'mathPrompt'} role="status">
-          {retrying
-            ? copy
-            : paired
-              ? t('点一点，横着配成对，再选一组。', 'Tap to count, match across, then choose a group.')
-              : t('选出一组积木。', 'Choose a group of blocks.')}
+          {retrying ? copy : blockPrompt}
         </p>
       ) : (
         (!won || task.object !== 'block') && <p className="mathPrompt">{instruction}</p>
@@ -322,7 +331,7 @@ function QuantityTask({
           )}
         </>
       ) : blocks ? (
-        <BlockBaskets {...{ task, values, en, speak, attempt, verify, won, line, paired }} />
+        <BlockBaskets {...{ task, values, en, speak, attempt, verify, won, line, paired, matching, match }} />
       ) : (
         <RadioGroup graded className="quantityCompare" aria-label={line}>
           {values.map((v, i) => (

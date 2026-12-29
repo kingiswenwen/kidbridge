@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
+import { countLesson } from '../../server/countLesson.mjs'
 
 test('the home form shows the actual goal and requires an explicit guardian action', async (t) => {
   const vite = await createServer({
@@ -42,8 +43,11 @@ test('the home form shows the actual goal and requires an explicit guardian acti
     { owner: { pending: true } },
     { familyTrial: { state: 'checking' } },
     { generation: { busy: () => true } },
-  ])
-    assert.match(render(changes), /<button[^>]+quickGenerate[^>]+disabled=/)
+  ]) {
+    const html = render(changes)
+    assert.match(html, /id="lessonBlockReason"[^>]*>[^<]+.*<\/p><button[^>]+quickGenerate[^>]+disabled=/)
+    assert.match(html, /aria-describedby="guardianConsent lessonBlockReason"/)
+  }
   assert.match(render({ inline: false }), /<dialog.*确认 AI 专属课.*孩子年龄/)
 
   const english = render({
@@ -119,8 +123,8 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   ]) {
     const ctx = { t: (zh) => zh, age: 3, learning: { ...learning, profile: { age, interest: '' } }, sync: {} }
     const profile = renderToStaticMarkup(createElement(Family, { ctx }))
-    assert.ok(profile.includes(expected))
-    assert.doesNotMatch(profile, /3 岁/)
+    assert.ok(profile.includes('aria-checked="true">' + expected + '</button>'))
+    assert.match(profile, /aria-checked="false">3 岁<\/button>/)
   }
 
   // Restore the actual hook from tab storage, without mounting or starting any jobs.
@@ -157,4 +161,58 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   assert.equal(reload().usesInterest(0), false)
   reload().setInterestEnabled(true)
   assert.equal(reload().usesInterest(0), true)
+
+  // Use the actual two next questions from the classroom report. A ready
+  // service needs no further edits or separate consent checkbox.
+  for (const en of [false, true]) {
+    const localize = (zh, english) => (en ? english : zh)
+    const topic = localize(
+      '孩子数到5时总会漏数，比较哪一组多也说不清',
+      'My child skips numbers when counting to five and cannot tell which group has more.',
+    )
+    const lesson = countLesson(
+      { en, topic, ageGroup: '7' },
+      {
+        opening: localize('小兔带来积木。', 'Bunny brings the blocks.'),
+        cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
+      },
+    )
+    for (const { question, goal } of Object.values(lesson.coach.paths)) {
+      const repeat = (state) =>
+        render({
+          en,
+          t: localize,
+          topic: question,
+          recommendation: { topic: question, goal, en, age: 7, index: 0 },
+          familyTrial: { state, acceptance: true },
+          learning: {
+            records: [{ activity: 'lesson', style: 1, issue: 'retry' }],
+            index: 0,
+            profile: { age: 0, interest: 'train' },
+          },
+        })
+      const ready = repeat('ready')
+      assert.match(ready, en ? /Goal · 7 · English/ : /教学目标 · 7 岁/)
+      assert.equal(ready.match(/checked=""/g)?.length, 2)
+      assert.doesNotMatch(ready, /lessonBlockReason|quickGenerate[^>]*disabled=/)
+      for (const [state, zh, english] of [
+        ['checking', '正在确认', 'Checking lesson'],
+        ['limited', '1 分钟', 'one minute'],
+        ['running', '原标签页', 'original tab'],
+        ['used', '我的内容', 'My content'],
+        ['busy', '繁忙', 'busy'],
+        ['offline', '检查网络', 'network'],
+        ['full', '名额', 'slots'],
+        ['closed', '暂未开放', 'unavailable'],
+      ]) {
+        const blocked = repeat(state)
+        assert.match(
+          blocked,
+          /<button[^>]+quickGenerate[^>]+disabled=.*aria-describedby="guardianConsent lessonBlockReason"/,
+        )
+        const reason = blocked.match(/id="lessonBlockReason" class="note"[^>]*>([^<]+)<\/p><button/)[1]
+        assert.ok(reason.includes(localize(zh, english)), reason)
+      }
+    }
+  }
 })

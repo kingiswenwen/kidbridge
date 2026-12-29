@@ -1,55 +1,52 @@
-/* Each matching row keeps the same two column centers as the answer trays. */
+.pairProgress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: clamp(16px, 1.5vw, 20px);
+  margin-bottom: 10px;
+  text-align: center;
+  text-wrap: balance;
+}
+.pairProgress strong {
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .pairProgress {
+    flex-direction: column;
+  }
+}
+.blockBoard .blockPairs {
+  position: relative;
+  --pair-padding: 8px;
+  padding: var(--pair-padding);
+}
 .blockPairs > .blockPairRow {
   grid-column: 1 / -1;
   grid-template-columns: 1fr 1fr;
   align-items: center;
-  position: relative;
 }
-.blockPairLine {
+.blockPairs button {
+  border-radius: 14px;
+}
+.blockPairs button[aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 3px var(--green);
+}
+/* The overlay spans the two-column grid, excluding its padded border.
+   Lines stay attached to the selected blocks even across different rows. */
+.blockPairLines {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: calc(50% - 56px);
-  height: 3px;
-  background: var(--green);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  inset: var(--pair-padding);
+  width: calc(100% - 2 * var(--pair-padding));
+  height: calc(100% - 2 * var(--pair-padding));
   pointer-events: none;
-}
-.blockPairLine::before,
-.blockPairLine::after {
-  content: '';
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  background: inherit;
-  border-radius: 50%;
-}
-.blockPairLine::before {
-  left: 0;
-}
-.blockPairLine::after {
-  right: 0;
-}
-.blockPairLine b {
-  border-radius: 50%;
-  background: inherit;
-  color: white;
-  font: bold 16px/24px system-ui, sans-serif;
-  width: 24px;
+  stroke: var(--green);
+  stroke-width: 3px;
 }
 .unpairedBlock {
   border: 2px dashed #92501b;
-  border-radius: 14px;
   background: var(--paper);
-}
-.blockExtra {
-  color: #804213;
-  font-size: 16px;
-  justify-self: start;
-}
-.blockExtra:first-child {
-  justify-self: end;
 }

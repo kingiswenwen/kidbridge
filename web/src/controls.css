@@ -166,6 +166,79 @@ dialog .primary {
   background: #214f37;
   border-color: #214f37;
 }
+.kbChoiceField {
+  container-type: inline-size;
+  margin: 14px 0;
+  color: var(--pine);
+  font-size: 16px;
+}
+.kbChoiceField:first-child {
+  margin-top: 0;
+}
+.kbChoiceField [role='radiogroup'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.kbChoiceField [role='radio'] {
+  background: var(--paper);
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  padding: 8px 4px;
+  line-height: 1.25;
+  text-align: center;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.kbChoiceField [role='radio']:hover {
+  border-color: var(--pine);
+  background: var(--control-tint);
+}
+.kbChoiceField [aria-checked='true'],
+.kbChoiceField [aria-checked='true']:hover {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: white;
+}
+@container (min-width: 26rem) {
+  .profileAge [role='radiogroup'] {
+    grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr));
+  }
+}
+@container (max-width: 22rem) {
+  .kbChoiceField [role='radio'] {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 15px;
+  }
+}
+
+/* Keep native disclosure behaviour, with a common indicator and hit area. */
+details > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+  min-height: 44px;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::after {
+  content: '';
+  width: 0.5em;
+  height: 0.5em;
+  flex: none;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translate(-2px, -2px);
+  margin: 0 6px 0 auto;
+}
+details[open] > summary::after {
+  transform: rotate(225deg) translate(-2px, -2px);
+}
 
 .chips,
 .creatorTabs {
@@ -311,14 +384,15 @@ textarea[data-kb] {
   border-color: var(--warn);
 }
 input[data-kb='check'] {
-  width: 21px;
-  height: 21px;
+  width: 26px;
+  height: 26px;
+  flex: none;
   margin: 0;
   padding: 0;
   display: inline-grid;
   place-content: center;
   border: 2px solid #71856e;
-  border-radius: 6px;
+  border-radius: 8px;
   background: white;
   cursor: pointer;
 }
@@ -328,13 +402,15 @@ input[data-kb='check']:checked {
 }
 input[data-kb='check']:checked::before {
   content: '';
-  width: 5px;
-  height: 10px;
+  width: 7px;
+  height: 13px;
   border: solid white;
-  border-width: 0 2px 2px 0;
+  border-width: 0 3px 3px 0;
   transform: translateY(-1px) rotate(45deg);
 }
 input[data-kb='check'][type='radio'] {
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
 }
 input[data-kb='check'][type='radio']:checked::before {

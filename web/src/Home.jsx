@@ -1,9 +1,10 @@
 import { Button, Dropdown, TextField } from './Controls'
+import { DelayedStatus, routeModule } from './routeLoading'
 import { CaretDown, Notebook } from '@phosphor-icons/react'
 import { directions, learners } from './learning'
 import { topicLanguage } from './lessonLanguage'
 import { subjectOf } from './topicSubjects'
-import { homeChoice } from './access'
+import { familyAvailability, homeChoice } from './access'
 import { thumbnail } from './artPreviews'
 import { reasonText } from './catalog'
 import { readingAction } from './readingProgress'
@@ -85,11 +86,17 @@ function HeroAttempt({ t, attempt, retry }) {
   )
 }
 
-const PersonalLesson = React.lazy(() =>
-  import('./PersonalLesson').then((m) => ({ default: m.PersonalLesson })),
-)
-const DeviceLesson = React.lazy(() => import('./PersonalLesson').then((m) => ({ default: m.DeviceLesson })))
-const TutorDemo = React.lazy(() => import('./PersonalLesson').then((m) => ({ default: m.TutorDemo })))
+const lessons = routeModule(() => import('./PersonalLesson'))
+const PersonalLesson = lessons.page('PersonalLesson')
+const DeviceLesson = lessons.page('DeviceLesson')
+const TutorDemo = lessons.page('TutorDemo')
+function LessonWait({ t }) {
+  return (
+    <DelayedStatus>
+      <p role="status">{t('正在准备……', 'Getting ready…')}</p>
+    </DelayedStatus>
+  )
+}
 const topicsForAge = (age) =>
   topicsToTry.filter((topic) => !age || (featured.find((b) => b.id === topic.book)?.age ?? 3) <= age)
 function QuestionDesk({ ctx }) {
@@ -139,8 +146,12 @@ function QuestionDesk({ ctx }) {
   const tailored = !!sample && (active >= 0 || ref.startsWith('share-'))
   const quota = ctx.owner.session?.quota
   const state = ctx.familyTrial.state
-  const family = !ctx.owner.session && (state === 'ready' || busy || !!ctx.familyRequest)
-  const checking = ctx.aiCapable && !ctx.owner.session && state === 'checking'
+  // A prefilled report should keep its form and reason in view even when
+  // the availability check returns a temporary limit or connection error.
+  const returning =
+    ctx.aiCapable && ctx.recommendation?.topic === value && ctx.recommendation.index === ctx.learning.index
+  const family = !ctx.owner.session && (state === 'ready' || busy || !!ctx.familyRequest || returning)
+  const checking = ctx.aiCapable && !ctx.owner.session && (state === 'checking' || ctx.owner.pending)
   const [slowAccess, setSlowAccess] = React.useState(false)
   React.useEffect(() => {
     if (!checking) {
@@ -358,7 +369,7 @@ function QuestionDesk({ ctx }) {
             )}
           </div>
           {inline && (
-            <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
+            <React.Suspense fallback={<LessonWait t={t} />}>
               <fieldset className="homeSettings" disabled={generating}>
                 <PersonalLesson
                   key={ctx.learning.index}
@@ -370,55 +381,21 @@ function QuestionDesk({ ctx }) {
                   }}
                   inline
                   editOptions={editOptions}
+                  deferChecking={checking && !returning && !ctx.familyRequest && !slowAccess}
                 />
               </fieldset>
             </React.Suspense>
           )}
           <FamilyJobNotice ctx={ctx} edit={() => questionField.current?.focus()} />
         </form>
-        {checking && (
-          <div className="familyOffer waitingAccess" aria-live="polite">
-            <span>
-              {slowAccess &&
-                t('连接较慢，可以先写问题。', 'The connection is slow. You can enter a question now.')}
-            </span>
-          </div>
-        )}
+        {checking && <div className="familyOffer waitingAccess" />}
         {!ctx.owner.session && !checking && !generating && (
           <div className="familyOffer">
-            <span role="status" data-ready={state === 'ready' ? '' : undefined}>
-              {{
-                ready: ctx.familyTrial.acceptance
-                  ? t('AI 备课可用 · 无需登录，可反复生成。', 'AI ready · Create lessons without signing in.')
-                  : t(
-                      'AI 备课可用 · 免登录，每 28 天可生成 1 节课。',
-                      'AI ready · One lesson every 28 days. No sign-in needed.',
-                    ),
-                used: t(
-                  '本期 AI 课已生成。可在“我的内容”反复上课。',
-                  'Lesson created. Replay your lesson in My content.',
-                ),
-                limited: ctx.familyTrial.acceptance
-                  ? t(
-                      '提交较密集，请在最后一次提交 1 分钟后重新检查。',
-                      'Check again one minute after the last request.',
-                    )
-                  : t(
-                      '当前浏览器或网络暂时无法继续生成，请稍后再试。',
-                      'Browser or network limit reached. Try again later.',
-                    ),
-                running: t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
-                busy: t('AI 备课繁忙，请稍后再试。', 'AI lessons are busy. Try later.'),
-                offline: t(
-                  '暂时无法连接云端 AI，仍可本机练习。',
-                  'AI is currently unavailable. Local practice is available.',
-                ),
-              }[state] ||
-                t(
-                  '云端 AI 暂不可用。本机组课不限次。',
-                  'Cloud AI is unavailable. Local lessons are unlimited.',
-                )}
-            </span>
+            {(!inline || state === 'ready') && (
+              <span role="status" data-ready={state === 'ready' ? '' : undefined}>
+                {familyAvailability(ctx.familyTrial, t)}
+              </span>
+            )}
             {family && !canPlan && !busy && (
               <span>
                 {t(
@@ -437,7 +414,8 @@ function QuestionDesk({ ctx }) {
                 {t('打开我的内容', 'My content')}
               </Button>
             )}
-            {['offline', 'busy', 'running', 'limited'].includes(state) && (
+            {(['offline', 'busy', 'running', 'limited'].includes(state) ||
+              (returning && ['full', 'closed'].includes(state))) && (
               <Button variant="link" onClick={ctx.familyTrial.refresh}>
                 {t('重新检查', 'Check again')}
               </Button>
@@ -474,7 +452,7 @@ function QuestionDesk({ ctx }) {
           </Button>
         )}
         {panel && (
-          <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
+          <React.Suspense fallback={<LessonWait t={t} />}>
             {panel === 'device' ? (
               <DeviceLesson ctx={ctx} topic={value} close={() => openPanel('')} />
             ) : panel === 'demo' ? (

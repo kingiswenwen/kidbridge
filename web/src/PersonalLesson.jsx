@@ -1,5 +1,6 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
-import { blockName, countFor, countIssue, familyAgeGroup } from '../../server/countLesson.mjs'
+import { familyAvailability } from './access'
+import { blockPair, countFor, countIssue, familyAgeGroup } from '../../server/countLesson.mjs'
 import {
   statedAge,
   checkedArithmetic,
@@ -165,7 +166,14 @@ export function TutorDemo({ ctx, close, topic }) {
     </Dialog>
   )
 }
-export function PersonalLesson({ ctx, topic, close, inline = false, editOptions = false }) {
+export function PersonalLesson({
+  ctx,
+  topic,
+  close,
+  inline = false,
+  editOptions = false,
+  deferChecking = false,
+}) {
   const { t, learning, generation, age, owner } = ctx
   const job = !owner.session && ctx.familyRequest?.form.topic === topic ? ctx.familyRequest : null
   const restored = job?.options
@@ -231,10 +239,10 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
   const board = familyBoard({ topic, goal, ageGroup: age >= 5 ? '5-6' : '3-4' })
   const invalidShare = board && !validShare(board)
   const blocks = family && !board && countFor({ topic, goal, ageGroup: familyAgeGroup(age) })
-  const invalidGroups = family && !board && !blocks && countIssue({ topic, goal }) === 'groups'
+  const blockIssue = family && !board && !blocks && countIssue({ topic, goal })
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
-  const preparing = family && (ctx.familyTrial.state === 'checking' || owner.pending)
+  const preparing = owner.pending || (family && ctx.familyTrial.state === 'checking')
   const quota = owner.session?.quota
   const busy = generation.busy('plan') || job?.state === 'running'
   const retrying =
@@ -249,23 +257,76 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
     (arithmeticFor(effectiveInterestGoal) ||
       explicitShare(effectiveInterestGoal) ||
       (invalidMath && checkedArithmetic({ topic, goal: selectedGoal })))
-  const blocked =
-    !topic ||
-    conflict ||
-    !!goalConflict ||
-    invalidMath ||
-    invalidShare ||
-    invalidGroups ||
-    contact ||
-    tooLong ||
-    (family ? ctx.familyTrial.state !== 'ready' : !ctx.live) ||
-    ctx.noLessons ||
-    !age ||
-    (family ? !validInterestGoal(effectiveInterestGoal) : !allow) ||
-    busy ||
-    owner.pending ||
-    (!family &&
-      (owner.unreachable || !quota || quota.planEdition !== edition || !owner.session?.features?.jobs))
+  // Keep the button, submit guard and visible explanation on one decision.
+  function inputError() {
+    if (!topic)
+      return inline && ctx.question?.trim()
+        ? t('请把问题缩短到 110 个字以内。', 'Shorten the question to 110 characters or fewer.')
+        : t('请先写下孩子的问题。', 'Enter your child’s question first.')
+    if (conflict)
+      return t('问题中的年龄与所选年龄不一致。', 'The age in the question differs from your selection.')
+    if (!age) return t('请先选择孩子的年龄。', 'Choose your child’s age first.')
+    if (contact)
+      return t('请先移除联系方式或长串数字。', 'Remove contact information or long numbers first.')
+    if (family && !validInterestGoal(effectiveInterestGoal))
+      return t(
+        '请缩短或清空兴趣目标，去掉联系方式、网址或长串数字。',
+        'Shorten or clear the interest goal. Remove contacts, links or long numbers.',
+      )
+    if (goalConflict)
+      return t(
+        '请把算式或分配题写在提问里，兴趣目标只写想练的内容，也可清空。',
+        'Keep the math problem in the question. Describe a related goal or leave it blank.',
+      )
+    if (invalidMath)
+      return t(
+        '请写一道结果在 0 到 20 的加减法，例如 18 − 9。暂不支持连算或负数。',
+        'Enter one addition or subtraction within 20, such as 18 − 9. No chains or negative numbers.',
+      )
+    if (invalidShare)
+      return t(
+        '请写清 2–20 件同类物品和 2–5 位朋友，例如 8 块饼干分给 3 位朋友。',
+        'Name one kind of item (2–20) and 2–5 friends. For example, share 8 cookies among 3 friends.',
+      )
+    if (blockIssue === 'total')
+      return t(
+        '请把积木总数改到指定范围内，至少 2 块，最多 5 块。',
+        'Keep the total in the counting range, between 2 and 5 blocks.',
+      )
+    if (blockIssue)
+      return t(
+        '可以不写数量，或写两组不同的数量，每组 1–5 块。指定上限时，上限至少为 2，两组都不能超出。',
+        'Leave amounts blank or give two different amounts of 1–5 blocks. A counting limit must be at least 2 and cover both groups.',
+      )
+    if (tooLong)
+      return t(
+        '教学目标过长，请取消附加建议或缩短问题。',
+        'The goal is too long. Remove an optional suggestion or shorten the question.',
+      )
+    return ''
+  }
+  const invalid = inputError()
+  function blockedReason() {
+    if (busy) return t('正在备课，请等这节课生成。', 'Please wait for this lesson to finish.')
+    if (invalid) return invalid
+    if (preparing) return familyAvailability({ state: 'checking' }, t)
+    if (family && ctx.familyTrial.state !== 'ready') return familyAvailability(ctx.familyTrial, t)
+    if (
+      ctx.noLessons ||
+      (!family &&
+        (!ctx.live ||
+          owner.unreachable ||
+          !quota ||
+          quota.planEdition !== edition ||
+          !owner.session.features?.jobs))
+    )
+      return t('AI 备课暂不可用，请稍后重新检查。', 'AI lessons are unavailable. Check again later.')
+    if (!family && !allow)
+      return t('请先勾选上方的监护人同意项。', 'Check the guardian consent box above.')
+    return ''
+  }
+  const reason = blockedReason()
+  const blocked = !!reason
   function send() {
     if (blocked) return
     try {
@@ -314,48 +375,6 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
   const fields = (
     <>
       {!inline && <h3>{topic}</h3>}
-      {conflict && (
-        <div className="briefGoal" role="alert">
-          {t('问题中的年龄与所选年龄不一致。', 'The age in the question differs from your selection.')}
-          {typedAge >= 3 && typedAge <= 7 ? (
-            <Button
-              variant="link"
-              onClick={() => {
-                ctx.setAge(typedAge)
-                accept(false)
-              }}
-            >
-              {t('改为 ' + typedAge + ' 岁', 'Use age ' + typedAge)}
-            </Button>
-          ) : (
-            t('支持 3–7 岁，请先核对问题。', 'Please check the age. Lessons support ages 3–7.')
-          )}
-        </div>
-      )}
-      {invalidMath && !goalConflict && (
-        <p role="alert">
-          {t(
-            '请写一道结果在 0 到 20 的加减法，例如 18 − 9。暂不支持连算或负数。',
-            'Enter one addition or subtraction within 20, such as 18 − 9. No chains or negative numbers.',
-          )}
-        </p>
-      )}
-      {invalidShare && (
-        <p role="alert">
-          {t(
-            '请写清 2–20 件同类物品和 2–5 位朋友，例如 8 块饼干分给 3 位朋友。',
-            'Name one kind of item (2–20) and 2–5 friends. For example, share 8 cookies among 3 friends.',
-          )}
-        </p>
-      )}
-      {invalidGroups && (
-        <p role="alert">
-          {t(
-            '比较积木时，可以不写数量，由系统来选。也可以写两组不同的数量，每组 1–5 块，例如“3 块红积木和 2 块蓝积木，哪组多？”',
-            'Leave out both amounts and we’ll choose them, or give two different amounts of 1–5 blocks each. Try “3 red blocks and 2 blue blocks. Which group has more?”',
-          )}
-        </p>
-      )}
       {(!inline || editOptions) && (
         <>
           <div className={inline ? undefined : 'planSelectors'}>
@@ -410,17 +429,6 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
             />
           )}
         </>
-      )}
-      {inline && !editOptions && !validInterestGoal(effectiveInterestGoal) && (
-        <p role="alert">{t('请修改兴趣目标中的无效内容。', 'Check the interest goal.')}</p>
-      )}
-      {goalConflict && (
-        <p role="alert">
-          {t(
-            '请把算式或分配题写在提问里，兴趣目标只写想练的内容，也可清空。',
-            'Keep the math problem in the question. Describe a related goal or leave it blank.',
-          )}
-        </p>
       )}
       {available && (
         <label className="consentLine">
@@ -486,42 +494,22 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
           )}
           {blocks && (
             <p>
-              {t('起始题', 'First activity')} ·{' '}
-              {[blocks.a, blocks.b]
-                .map((n, i) => n + (en ? ' ' : ' 块') + blockName(blocks, i, en, n === 1))
-                .join(en ? ' and ' : '和 ')}
+              {t('起始题', 'First activity')} · {blockPair(blocks, en)}
             </p>
           )}
         </div>
       )}
-      {preparing
-        ? !inline && (
-            <p className="note" role="status">
-              {t(
-                '请先核对问题和年龄，连接完成后即可生成。',
-                'Check the question and age while the lesson service connects.',
+      {!preparing && (!family || (ctx.familyTrial.state === 'ready' && !ctx.familyTrial.acceptance)) && (
+        <p className="note">
+          {family
+            ? t(
+                '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。',
+                'One lesson per browser every 28 days. Retries are limited.',
+              )
+            : t(
+                '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
+                'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
               )}
-            </p>
-          )
-        : (!family || !ctx.familyTrial.acceptance) && (
-            <p className="note">
-              {family
-                ? t(
-                    '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。',
-                    'One lesson per browser every 28 days. Retries are limited.',
-                  )
-                : t(
-                    '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
-                    'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
-                  )}
-            </p>
-          )}
-      {family && !preparing && !busy && ctx.familyTrial.state !== 'ready' && (
-        <p role="alert">
-          {t(
-            'AI 备课暂不可用，关闭后可选本机练习。',
-            'AI lessons are unavailable. Close to try local practice.',
-          )}
         </p>
       )}
       {family ? (
@@ -555,22 +543,40 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
           )}
         </label>
       )}
-      <ErrorNote>
-        {tooLong
-          ? t(
-              '教学目标过长，请取消附加建议或缩短问题。',
-              'The goal is too long. Remove an optional suggestion or shorten the question.',
-            )
-          : contact
-            ? t('请先移除联系方式或长串数字。', 'Remove contact information or long numbers first.')
-            : error}
-      </ErrorNote>
+      {blocked ? (
+        <p
+          id="lessonBlockReason"
+          className={deferChecking && preparing && !busy && !invalid ? 'srOnly' : 'note'}
+          role={busy || (preparing && !invalid) ? 'status' : 'alert'}
+        >
+          {reason}
+          {!busy &&
+            conflict &&
+            (typedAge >= 3 && typedAge <= 7 ? (
+              <Button
+                variant="link"
+                onClick={() => {
+                  ctx.setAge(typedAge)
+                  accept(false)
+                }}
+              >
+                {t('改为 ' + typedAge + ' 岁', 'Use age ' + typedAge)}
+              </Button>
+            ) : (
+              t('支持 3–7 岁，请先核对问题。', 'Please check the age. Lessons support ages 3–7.')
+            ))}
+        </p>
+      ) : (
+        <ErrorNote>{error}</ErrorNote>
+      )}
       <Button
         loading={busy}
         variant="primary"
         className="quickGenerate"
         disabled={blocked}
-        aria-describedby={family ? 'guardianConsent' : undefined}
+        aria-describedby={
+          [family && 'guardianConsent', blocked && 'lessonBlockReason'].filter(Boolean).join(' ') || undefined
+        }
         onClick={send}
       >
         <Sparkle />

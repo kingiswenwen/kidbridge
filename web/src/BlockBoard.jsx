@@ -1,6 +1,6 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { blockName } from '../../server/countLesson.mjs'
-import { Button, Radio, RadioGroup } from './Controls'
+import { Radio, RadioGroup, Toggle } from './Controls'
 import './blockPairs.css'
 
 const paints = {
@@ -72,55 +72,108 @@ export function BlockSpread({ task, label }) {
   )
 }
 
+// Keep only this board's taps in memory. A pair stores the chosen left and
+// right indices, regardless of which side the child tapped first.
+export function tapBlock(state, side, index, target) {
+  const { pairs, pick, extras } = state
+  if (pairs.some((pair) => pair[side] === index) || extras.includes(index)) return state
+  if (pairs.length === target) return { pairs, extras: [...extras, index] }
+  if (!pick || pick.side === side)
+    return { pairs, extras, pick: pick?.index === index ? null : { side, index } }
+  const pair = side === 0 ? [index, pick.index] : [pick.index, index]
+  return { pairs: [...pairs, pair], extras }
+}
+
 // A mistake changes the representation, not the quantities or the order of
-// the two groups. Taps count an object once, only a group selection is graded.
-export function BlockBaskets({ task, values, en, speak, attempt, verify, won, paired, line }) {
-  const [marks, mark] = useState([[], []])
+// the two groups. Only a group selection is graded.
+export function BlockBaskets({
+  task,
+  values,
+  en,
+  speak,
+  attempt,
+  verify,
+  won,
+  paired,
+  line,
+  matching = { pairs: [], extras: [] },
+  match,
+}) {
   const group = (n) => (n === task.a ? 0 : 1)
   const label = (n) => blockName(task, group(n), en)
-  const extra = en ? 'Extra' : '多出来的'
+  const t = (zh, english) => (en ? english : zh)
+  const { pairs, pick, extras } = matching
+  const target = Math.min(...values)
+  const rows = Math.max(...values)
+  const complete = pairs.length === target
+  const locked = won || (paired && !complete)
+  const rowCenter = (i) => ((i + 0.5) / rows) * 100 + '%'
+  const prompt = complete
+    ? t('配完啦！再选一组吧。', 'All paired! Choose a group.')
+    : !pick
+      ? t('左右各点一块，配完再选。', 'Finish matching to choose.')
+      : pick.side === 0
+        ? t('再点右边的一块。', 'Tap a block on the right.')
+        : t('再点左边的一块。', 'Tap a block on the left.')
+
+  function block(n, side, i) {
+    if (i >= n) return <i key={side} aria-hidden="true" />
+    const selected = pick?.side === side && pick.index === i
+    const number = pairs.findIndex((pair) => pair[side] === i) + 1
+    const extra = complete && !number
+    const counted = extra ? extras.indexOf(i) + 1 : 0
+    const badge = counted ? target + counted : number
+    const detail = number ? t(`第 ${number} 对`, `Pair ${number}`) : extra ? t('多出来的', 'Extra') : ''
+    return (
+      <Toggle
+        key={side}
+        className={extra ? 'unpairedBlock' : ''}
+        aria-label={[label(n), i + 1, detail].filter(Boolean).join(' · ')}
+        pressed={badge || extra ? undefined : selected}
+        disabled={won || !!badge}
+        onClick={() => {
+          match(tapBlock(matching, side, i, target))
+          if (!selected) speak(String(pairs.length + extras.length + 1), en)
+        }}
+      >
+        <Block task={task} group={group(n)} />
+        {!!badge && <span>{badge}</span>}
+      </Toggle>
+    )
+  }
+
   return (
     <div className="blockBoard">
       {paired && (
-        <div className="blockPairs">
-          {Array.from({ length: Math.max(...values) }, (_, i) => {
-            const pair = i < Math.min(...values)
-            const name = en ? `Pair ${i + 1}` : `第 ${i + 1} 对`
-            return (
-              <div className="blockPairRow" key={i} role="group" aria-label={pair ? name : extra}>
-                {values.map((n, side) => {
-                  if (i >= n)
-                    return (
-                      <strong key={side} className="blockExtra" aria-hidden="true">
-                        {side === 0 ? extra + ' →' : '← ' + extra}
-                      </strong>
-                    )
-                  const number = marks[side].indexOf(i) + 1
-                  return (
-                    <Button
-                      key={side}
-                      className={pair ? '' : 'unpairedBlock'}
-                      aria-label={label(n) + ' · ' + (i + 1)}
-                      disabled={won || !!number}
-                      onClick={() => {
-                        mark(marks.map((ids, j) => (j === side ? [...ids, i] : ids)))
-                        speak(String(marks[side].length + 1), en)
-                      }}
-                    >
-                      <Block task={task} group={group(n)} />
-                      {!!number && <span>{number}</span>}
-                    </Button>
-                  )
-                })}
-                {pair && (
-                  <i className="blockPairLine" aria-hidden="true">
-                    {marks.every((ids) => ids.includes(i)) && <b>✓</b>}
-                  </i>
-                )}
+        <>
+          {!won && (
+            <div className="pairProgress" role="status">
+              <strong>{t(`已配 ${pairs.length}/${target} 对`, `Pairs: ${pairs.length}/${target}`)}</strong>
+              {prompt}
+            </div>
+          )}
+          <div className="blockPairs">
+            {pairs.length > 0 && (
+              <svg className="blockPairLines" aria-hidden="true">
+                {pairs.map(([left, right]) => (
+                  <line
+                    key={left}
+                    className="blockPairLine"
+                    x1="25%"
+                    x2="75%"
+                    y1={rowCenter(left)}
+                    y2={rowCenter(right)}
+                  />
+                ))}
+              </svg>
+            )}
+            {Array.from({ length: rows }, (_, i) => (
+              <div className="blockPairRow" key={i}>
+                {values.map((n, side) => block(n, side, i))}
               </div>
-            )
-          })}
-        </div>
+            ))}
+          </div>
+        </>
       )}
       <RadioGroup
         graded
@@ -134,7 +187,7 @@ export function BlockBaskets({ task, values, en, speak, attempt, verify, won, pa
             key={n}
             onClick={() => verify(n)}
             aria-label={label(n) + ' · ' + n}
-            disabled={won}
+            disabled={locked}
           >
             {!paired && Array.from({ length: n }, (_, i) => <Block key={i} task={task} group={group(n)} />)}
             <span>

@@ -37,7 +37,7 @@ export function Footer({ ctx, compact = false }) {
         </strong>
         {release && (
           <span title={release} className="releaseTag">
-            {t('版本', 'Version')} {release.slice(0, 7)}
+            {t('版本', 'Version') + ' ' + release.slice(0, 7)}
           </span>
         )}
       </div>

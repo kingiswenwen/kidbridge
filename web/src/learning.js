@@ -1,4 +1,4 @@
-import { countFor, familyAgeGroup } from '../../server/countLesson.mjs'
+import { comparisonGoal, countingGoal, countFor, familyAgeGroup } from '../../server/countLesson.mjs'
 import { pinyinFor } from '../../server/pinyinLesson.mjs'
 import { cleanStats } from './answerStats.js'
 import { sharesMatch, validExperiment } from './experimentRules.js'
@@ -140,11 +140,14 @@ export function blockProfile(lesson, stats) {
   const reported = []
   const omissions =
     /漏数|漏掉|跳着数|跳过(?:数字|\d)|少数了|\b(?:skip(?:s|ped|ping)?|miss(?:es|ed|ing)?) (?:a |some )?(?:numbers?|blocks?|one|\d+|when counting)\b/
-  if (omissions.test(topic) && !/不(?:再|会)?漏|没有漏|\b(?:without|never|no longer) (?:skip|miss)/.test(topic))
+  if (
+    omissions.test(topic) &&
+    !/不(?:再|会)?漏|没有漏|\b(?:without|never|no longer) (?:skip|miss)/.test(topic)
+  )
     reported.push('missedCount')
   const comparison = /比较|哪.{0,8}[多少]|谁[的更最]*[多少]|多少|\b(?:which group|more|fewer|compar\w*)\b/
   const difficulty =
-    /靠猜|乱猜|不清|不明白|不确定|弄反|搞混|不会比|不知道哪|\b(?:guess\w*|can(?:not|['’]t) (?:tell|compare)|struggl\w*|confus\w*|unsure|not sure|trouble|mixed up)\b/
+    /靠猜|乱猜|不清|不明白|不确定|弄反|搞混|不会比|不知道哪|\b(?:guess\w*|can(?: ?not|['’]t) (?:clearly )?(?:tell|compare|explain|say)|struggl\w*|confus\w*|unsure|not sure|trouble|mixed up)\b/
   if (topic.split(/[。.!?！？,，]/).some((part) => comparison.test(part) && difficulty.test(part)))
     reported.push('unclearComparison')
   return blockEvidence({ target: Math.max(task.a, task.b), direction: task.direction, reported }, stats)
@@ -153,8 +156,8 @@ export function blockProfile(lesson, stats) {
 export function blockGoal({ target, direction }, t) {
   const fewer = direction === 'fewer'
   return t(
-    `逐块点数到 ${target}，一一配对，找出积木更${fewer ? '少' : '多'}的一组。`,
-    `Count to ${target} one block at a time. Match pairs to find the group with ${direction} blocks.`,
+    `逐一点数到 ${target}，用一一对应找出积木更${fewer ? '少' : '多'}的一组。`,
+    `Count to ${target} one block at a time. Match one-to-one to find the group with ${direction} blocks.`,
   )
 }
 
@@ -348,11 +351,13 @@ export function personalGoal(topic, en, style, report) {
         : t('把大数当起点，每次跳一步，数清跳了几次。', 'Start at the larger number and count jumps.'))
     )
   const blocks = countFor({ topic })
+  if (blocks?.kind === 'count' && blocks.limit)
+    return method + (en ? ' ' : '') + countingGoal(blocks.limit, en)
   if (blocks)
     return (
       method +
       (blocks.kind === 'compare'
-        ? t('把两种积木一一配对，比较数量。', ' Pair blocks to compare the two groups.')
+        ? (en ? ' ' : '') + comparisonGoal(blocks.limit, en)
         : t('每块积木只点一次，数清两种颜色的总数。', ' Count every block once across both colors.'))
     )
   if (pinyinFor({ topic })) {
@@ -554,6 +559,16 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
   if (!custom) return base
   const combined = base + (en ? ' ' : '') + custom
   if ([...combined.normalize('NFKC')].length <= 110) return combined
+  const blocks = countFor({ topic, goal: selectedGoal })
+  if (blocks?.limit) {
+    const hint =
+      blocks.kind === 'count'
+        ? countingGoal(blocks.limit, en)
+        : en
+          ? 'Count to ' + blocks.limit + ' by ones. Pair one-to-one.'
+          : comparisonGoal(blocks.limit, en)
+    return profileGoal(hint + (en ? ' ' : '') + custom, scene, en, topic)
+  }
   const cue = {
     hour: 'Track the hour hand.',
     minute: 'Track the minute hand.',

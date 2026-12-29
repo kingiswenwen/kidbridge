@@ -72,13 +72,22 @@ try {
           international ? 'Agree and create this lesson' : '同意并生成这一课',
         )
         assert.equal(await action.getAttribute('type'), 'button')
-        assert.equal(await action.getAttribute('aria-describedby'), 'guardianConsent')
+        assert.equal(await action.getAttribute('aria-describedby'), 'guardianConsent lessonBlockReason')
+        const reason = page.locator('.askPaper #lessonBlockReason')
+        assert.equal(await reason.isVisible(), true)
+        assert.match(await reason.innerText(), international ? /age/i : /年龄/)
         assert.equal(await page.locator('.askPaper #guardianConsent').isVisible(), true)
         assert.equal(await action.isDisabled(), true)
         const age = page.getByRole('combobox', { name: international ? 'Child’s age' : '孩子的年龄' })
         await age.click()
         await page.getByRole('option', { name: international ? 'Age 7' : '7 岁' }).click()
         await page.locator('.askPaper .quickGenerate:enabled').waitFor()
+        assert.equal(await action.getAttribute('aria-describedby'), 'guardianConsent')
+        assert.equal(await reason.count(), 0)
+        await age.click()
+        await age.press('Escape')
+        await page.getByRole('listbox').waitFor({ state: 'hidden' })
+        assert.equal(await age.evaluate((node) => node === document.activeElement), true)
         await age.click()
         await page.getByRole('option', { name: international ? 'All ages' : '全部年龄' }).click()
       } else {
@@ -94,18 +103,21 @@ try {
       assert.equal(await answers.locator('[aria-checked="true"]').count(), 0)
     }
     if (path === 'family') {
-      const settings = page.getByRole('combobox', { name: international ? 'Favorite setting' : '喜欢的情境' })
-      await settings.click()
-      const interest = page.getByRole('listbox').getByRole('option')
+      const settings = page.getByRole('radiogroup', { name: international ? 'Favorite setting' : '喜欢的情境' })
+      const interest = settings.getByRole('radio')
       await interest.first().waitFor()
       const names = (await interest.allTextContents()).map((label) =>
         label.trim().normalize('NFKC').toLowerCase(),
       )
       assert.ok(names.length >= 6)
       assert.equal(new Set(names).size, names.length)
-      await settings.press('Escape')
-      await page.getByRole('listbox').waitFor({ state: 'hidden' })
-      assert.equal(await settings.evaluate((node) => node === document.activeElement), true)
+      assert.equal(await settings.getByRole('radio', { checked: true }).count(), 1)
+      await interest.first().press('ArrowRight')
+      assert.equal(await interest.nth(1).getAttribute('aria-checked'), 'true')
+      assert.equal(await interest.nth(1).evaluate((node) => node === document.activeElement), true)
+      await interest.nth(1).press('Home')
+      assert.equal(await interest.first().getAttribute('aria-checked'), 'true')
+      assert.equal(await interest.first().evaluate((node) => node === document.activeElement), true)
     }
     if (['home', 'terms', 'family', 'plan', 'privacy'].includes(path))
       assert.doesNotMatch(

@@ -1,5 +1,6 @@
 import { Button, Radio, RadioGroup, TextField } from './Controls'
 import { BlockSpread, isBlockBoard, familyBlockComparison, blockHintNote } from './BlockBoard'
+import { blockPair } from '../../server/countLesson.mjs'
 import { Dial } from './Workshop'
 import { workshopCounters } from './learningTools'
 import { motifs, arithmeticResult } from '../../server/taskBrief.mjs'
@@ -178,10 +179,16 @@ export function blockRouteNote(b, t) {
   if (!familyBlockComparison(b)) return null
   return (
     t(
-      '第一题不用提示、每次都选对，直接做独立验证。答错、用提示或跳过时，先做分步练习，再做独立验证。',
-      'Correct choices without hints lead straight to the independent check. A miss, a hint or a skip adds guided practice before that check. ',
+      '第一题不用提示、每次都选对，跳过第 3 步，直接做独立验证。答错、用提示或跳过第一题时，先做分步练习，再做独立验证。回顾时看最后做对的一题。',
+      'Correct choices without hints skip step 3 and lead straight to the independent check. A miss, a hint or a skip leads to guided practice first. Reflect on the last question solved. ',
     ) + blockHintNote(t)
   )
+}
+
+export function blockReflection(b, task) {
+  const pair = blockPair(task, b.en)
+  const prompt = storyReview(b.motif, b.en, b.lines[3])
+  return b.en ? 'Look back at ' + pair + '. ' + prompt : '再看看' + pair + '。' + prompt
 }
 
 function ExtraStep({ b, t, support = false }) {
@@ -516,7 +523,14 @@ export function CoachLesson({ ctx, b, trial = false }) {
     if (!result.solved) missedBoards.current.add(role)
     setShareCheck({ ...result, corrected: result.corrected || missedBoards.current.has(role), key: boardKey })
   }
-  const { name: stepName, number: stepNumber, active, stages } = coachProgress(page, en, !!extra, applying)
+  // Keep the five reviewed positions even when a child goes straight to Test.
+  // The saved cursor still distinguishes a direct Test from one after Practice.
+  const {
+    name: stepName,
+    number: stepNumber,
+    active,
+    stages,
+  } = coachProgress(page, en, comparingBlocks || !!extra, phase === 'test')
   const subject = page < 3 ? boardTitle(task.task, en) : ''
   const stageTitle = [stepNumber, stepName].filter(Boolean).join(' ')
   const tabTitle = [
@@ -570,14 +584,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
     !Object.hasOwn(outcomes, 'practice')
       ? classroomTargets(b)[1]
       : null
-  const bridge = optional
-    ? t(
-        '上题已完成，跳过分步题 ' + optional + '，直接挑战新题。',
-        'You finished the first activity. We skipped ' + optional + ' so you can try the new challenge.',
-      )
-    : task.support
-      ? intro
-      : challengeIntro(task.task, intro, en)
+  const bridge =
+    comparingBlocks && page === 2 && !extra
+      ? t('跳过第 3 步分步练习，直接试试新题。', 'We skipped practice in step 3. Try a new question.')
+      : optional
+        ? t(
+            '上题已完成，跳过分步题 ' + optional + '，直接挑战新题。',
+            'You finished the first activity. We skipped ' + optional + ' so you can try the new challenge.',
+          )
+        : task.support
+          ? intro
+          : challengeIntro(task.task, intro, en)
   // Keep the automatic prelude stable while the manual read button follows
   // the visible feedback. A check must not restart the opening narration.
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
@@ -635,10 +652,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
     question: storyReview(b.motif, en, shared.question, 'share'),
     spoken: storyReview(b.motif, en, shared.spoken, 'share'),
   }
-  const reflectionQuestion = workshop ? b.lines[3] : storyReview(b.motif, en, b.lines[3])
   // The picture, caption and spoken clue refer to the same completed board.
   const reviewEvidence =
     evidence?.second && (evidence.second.task.workshop || comparingBlocks) ? evidence.second : evidence
+  const reflectionQuestion =
+    comparingBlocks && reviewEvidence
+      ? blockReflection(b, reviewEvidence.task)
+      : workshop
+        ? b.lines[3]
+        : storyReview(b.motif, en, b.lines[3])
   const talk = retell
     ? reviewEvidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
     : reflectionQuestion
