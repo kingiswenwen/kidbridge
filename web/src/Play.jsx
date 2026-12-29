@@ -128,7 +128,8 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
   const [misses, miss] = useState(0)
   const building = task.kind === 'build'
   const blocks = isBlockBoard(task)
-  const paired = blocks && (misses > 0 || hint || !!previouslyMissed)
+  const missed = misses > 0 || !!previouslyMissed
+  const paired = blocks && (missed || hint)
   const target = Number(solution(task))
   const won = attempt === target
   const max = task.amount > 5 ? 10 : 5
@@ -176,7 +177,8 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
           : building
             ? t('对照目标 ' + target + ' 个。', 'Compare with the target of ' + target + '. ') + explanation
             : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
-  const copy = won ? task.feedback : attempt !== null ? cue(misses) : hint ? task.hint : ''
+  const success = blocks && missed ? t('改对了！', 'You fixed it! ') + task.feedback : task.feedback
+  const copy = won ? success : attempt !== null ? cue(misses) : hint ? task.hint : ''
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
   function verify(n) {
     if (won) return
@@ -192,7 +194,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
       miss(misses + 1)
       guide(misses >= 1)
     }
-    speak(n === target ? task.feedback : cue(misses + 1), en)
+    speak(n === target ? success : cue(misses + 1), en)
   }
   function adjust(delta) {
     const value = count + delta
