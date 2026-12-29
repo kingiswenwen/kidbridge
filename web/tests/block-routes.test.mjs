@@ -54,7 +54,10 @@ test('both paths use the block questions and answers shown to the parent', async
 
   for (const en of [false, true]) {
     const translate = (zh, english) => (en ? english : zh)
-    const topic = translate('数到5会漏数，比较哪组多靠猜。', 'My child guesses which group has more.')
+    const topic = translate(
+      '数到5会漏数，比较哪组积木多靠猜。',
+      'My child guesses which group of blocks has more.',
+    )
     const b = comparisonLesson(topic, en)
     const ctx = { t: translate, learning: { index: 0, records: [] } }
     const render = (component) => renderToStaticMarkup(createElement(component, { b, ctx }))
@@ -157,8 +160,8 @@ test('both paths use the block questions and answers shown to the parent', async
 
     await t.test(translate('猜想反馈和提示计数', 'Prediction feedback and hint totals'), () => {
       const question = translate(
-        '孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？',
-        'My child skips numbers when counting to five and cannot tell which group has more.',
+        '孩子数到5时总会漏数，比较哪一组积木多也说不清，怎么办？',
+        'My child skips numbers when counting to five and cannot tell which group of blocks has more.',
       )
       const lesson = comparisonLesson(question, en)
       const first = lesson.tasks[0]

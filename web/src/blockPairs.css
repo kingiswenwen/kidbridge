@@ -70,3 +70,16 @@
   border: 2px dashed #92501b;
   background: var(--paper);
 }
+
+/* The small guided example lines up the two inventories in columns.
+   Answer buttons stay intact until the child asks for matching or misses. */
+.game .blockChoices.guided .quantityTray {
+  flex-direction: column;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.game .blockChoices.guided .toyBlock {
+  width: clamp(40px, 7svh, 72px);
+  height: auto;
+}

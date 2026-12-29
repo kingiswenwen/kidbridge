@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react'
-import { blockName, blockPair } from '../../server/countLesson.mjs'
+import { ComparisonPiece } from './ComparisonPiece'
+import { blockName, blockPair, comparisonPieces } from '../../server/countLesson.mjs'
 import { Radio, RadioGroup, Toggle } from './Controls'
 import './blockPairs.css'
 
@@ -12,6 +13,8 @@ const paints = {
   orange: '#ff923f',
 }
 export function Block({ task, group = 0 }) {
+  const piece = comparisonPieces(task)?.[group]
+  if (piece) return <ComparisonPiece name={piece[0]} />
   const fill = paints[task?.tones?.[group]] || paints.orange
   const shape = task?.shapes?.[group]
   const face =
@@ -42,7 +45,8 @@ export function Block({ task, group = 0 }) {
   )
 }
 export const isBlockBoard = (task) =>
-  task?.object === 'block' && Array.isArray(task.tones) && Array.isArray(task.shapes)
+  (task?.object === 'block' && Array.isArray(task.tones) && Array.isArray(task.shapes)) ||
+  (task?.kind === 'compare' && !!comparisonPieces(task))
 export const familyBlockComparison = (b) =>
   !!b?.familyTrial && b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0])
 
@@ -73,8 +77,8 @@ export function audibleBlocks(task, side, en) {
 
 export const blockHintNote = (t) =>
   t(
-    '「猜一猜」和「试一试」是同一题，第一次选组就是首答。每点一次「提示」计 1 次，每题答错后首次自动展开配对也计 1 次。选「还不确定」和逐块点数不计次数。',
-    'Guess and Try share one question. The first group chosen counts as the first answer. Each tap on “Hint” counts once. When a mistake automatically opens matching, that counts as one hint per question. “Not sure” and individual block taps don’t count.',
+    '「猜一猜」和「试一试」是同一题，第一次选组就是首答。每点一次「提示」计 1 次，每题答错后首次自动展开配对也计 1 次。选「还不确定」和逐个点数不计次数。',
+    'Guess and Try share one question. The first group chosen counts as the first answer. Each tap on “Hint” counts once. When a mistake automatically opens matching, that counts as one hint per question. “Not sure” and tapping individual items don’t count.',
   )
 
 export function BlockSpread({ task, label }) {
@@ -152,10 +156,10 @@ export function BlockBaskets({
   const prompt = complete
     ? t('配完啦！再选一组吧。', 'All paired! Choose a group.')
     : !pick
-      ? t('拖到另一边，或左右各点一块。', 'Drag across or tap one block on each side.')
+      ? t('拖到另一边，或左右各点一个。', 'Drag across or tap one item on each side.')
       : pick.side === 0
-        ? t('再点右边的一块。', 'Tap a block on the right.')
-        : t('再点左边的一块。', 'Tap a block on the left.')
+        ? t('再点右边的图案。', 'Tap an item on the right.')
+        : t('再点左边的图案。', 'Tap an item on the left.')
 
   function begin(event, side, index) {
     if (!event.isPrimary || event.button !== 0 || event.currentTarget.disabled) return
@@ -274,7 +278,7 @@ export function BlockBaskets({
       )}
       <RadioGroup
         graded
-        className={'quantityCompare blockChoices' + (paired ? ' paired' : '')}
+        className={'quantityCompare blockChoices' + (paired ? ' paired' : task.guided ? ' guided' : '')}
         aria-label={line}
       >
         {values.map((n) => (

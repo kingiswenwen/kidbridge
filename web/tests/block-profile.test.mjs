@@ -22,13 +22,22 @@ const topics = [
   'My child skips numbers when counting to five and cannot tell which group has more.',
 ]
 function lesson(en, topic = topics[+en]) {
-  const spec = countLesson(
-    { en, topic, ageGroup: '7' },
-    {
-      opening: en ? 'Bunny brings the blocks.' : '小兔带来积木。',
-      cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
-    },
-  )
+  const draft = topic.includes('blocks')
+    ? {
+        opening: 'Bunny brings the blocks.',
+        cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
+      }
+    : {
+        opening: en ? 'The rabbits hop over to the carrots.' : '果园里，苹果等着装进篮子。',
+        transfer: en ? 'Rabbits arrive at the garden gate.' : '新的苹果送到了。',
+        cover: {
+          focus: en ? 'rabbit' : 'apple',
+          accent: en ? 'leaf' : 'tree',
+          palette: 'meadow',
+          layout: 'hills',
+        },
+      }
+  const spec = countLesson({ en, topic, ageGroup: '7' }, draft)
   assert.equal(spec.tasks[0].kind, 'compare')
   return {
     ...spec,
@@ -148,6 +157,7 @@ test('profile renders a goal and attributed concerns for new and legacy records,
     data.delete(courseKey)
     const html = render([saved])
     assert.match(html, goal)
+    assert.doesNotMatch(html, /积木|\bblocks?\b/i)
     assert.match(html, parent)
     assert.match(html, observed)
     assert.match(html, /value="Keep this"/)

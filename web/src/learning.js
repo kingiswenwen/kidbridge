@@ -1,4 +1,10 @@
-import { comparisonGoal, countingGoal, countFor, familyAgeGroup } from '../../server/countLesson.mjs'
+import {
+  comparisonPieces,
+  comparisonGoal,
+  countingGoal,
+  countFor,
+  familyAgeGroup,
+} from '../../server/countLesson.mjs'
 import { pinyinFor } from '../../server/pinyinLesson.mjs'
 import { cleanStats } from './answerStats.js'
 import { sharesMatch, validExperiment } from './experimentRules.js'
@@ -135,7 +141,12 @@ function blockEvidence(block, stats, steps) {
 
 export function blockProfile(lesson, stats) {
   const task = lesson?.tasks?.[0]
-  if (!lesson?.familyTrial || task?.kind !== 'compare' || task.object !== 'block') return {}
+  if (
+    !lesson?.familyTrial ||
+    task?.kind !== 'compare' ||
+    (task.object !== 'block' && !comparisonPieces(task))
+  )
+    return {}
   const topic = (lesson.topic || '').normalize('NFKC').toLowerCase()
   const reported = []
   const omissions =
@@ -156,8 +167,8 @@ export function blockProfile(lesson, stats) {
 export function blockGoal({ target, direction }, t) {
   const fewer = direction === 'fewer'
   return t(
-    `逐一点数到 ${target}，用一一对应找出积木更${fewer ? '少' : '多'}的一组。`,
-    `Count to ${target} one block at a time. Match one-to-one to find the group with ${direction} blocks.`,
+    `逐一点数到 ${target}，用一一对应找出数量更${fewer ? '少' : '多'}的一组。`,
+    `Count to ${target} one item at a time. Match one-to-one to find the group with ${direction} items.`,
   )
 }
 
@@ -358,7 +369,7 @@ export function personalGoal(topic, en, style, report) {
     return (
       method +
       (blocks.kind === 'compare'
-        ? (en ? ' ' : '') + comparisonGoal(blocks.limit, en)
+        ? (en ? ' ' : '') + comparisonGoal(blocks.limit, en, blocks.scene)
         : t('每块积木只点一次，数清两种颜色的总数。', ' Count every block once across both colors.'))
     )
   if (pinyinFor({ topic })) {
@@ -567,7 +578,7 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
         ? countingGoal(blocks.limit, en)
         : en
           ? 'Count to ' + blocks.limit + ' by ones. Pair one-to-one.'
-          : comparisonGoal(blocks.limit, en)
+          : comparisonGoal(blocks.limit, en, blocks.scene)
     return profileGoal(hint + (en ? ' ' : '') + custom, scene, en, topic)
   }
   const cue = {

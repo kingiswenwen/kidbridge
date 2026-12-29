@@ -533,17 +533,26 @@ test('device sync is same-site, bounded, revision checked and independent of AI 
 })
 
 test('plain counting problems get a verified comparison without a material or two supplied counts', async (t) => {
-  const { session, request, result, requests } = await start(t, 6, false, 10, true, (body) => ({
-    opening: body.messages[0].content.includes('English')
-      ? 'Bunny is playing with blocks.'
-      : '小兔带着积木来玩啦！',
-    cover: { focus: 'block', accent: 'rabbit', layout: 'hills', palette: 'meadow' },
-  }))
+  const { session, request, result, requests } = await start(t, 6, false, 10, true, (body) => {
+    const { focus, accent } = body.response_format.json_schema.schema.properties.cover.properties
+    const cover = { focus: focus.enum[0], accent: accent.enum[0], layout: 'hills', palette: 'meadow' }
+    if (cover.focus === 'apple') return { opening: '苹果滚到篮子旁。', transfer: '新摘的苹果送到了。', cover }
+    return body.messages[0].content.includes('English')
+      ? { opening: 'Rabbits gather by the carrots.', transfer: 'The rabbits hop to the next field.', cover }
+      : { opening: '小兔蹦到菜地找胡萝卜。', transfer: '新来的小兔在山坡上等着。', cover }
+  })
   const { cookie } = await session()
-  for (const [topic, a, b, check] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 4, 5, [5, 6]],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 5, 4, [4, 5]],
-    ['My child guesses which group has more and skips numbers when counting to five.', 5, 4, [4, 5]],
+  for (const [topic, a, b, check, object, labels] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 3, 5, [5, 6], 'rabbit', ['小兔', '胡萝卜']],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 5, 4, [4, 5], 'apple', ['苹果', '篮子']],
+    [
+      'My child guesses which group has more and skips numbers when counting to five.',
+      5,
+      3,
+      [4, 5],
+      'rabbit',
+      ['rabbits', 'carrots'],
+    ],
   ]) {
     const en = topic.startsWith('My')
     const input = personalRequest(topic, en, 7, personalGoal(topic, en, 0))
@@ -552,7 +561,11 @@ test('plain counting problems get a verified comparison without a material or tw
     const { state, data, charge } = await result(cookie, job.id)
     assert.equal(state, 'done', topic)
     assert.equal(charge.requests, 1)
-    assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, ['opening', 'cover'])
+    assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, [
+      'opening',
+      'transfer',
+      'cover',
+    ])
     assert.doesNotMatch(requests.at(-1).messages[1].content, /\d|\b(?:two|five)\b/)
     assert.match(input.goal, /逐一点数.*一一对应|Count up to 5.*one-to-one/)
     assert.deepEqual([data.tasks[0].a, data.tasks[0].b], [a, b])
@@ -560,21 +573,22 @@ test('plain counting problems get a verified comparison without a material or tw
     const boards = [data.tasks[0], data.coach.support.task, data.tasks[1]]
     assert.deepEqual(
       boards.map(({ a, b }) => [Math.min(a, b), Math.max(a, b)]),
-      [[4, 5], [3, 4], check],
+      [[Math.min(a, b), 5], [3, 4], check],
     )
     assert.equal(new Set(boards.map((task) => [task.a, task.b].join('/'))).size, 3)
     assert.equal(data.tasks[1].a > data.tasks[1].b, a < b)
     const lines = [data.lines[1], data.coach.support.line, data.lines[2]]
     for (const [i, board] of boards.entries()) {
       assert.equal(board.kind, 'compare')
-      assert.equal(board.object, 'block')
+      assert.equal(board.object, object)
       assert.equal(board.direction, 'more')
-      assert.deepEqual(board.tones, ['red', 'blue'])
-      assert.deepEqual(lines[i].match(/\d+/g).map(Number), [board.a, board.b])
-      assert.match(
-        board.feedback,
-        board.a > board.b ? /红色积木更多|more red blocks/ : /蓝色积木更多|more blue blocks/,
+      assert.deepEqual(
+        data.coach.ideas.map((idea) => idea.label),
+        labels,
       )
+      assert.deepEqual(lines[i].match(/\d+/g).map(Number), [board.a, board.b])
+      const winner = labels[board.a > board.b ? 0 : 1]
+      assert.ok(board.feedback.includes(en ? 'more ' + winner : winner + '更多'))
     }
   }
 })
@@ -582,14 +596,14 @@ test('plain counting problems get a verified comparison without a material or tw
 test('the story may name the two visible groups without taking over their counts or winner', async (t) => {
   const cases = [
     [
-      '孩子数到五时总会漏数，哪一组多？',
+      '数积木，孩子数到五时总会漏数，哪一组多？',
       '小兔摆出两组积木。',
       '小兔把积木排成了两排。',
       '小兔把两块积木排成两排。',
       '小兔的两组积木一样多。',
     ],
     [
-      'Which group has more?',
+      'Which group of blocks has more?',
       'Bunny sets out two groups of blocks.',
       'Bunny puts the blocks into two piles.',
       'Bunny puts two blocks in two piles.',

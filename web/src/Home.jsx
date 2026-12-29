@@ -444,7 +444,7 @@ function QuestionDesk({ ctx }) {
           <Button variant="link" className="resumeFocus" onClick={() => go('family')}>
             {t('上次建议', 'Last suggestion')} ·{' '}
             {latest.block
-              ? t('配对比较积木', 'Compare blocks in pairs')
+              ? t('配对比较多少', 'Compare groups in pairs')
               : latest.issue
                 ? t(...directions[latest.issue])
                 : t('再练平均分', 'Practise sharing')}{' '}

@@ -181,12 +181,12 @@ test('family progress and actionable failures stay with the original question, n
   const running = { state: 'running' }
   assert.match(render(running), /role="timer">已等待 \d+ 秒.*正在确认提交状态/)
   assert.match(render(running, { progress: { id, stage: 'connecting' } }), /正在连接生成服务/)
-  assert.match(render(running, { progress: { id, stage: 'designing' } }), /积木练习编写开场.*刷新只查进度/)
+  const blocks = { form: { topic: '数到5，哪一组积木更多？' } }
+  const designing = { progress: { id, stage: 'designing' } }
+  assert.match(render(running, designing), /编写配对故事和验证情境.*刷新只查进度/)
+  assert.match(render({ ...running, ...blocks }, designing), /积木练习编写开场.*刷新只查进度/)
   assert.match(
-    render(
-      { ...running, form: { topic: '恐龙吃了 16 − 8 个苹果' } },
-      { progress: { id, stage: 'designing' } },
-    ),
+    render({ ...running, form: { topic: '恐龙吃了 16 − 8 个苹果' } }, designing),
     /设计练习和提示/,
   )
   assert.match(
@@ -196,10 +196,18 @@ test('family progress and actionable failures stay with the original question, n
   assert.match(render(running, { trouble: true }), /未重复提交.*再查进度/)
   const failed = { state: 'failed', charge: { failure: 'validation', requests: 2 } }
   const failure = render(failed)
-  assert.match(failure, /#f811b2d4.*未保存.*哪组积木更多.*自动选好.*修改问题.*先练数量比较/)
+  assert.match(failure, /#f811b2d4.*未保存.*数数范围.*比较问题.*修改问题.*先练数量比较/)
+  assert.match(
+    render({ ...failed, ...blocks }),
+    /#f811b2d4.*未保存.*哪组积木更多.*自动选好.*修改问题.*先练数量比较/,
+  )
   assert.doesNotMatch(failure, /原问题重试|原问题重新生成|请求|请求次数/)
   assert.match(
     render({ state: 'failed', reviewFailed: true }, { english: true }),
+    /counting limit and a single comparison question.*Edit question/,
+  )
+  assert.match(
+    render({ state: 'failed', reviewFailed: true, ...blocks }, { english: true }),
     /Which group has more blocks.*choose both amounts.*Edit question/,
   )
   assert.match(render({ state: 'failed', error: { status: 504 } }), /回答超时.*先练数量比较/)
