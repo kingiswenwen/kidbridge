@@ -68,6 +68,50 @@ test('a counting target is not a group size, even with one or both quantities su
   assert.deepEqual(named, countFor({ topic: openQuestion }))
 })
 
+test('skip counting sets a practice limit while counting each one describes the method', () => {
+  for (const phrase of ['skip-counts', 'skip counts', 'skip-counting', 'skip counting']) {
+    for (const [suffix, limit] of [
+      ['', 5],
+      [' to five', 5],
+      [' up to 4', 4],
+      [' 3', 3],
+      [' to ten', 10],
+    ]) {
+      const topic = 'My child ' + phrase + suffix + '.'
+      const goal = personalGoal(topic, true, 0)
+      assert.ok(goal.includes('Count up to ' + limit + ' one at a time.'), topic)
+      const spec = countFor(personalRequest(topic, true, 7, goal))
+      assert.equal(spec?.kind, 'compare', topic)
+      assert.equal(spec.limit, limit, topic)
+      assert.equal(Math.max(spec.a, spec.b), Math.min(5, limit), topic)
+    }
+  }
+  for (const amounts of ['3 red blocks', '2 red blocks and 2 blue blocks', '2 red blocks and 5 blue blocks']) {
+    const topic = 'Skip-counting to 4. Which group has more? Try counting each one. ' + amounts
+    assert.equal(countIssue({ topic }), 'groups', topic)
+  }
+  for (const topic of [
+    'Skip-counting to 4. Compare one red block and 3 blue blocks by counting each one.',
+    'Skip-counting 1 rocket and 3 stars. Which group has more?',
+  ]) {
+    const { a, b } = countFor({ topic })
+    assert.deepEqual([a, b], [1, 3])
+  }
+  const topic = 'My child skip-counts to ten.'
+  const b = lesson(
+    topic,
+    true,
+    personalGoal(topic, true, 0) + ' Loves space rockets.',
+    {
+      opening: 'Rockets fly towards the stars.',
+      transfer: 'Rockets reach a distant planet.',
+      cover: { ...story.cover, focus: 'rocket', accent: 'star' },
+    },
+    7,
+  )
+  assert.match(b.coach.paths.practice.goal, /Count up to 10 one at a time/)
+})
+
 test('an open comparison uses the same checked boards as a fully specified example', () => {
   const b = lesson(openQuestion)
   assert.deepEqual(b.tasks, lesson(question).tasks)
@@ -173,6 +217,7 @@ test('explicit limits cover both paths, goals, sync and the next lesson in eithe
     ['数到三，哪一组少？', 3, false],
     ['比较2以内的数量', 2, false],
     ['My 7-year-old skips 3 when counting from 1 to 5. Which group has more?', 5, true],
+    ['My child skip counts to 4 and guesses instead of counting each one.', 4, true],
     ['Compare quantities within five.', 5, true],
     ['Counting within 5', 5, true],
     ['Compare numbers up to four.', 4, true],

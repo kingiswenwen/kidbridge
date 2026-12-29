@@ -93,6 +93,16 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   assert.match(englishBlocks, /First activity · 1 green block and 4 red blocks/)
   assert.doesNotMatch(englishBlocks, /quickGenerate[^>]*disabled=/)
 
+  const rockets = render({
+    learning: { ...plain, profile: { interestGoal: 'loves space rockets' } },
+    topic: 'My child skip-counts to 5 and guesses which group has more instead of counting each one. How can we practice?',
+    en: true,
+    t: (_, en) => en,
+  })
+  assert.match(rockets, /Goal · 7 · English.*Count up to 5 one at a time.*Match one-to-one/)
+  assert.match(rockets, /First activity · 5 rockets and 3 stars/)
+  assert.doesNotMatch(rockets, /role="alert"|lessonBlockReason|quickGenerate[^>]*disabled=/)
+
   const learning = {
     records: [],
     index: 0,
