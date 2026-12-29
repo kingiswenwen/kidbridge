@@ -540,10 +540,10 @@ test('plain counting problems get a verified comparison without a material or tw
     cover: { focus: 'block', accent: 'rabbit', layout: 'hills', palette: 'meadow' },
   }))
   const { cookie } = await session()
-  for (const [topic, a, b] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 4, 5],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 5, 4],
-    ['My child guesses which group has more and skips numbers when counting to five.', 5, 4],
+  for (const [topic, a, b, check] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 4, 5, [5, 6]],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 5, 4, [4, 5]],
+    ['My child guesses which group has more and skips numbers when counting to five.', 5, 4, [4, 5]],
   ]) {
     const en = topic.startsWith('My')
     const input = personalRequest(topic, en, 7, personalGoal(topic, en, 0))
@@ -554,17 +554,13 @@ test('plain counting problems get a verified comparison without a material or tw
     assert.equal(charge.requests, 1)
     assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, ['opening', 'cover'])
     assert.doesNotMatch(requests.at(-1).messages[1].content, /\d|\b(?:two|five)\b/)
-    assert.match(input.goal, /一一配对|Pair blocks/)
+    assert.match(input.goal, /逐一点数.*一一对应|Count up to 5.*one-to-one/)
     assert.deepEqual([data.tasks[0].a, data.tasks[0].b], [a, b])
     assert.ok(data.coach.question.includes(String(a)) && data.coach.question.includes(String(b)))
     const boards = [data.tasks[0], data.coach.support.task, data.tasks[1]]
     assert.deepEqual(
       boards.map(({ a, b }) => [Math.min(a, b), Math.max(a, b)]),
-      [
-        [4, 5],
-        [3, 4],
-        [5, 6],
-      ],
+      [[4, 5], [3, 4], check],
     )
     assert.equal(new Set(boards.map((task) => [task.a, task.b].join('/'))).size, 3)
     assert.equal(data.tasks[1].a > data.tasks[1].b, a < b)
@@ -624,10 +620,15 @@ test('the story may name the two visible groups without taking over their counts
         assert.equal(out.data.lines[0], sentence)
         assert.deepEqual(
           out.data.tasks.map(({ a, b }) => [a, b]),
-          [
-            [4, 5],
-            [6, 5],
-          ],
+          en
+            ? [
+                [4, 5],
+                [6, 5],
+              ]
+            : [
+                [5, 4],
+                [4, 5],
+              ],
         )
       }
     }
@@ -677,6 +678,8 @@ test('partial, tied and out-of-range boards give an actionable error before rese
     '数到5总漏数，红色积木3块，哪组多？',
     '一组3个，一组3个，哪一组多？',
     'Which group has more, 2 red blocks or 6 blue blocks?',
+    '4以内，3块红积木和5块蓝积木哪组多？',
+    'Which group has more, 2 red blocks or 4 blue blocks? Keep both groups within three.',
   ]) {
     const en = topic.startsWith('Which')
     assert.equal(countFor({ topic }), null)
@@ -711,7 +714,7 @@ test('open block comparisons take the checked family route in both languages', a
     assert.equal(state, 'done', topic)
     assert.equal(requests.length, 1)
     assert.deepEqual(requests[0].response_format.json_schema.schema.required, ['opening', 'cover'])
-    assert.match(goal, /一一配对|Pair blocks/)
+    assert.match(goal, /逐一点数 5 以内.*一一对应|Count up to 5.*one-to-one/)
     assert.match(
       data.coach.question,
       /3 块红色圆形积木和 2 块黄色方形积木|3 red round blocks and 2 yellow square blocks/,

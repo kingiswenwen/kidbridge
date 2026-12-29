@@ -12,7 +12,8 @@ import { lessonBlocked, storyBlocked } from './quotaText'
 import { resumePage } from './readingProgress'
 import { lessonAge } from './lessonAge'
 import { forgetImages, warmImage, pageFor } from './BookImage'
-import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import React, { useState, useEffect, useRef, Suspense } from 'react'
+import { DelayedStatus, routeModule } from './routeLoading'
 import {
   useFamilyTrial,
   useGeneration,
@@ -51,12 +52,24 @@ import { shelf, approvedBook } from './library'
 import { Globe } from '@phosphor-icons/react'
 import { stepPrompt } from './lessons'
 
-const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
-const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
-const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories })))
-// A single lazy boundary for all three views. An already loaded planner
-// can render its outline synchronously without suspending again.
-const Builder = lazy(() => import('./LessonBuilder'))
+const subjects = routeModule(() => import('./Subjects'))
+const navModules = {
+  library: routeModule(() => import('./Collection')),
+  subjects,
+  activities: subjects,
+  stories: routeModule(() => import('./Stories')),
+  plan: routeModule(() => import('./LessonBuilder')),
+}
+const discovery = routeModule(() => import('./Discovery'))
+const player = routeModule(() => import('./LessonPlayer'))
+const Library = navModules.library.page('Library')
+const Subjects = subjects.page('Subjects')
+const Stories = navModules.stories.page('Stories')
+const Builder = navModules.plan.page()
+const Sample = discovery.page('Sample')
+const CoachLesson = discovery.page('CoachLesson')
+const QuickLesson = player.page('QuickLesson')
+const Lesson = player.page('Lesson')
 // Keep a footer the visitor has scrolled to in view while a skeleton is
 // replaced by a taller page. Never change the normal top-of-page position
 // or carry an offset into a different route.
@@ -80,7 +93,7 @@ function watchLoadingFooter() {
   }
 }
 const restoreOpeningFooter = watchLoadingFooter()
-function RouteWait({ t, view }) {
+function RouteWait({ t, view, since }) {
   React.useLayoutEffect(watchLoadingFooter, [])
   const label =
     {
@@ -91,21 +104,19 @@ function RouteWait({ t, view }) {
       trial: t('正在打开互动题……', 'Opening the activities…'),
     }[view] || t('加载中……', 'Loading…')
   return (
-    <div className="routeWait" role="status">
-      {label}
-      <div className="waitRows" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-        <i />
+    <DelayedStatus since={since}>
+      <div className="routeWait" role="status">
+        {label}
+        <div className="waitRows" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
       </div>
-    </div>
+    </DelayedStatus>
   )
 }
-const Sample = lazy(() => import('./Discovery').then((m) => ({ default: m.Sample })))
-const CoachLesson = lazy(() => import('./Discovery').then((m) => ({ default: m.CoachLesson })))
-const QuickLesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.QuickLesson })))
-const Lesson = lazy(() => import('./LessonPlayer').then((m) => ({ default: m.Lesson })))
 
 class RouteBoundary extends React.Component {
   state = { error: false }
@@ -172,17 +183,20 @@ export function App() {
   const questionKey = (owner.session ? 'owner' : learning.index) + (en ? '-en' : '-zh')
   const [questions, setQuestions] = useState(() => (resume ? { [questionKey]: resume.form.topic } : {}))
   const [local, refresh] = useState(loadLibrary)
-  const [route, setRoute] = useState(() => parseRoute(location.hash))
+  const [{ route, since }, setRoute] = useState(() => ({
+    route: parseRoute(location.hash),
+    since: Number(document.documentElement?.dataset?.launchStart ?? performance.now()),
+  }))
   const [error, show] = useState('')
   const [view, id, readOnOpen] = route
   const sync = useFamilySync(learning, view, setAge)
   // Load the public JS while verifying the cookie. No private draft is read here.
   useEffect(() => {
     if (!owner.pending) return
-    if (view === 'library') import('./Collection').catch(() => {})
-    if (['plan', 'outline', 'preview'].includes(view)) import('./LessonBuilder').catch(() => {})
-    if (view === 'trial') import('./Discovery').catch(() => {})
-    if (view === 'studio' || view === 'stories') import('./Stories').catch(() => {})
+    if (view === 'library') navModules.library.preload()
+    if (['plan', 'outline', 'preview'].includes(view)) navModules.plan.preload()
+    if (view === 'trial') discovery.preload()
+    if (view === 'studio' || view === 'stories') navModules.stories.preload()
   }, [view, owner.pending])
   const familyTrial = useFamilyTrial(owner, view)
   const generation = useGeneration(owner, go, view, id, familyTrial, learning.index)
@@ -236,6 +250,13 @@ export function App() {
   const legacyLessons = accessible.filter((b) => !currentLesson(b))
   const archived = legacyLessons.find((b) => b.id === id)
   const active = books.find((b) => b.id === id)
+  // Download the classroom while the parent reviews this lesson.
+  useEffect(() => {
+    if (active && (view === 'outline' || view === 'preview')) {
+      if (active.coach) discovery.preload()
+      else player.preload()
+    }
+  }, [view, active])
   const quick = view === 'today'
   const child = quick || (active && (view === 'trial' || (active.ready && ['play', 'read'].includes(view))))
   const publicStory = featured.find((b) => b.id === id)
@@ -312,7 +333,7 @@ export function App() {
       }
       const auto = page === 'stories' && !!item && readNext.current === item
       readNext.current = null
-      setRoute([page, item, auto])
+      setRoute({ route: [page, item, auto], since: performance.now() })
       window.scrollTo(0, 0)
       stage.current?.focus({ preventScroll: true })
     }
@@ -533,19 +554,21 @@ export function App() {
   }, [en, selected, view, id])
   const demo = { ...seed, en, older: !age || olderBand(age) }
   const review = ['preview', 'trial', 'play', 'read', 'outline'].includes(view)
+  const waiting = <RouteWait t={t} view={view} since={since} />
   function content() {
     if (
       owner.pending &&
-      (['create', 'account', 'data', 'plan', 'studio', 'library'].includes(view) ||
-        (view === 'stories' && !publicStory))
+      (['create', 'account', 'data', 'plan', 'studio'].includes(view) ||
+        (view === 'library' && id === 'books') ||
+        (view === 'stories' && id && !publicStory))
     )
-      return <RouteWait t={t} view={view} />
+      return waiting
     if (view === 'home') return <Home ctx={ctx} />
     if (view === 'inquiry' || view === 'discover')
       return <Sample ctx={ctx} id={id} playing={view === 'discover'} />
     if (quick) return <QuickLesson ctx={ctx} form={demo} />
     if (view === 'family') return <Family ctx={ctx} />
-    if (view === 'library') return <Library ctx={ctx} id={id} />
+    if (view === 'library') return <Library ctx={ctx} id={id} since={since} />
     if (['subjects', 'math', 'pinyin', 'english', 'activities'].includes(view))
       return <Subjects ctx={ctx} view={view} id={id} />
     if (view === 'stories' || view === 'studio') return <Stories ctx={ctx} id={id} edit={view === 'studio'} />
@@ -583,7 +606,7 @@ export function App() {
         return <CoachLesson key={active.id + view} ctx={ctx} b={playback} trial={view === 'trial'} />
       return <Lesson ctx={ctx} b={playback} trial={view === 'trial'} />
     }
-    if (review && owner.pending) return <RouteWait t={t} view={view} />
+    if (review && owner.pending) return waiting
     return (
       <main className="sheet center empty">
         <h1>
@@ -625,7 +648,13 @@ export function App() {
           </Button>
           <nav aria-label={t('主导航', 'Main navigation')}>
             {nav.map(([key, name]) => (
-              <Button key={key} aria-current={key === selected ? 'page' : undefined} onClick={() => go(key)}>
+              <Button
+                key={key}
+                aria-current={key === selected ? 'page' : undefined}
+                onPointerEnter={navModules[key].preload}
+                onFocus={navModules[key].preload}
+                onClick={() => go(key)}
+              >
                 {name}
               </Button>
             ))}
@@ -669,7 +698,7 @@ export function App() {
       <div className="stage" data-view={view} data-item={id} ref={stage} tabIndex="-1">
         <RouteBoundary key={route.join('/')} t={t}>
           <ManualNarration.Provider value={['trial', 'preview', 'discover'].includes(view)}>
-            <Suspense fallback={<RouteWait t={t} view={view} />}>{content()}</Suspense>
+            <Suspense fallback={waiting}>{content()}</Suspense>
           </ManualNarration.Provider>
         </RouteBoundary>
       </div>

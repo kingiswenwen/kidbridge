@@ -143,13 +143,21 @@ const readJobs = () => ['story', 'plan', 'images', 'family'].map((k) => draft('j
 export function useFamilyTrial(owner, view) {
   const [status, set] = useState({ state: 'checking' })
   const [revision, reload] = useState(0)
+  // Completing a job invalidates the previous availability check just as
+  // the outline opens. Resolve it during the lesson, before the report can
+  // send a question home. Home still rechecks and the API gates each POST.
+  const checkForReport = status.state === 'checking' && ['outline', 'trial', 'play'].includes(view)
   useEffect(() => {
     if (!['running', 'busy', 'limited'].includes(status.state)) return
     const id = setTimeout(() => reload((n) => n + 1), status.state === 'limited' ? 60000 : 4000)
     return () => clearTimeout(id)
   }, [status])
   useEffect(() => {
-    if (!aiEnabled || owner.session || !['home', 'plan', 'family', 'create', 'about', 'terms'].includes(view))
+    if (
+      !aiEnabled ||
+      owner.session ||
+      (!checkForReport && !['home', 'plan', 'family', 'create', 'about', 'terms'].includes(view))
+    )
       return
     let active = true
     request('family/status', undefined, 8000)
@@ -162,7 +170,7 @@ export function useFamilyTrial(owner, view) {
     return () => {
       active = false
     }
-  }, [view, !!owner.session, revision])
+  }, [view, !!owner.session, revision, checkForReport])
   return {
     state: !aiEnabled || owner.session ? 'closed' : status.state,
     acceptance: !!status.acceptance,

@@ -383,6 +383,28 @@
   font-size: 15px;
   color: #4d564d;
 }
+/* Keep the footer below the lesson, without reserving another screen
+   beneath short activities. The outer app already fills the viewport. */
+#root .stage:has(> .inquiry) {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.stage > .inquiry {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 12px;
+}
+.stage > .inquiry > :is(.askScene, .workbench, .retellScene) {
+  width: 100%;
+  margin-block: auto;
+}
+.stage:has(> .inquiry) + .siteFooter {
+  margin-top: 16px;
+  min-height: 0;
+  padding-block: 16px;
+}
 .inquiry {
   width: min(100% - 34px, 970px);
   margin: 0 auto;
@@ -982,9 +1004,19 @@
   .inquiry .game:has(> .blockBoard) {
     display: grid;
     grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
-    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-rows: auto auto auto auto;
+    align-content: center;
     column-gap: clamp(24px, 4vw, 56px);
-    margin-block: clamp(24px, 5vh, 56px) 12px;
+    margin-block: clamp(14px, 3vh, 36px) 8px;
+  }
+  .inquiry .blockChoices:not(.paired) .quantityTray {
+    min-height: clamp(252px, 37svh, 370px);
+    margin-block: 0;
+    row-gap: 14px;
+  }
+  .inquiry .blockChoices .toyBlock {
+    width: clamp(60px, 6.5vw, 96px);
+    height: auto;
   }
   .inquiry .game > .blockBoard {
     grid-area: 1 / 2 / -1;
@@ -1612,13 +1644,6 @@ dialog.bookTry {
   cursor: pointer;
   font-weight: 650;
   min-height: 44px;
-}
-.shareSetup summary::after {
-  content: '+';
-  margin-left: 4px;
-}
-.shareSetup[open] summary::after {
-  content: '−';
 }
 .shareSetup form {
   display: flex;
@@ -2458,9 +2483,6 @@ dialog.personalDialog {
   width: 100%;
   min-width: 0;
 }
-.learnerPrefs .planSelectors {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-}
 .interestGoal {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2582,15 +2604,27 @@ dialog.personalDialog {
   min-width: 0;
 }
 .answerContrast {display:block;background:#fffaf0;color:#503913;border-left:3px solid #cd8132;border-radius:6px;margin-top:6px;padding:8px 12px;overflow-wrap:anywhere}
-.familyHub .syncCard{border:1px solid #c9dbcf;background:#edf5ee;border-radius:16px;margin:14px 0;padding:14px 18px}
+.familyHub .syncCard{border:1px solid #c9dbcf;background:#edf5ee;border-radius:16px;margin:14px 0;padding:6px 18px}
 .syncCard summary{color:#1c573a;line-height:1.6}
 .syncCard code{display:block;background:#fff;padding:14px;font-size:16px;overflow-wrap:anywhere;user-select:all}
-.syncCard input[type=password]{width:100%;min-width:0;box-sizing:border-box;border-radius:10px;border:1px solid #acc2af;padding:10px;font-size:16px}
 .syncCard .actions{flex-wrap:wrap}
-.syncCard .learnerSelect{margin:12px 0;display:grid}
-.syncCard .consentLine{display:flex;align-items:start;gap:10px;margin:12px 0}
-.syncCard .consentLine input{min-width:20px;min-height:20px}
-.releaseTag {font-size:13px;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.syncCard .learnerSelect {display:grid;grid-template-columns:minmax(0, 1fr)}
+.syncCard .consentLine {
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  padding: 10px 12px;
+}
+.syncCard .consentLine:has(:checked) {
+  border-color: var(--pine);
+  color: var(--pine);
+}
+.releaseTag {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  word-spacing: 0.28em;
+  white-space: nowrap;
+}
 .waitingAccess { min-height: 36px; }
 .familyOffer [role=status][data-ready]::before {
   content: '';

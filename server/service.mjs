@@ -430,12 +430,20 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       const spec = familyBoard(input)
       if (spec && !validShare(spec))
         throw new ServiceError(400, '请核对均分题，使用 2–20 个物品和 2–5 位朋友，每人至少一个。')
-      if (!spec && countIssue(input))
+      const blockIssue = !spec && countIssue(input)
+      if (blockIssue === 'total')
         throw new ServiceError(
           400,
           input.en
-            ? 'Leave both group sizes blank or give two different counts from 1 to 5, such as 2 red blocks and 3 blue blocks.'
-            : '比较积木时可以不写数量，或给出两组不同的数量，每组 1–5 块，例如 2 块红积木和 3 块蓝积木。',
+            ? 'Keep the total in the counting range, between 2 and 5 blocks.'
+            : '请把积木总数改到指定范围内，至少 2 块，最多 5 块。',
+        )
+      if (blockIssue)
+        throw new ServiceError(
+          400,
+          input.en
+            ? 'Leave both group sizes blank or give two different amounts of 1–5 blocks. A counting limit must be at least 2 and cover both groups.'
+            : '可以不写数量，或写两组不同的数量，每组 1–5 块。指定上限时，上限至少为 2，两组都不能超出。',
         )
       if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
       run('INSERT INTO familyAttempts VALUES(?,?,?)', id, network, now())

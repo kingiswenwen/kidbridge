@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { blockName, countLesson } from '../../server/countLesson.mjs'
+import { blockName, blockPair, countLesson } from '../../server/countLesson.mjs'
 import { recordAction } from '../src/answerStats.js'
 import { markAttempt, needsSupport, newAttempt, pathReason } from '../src/coachSteps.js'
 import { progressKey } from '../src/courseProgress.js'
@@ -61,6 +61,16 @@ test('both paths use the block questions and answers shown to the parent', async
     const first = { task: b.tasks[0], line: b.lines[1] }
     const practice = b.coach.support
     const test = { task: b.tasks[1], line: b.lines[2] }
+    const steps = en
+      ? ['Guess', 'Try', 'Practice', 'Test', 'Reflect']
+      : ['猜一猜', '试一试', '分步练习', '验证', '回顾']
+    function checkStep(html, step) {
+      const number = translate('第 ' + step + '/5 步', 'Step ' + step + ' of 5')
+      assert.ok(html.includes(number + ' <span class="stageLabel">' + steps[step - 1] + '</span>'))
+      const dots = html.match(/class="stepsDots">(.*?)<\/div>/s)[1]
+      assert.equal(dots.match(/<i /g).length, 5)
+      assert.equal(dots.match(/class="active"/g).length, step)
+    }
     for (const component of [Outline, Preview]) {
       const html = render(component)
       const plan = html.match(/<section class="lessonSequence">(.*?)<\/section>/s)[1]
@@ -73,30 +83,48 @@ test('both paths use the block questions and answers shown to the parent', async
       }
     }
 
-    function checkBoard(page, support, applying, { task, line }) {
+    function checkBoard(page, support, applying, { task, line }, step) {
       data.set(progressKey(b, 0), JSON.stringify(stepCursor('coach', page, { support, applying })))
       const html = render(CoachLesson)
+      checkStep(html, step)
+      if (step === 4 && !support)
+        assert.match(html, en ? /skipped practice in step 3/ : /跳过第 3 步分步练习/)
       assert.ok(html.includes('<h2>' + line + '</h2>'))
       assert.equal(html.match(/class="lessonSymbol toyBlock"/g).length, task.a + task.b)
       for (const [index, n] of [task.a, task.b].entries())
         assert.ok(html.includes('aria-label="' + blockName(task, index, en) + ' · ' + n + '"'))
     }
-    checkBoard(1, false, false, first)
+    data.delete(progressKey(b, 0))
+    checkStep(render(CoachLesson), 1)
+    checkBoard(1, false, false, first, 2)
     const miss = quantityMiss(first.task, Math.min(first.task.a, first.task.b), false, translate)
     for (const actions of [[], miss, [{ type: 'hint' }], [{ type: 'skip' }]]) {
       const attempt = actions.reduce(markAttempt, newAttempt())
       const support = needsSupport(pathReason(attempt, actions[0]?.type === 'skip'))
       assert.equal(support, actions.length > 0)
-      if (support) checkBoard(2, true, false, practice)
-      checkBoard(2, support, support, test)
+      if (support) checkBoard(2, true, false, practice, 3)
+      checkBoard(2, support, support, test, 4)
       const outcomes = { first: true, ...(support && { practice: true }), test: true }
       data.set(
         progressKey(b, 0),
         JSON.stringify(stepCursor('coach', 3, { support, applying: support, outcomes })),
       )
       const recap = render(CoachLesson)
+      checkStep(recap, 5)
+      assert.ok(recap.match(/<h1>(.*?)<\/h1>/s)[1].includes(blockPair(test.task, en)))
       assert.ok(recap.includes('<figcaption>' + test.task.feedback + '</figcaption>'))
       assert.equal(recap.match(/class="lessonSymbol toyBlock"/g).length, test.task.a + test.task.b)
+      const skipped = stepCursor('coach', 3, {
+        support,
+        applying: support,
+        outcomes: { ...outcomes, test: false },
+      })
+      data.set(progressKey(b, 0), JSON.stringify(skipped))
+      const lastSolved = support ? practice.task : first.task
+      const last = render(CoachLesson)
+      checkStep(last, 5)
+      assert.ok(last.match(/<h1>(.*?)<\/h1>/s)[1].includes(blockPair(lastSolved, en)))
+      assert.ok(last.includes('<figcaption>' + lastSolved.feedback + '</figcaption>'))
     }
 
     // A hint-only reload must keep the pairing tool on its own board.
@@ -168,9 +196,11 @@ test('both paths use the block questions and answers shown to the parent', async
       })
       const record = { idea: 1, hints: 1, steps: [{ step: 'first', issue: 'retry' }], helped: true }
       const retry = resume(1, { ...record, stats })
+      checkStep(retry, 2)
       assert.match(retry, /class="blockPairs"/)
       assert.match(retry, wrong)
-      assert.match(retry, /class="blockPairLine"/)
+      assert.doesNotMatch(retry, /class="blockPairLine"/)
+      assert.match(retry, en ? /Pairs: 0\/4/ : /已配 0\/4 对/)
       stats = recordAction(stats, 'first', 'pass')
       assert.doesNotMatch(resume(1, { ...record, stats }), /选反|Not quite/)
       stats = recordAction(stats, 'practice', 'pass')

@@ -18,8 +18,9 @@ import { featured, title } from './catalog'
 import { topics, titleOf, lessonCard, image } from './lessons'
 import { spot } from './guide'
 import { StoryCard } from './StoryCard'
+import { DelayedStatus } from './routeLoading'
 
-export function Library({ ctx, id }) {
+export function Library({ ctx, id, since }) {
   const { t, go, books, en, owner } = ctx
   function resume(b, trial) {
     const progress = courseProgress(progressKey(b, ctx.learning.index, trial))
@@ -150,10 +151,12 @@ export function Library({ ctx, id }) {
         books={has('books') ? legacyBooks : []}
       />
       <ErrorNote>{error}</ErrorNote>
-      {owner.pending ? (
-        <div role="status" className="skeleton loadingPanel">
-          {t('我的内容加载中……', 'Loading saved content…')}
-        </div>
+      {owner.pending && page !== 'saved' && !hasLessons && !hasFav ? (
+        <DelayedStatus since={since}>
+          <div role="status" className="skeleton loadingPanel">
+            {t('我的内容加载中……', 'Loading saved content…')}
+          </div>
+        </DelayedStatus>
       ) : !hasLessons && !hasStories && !hasFav ? (
         <div className="center empty">
           <Picture src={spot(8)} className="newArt" priority />

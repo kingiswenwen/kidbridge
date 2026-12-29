@@ -23,19 +23,37 @@ const colors = {
 const shapes = { round: '圆形', square: '方形', triangular: '三角形' }
 export const familyAgeGroup = (age) => (age === 7 ? '7' : age >= 5 ? '5-6' : '3-4')
 
-// The opening board is also shown before consent. Keep five within reach
-// on the independent path, even if no guided practice was needed.
+// Age sets the default difficulty. An explicit counting range also applies
+// when the child goes straight from the opening board to the check.
 const comparisonBands = {
   '3-4': { start: 3, check: [5, 3] },
   '5-6': { start: 4, check: [5, 4] },
   7: { start: 5, check: [6, 5] },
 }
-const bandFor = (input) => comparisonBands[input.ageGroup] || comparisonBands['3-4']
+function bandFor(input, limit = Infinity) {
+  const { start, check } = comparisonBands[input.ageGroup] || comparisonBands['3-4']
+  const high = Math.min(limit, check[0])
+  return { start: Math.min(start, limit), check: [high, Math.min(high - 1, check[1])] }
+}
 export function blockName(task, group, en, single = false) {
   const tone = task.tones[group]
   const shape = task.shapes[group]
   if (en) return [tone, shape, single ? 'block' : 'blocks'].filter(Boolean).join(' ')
   return colors[tone] + '色' + (shapes[shape] || '') + '积木'
+}
+export function blockPair(task, en) {
+  return [task.a, task.b]
+    .map((n, i) => n + (en ? ' ' : ' 块') + blockName(task, i, en, n === 1))
+    .join(en ? ' and ' : '和 ')
+}
+export function comparisonGoal(limit, en) {
+  if (en) return 'Count' + (limit ? ' up to ' + limit : '') + ' one at a time. Pair blocks one-to-one.'
+  return '逐一点数' + (limit ? ' ' + limit + ' 以内的' : '') + '积木，用一一对应比较多少。'
+}
+export function countingGoal(limit, en) {
+  return en
+    ? 'Count up to ' + limit + '. Tap each block once.'
+    : '逐一点数 ' + limit + ' 以内的积木，每块只点一次。'
 }
 const numerals = 'zero one two three four five six seven eight nine ten'.split(' ')
 const quantity = (s) => {
@@ -43,18 +61,39 @@ const quantity = (s) => {
   if (numerals.includes(s)) return numerals.indexOf(s)
   return '零一二三四五六七八九十'.indexOf(s.replace('两', '二'))
 }
-// A counting milestone is not a basket size. Keep measured quantities
-// such as "数到5块红色积木" even when preceded by the same verb.
-function countingGoal(q, match) {
-  const before = q.slice(0, match.index)
-  const after = q.slice(match.index + match[0].length)
-  if (/从\s*$/.test(before) && /^\s*(?:开始)?数到/.test(after)) return true
-  if (/\bcount(?:s|ed|ing)? from\s+$/.test(before) && /^\s+to\b/.test(after)) return true
-  if (/(?:数到|漏掉?|漏数|跳过)了?(?:数字)?\s*$/.test(before)) return !/^\s*[个块红蓝黄绿紫橙积]/.test(after)
-  return (
-    /\b(?:count(?:s|ed|ing)? (?:from \w+ |up )?to|skip(?:s|ped|ping)?|miss(?:es|ed|ing)?)\s+$/.test(before) &&
-    !/^\s+(?:blocks?|red|blue|yellow|green|purple|orange|round|square|triangular)\b/.test(after)
-  )
+// Separate the upper bound, missed numbers and measured groups. In
+// "数到5会漏掉4，比较2块和3块" only 2 and 3 describe actual baskets.
+function countSizes(q) {
+  const amounts = []
+  let limit = Infinity
+  for (const match of q.matchAll(
+    /\d+|[零一二两三四五六七八九十]+|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
+  )) {
+    const before = q.slice(0, match.index)
+    const after = q.slice(match.index + match[0].length)
+    const n = quantity(match[0])
+    const measured =
+      /^\s*(?:[个块红蓝黄绿紫橙积]|(?:blocks?|red|blue|yellow|green|purple|orange|round|square|triangular)\b)/.test(
+        after,
+      )
+    if (
+      /^\s*(?:[个块]?\s*以内|及以下)/.test(after) ||
+      /(?:不超过|最多|上限为?|至多|\b(?:within|up to|at most|no more than))\s*$/.test(before) ||
+      (!measured && /(?:数到了?(?:数字)?|\bcount(?:s|ed|ing)? (?:from \w+ )?to)\s*$/.test(before))
+    ) {
+      if (n >= 0) limit = Math.min(limit, n)
+      continue
+    }
+    if (!measured) {
+      if (/从\s*$/.test(before) && /^\s*(?:开始)?数到/.test(after)) continue
+      if (/\bcount(?:s|ed|ing)? from\s+$/.test(before) && /^\s+to\b/.test(after)) continue
+      if (/(?:漏掉?|漏数|跳过)了?(?:数字)?\s*$|\b(?:skip(?:s|ped|ping)?|miss(?:es|ed|ing)?)\s+$/.test(before))
+        continue
+      if (/\p{Script=Han}/u.test(match[0])) continue
+    }
+    amounts.push(n)
+  }
+  return { amounts, limit }
 }
 // Keep named objects and experiments on their own paths. Story settings
 // (a dinosaur, rocket or star theme) can still accompany a block board.
@@ -66,14 +105,14 @@ function openComparison(q) {
   // Infer a teaching aid from a counting difficulty or group comparison,
   // never from "more", "compare" or a bare number alone.
   const comparing =
-    /数量比较|比较数量|比(?:较)?多少|哪一?[组堆排篮边](?:的?(?:数量|东西))?(?:比较|[有更最])?[多少](?!少)/.test(
+    /数量比较|比较数量|比(?:较)?多少|以内的?(?:数量|比较|点数|大小)|哪一?[组堆排篮边](?:的?(?:数量|东西))?(?:比较|[有更最])?[多少](?!少)/.test(
       q,
     ) ||
-    /\bcompar(?:e|ing) (?:the |two |2 )?(?:quantities|amounts|groups|sets)\b/.test(q) ||
+    /\bcompar(?:e|ing) (?:the |two |2 )?(?:quantities|amounts|groups|sets|numbers)\b/.test(q) ||
     /\bwhich (?:group|pile|row|basket|side|set) (?:has|have|contains?) (?:more|fewer|less)\b/.test(q)
   const counting =
-    /数数|数到了?\s*[\d一二两三四五六七八九十几]|跳着数|漏数/.test(q) ||
-    /\bcount(?:s|ed|ing)? (?:from \w+ |up )?to (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
+    /数数|逐一(?:点数|数)|数到了?\s*[\d一二两三四五六七八九十几]|跳着数|漏数/.test(q) ||
+    /\bcount(?:s|ed|ing)? (?:(?:from \w+ |up )?to|within) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
       q,
     ) ||
     /\bcounting(?=[,.!? ]*$| (?:numbers|is|and|without|skills)\b)/.test(q)
@@ -88,17 +127,19 @@ function openComparison(q) {
 }
 export function countFor(input) {
   const result = parseCount(input)
-  return result === 'groups' ? null : result
+  return typeof result === 'string' ? null : result
 }
 export function countIssue(input) {
-  return parseCount(input) === 'groups' ? 'groups' : ''
+  const result = parseCount(input)
+  return typeof result === 'string' ? result : ''
 }
-function parseCount(input) {
+function parseCount(input, ageOnly = false) {
   if (typeof input?.topic !== 'string') return null
   const topic = input.topic.normalize('NFKC').toLowerCase()
   const implicit = !/积木|\bblocks?\b/.test(topic)
   if ((implicit && !openComparison(topic)) || lessonWorkshop(input)) return null
   const q = topic
+    .replace(/\bone(?:[- ]to[- ]one| by one| at a time)\b/g, ' ')
     .replace(
       /(?:\d+|[三四五六七]|three|four|five|six|seven)\s*(?:周?岁|[- ]?years?[- ]old|yo\b)|\baged?\s*\d+/g,
       '',
@@ -118,8 +159,12 @@ function parseCount(input) {
     )
   )
     return null
+  const { amounts, limit: topicLimit } = countSizes(q)
+  const goal = typeof input.goal === 'string' ? input.goal.normalize('NFKC').toLowerCase() : ''
+  const limit = ageOnly ? Infinity : Math.min(topicLimit, countSizes(goal).limit)
   const compare =
     implicit ||
+    (!ageOnly && Number.isFinite(topicLimit)) ||
     /数量比较|比(?:较)?(?:多少|数量)|比一比|谁[的更最]*[多少]|哪.{0,10}[多少](?!少)|[更最][多少]|[多少]一些|\b(?:compare|more|fewer|less)\b/.test(
       q,
     )
@@ -133,15 +178,8 @@ function parseCount(input) {
     )
   )
     return null
-  const numbers = [
-    ...q.matchAll(
-      /\d+|[零一二两三四五六七八九十]+(?=\s*[个块红蓝黄绿紫橙积])|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
-    ),
-  ]
-  const groups = compare && !total ? numbers.filter((match) => !countingGoal(q, match)) : numbers
-  const amounts = groups.map(([n]) => quantity(n))
   if (amounts.length > 2 || amounts.some((n) => n < 1 || n > 5) || /\d[.,/]\d|[-−负]\s*\d/.test(q))
-    return compare && !total ? 'groups' : null
+    return compare && !total ? 'groups' : Number.isFinite(limit) ? 'total' : null
   const named = [
     ...new Set(
       [...q.matchAll(/[红蓝黄绿紫橙]|\b(?:red|blue|yellow|green|purple|orange)\b/g)].map(([word]) =>
@@ -160,17 +198,31 @@ function parseCount(input) {
   if (compare && !total) {
     // An open example can supply a whole board. Never guess a missing
     // second amount in a partially specified comparison.
-    if (amounts.length === 1) return 'groups'
-    const { start } = bandFor(input)
-    const [a, b] = amounts.length ? amounts : numbers.length ? [start, start - 1] : [start - 1, start]
+    if (amounts.length === 1 || limit < 2 || amounts.some((n) => n > limit)) return 'groups'
+    const { start } = bandFor(input, limit)
+    // Before explicit bounds, only digits and English number words set the
+    // opening orientation. Rebuild that exact sequence for saved lessons.
+    const highFirst = ageOnly
+      ? /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(q)
+      : Number.isFinite(topicLimit)
+    const [a, b] = amounts.length ? amounts : highFirst ? [start, start - 1] : [start - 1, start]
     if (a === b) return 'groups'
     const fewer = /(?:更少|最少|少一些|哪.{0,8}(?<!多)少|谁[的更最]*少)|\b(?:fewer|less)\b/.test(q)
-    return { kind: 'compare', a, b, tones, shapes: figures, direction: fewer ? 'fewer' : 'more' }
+    return {
+      kind: 'compare',
+      a,
+      b,
+      tones,
+      shapes: figures,
+      direction: fewer ? 'fewer' : 'more',
+      ...(limit <= 6 && { limit }),
+    }
   }
-  const n = amounts.length ? amounts.reduce((a, b) => a + b) : 3
+  const n = amounts.length ? amounts.reduce((a, b) => a + b) : Number.isFinite(limit) ? Math.min(limit, 5) : 3
+  if (Number.isFinite(limit) && (n < 2 || n > Math.min(limit, 5))) return 'total'
   if (n < 2 || n > 5) return null
   const a = amounts.length === 2 ? amounts[0] : Math.ceil(n / 2)
-  return { kind: 'count', a, b: n - a, tones, shapes: figures }
+  return { kind: 'count', a, b: n - a, tones, shapes: figures, ...(limit <= 5 && { limit }) }
 }
 
 const settings = { ...motifs, space: ['太空', 'space'] }
@@ -237,12 +289,14 @@ const places = {
   ocean: ['在海洋馆', 'At the ocean exhibit'],
 }
 export function countLesson(input, data, cleanText) {
-  return buildCountLesson(input, data, cleanText, false)
+  return buildCountLesson(input, data, cleanText)
 }
 
-function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
-  const spec = countFor(input)
-  if (!spec || !validCover(data?.cover) || data.cover.focus !== 'block') return null
+function buildCountLesson(input, data, cleanText = (v) => v, version = 'current') {
+  const legacy = version === 'fixed'
+  const spec = parseCount(input, version !== 'current')
+  if (!spec || typeof spec === 'string' || !validCover(data?.cover) || data.cover.focus !== 'block')
+    return null
   const { en } = input
   const scene = theme(input)
   if (
@@ -280,7 +334,7 @@ function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
 
   const t = (zh, english) => (en ? english : zh)
   const place = scene ? places[scene][+en] + t('，', ', ') : ''
-  const { a, b, tones, shapes, direction } = spec
+  const { a, b, tones, shapes, direction, limit } = spec
   const compare = spec.kind === 'compare'
   const fewer = direction === 'fewer'
   const title =
@@ -295,28 +349,38 @@ function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
       )
     : t('和大人一起画积木，画一块就数一声。', 'Draw blocks with a grown-up. Count each one as you draw.')
   const total = a + b
-  const group = (n, i) => n + t(' 块', ' ') + blockName(spec, i, en, n === 1)
-  const pair = (x, y) => group(x, 0) + t('和 ', ' and ') + group(y, 1)
+  const pair = (x, y, forms = shapes) => blockPair({ a: x, b: y, tones, shapes: forms }, en)
   const ask = compare
     ? t('哪种积木更' + (fewer ? '少' : '多') + '？', 'Which group has ' + direction + ' blocks?')
     : t('一共有几块积木？', 'How many blocks are there in all?')
-  const board = (x, y) => {
+  const board = (x, y, forms = shapes) => {
     const action = compare ? t('比一比，', 'Compare them. ') : t('每块点一次，', 'Tap each block once. ')
-    const line = place + pair(x, y) + t('。', '. ') + action + ask
+    const groups = pair(x, y, forms)
+    const line = place + groups + t('。', '. ') + action + ask
     if (compare) {
       const winner = (fewer ? Math.min(x, y) : Math.max(x, y)) === x ? 0 : 1
-      const label = blockName(spec, winner, en)
+      const label = blockName({ tones, shapes: forms }, winner, en)
       const hint = t(
         '两种颜色各拿一块配成一对，看哪边还有多的。',
         'Pair the colors one by one. Which side has extras?',
       )
       const feedback = t(
-        pair(x, y) + '，配成 ' + Math.min(x, y) + ' 对。' + label + '更' + (fewer ? '少' : '多') + '。',
-        'Pair ' + pair(x, y) + '. There are ' + direction + ' ' + label + '.',
+        groups + '，配成 ' + Math.min(x, y) + ' 对。' + label + '更' + (fewer ? '少' : '多') + '。',
+        'Pair ' + groups + '. There are ' + direction + ' ' + label + '.',
       )
       return {
         line,
-        task: { kind: 'compare', object: 'block', a: x, b: y, tones, shapes, direction, hint, feedback },
+        task: {
+          kind: 'compare',
+          object: 'block',
+          a: x,
+          b: y,
+          tones,
+          shapes: forms,
+          direction,
+          hint,
+          feedback,
+        },
       }
     }
     const n = x + y
@@ -324,28 +388,31 @@ function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
       '每块只点一次，换颜色也要接着数。',
       'Tap each block once. Keep counting when the color changes.',
     )
-    const feedback = t(pair(x, y) + '，一共 ' + n + ' 块。', pair(x, y) + ' make ' + n + ' blocks in all.')
+    const feedback = t(groups + '，一共 ' + n + ' 块。', groups + ' make ' + n + ' blocks in all.')
     return {
       line,
-      task: { kind: 'count', object: 'block', amount: n, split: x, tones, shapes, hint, feedback },
+      task: { kind: 'count', object: 'block', amount: n, split: x, tones, shapes: forms, hint, feedback },
     }
   }
   const first = board(a, b)
   // Reverse the winning color for transfer. Scale practice down from the
   // actual opening board, including when the parent supplied a small pair.
-  const changed = total === 5 ? 4 : total + 1
-  const { start, check } = bandFor(input)
+  const changed = total === (limit || 5) ? Math.max(2, total - 1) : total + 1
+  const { start, check } = bandFor(input, limit)
   const [high, low] = legacy ? [4, 2] : check
   const small = legacy ? 2 : Math.max(2, Math.min(start, Math.max(a, b)) - 1)
+  // With a ceiling of two there are no other quantities. Vary the shapes
+  // so the check is still a distinct, independently playable board.
+  const otherShapes = limit === 2 ? shapes.map((s) => (s === 'round' ? 'square' : 'round')) : shapes
   const challenge = compare
     ? a < b
       ? board(high, low)
       : board(low, high)
-    : board(Math.floor(changed / 2), Math.ceil(changed / 2))
+    : board(Math.floor(changed / 2), Math.ceil(changed / 2), otherShapes)
   const support = compare
     ? (a > b && (a !== 2 || b !== 1)) || (a === 1 && b === 2)
-      ? board(small, small - 1)
-      : board(small - 1, small)
+      ? board(small, small - 1, otherShapes)
+      : board(small - 1, small, otherShapes)
     : {
         line: place + t('请在篮子里放 2 块积木。', 'Put 2 blocks in the basket.'),
         task: {
@@ -382,7 +449,23 @@ function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
       }))
   // A follow-up is a new parent brief. Both paths need an unambiguous
   // comparison in the supported input range, without the child's answer.
-  const follow = (other) => {
+  const nextPairs = compare && limit && followUpPairs(limit, [first.task, support.task, challenge.task])
+  const countRange = !compare && limit ? t('（' + limit + ' 以内）', ' (Up to ' + limit + ')') : ''
+  const follow = (practice) => {
+    // The question must carry the limit even if the parent unchecks the
+    // suggested teaching method. Keep room for a setting and two shapes.
+    if (limit) {
+      const [x, y] = practice ? nextPairs.practice : nextPairs.challenge
+      return (
+        place +
+        pair(x, y) +
+        t(
+          '，哪组更' + (fewer ? '少' : '多') + '？（' + limit + ' 以内）',
+          '. Which has ' + direction + '? (Up to ' + limit + ')',
+        )
+      )
+    }
+    const other = practice ? Math.min(3, start - 1) : 4
     const fiveFirst = high === 5 && low === other ? a > b : a < b
     const groups = fiveFirst ? pair(5, other) : pair(other, 5)
     return (
@@ -391,14 +474,17 @@ function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
   }
   const next =
     compare && !legacy
-      ? follow(4)
+      ? follow(false)
       : place +
         (compare
           ? t(
               '把两排积木拉开些，数量会变吗？',
               'Would spreading the blocks apart change which group has more?',
             )
-          : t('把积木围成圈，数量会变吗？', 'Would arranging the blocks in a circle change the total?'))
+          : t(
+              countRange ? '把积木围成圈，总数会变吗？' : '把积木围成圈，数量会变吗？',
+              'Would arranging the blocks in a circle change the total?',
+            ) + countRange)
   const reflection =
     place +
     (compare
@@ -423,32 +509,53 @@ function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
           intro: t('先试一小组。', 'Start with a small set.'),
           question:
             compare && !legacy
-              ? follow(Math.min(3, start - 1))
+              ? follow(true)
               : place +
                 (compare
                   ? t('两排积木怎么一一配对？', 'How could you pair the blocks in two rows?')
-                  : t('怎样数积木才不会数两次？', 'How could you avoid counting a block twice?')),
-          goal: compare
-            ? t('把两组一一对齐。', 'Line up matching pairs.')
-            : t('边放边数，每块一次。', 'Count each block once as you place it.'),
+                  : countRange
+                    ? t('怎样数清积木一共有几块？', 'How can you count the blocks in all?') + countRange
+                    : t('怎样数积木才不会数两次？', 'How could you avoid counting a block twice?')),
+          goal: limit
+            ? (compare ? comparisonGoal : countingGoal)(limit, en)
+            : compare
+              ? t('把两组一一对齐。', 'Line up matching pairs.')
+              : t('边放边数，每块一次。', 'Count each block once as you place it.'),
         },
         challenge: {
           intro: t('换一组积木，自己试试。', 'Try a new set of blocks on your own.'),
           question: next,
           goal:
-            compare && !legacy
+            limit && compare
               ? t(
-                  '一一配对，找出没有伙伴的那块积木。',
-                  'Pair up the blocks and find the one without a partner.',
+                  '逐一点数 ' + limit + ' 以内的积木，一一对应后说说哪组有剩余。',
+                  'Count up to ' + limit + ' one at a time. Match one-to-one. Which group has extras?',
                 )
-              : t(
-                  '说明改变排列后数量是否变化。',
-                  'Explain what happens to the count when the layout changes.',
-                ),
+              : compare && !legacy
+                ? t(
+                    '一一配对，找出没有伙伴的那块积木。',
+                    'Pair up the blocks and find the one without a partner.',
+                  )
+                : t(
+                    '说明改变排列后数量是否变化。',
+                    'Explain what happens to the count when the layout changes.',
+                  ),
         },
       },
     },
   }
+}
+
+// Keep each proposed question within the supported input range. Prefer
+// an unused, larger board for challenge and a smaller one for practice.
+function followUpPairs(limit, used) {
+  const pairs = []
+  for (let high = Math.min(limit, 5); high >= 2; high--)
+    for (let low = high - 1; low > 0; low--) pairs.push([high, low], [low, high])
+  const fresh = pairs.filter(([x, y]) => !used.some(({ a, b }) => x === a && y === b))
+  const challenge = fresh[0] || pairs[0]
+  const practice = fresh.find(([x, y]) => Math.max(x, y) < Math.max(...challenge)) || fresh[1] || pairs[1]
+  return { challenge, practice }
 }
 
 // A saved free-form exercise might contain no evidence for its answer.
@@ -458,7 +565,7 @@ export function checkedCountLesson(b) {
   // groups from the public prediction prompt, never from a stored answer.
   const synced = b.ready && b.topic === b.title && !b.custom && b.cover?.focus === 'block'
   const input = synced
-    ? { topic: b.coach?.question, goal: b.lines?.[0], en: b.en }
+    ? { topic: b.coach?.question, goal: [b.lines?.[0], b.coach?.paths?.practice?.goal].join(' '), en: b.en }
     : { topic: b.topic, goal: b.custom, en: b.en }
   if (!countFor(input)) return !synced && !b.tasks?.some?.((task) => task?.object === 'block' && task.tones)
   const data = { opening: b.lines?.[0], cover: b.cover }
@@ -467,8 +574,18 @@ export function checkedCountLesson(b) {
     ['title', 'illustration', 'lines', 'tasks', 'coach'].every(
       (key) => JSON.stringify(actual[key]) === JSON.stringify(b[key]),
     )
-  if (matches(countLesson({ ...input, ageGroup: familyAgeGroup(b.ageYears) }, data))) return true
+  const request = { ...input, ageGroup: familyAgeGroup(b.ageYears) }
+  if (matches(countLesson(request, data))) return true
+  if (b.tasks?.[1]?.kind !== 'compare') return false
+  // A current goal with an explicit range must never accept an older,
+  // out-of-range sequence, even if a pending job crossed the deployment.
+  if (
+    typeof input.goal === 'string' &&
+    Number.isFinite(countSizes(input.goal.normalize('NFKC').toLowerCase()).limit)
+  )
+    return false
+  if (matches(buildCountLesson(request, data, undefined, 'ageOnly'))) return true
   // Prior releases used the same boards for all ages. Only accept the
   // complete original sequence, never a mix of current and saved answers.
-  return b.tasks?.[1]?.kind === 'compare' && matches(buildCountLesson(input, data, undefined, true))
+  return matches(buildCountLesson(input, data, undefined, 'fixed'))
 }

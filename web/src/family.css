@@ -36,6 +36,11 @@ img.artWaiting {
   border-radius: 17px;
   animation: paper 1.7s ease-in-out infinite;
 }
+/* Keep the space for images and account controls without flashing an
+   indicator. The collection loading panel already uses DelayedStatus. */
+.app :is(.artWaiting, .bookSkeleton, .accountPending) {
+  animation: kbWait 350ms step-end, paper 1.7s ease-in-out infinite;
+}
 @keyframes paper {
   from {
     background-position: 100%;
@@ -1415,19 +1420,12 @@ dialog p {
 .app .consentLine {
   display: flex;
   gap: 10px;
-  align-items: flex-start;
+  align-items: center;
+  min-height: 44px;
   font-weight: 500;
   font-size: 16px;
   line-height: 1.55;
   margin: 14px 0;
-  cursor: pointer;
-}
-.app .consentLine input[type='checkbox'] {
-  flex: 0 0 21px;
-  width: 21px;
-  height: 21px;
-  margin: 2px 0;
-  padding: 0;
   cursor: pointer;
 }
 .account,
@@ -1782,6 +1780,9 @@ dialog p {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+  .app :is(.artWaiting, .bookSkeleton, .accountPending) {
+    animation: kbWait 350ms step-end !important;
   }
 }
 .srOnly {

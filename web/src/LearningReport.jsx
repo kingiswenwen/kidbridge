@@ -1,4 +1,4 @@
-import { Button, Dropdown, TextField } from './Controls'
+import { Button, ChoiceField, Dropdown, TextField } from './Controls'
 import { AttemptSummary } from './AttemptSummary'
 import { familyBlockComparison } from './BlockBoard'
 import { FamilySync } from './FamilySync.jsx'
@@ -26,20 +26,22 @@ import {
 } from './learning'
 import { Back, Confirm, Dialog } from './Commons'
 
-export function LearnerSelect({ ctx, onChange }) {
+export function LearnerSelect({ ctx, onChange, expanded = false }) {
   const { t, learning } = ctx
+  const label = t('本机学习档案', 'Local learner')
+  const field = {
+    value: learning.index,
+    onChange(next) {
+      learning.select(next)
+      onChange?.(next)
+    },
+    options: learners.map((pair, i) => [i, t(...pair)]),
+  }
+  if (expanded) return <ChoiceField label={label} {...field} />
   return (
     <label className="learnerSelect">
-      {t('本机学习档案', 'Local learner')}
-      <Dropdown
-        aria-label={t('本机学习档案', 'Local learner')}
-        value={learning.index}
-        onChange={(next) => {
-          learning.select(next)
-          onChange?.(next)
-        }}
-        options={learners.map((pair, i) => [i, t(...pair)])}
-      />
+      {label}
+      <Dropdown aria-label={label} {...field} />
     </label>
   )
 }
@@ -531,42 +533,35 @@ function Preferences({ ctx }) {
   const block = last?.block || (last?.activity && blockProfile(savedActivity(last.activity), last.stats).block)
   return (
     <section className="learnerPrefs">
-      <div className="planSelectors">
-        <label className="learnerSelect">
-          {t('档案年龄', 'Profile age')}
-          <Dropdown
-            aria-label={t('档案年龄', 'Profile age')}
-            value={age}
-            onChange={(value) => {
-              if (learning.configure({ age: value })) {
-                ctx.setAge(value)
-                mark(true)
-              }
-            }}
-            options={[
-              [0, t('未设置', 'Not set')],
-              ...[3, 4, 5, 6, 7].map((n) => [n, t(n + ' 岁', 'Age ' + n)]),
-            ]}
-          />
-        </label>
-        <label className="learnerSelect">
-          {t('喜欢的情境', 'Favorite setting')}
-          <Dropdown
-            aria-label={t('喜欢的情境', 'Favorite setting')}
-            value={interest}
-            onChange={(value) => {
-              if (learning.configure({ interest: value })) {
-                learning.setInterestEnabled(true)
-                mark(true)
-              }
-            }}
-            options={[
-              ['', t('不指定', 'No preference')],
-              ...interestOptions(ctx.en).map(({ id, label, icon }) => [id, icon + ' ' + label]),
-            ]}
-          />
-        </label>
-      </div>
+      <ChoiceField
+        className="profileAge"
+        label={t('档案年龄', 'Profile age')}
+        value={age}
+        onChange={(value) => {
+          if (learning.configure({ age: value })) {
+            ctx.setAge(value)
+            mark(true)
+          }
+        }}
+        options={[
+          [0, t('未设置', 'Not set')],
+          ...[3, 4, 5, 6, 7].map((n) => [n, t(n + ' 岁', 'Age ' + n)]),
+        ]}
+      />
+      <ChoiceField
+        label={t('喜欢的情境', 'Favorite setting')}
+        value={interest}
+        onChange={(value) => {
+          if (learning.configure({ interest: value })) {
+            learning.setInterestEnabled(true)
+            mark(true)
+          }
+        }}
+        options={[
+          ['', t('不指定', 'No preference')],
+          ...interestOptions(ctx.en).map(({ id, label, icon }) => [id, label, icon]),
+        ]}
+      />
       <InterestGoalField
         t={t}
         value={goal}
@@ -633,6 +628,7 @@ export function Family({ ctx }) {
         )}
       </p>
       <LearnerSelect
+        expanded
         ctx={ctx}
         onChange={(i) => {
           const age = learning.settings?.[i]?.age

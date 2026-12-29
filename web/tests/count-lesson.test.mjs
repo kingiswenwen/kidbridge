@@ -4,13 +4,13 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
-import { countFor, countLesson, countSchema } from '../../server/countLesson.mjs'
+import { countFor, countIssue, countLesson, countSchema } from '../../server/countLesson.mjs'
 import { validateTeaching } from '../../server/activity.mjs'
 import { currentLesson, verifiedFamily } from '../src/contentPolicy.js'
 import { courseKey, validLesson } from '../src/guide.js'
 import { consolidation, distinctSupport } from '../src/consolidation.js'
 import { solution } from '../src/gameRules.js'
-import { personalGoal, personalRequest } from '../src/learning.js'
+import { lessonGoal, personalGoal, personalRequest } from '../src/learning.js'
 import { recordAction } from '../src/answerStats.js'
 import { correctConclusions } from '../src/coachSteps.js'
 import { progressKey } from '../src/courseProgress.js'
@@ -71,7 +71,7 @@ test('a counting target is not a group size, even with one or both quantities su
 test('an open comparison uses the same checked boards as a fully specified example', () => {
   const b = lesson(openQuestion)
   assert.deepEqual(b.tasks, lesson(question).tasks)
-  assert.match(b.custom, /一一配对/)
+  assert.match(b.custom, /逐一点数 5 以内.*一一对应/)
   const [first, test] = b.tasks
   assert.deepEqual([first.a, first.b], [3, 2])
   assert.deepEqual(first.tones, ['red', 'yellow'])
@@ -96,13 +96,13 @@ test('an open comparison uses the same checked boards as a fully specified examp
 })
 
 test('natural family questions get verifiable groups even after sync removes the private question', () => {
-  for (const [topic, en] of [
-    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', false],
-    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', false],
-    ['My child skips numbers when counting to five and guesses which group has more.', true],
+  for (const [topic, en, check] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', false, [6, 5]],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', false, [4, 5]],
+    ['My child skips numbers when counting to five and guesses which group has more.', true, [4, 5]],
   ]) {
     const goal = personalGoal(topic, en, 0)
-    assert.match(goal, en ? /Pair blocks/ : /积木一一配对/)
+    assert.match(goal, en ? /Count up to 5 one at a time.*one-to-one/ : /逐一点数.*一一对应/)
     const request = personalRequest(topic, en, 7, goal)
     const board = countFor(request)
     assert.equal(board.kind, 'compare')
@@ -115,7 +115,7 @@ test('natural family questions get verifiable groups even after sync removes the
     const [first, test] = course.tasks
     assert.deepEqual([first.a, first.b], [board.a, board.b])
     assert.deepEqual([first.a, first.b].sort(), [4, 5])
-    assert.deepEqual([test.a, test.b].sort(), [5, 6])
+    assert.deepEqual([test.a, test.b], check)
     assert.notEqual(first.a, first.b)
     assert([first.a, first.b].every((n) => Number.isInteger(n) && n > 0 && n <= 5))
     assert.equal(solution(first), String(Math.max(first.a, first.b)))
@@ -142,6 +142,99 @@ test('natural family questions get verifiable groups even after sync removes the
       }
     }
   }
+})
+
+test('explicit limits cover both paths, goals, sync and the next lesson in either language', () => {
+  for (const [topic, limit, en] of [
+    ['孩子数到5时总会漏数，比较哪一组多也说不清', 5, false],
+    ['逐一点数5以内', 5, false],
+    ['从1数到５会漏掉数字4，比较哪组多？', 5, false],
+    ['练习五以内的数量比较', 5, false],
+    ['用积木练习4以内的数量比较', 4, false],
+    ['数到三，哪一组少？', 3, false],
+    ['比较2以内的数量', 2, false],
+    ['My 7-year-old skips 3 when counting from 1 to 5. Which group has more?', 5, true],
+    ['Compare quantities within five.', 5, true],
+    ['Counting within 5', 5, true],
+    ['Compare numbers up to four.', 4, true],
+    ['Compare two groups of blocks, at most 3 in each.', 3, true],
+    ['Which group has fewer? No more than two blocks per group.', 2, true],
+  ]) {
+    const selectedGoal = personalGoal(topic, en, 0)
+    const goal = lessonGoal({
+      topic,
+      en,
+      style: 0,
+      selectedGoal,
+      scene: 'train',
+      interestGoal: 'A'.repeat(40),
+    })
+    assert.ok(goal.includes('A'.repeat(40)))
+    assert.ok(goal.length <= 110)
+    assert.ok(goal.includes(String(limit)))
+    assert.match(goal, en ? /count.*one-to-one/i : /逐一点数.*一一对应/)
+    const course = lesson(
+      topic,
+      en,
+      goal,
+      {
+        opening: en ? 'Bunny brings blocks to the train.' : '小兔带着积木坐火车。',
+        cover: { ...story.cover, accent: 'car' },
+      },
+      7,
+    )
+    function verify(b) {
+      assert(distinctSupport(b))
+      const [first, test] = b.tasks
+      assert.notEqual(first.a > first.b, test.a > test.b)
+      for (const task of [...b.tasks, b.coach.support.task]) {
+        assert.notEqual(task.a, task.b)
+        assert.ok(Math.max(task.a, task.b) <= limit, topic)
+      }
+      for (const n of JSON.stringify([b.lines, b.tasks, b.coach]).match(/\d+/g)) assert.ok(+n <= limit, topic)
+    }
+    verify(course)
+    for (const { question, goal } of Object.values(course.coach.paths)) {
+      assert.equal(countFor({ topic: question })?.limit, limit)
+      for (const teaching of [goal, personalGoal(question, en, 1)]) {
+        assert.equal(countFor({ topic: question, goal: teaching })?.limit, limit)
+        verify(lesson(question, en, teaching, { cover: course.cover, opening: course.lines[0] }, 7))
+      }
+    }
+  }
+  for (const topic of ['4以内，3块红积木和5块蓝积木哪组多？', 'Compare groups within one.'])
+    assert.equal(countFor({ topic }), null)
+})
+
+test('a limit applies to each comparison group but to the entire inventory when counting totals', () => {
+  for (const [topic, en] of [
+    ['3以内一共几块积木', false],
+    ['3以内，2块红色积木和1块蓝色积木，一共有几块？', false],
+    ['Count within three. How many blocks in all?', true],
+    ['Count within 3. How many blocks in all, 2 red and 1 blue?', true],
+  ]) {
+    const data = en ? { ...story, opening: 'Bunny brings the blocks.' } : story
+    const b = lesson(topic, en, undefined, data, 7)
+    assert.deepEqual(
+      b.tasks.map((t) => t.amount),
+      [3, 2],
+    )
+    assert.equal(b.coach.support.task.amount, 2)
+    assert.match(b.custom, en ? /Count up to 3/ : /逐一点数 3 以内/)
+    for (const { question } of Object.values(b.coach.paths)) {
+      const spec = countFor({ topic: question })
+      assert.equal(spec.kind, 'count')
+      assert.equal(spec.limit, 3)
+    }
+  }
+  for (const topic of [
+    '3以内，3块红积木和2块蓝积木哪组多？',
+    'Compare 3 red blocks and 2 blue blocks within 3.',
+  ]) {
+    const { a, b, limit } = countFor({ topic })
+    assert.deepEqual([a, b, limit], [3, 2, 3])
+  }
+  assert.equal(countIssue({ topic: '3以内，3块红积木和2块蓝积木一共有几块？' }), 'total')
 })
 
 test('a prediction about the total offers two distinct totals, followed by counting and building', () => {
@@ -291,7 +384,7 @@ test('comparison size grows with age and both suggested briefs are ready for the
       const start = age < 5 ? 3 : age < 7 ? 4 : 5
       assert.deepEqual(
         ordered.map(({ a, b }) => Math.max(a, b)),
-        [start, start - 1, age < 7 ? 5 : 6],
+        [start, start - 1, age === 7 && en ? 6 : 5],
       )
       assert([last.a, last.b].includes(5))
       assert.notEqual(first.a > first.b, last.a > last.b)
@@ -305,11 +398,38 @@ test('comparison size grows with age and both suggested briefs are ready for the
       for (const { question, goal } of Object.values(b.coach.paths)) {
         const spec = countFor(personalRequest(question, en, age, goal))
         assert.equal(spec?.direction, 'fewer')
-        assert.deepEqual(question.match(/\d+/g).map(Number), [spec.a, spec.b])
+        assert.deepEqual(question.match(/\d+/g).map(Number), en ? [spec.a, spec.b] : [spec.a, spec.b, 5])
         assert(!ordered.some(({ a, b }) => a === spec.a && b === spec.b))
         lesson(question, en, goal, data, age)
       }
     }
+  }
+})
+
+test('saved age-only comparisons remain verifiable as a whole but cannot satisfy a new explicit limit', () => {
+  for (const en of [false, true]) {
+    const topic = en
+      ? 'My child skips numbers when counting to five and guesses which group has more.'
+      : '孩子数到5时总会漏数，比较哪一组多也说不清'
+    const priorQuestion = en
+      ? '5 red blocks and 4 blue blocks. Which group has more?'
+      : '5 块红色积木和 4 块蓝色积木，哪组更多？'
+    const data = en ? { ...story, opening: 'Bunny brings the blocks.' } : story
+    const prior = lesson(priorQuestion, en, undefined, data, 7)
+    prior.topic = topic
+    prior.custom = en ? 'Pair blocks to compare the two groups.' : '把两种积木一一配对，比较数量。'
+    assert.deepEqual(
+      prior.tasks.map(({ a, b }) => [a, b]),
+      [
+        [5, 4],
+        [5, 6],
+      ],
+    )
+    assert(currentLesson(prior))
+    assert(currentLesson({ ...prior, ready: true, topic: prior.title, custom: '' }))
+    assert(!currentLesson({ ...prior, custom: personalGoal(topic, en, 0) }))
+    prior.tasks[1].feedback = prior.tasks[0].feedback
+    assert(!currentLesson(prior))
   }
 })
 

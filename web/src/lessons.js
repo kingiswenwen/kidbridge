@@ -39,13 +39,13 @@ export const topics = [
 export const say = (en, words) => words[+en]
 export const image = (n) => '/static/kb2-art/' + n + '.webp'
 export const caption = (n, en) => story[n - 1][en ? 'en' : 'zh']
-// Count screens the learner actually visits, including a separate guided practice board.
 export const coachStages = [
   ['猜一猜', 'Guess'],
   ['试一试', 'Try'],
   ['验证', 'Test'],
   ['回顾', 'Reflect'],
 ]
+export const practiceStages = [...coachStages.slice(0, 2), ['分步练习', 'Practice'], ...coachStages.slice(2)]
 export const coachOverview = ['3 个互动步骤，最后 1 次回顾', '3 interactive steps and 1 reflection']
 export const sceneNames = [
   ['听一听', 'Listen'],
@@ -73,9 +73,7 @@ export function stepPrompt(line, index) {
   return line.slice(match[0].length) || line
 }
 export function coachProgress(page, en, hasPractice = false, applying = false) {
-  const stages = hasPractice
-    ? [...coachStages.slice(0, 2), ['分步练习', 'Practice'], ...coachStages.slice(2)]
-    : coachStages
+  const stages = hasPractice ? practiceStages : coachStages
   const index = hasPractice && (page > 2 || (page === 2 && applying)) ? page + 1 : page
   const family = page === 4
   return {
