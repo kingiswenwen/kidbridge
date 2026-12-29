@@ -45,4 +45,14 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   ])
     assert.match(render(changes), /<button[^>]+quickGenerate[^>]+disabled=/)
   assert.match(render({ inline: false }), /<dialog.*确认 AI 专属课.*孩子年龄/)
+
+  const english = render({
+    topic: 'How can 3 friends share 8 bananas equally?',
+    en: true,
+    t: (_, en) => en,
+    learning: { records: [], index: 0, profile: {} },
+  })
+  assert.doesNotMatch(english, /<dialog|type="submit"|disabled=/)
+  assert.match(english, /Goal · 7 · English.*id="guardianConsent".*As guardian, I agree.*OpenAI.*review before play/)
+  assert.match(english, /aria-describedby="guardianConsent".*Agree and create this lesson/)
 })

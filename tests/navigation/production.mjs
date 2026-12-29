@@ -63,23 +63,28 @@ try {
         /正在连接 AI|核对中|Checking AI access|Checking…/,
       )
       await page.locator('.familyOffer [role=status]').waitFor()
-      if (!international && (await page.locator('.familyOffer [data-ready]').count())) {
+      if (await page.locator('.familyOffer [data-ready]').count()) {
         // Inspect the inline consent without submitting a family job.
         const action = page.locator('.askPaper .quickGenerate')
         await action.waitFor()
-        assert.equal((await action.innerText()).trim(), '同意并生成这一课')
+        assert.equal(
+          (await action.innerText()).trim(),
+          international ? 'Agree and create this lesson' : '同意并生成这一课',
+        )
+        assert.equal(await action.getAttribute('type'), 'button')
         assert.equal(await action.getAttribute('aria-describedby'), 'guardianConsent')
+        assert.equal(await page.locator('.askPaper #guardianConsent').isVisible(), true)
         assert.equal(await action.isDisabled(), true)
-        const age = page.getByRole('combobox', { name: '孩子的年龄' })
+        const age = page.getByRole('combobox', { name: international ? 'Child’s age' : '孩子的年龄' })
         await age.click()
-        await page.getByRole('option', { name: '7 岁' }).click()
+        await page.getByRole('option', { name: international ? 'Age 7' : '7 岁' }).click()
         await page.locator('.askPaper .quickGenerate:enabled').waitFor()
         await age.click()
-        await page.getByRole('option', { name: '全部年龄' }).click()
+        await page.getByRole('option', { name: international ? 'All ages' : '全部年龄' }).click()
       } else {
         const action = page.locator('.questActions button[type="submit"]')
         assert.equal(await action.isEnabled(), true)
-        assert.match(await action.innerText(), international ? /Plan on device|Create AI lesson/ : /本机智能组课/)
+        assert.match(await action.innerText(), international ? /Plan on device/ : /本机智能组课/)
       }
     }
     if (path === 'math/count') {
