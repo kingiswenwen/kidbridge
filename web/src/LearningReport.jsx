@@ -1,4 +1,4 @@
-import { Button, Dropdown } from './Controls'
+import { Button, Dropdown, TextField } from './Controls'
 import { AttemptSummary } from './AttemptSummary'
 import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
@@ -18,6 +18,8 @@ import {
   sharingProgress,
   practiceWorkshop,
   nextBrief,
+  interestGoalLimit,
+  validInterestGoal,
 } from './learning'
 import { Back, Confirm, Dialog } from './Commons'
 
@@ -35,6 +37,33 @@ export function LearnerSelect({ ctx, onChange }) {
         }}
         options={learners.map((pair, i) => [i, t(...pair)])}
       />
+    </label>
+  )
+}
+export function InterestGoalField({ t, value, onChange }) {
+  const invalid = !validInterestGoal(value)
+  const hint = React.useId()
+  return (
+    <label className="interestGoal">
+      {t('兴趣目标', 'Interest goal')}
+      <TextField
+        aria-label={t('兴趣目标', 'Interest goal')}
+        aria-describedby={hint}
+        aria-invalid={invalid}
+        autoComplete="off"
+        maxLength={interestGoalLimit}
+        placeholder={t('选填，例如用恐龙故事练习倒数', 'Optional, e.g. Read train times')}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <small id={hint} role={invalid ? 'alert' : undefined}>
+        {invalid
+          ? t(
+              '请用简短文字，不含联系方式、网址或长串数字。',
+              'Use a short goal without contacts, links or long numbers.',
+            )
+          : t('下节课会沿用，可清空。请勿填写个人信息。', 'Saved for next time. No personal details.')}
+      </small>
     </label>
   )
 }
@@ -438,6 +467,7 @@ function Preferences({ ctx }) {
   const profile = learning.profile
   const [age, setAge] = useState(profile?.age || learning.records[0]?.age || ctx.age || 0)
   const [interest, setInterest] = useState(profile?.interest || '')
+  const [goal, setGoal] = useState(profile?.interestGoal || '')
   const [saved, mark] = useState(false)
   React.useEffect(() => {
     if (profile) {
@@ -486,13 +516,23 @@ function Preferences({ ctx }) {
           />
         </label>
       </div>
+      <InterestGoalField
+        t={t}
+        value={goal}
+        onChange={(value) => {
+          setGoal(value)
+          mark(validInterestGoal(value) && learning.configure({ age, interest, interestGoal: value }))
+        }}
+      />
       <p className="note">
         {t(
-          '保存在这台设备，用于下一次组课。使用情境前可取消，代号和作答不会发送。',
-          'Saved here for future lessons. You can remove the setting before sending. No nickname or answers are sent.',
+          '兴趣目标不跨设备同步。生成前可修改目标或取消情境，代号和作答不会发送。',
+          'Interest goals don’t sync across devices. Edit yours or remove the setting before sending. No nickname or answers are sent.',
         )}
       </p>
-      {saved && <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>}
+      {saved && validInterestGoal(goal) && (
+        <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>
+      )}
       <h3>{t('孩子的新题掌握情况', 'Child lesson progress')}</h3>
       <p className="note">
         {t(

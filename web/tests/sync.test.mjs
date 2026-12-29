@@ -81,7 +81,7 @@ test('two browsers pair, resume a reviewed course, resolve concurrent edits and 
     JSON.stringify({ kind: 'coach', page: 2, completed: ['first'], raw: 'private' }),
   )
   const prefs = { age: 7, interest: 'dinosaur' }
-  saveSettings(a, 0, prefs)
+  saveSettings(a, 0, { ...prefs, interestGoal: 'private learning goal' })
   saveLearning(a, 0, {
     ...workshopReport(workshop, { first: 'far' }, { first: true }),
     ref: crypto.randomUUID(),
@@ -120,6 +120,7 @@ test('two browsers pair, resume a reviewed course, resolve concurrent edits and 
   await run(b, 'sync')
   await run(a, 'sync')
   assert.equal(readSettings(a)[0].interest, 'train')
+  assert.equal(readSettings(a)[0].interestGoal, 'private learning goal')
   assert.deepEqual(readLearning(a)[0][0].wrong.first, [8])
   saveSettings(a, 0, { age: 5, interest: 'rocket' })
   saveSettings(b, 0, { age: 4, interest: 'forest' })

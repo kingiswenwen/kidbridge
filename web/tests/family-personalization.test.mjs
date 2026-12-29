@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { familyBoard, division } from '../../server/taskBrief.mjs'
+import { familyBoard, division, workshopFor, lessonWorkshop, motifs } from '../../server/taskBrief.mjs'
 import { matchQuestion, sampleLesson } from '../src/discoveries.js'
 import {
   demoBoards,
@@ -12,6 +12,9 @@ import {
   sharingProgress,
   profileGoal,
   personalRequest,
+  interestGoalLimit,
+  lessonGoal,
+  validInterestGoal,
 } from '../src/learning.js'
 import { sharesMatch } from '../src/experimentRules.js'
 import { fairRound } from '../src/coachSteps.js'
@@ -38,6 +41,62 @@ test('current arrangement wins after any previous mistake in both the demo and t
   }
   assert.equal(sharesMatch([3, 3], 8), false)
   assert.equal(sharesMatch([3, 3, 3, 3], 14), true)
+})
+
+test('an optional interest goal survives age and setting changes but never crosses profiles', () => {
+  let data = JSON.stringify([{ age: 5, interest: 'train' }])
+  const storage = {
+    getItem: () => data,
+    setItem: (_, value) => {
+      data = value
+    },
+  }
+  const [legacy] = readSettings(storage)
+  assert.deepEqual(legacy, { age: 5, interest: 'train' })
+  saveSettings(storage, 0, { ...legacy, interestGoal: ' Read a timetable ' })
+  saveSettings(storage, 0, { age: 7, interest: 'ocean' })
+  const [first, second] = readSettings(storage)
+  assert.deepEqual(first, { age: 7, interest: 'ocean', interestGoal: 'Read a timetable' })
+  assert.equal(second.interestGoal, undefined)
+  for (const value of [
+    'x'.repeat(interestGoalLimit + 1),
+    'a@example.com',
+    '１２３４５６７',
+    'https://example.com',
+  ]) {
+    assert.equal(validInterestGoal(value), false)
+    assert.throws(() => saveSettings(storage, 0, { ...first, interestGoal: value }))
+  }
+  assert.deepEqual(readSettings(storage)[0], first)
+  saveSettings(storage, 0, { ...first, interestGoal: '' })
+  assert.deepEqual(readSettings(storage)[0], { age: 7, interest: 'ocean' })
+})
+
+test('the next AI lesson carries the visible goal without changing the checked task or request fields', () => {
+  for (const [topic, issue] of [
+    ['16−8', 'short'],
+    ['5:30', 'minute'],
+    ['7+4', 'far'],
+  ]) {
+    for (const en of [true, false]) {
+      for (const scene of Object.keys(motifs)) {
+        const next = nextBrief({ workshop: workshopFor(topic), issue, style: 2 }, en)
+        const args = { ...next, focus: issue, selectedGoal: next.goal, scene }
+        const original = profileGoal(next.goal, scene, en, next.topic)
+        assert.equal(lessonGoal(args), original)
+        const interestGoal = (en ? 'Help the conductor' : '帮小动物学会').padEnd(
+          interestGoalLimit,
+          en ? 'a' : '字',
+        )
+        const goal = lessonGoal({ ...args, interestGoal })
+        assert.ok(goal.includes(interestGoal))
+        assert.ok(goal.toLowerCase().includes(motifs[scene][+en]))
+        const request = personalRequest(next.topic, en, 7, goal)
+        assert.deepEqual(request, { ...personalRequest(next.topic, en, 7, original), goal })
+        assert.deepEqual(lessonWorkshop(request), workshopFor(next.topic))
+      }
+    }
+  }
 })
 test('the report and lesson handoff have the same inventory and difficulty without the profile or raw answers', () => {
   const task = demoBoards('火箭带11颗星星分给3人').task

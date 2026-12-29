@@ -271,6 +271,7 @@ export function JobNotice({ ctx }) {
       (j) =>
         j.state !== 'done' ||
         (j === last &&
+          !(j.family && ['outline', 'preview'].includes(g.view)) &&
           Date.now() - j.at < 3600000 &&
           (j.target === g.item || g.view === 'library' || g.view === 'create' || g.view === 'home')),
     )

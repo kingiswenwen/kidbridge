@@ -325,6 +325,12 @@ export function personalRequest(topic, en, age, goal) {
 // Preferences are separate from the five optional observations. They survive
 // replacing a summary, and can be removed without deleting lessons.
 export const settingKey = 'kb-family-preferences-v1'
+export const interestGoalLimit = 40
+export function validInterestGoal(value) {
+  if (typeof value !== 'string') return false
+  const text = value.normalize('NFKC')
+  return [...text].length <= interestGoalLimit && !/https?:|www\.|[@<>\r\n]|(?:\d[\s.-]*){7}/i.test(text)
+}
 export function readSettings(storage) {
   const raw = JSON.parse(storage.getItem(settingKey) ?? '[]')
   if (!Array.isArray(raw) || raw.length > learners.length) throw Error('invalid settings')
@@ -335,19 +341,22 @@ export function readSettings(storage) {
       !(row.interest === '' || Object.hasOwn(motifs, row.interest))
     )
       throw Error('invalid settings')
-    return { age: row.age, interest: row.interest }
+    const interestGoal = validInterestGoal(row.interestGoal) ? row.interestGoal : ''
+    return { age: row.age, interest: row.interest, ...(interestGoal && { interestGoal }) }
   })
 }
-export function saveSettings(storage, index, { age, interest }) {
+export function saveSettings(storage, index, { age, interest, interestGoal }) {
   if (
     !Number.isInteger(index) ||
     !learners[index] ||
     ![0, 3, 4, 5, 6, 7].includes(age) ||
-    !(interest === '' || Object.hasOwn(motifs, interest))
+    !(interest === '' || Object.hasOwn(motifs, interest)) ||
+    (interestGoal !== undefined && !validInterestGoal(interestGoal))
   )
     throw Error('invalid learner')
   const all = readSettings(storage)
-  all[index] = { age, interest }
+  const goal = (interestGoal ?? all[index].interestGoal)?.trim()
+  all[index] = { age, interest, ...(goal && { interestGoal: goal }) }
   storage.setItem(settingKey, JSON.stringify(all))
   return all
 }
@@ -394,6 +403,31 @@ export function profileGoal(goal, interest, en, topic) {
     ocean: ['在海洋馆里，', 'At the ocean exhibit, '],
   }[interest]
   return scene[+en] + (en ? goal.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : goal)
+}
+
+// Keep the parent's words intact. If the full suggestion would exceed the
+// existing request limit, use a short teaching cue in the same visible goal.
+export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, interestGoal }) {
+  const custom = interestGoal?.trim()
+  const base = profileGoal(selectedGoal, scene, en, topic)
+  if (!custom) return base
+  const combined = base + (en ? ' ' : '') + custom
+  if ([...combined.normalize('NFKC')].length <= 110) return combined
+  const cue = {
+    hour: 'Track the hour hand.',
+    minute: 'Track the minute hand.',
+    short: 'Check jumps on a ten-frame.',
+    far: 'Undo extra jumps.',
+    round: 'Check if everyone gets more.',
+    excess: 'Set aside extras.',
+    compare: 'Align groups.',
+    clock: 'Compare both hands.',
+    subtraction: 'Count back in steps.',
+    addition: 'Count forward in steps.',
+  }[focus || workshopFor(topic)?.type]
+  const method = styles[style][+en]
+  const hint = en ? cue : directions[focus]?.[0]
+  return profileGoal([method, hint, custom].filter(Boolean).join(' · '), scene, en, topic)
 }
 
 export function practiceWorkshop(report) {

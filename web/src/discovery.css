@@ -2394,6 +2394,55 @@ dialog.personalDialog {
 .learnerPrefs .planSelectors {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
 }
+.interestGoal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.interestGoal input {
+  font-size: 16px;
+  padding: 10px;
+  font-weight: 400;
+}
+.interestGoal small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 14px;
+}
+.interestGoal [role='alert'] {
+  color: var(--warn);
+}
+.lessonRequest .dialogTop,
+.lessonRequest .planSelectors .learnerSelect {
+  margin-bottom: 6px;
+}
+.lessonRequest h3,
+.lessonRequest .stylePicks,
+.lessonRequest .briefGoal {
+  margin-block: 8px;
+}
+.lessonRequest .briefGoal {
+  padding: 10px 13px;
+  line-height: 1.45;
+}
+.app .lessonRequest .consentLine {
+  margin-block: 8px;
+}
+.lessonRequest p {
+  margin-block: 4px;
+  line-height: 1.45;
+}
+.lessonStorage summary {
+  cursor: pointer;
+  color: var(--pine);
+  font-size: 15px;
+}
+.lessonRequest > .primary {
+  margin-top: 6px;
+}
 .learnerPrefs {
   padding: 16px 20px;
   margin: 14px 0 20px;

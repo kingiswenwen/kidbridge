@@ -109,7 +109,9 @@ function shareRow(r) {
   return row
 }
 export function snapshot(storage, i) {
-  const profile = readSettings(storage)[i]
+  // A free-form interest goal stays on this device, just like parent notes.
+  const { age, interest } = readSettings(storage)[i]
+  const profile = { age, interest }
   const rows = readLearning(storage)[i].map(shareRow)
   const library = JSON.parse(storage.getItem(courseKey) || '[]')
   let last = 0,
@@ -132,7 +134,11 @@ function prepare(storage, i, data) {
   const settings = readSettings(storage),
     records = readLearning(storage)
   if (!Array.isArray(data.rows) || data.rows.length > 5 || !data.profile) throw Error('record')
-  settings[i] = data.profile
+  settings[i] = {
+    age: data.profile.age,
+    interest: data.profile.interest,
+    interestGoal: settings[i].interestGoal,
+  }
   const checked = readSettings({ getItem: () => JSON.stringify(settings) })
   const local = records[i]
   records[i] = data.rows.map((r) => {

@@ -132,8 +132,8 @@ export function FamilySync({ ctx }) {
       </summary>
       <p>
         {t(
-          '同一站点的设备可同步年龄、兴趣、最近 5 次摘要和最近上过的 1 节已审核家庭 AI 课及进度。具体错答、原始提问、草稿和图片留在本机。',
-          'Devices on this site can sync age, interests, five recent summaries and the latest approved family AI lesson played, including progress. Exact mistakes, original questions, drafts and images stay here.',
+          '同一站点的设备可同步年龄、预设兴趣、最近 5 次摘要和最近上过的 1 节已审核家庭 AI 课及进度。自填的兴趣目标、具体错答、原始提问、草稿和图片留在本机。',
+          'Devices on this site can sync age, preset interests, five recent summaries and the latest approved family AI lesson played, including progress. Your interest goal, exact mistakes, original questions, drafts and images stay here.',
         )}
       </p>
       <p className="note">
