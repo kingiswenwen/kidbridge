@@ -35,6 +35,7 @@ export const pictures = [
   'rocket',
   'heart',
   'paw',
+  'block',
 ]
 export const taskBrief = [
   'Use the same topic throughout. Give a short title and choose one illustration from ' +
@@ -88,6 +89,7 @@ export const items = {
   egg: ['枚鸡蛋', 'eggs'],
   cake: ['个蛋糕', 'cakes'],
   cookie: ['块饼干', 'cookies'],
+  grape: ['颗葡萄', 'grapes'],
   rocket: ['枚火箭', 'rockets'],
   dinosaur: ['只恐龙', 'dinosaurs'],
   apple: ['个苹果', 'apples'],
@@ -113,43 +115,80 @@ export function motifOf(text = '') {
     (k) => k !== 'train' && (text.includes(motifs[k][0]) || text.toLowerCase().includes(k)),
   )
 }
-export function sharingMotif(input) {
-  return motifOf(input.topic) || motifOf(input.goal)
+export function spaceTopic(topic = '') {
+  return /太空|星星|星空|宇宙|星球|行星|宇航|航天|\b(?:space|stars?|planets?|astronauts?|outer space|galaxy|spaceships?)\b/i.test(
+    topic,
+  )
 }
-export const sharePicture = (id) => ({ cookie: 'cake', dinosaur: 'paw' })[id] || id
+export function sharingMotif(input) {
+  return (
+    motifOf(input.topic) ||
+    (spaceTopic(input.topic) || /小鸟|只鸟|\bbirds?\b/i.test(input.topic) ? undefined : motifOf(input.goal))
+  )
+}
+export const sharePicture = (id) => ({ cookie: 'cake', dinosaur: 'paw', grape: 'bird' })[id] || id
+export const shareCounts = [2, 3, 4, 5]
 export function validShare(spec) {
   return (
     !!spec &&
     Object.hasOwn(items, spec.object) &&
-    [2, 3, 4].includes(spec.shares) &&
+    shareCounts.includes(spec.shares) &&
+    (spec.recipient === undefined || spec.recipient === 'bird') &&
     Number.isInteger(spec.target) &&
     spec.target >= spec.shares &&
     spec.target <= shareLimit
   )
 }
+function sharingTopic(text) {
+  return text
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(
+      /(?:\d+|[三四五六七]|three|four|five|six|seven)\s*(?:周?岁|[- ]?years?[- ]old)|age[d]?\s+\d+/g,
+      '',
+    )
+    .replace(/\bbiscuits?\b/g, 'cookies')
+}
+const equalGroups =
+  /均分|平分|分给|等分|公平地?分|每人分到|\b(?:equal (?:shares?|groups?|sharing)|fair sharing|shar(?:e|es|ed|ing).*\b(?:equally|fairly|amongst|among|between)|split equally|divide equally|how many (?:does )?each)\b/
+const shareVerb =
+  /怎么分(?!辨|清|别|类|颜|开)|分成|人分|\b(?:shar(?:e|es|ed|ing)|divid(?:e|es|ing|ed)|split(?:ting)?|distribut(?:e|ing|ed))\b/
 export function familyBoard(input) {
-  const spec = explicitShare(input.topic) || explicitShare(input.goal)
+  const spec = explicitShare(input.topic)
   if (spec) return spec
+  // Only an explicit request for equal groups may select a proposed board.
+  // "Share a story" and "which number is between" are not division problems.
+  const topic = sharingTopic(typeof input.topic === 'string' ? input.topic : '')
+  if (!equalGroups.test(topic) && !shareVerb.test(topic)) return explicitShare(input.goal)
+  if (/\bshar(?:e|es|ed|ing) (?:a |the )?(?:story|picture|book|idea|thought|song|rhyme)\b/.test(topic)) return
+  const named = Object.keys(items).filter((key) => {
+    const [zh, en] = items[key]
+    return topic.includes(zh.slice(1)) || new RegExp('\\b(?:' + key + '|' + en + ')\\b').test(topic)
+  })
+  if (
+    !equalGroups.test(topic) &&
+    !named.length &&
+    !/\b(?:friends|children|kids|groups|people|plates)\b|朋友|孩子|盘子|每人/.test(topic)
+  )
+    return
   // When no inventory was supplied, show the same proposed board in the
   // confirmation sheet and use it on the server after guardian approval.
-  const topic = typeof input.topic === 'string' ? input.topic : ''
   const scene = sharingMotif(input)
-  if (!scene || !/均分|平均分|分给|怎么分|平分|\b(?:share|sharing|divide|split|equal shares)\b/i.test(topic))
-    return
-  const numbers = topic
-    .normalize('NFKC')
-    .replace(/\d+\s*(?:岁|years? old)/gi, '')
-    .match(/\d+|[二三四五六七八九十]|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi)
-  if (numbers) return
+  if (new RegExp(quantity).test(topic.replace(/一样|一起|一轮|一节/g, ''))) return { invalid: true }
+  const inventory = named.filter((key) => key !== 'rocket' && key !== 'dinosaur')
+  if (inventory.length > 1) return { invalid: true }
   const young = input.ageGroup === '3-4'
   return {
+    ...(/小鸟|只鸟|\bbirds?\b/i.test(topic) && { recipient: 'bird' }),
     target: young ? 5 : 8,
     shares: young ? 2 : 3,
-    object: scene === 'rocket' ? 'star' : scene === 'dinosaur' ? 'leaf' : 'apple',
+    object:
+      inventory[0] ??
+      (scene === 'rocket' || spaceTopic(topic) ? 'star' : scene === 'dinosaur' ? 'leaf' : 'apple'),
   }
 }
 export function division(total, people) {
-  if (!Number.isInteger(total) || ![2, 3, 4].includes(people) || total < people || total > shareLimit)
+  if (!Number.isInteger(total) || !shareCounts.includes(people) || total < people || total > shareLimit)
     throw RangeError('Invalid whole-item sharing problem')
   const each = Math.floor(total / people)
   const remainder = total % people
@@ -158,44 +197,35 @@ export function division(total, people) {
 
 export function explicitShare(text) {
   if (typeof text !== 'string') return
-  const q = text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/\b(among|between|for)\s+(\d+|two|three|four)\s*([?.!]|$)/g, '$1 $2 friends$3')
+  const q = sharingTopic(text)
+    .replace(/\b(among|amongst|between|for)\s+(\d+|two|three|four|five)\s*([?.!,]|$)/g, '$1 $2 friends$3')
+    .replace(
+      /\b(\d+|two|three|four|five)\s+(?:equal )?(?:groups|teams|piles|baskets|boxes|bowls)\b/g,
+      '$1 plates',
+    )
+    .replace(/(\d+|[二两三四五])\s*(?:等份|份|组|堆|盘|篮)(?!子)/g, '$1盘子')
+  if (!equalGroups.test(q) && !shareVerb.test(q) && !/\b(?:equally|amongst|among|between)\b/.test(q)) return
   if (
-    !/分给|平均分|平分|分成|怎么分|人分|均分|\b(?:shar(?:e|ed|ing)|divid(?:e|ing|ed)|split|equally|among|between)\b/.test(
+    /\d[.,/]\d|[-−]\s*\d|负\d|(?:和|加上|还有|与|、)\s*(?:苹果|橙子|花朵|树叶|香蕉|草莓|饼干|星星|葡萄)|\b(?:and|plus)\s+(?:apples?|oranges?|bananas?|flowers?|leaves|strawberries|stars?|cookies?|grapes?)\b/.test(
       q,
     )
   )
     return
-  if (
-    /\d[.,/]\d|[-−]\s*\d|负\d|(?:和|加上|还有|与|、)\s*(?:苹果|橙子|花朵|树叶|香蕉|草莓)|\b(?:and|plus)\s+(?:apples?|oranges?|bananas?|flowers?|leaves|strawberries)\b/.test(
-      q,
-    )
-  )
-    return
-  const digits =
-    'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
-      ' ',
-    )
-  const number = (s) =>
-    /^\d+$/.test(s)
-      ? Number(s)
-      : s.length === 1
-        ? '零一二三四五六七八九十'.indexOf(s.replace('两', '二'))
-        : s === '二十'
-          ? 20
-          : /^十[一二三四五六七八九]$/.test(s)
-            ? 10 + '零一二三四五六七八九'.indexOf(s[1])
-            : digits.indexOf(s)
   const matches = [
     ...q.matchAll(
-      /(\d+|[一二两三四五六七八九十]+|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b)\s*(?:个|颗|根|片|朵|位|只|枚|块|艘|架|名)?\s*(星星|鸡蛋|蛋糕|饼干|火箭|恐龙蛋|恐龙|stars?|eggs?|cakes?|cookies?|rockets?|dinosaurs?|香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|人|朋友|小朋友|孩子|盘子|小伙伴|同学|小兔子?|小动物|小恐龙|宇航员|people|friends|kids|children|plates|students|rabbits|astronauts|players|brothers|sisters|siblings|classmates)/g,
+      new RegExp(
+        '(' +
+          quantity +
+          ')\\s*(?:个|颗|根|片|朵|位|只|枚|块|艘|架|名|张|little |best |whole )?\\s*' +
+          '(星星|鸡蛋|蛋糕|饼干|葡萄|小?鸟|火箭|恐龙蛋|恐龙|香蕉|苹果|草莓|橙子|树叶|叶子|花朵?|人|朋友|好朋友|小朋友|小孩|孩子|盘子|小伙伴|同学|小兔子?|小动物|小恐龙|小?宇航员|小?航天员|学生|兄弟|姐妹|老师|(?:stars?|eggs?|cakes?|cookies?|grapes?|birds?|rockets?|dinosaurs?|bananas?|apples?|strawberr(?:y|ies)|oranges?|lea(?:f|ves)|flowers?|people|friends|kids|children|plates|students|rabbits|astronauts|players|brothers|sisters|siblings|classmates|pupils|boys|girls|teachers|parents|bunnies|animals|aliens|passengers)\\b)',
+        'g',
+      ),
     ),
   ]
   if (matches.length !== 2) return
   const pair = matches.map(([, n, name]) => ({
-    n: number(n),
+    n: numeric(n),
+    bird: /^(?:小?鸟|birds?)$/.test(name),
     object: Object.keys(items).find(
       (key) =>
         items[key][0].slice(1) === name ||
@@ -211,7 +241,7 @@ export function explicitShare(text) {
     const groups = matches
       .map((m, i) =>
         /^(?:恐龙|火箭|dinosaurs?|rockets?)$/.test(m[2]) &&
-        /(?:分给|给|among|between|for|to)\s*$/i.test(q.slice(0, m.index))
+        /(?:分给|给|amongst|among|between|for|to)\s*$/i.test(q.slice(0, m.index))
           ? i
           : -1,
       )
@@ -219,32 +249,40 @@ export function explicitShare(text) {
     if (groups.length === 1) pair[groups[0]].object = undefined
     else if (
       ['dinosaur', 'rocket'].includes(pair[0].object) &&
-      /share|平分|均分/.test(q.slice(matches[0].index, matches[1].index))
+      /share|sharing|平分|均分/.test(q.slice(matches[0].index, matches[1].index))
     )
       pair[0].object = undefined
   }
   const fruit = pair.filter((p) => p.object),
     people = pair.filter((p) => !p.object)
   if (fruit.length === 1 && people.length === 1)
-    return { target: fruit[0].n, shares: people[0].n, object: fruit[0].object }
+    return {
+      target: fruit[0].n,
+      shares: people[0].n,
+      object: fruit[0].object,
+      ...(people[0].bird && { recipient: 'bird' }),
+    }
 }
 
-export function sharingCopy({ target, shares = 2, object }, en) {
+export function sharingCopy({ target, shares = 2, object, recipient }, en) {
+  const birds = recipient === 'bird'
+  const group = en ? shares + (birds ? ' birds' : ' friends') : shares + (birds ? '只小鸟' : '位朋友')
   const { each, remainder } = division(target, shares)
   const amount = target + (en ? ' ' + items[object][1] : items[object][0])
   return {
     each,
     remainder,
     amount,
+    group,
     line: en
-      ? `Share ${amount} equally among ${shares} friends. Leave extras aside.`
-      : `把${amount}平均分给${shares}位朋友，分不完的留下。`,
+      ? `Share ${amount} equally among ${group}. Leave extras aside.`
+      : `把${amount}平均分给${group}，分不完的留下。`,
     hint: en
       ? 'Give one to everyone per round. Stop before a round you cannot finish.'
       : '轮流给每个盘子放一个。不够再分完整的一轮，就把剩下的放在盘外。',
     feedback: en
       ? `${each} each, ${remainder} left over. Check: ${shares} × ${each} + ${remainder} = ${target}.`
-      : `每人${each}${items[object][0][0]}，剩${remainder}${items[object][0][0]}。验算：${shares} × ${each} + ${remainder} = ${target}。`,
+      : `${birds ? '每只小鸟' : '每人'}${each}${items[object][0][0]}，剩${remainder}${items[object][0][0]}。验算：${shares} × ${each} + ${remainder} = ${target}。`,
   }
 }
 
@@ -298,8 +336,10 @@ export function sharingScene(text, en, scene) {
   return { place, hero }
 }
 export function newShareTotal(target, shares, older) {
-  const max = target > 10 ? shareLimit : older || target > 5 ? 10 : 5
+  const max = target > 10 ? shareLimit : older || target > 5 ? 10 : Math.max(5, shares + 1)
   const remainder = target % shares
+  // On five plates change both the number per plate and the remainder.
+  if (shares === 5 && target >= 10 && !remainder) return target - 3
   if (!remainder) return target < max ? target + 1 : target - 1
   const next = target + shares - remainder
   return next <= max ? next : target - remainder
@@ -310,14 +350,17 @@ export function newShareTotal(target, shares, older) {
 // smallest whole-item example with a nonzero remainder.
 export function sharingPractice(first, transfer, en) {
   const { target, shares = 2, object } = first
+  // Five plates need at least six pieces to show a whole round and an extra.
   const left = target % shares || 1
+  const fivePlateTotal = shares === 5 && [6, 7, 8].find((n) => n !== target && n !== transfer?.target)
   const keepGroup = shares + left <= 5 && shares + left < target
   const board = {
     kind: 'experiment',
     lab: 'share',
     object,
-    shares: keepGroup ? shares : 2,
-    target: keepGroup ? shares + left : 3,
+    ...(first.recipient === 'bird' && { recipient: 'bird' }),
+    shares: fivePlateTotal || keepGroup ? shares : 2,
+    target: fivePlateTotal || (keepGroup ? shares + left : 3),
   }
   // A minimal board can coincide with the original or its transfer.
   // In that case change the material instead of repeating the same board.
@@ -329,8 +372,8 @@ export function sharingPractice(first, transfer, en) {
     board.object = object === 'apple' ? 'banana' : 'apple'
   const { line, feedback } = sharingCopy(board, en)
   const hint = en
-    ? 'Give each friend one. Are there enough left for everyone to have another?'
-    : '先给每位朋友一个。看看剩下的够不够每人再拿一个。'
+    ? 'Put one on each plate. Are there enough left for another round?'
+    : '每盘先放一个。看看剩下的够不够再分一整轮。'
   return { line, task: { ...board, hint, feedback } }
 }
 // Apply only to validated, structured model output, never to a failed request.
@@ -339,9 +382,11 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
   const t = (zh, english) => (en ? english : zh)
   const { target, object, shares = 2 } = spec
   const main = sharingCopy(spec, en)
+  const birds = spec.recipient === 'bird'
   const task = (n, k) => {
-    const { hint, feedback } = sharingCopy({ target: n, shares: k, object }, en)
-    return { kind: 'experiment', lab: 'share', object, target: n, shares: k, hint, feedback }
+    const board = { target: n, shares: k, object, ...(birds && { recipient: 'bird' }) }
+    const { hint, feedback } = sharingCopy(board, en)
+    return { kind: 'experiment', lab: 'share', ...board, hint, feedback }
   }
   const next = t('如果多一件，能不能再分一整轮？', 'With one more item, could everyone get another one?')
   const challenge = task(
@@ -358,10 +403,10 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
   const opening =
     place || hero
       ? t(
-          location + who + '准备了' + main.amount + '，来了' + shares + '位朋友。',
-          location + who + ' has ' + main.amount + ' for ' + shares + ' friends.',
+          location + who + '准备了' + main.amount + '，来了' + main.group + '。',
+          location + who + ' has ' + main.amount + ' for ' + main.group + '.',
         )
-      : t(`桌上有${main.amount}，来了${shares}位朋友。`, `There are ${main.amount} for ${shares} friends.`)
+      : t(`桌上有${main.amount}，来了${main.group}。`, `There are ${main.amount} for ${main.group}.`)
   const second = sharingCopy(challenge, en)
   const open = (line) =>
     typeof line === 'string' &&
@@ -399,16 +444,22 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
         'Tell ' + who + ' how the leftovers changed.',
       )
     result.coach = {
-      question: t('每人一样多，还会剩下吗？', 'Will any be left if everyone gets the same number?'),
+      question: t(
+        `每轮给每${birds ? '只小鸟' : '位朋友'}一${items[object][0]}。分完最后一整轮，还会有剩余吗？`,
+        `Give each ${birds ? 'bird' : 'friend'} one ${object} per round. Will any ${items[object][1]} be left after the last full round?`,
+      ),
       ideas: [
         {
-          label: t('可能有剩余', 'There might be extras'),
-          reply: t('完整地分一轮，看看盘外还剩多少。', 'Try one full round and look at what is left.'),
+          label: t('是，会有剩余', 'Yes, some will be left'),
+          reply: t(
+            '一轮一轮地分，最后数数盘外还剩多少。',
+            'Keep going in full rounds. Count what is left at the end.',
+          ),
           revisit: t('盘外的够所有人再拿一个吗？', 'Are there enough extras for everyone?'),
         },
         {
-          label: t('也许刚好分完', 'It might work out exactly'),
-          reply: t('每轮都要照顾到每位朋友。', 'Check every friend in each round.'),
+          label: t('否，正好分完', 'No, none will be left'),
+          reply: t('每轮都要照顾到每个盘子。', 'Check every plate in each round.'),
           revisit: t('怎样确认最后一轮分完了？', 'How can we check the last round was complete?'),
         },
       ],
@@ -423,7 +474,7 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
       paths: {
         practice: {
           intro: t('先分一轮，再看看盘外剩下多少。', 'Try one round, then count what is left.'),
-          question: t('盘外的够每个人再拿一个吗？', 'Can every friend get one more?'),
+          question: t('盘外的够每个盘子再放一个吗？', 'Can you put one more on every plate?'),
           goal: t('分得一样多，再数剩余', 'Share equally and count the leftovers'),
         },
         challenge: {
@@ -435,6 +486,26 @@ export function verifiedSharing(lesson, spec, en, input = lesson) {
     }
   }
   return result
+}
+
+// Synced lessons may carry only their title. Enforce the original inventory
+// when it is present, without inferring a new one for those older records.
+export function checkedSharingLesson(b) {
+  const original = explicitShare(b?.topic)
+  if (!validShare(original)) return true
+  const [first, transfer] = b.tasks ?? []
+  const practice = b.coach?.support?.task
+  const boards = [first, practice, transfer]
+  if (!boards.every((task) => task?.lab === 'share' && validShare(task))) return false
+  if (first.target !== original.target || first.target === transfer.target) return false
+  return (
+    [first, transfer].every(
+      (task) =>
+        task.object === original.object &&
+        task.shares === original.shares &&
+        task.recipient === original.recipient,
+    ) && new Set(boards.map(({ object, target, shares }) => [object, target, shares].join('/'))).size === 3
+  )
 }
 
 // Shared wire format. The model origin is set only after server validation.
@@ -550,11 +621,11 @@ export function statedAge(topic = '') {
 // proposed answer, an age, a teaching method or a second removal.
 const quantity = '(?:\\d+|[零一二三四五六七八九十两]+|\\b(?:' + englishNumbers.join('|') + ')\\b)'
 const removal =
-  /拿走|拿掉|取走|取出|去掉|移走|送走|送出|用掉|吃掉|吃了|卖掉|飞走|跑走|走掉|搬走|丢了|少了|减去|减掉|减少|减(?!法)|\b(?:tak(?:e|es|ing)|took|taken) away\b|\b(?:remove[ds]?|subtract(?:ed|s)?)\b/gi
+  /拿走|拿掉|取走|取出|去掉|移走|送走|送出|用掉|吃掉|吃了|卖掉|飞走|跑走|走掉|搬走|丢了|少了|减去|减掉|减少|减(?!法)|\b(?:tak(?:e|es|ing)|took|taken) away\b|\b(?:remove[ds]?|subtract(?:ed|s)?|minus)\b/gi
 function subtractionStory(text) {
   const q = text
     .replace(
-      /十格框|破十|凑十|一共|一起|拿走一步|一步|一个一个|逐一|一下|一开始|一些|数一数|试一试|\bten[- ]frames?\b/gi,
+      /十格框|破十|凑十|一共|一起|拿走一步|一步|一个一个|逐一|一下|一开始|一些|数一数|试一试|\b(?:ten[- ]frames?|one step|one at a time|step by step)\b/gi,
       ' ',
     )
     .replace(/(?:[三四五六七]|[a-z]+)\s*(?:周?岁|[- ]year[- ]old)/gi, ' ')
@@ -576,15 +647,19 @@ function subtractionStory(text) {
   const taken = after.match(new RegExp('^' + quantity, 'i'))
   if (start.length !== 1 || !taken) return unsupported
   const rest = after.slice(taken[0].length)
-  if (/^\s*[+\-×÷*/]|(?:再|又|加|添|送来|回来|and then)\s*[\d零一二三四五六七八九十两]/i.test(rest))
+  if (
+    /^\s*[+\-×÷*/]|(?:再|又|加|添|送来|回来|and then|then add|plus)\s*[\d零一二三四五六七八九十两]/i.test(
+      rest,
+    )
+  )
     return unsupported
   return { type: 'subtraction', a: numeric(start[0][0]), b: numeric(taken[0]) }
 }
-export function arithmeticFor(topic, domestic = true) {
+export function arithmeticFor(topic) {
   if (typeof topic !== 'string') return null
   const q = topic
     .normalize('NFKC')
-    .replace(domestic ? /[−﹣–—‐‑‒]/g : /[−﹣–—]/g, '-')
+    .replace(/[−﹣–—‐‑‒]/g, '-')
     .replace(/\b(\d+)\s*-\s*(\d+)\s*(岁|years? old)/gi, '$1至$2$3')
     .replace(/(\d+)\s*(?:周?岁|[- ]?years?[- ]old)/gi, '')
   const re = new RegExp(
@@ -592,12 +667,14 @@ export function arithmeticFor(topic, domestic = true) {
     'ig',
   )
   const hits = [...q.matchAll(re)]
-  if (!hits.length) return domestic ? subtractionStory(q) : null
+  if (!hits.length) return subtractionStory(q)
   const [match, left, op, right] = hits[0]
   const start = hits[0].index
   if (
     hits.length > 1 ||
-    (domestic && /(?:再|又|然后)\s*(?:加|减|拿走|取走)/.test(q.slice(start + match.length))) ||
+    /(?:再|又|然后)\s*(?:加|减|拿走|取走)|\b(?:then|and)\s+(?:add|subtract|take away)\b/i.test(
+      q.slice(start + match.length),
+    ) ||
     /[\d.\-+]\s*$/.test(q.slice(0, start)) ||
     /^\s*(?:[+\-×÷*/]|[.,]\d|加|减)/.test(q.slice(start + match.length))
   )
@@ -606,7 +683,7 @@ export function arithmeticFor(topic, domestic = true) {
     b = numeric(right)
   if (a < 0 || b < 0) return { type: 'unsupported' }
   const minus = /减|minus|-/i.test(op)
-  if (domestic && start) {
+  if (start) {
     // A repeated equation must describe the story, not replace its operands.
     const before = q.slice(0, start)
     const story = before.match(removal) && subtractionStory(before)
@@ -615,9 +692,9 @@ export function arithmeticFor(topic, domestic = true) {
   if (minus) return { type: 'subtraction', a, b }
   return { type: 'addition', a: Math.max(a, b), b: Math.min(a, b) }
 }
-export function arithmeticIntent(topic = '', domestic = true) {
+export function arithmeticIntent(topic = '') {
   return (
-    !!arithmeticFor(topic, domestic) ||
+    !!arithmeticFor(topic) ||
     /减法|加法|减去|减掉|退位减|凑十|破十|算式|\b(?:sum of|subtract\w*|addition|minus|plus)\b|\d\s*[+−×÷*/]\s*\d/i.test(
       topic,
     )
@@ -629,7 +706,10 @@ export function arithmeticResult(b) {
 }
 export function nextWorkshop(spec) {
   if (!validWorkshop(spec)) throw RangeError('Invalid board')
-  if (spec.type === 'clock') return { ...spec, h: ((spec.h + 1) % 12) + 1 }
+  if (spec.type === 'clock') {
+    const minute = spec.h * 60 + spec.m + (spec.compareMinutes || 120)
+    return { type: 'clock', h: Math.floor(minute / 60) % 12 || 12, m: minute % 60 }
+  }
   const { a, b, type } = spec
   if (type === 'subtraction')
     return a < 20 ? { type, a: a + 1, b } : a > b ? { type, a: a - 1, b } : { type, a, b: b - 1 }
@@ -641,31 +721,24 @@ export function workshopTopic(spec, en) {
   const formula = spec.a + (spec.type === 'addition' ? ' + ' : ' − ') + spec.b
   return en ? 'How can we solve ' + formula + '?' : formula + ' 怎样算？'
 }
-export function lessonWorkshop(input, domestic = true) {
-  return (
-    arithmeticFor(input.topic, domestic) ||
-    arithmeticFor(input.goal, domestic) ||
-    workshopFor(input.topic, domestic)
-  )
+export function lessonWorkshop(input) {
+  return arithmeticFor(input.topic) || arithmeticFor(input.goal) || workshopFor(input.topic)
 }
-export function checkedArithmetic(input, domestic = true) {
-  const spec = lessonWorkshop(input, domestic)
+export function checkedArithmetic(input) {
+  const spec = lessonWorkshop(input)
   if (spec && !validWorkshop(spec)) return false
-  if (domestic && spec) {
+  if (spec) {
     const goal = arithmeticFor(input.goal)
     if (goal && (spec.type !== goal.type || spec.a !== goal.a || spec.b !== goal.b)) return false
   }
-  if (
-    (arithmeticIntent(input.topic, domestic) || arithmeticIntent(input.goal, domestic)) &&
-    (!spec || spec.type === 'clock')
-  )
+  if ((arithmeticIntent(input.topic) || arithmeticIntent(input.goal)) && (!spec || spec.type === 'clock'))
     return false
   return true
 }
 
-export function workshopFor(topic, domestic = true) {
+export function workshopFor(topic) {
   if (typeof topic !== 'string') return null
-  const formula = arithmeticFor(topic, domestic)
+  const formula = arithmeticFor(topic)
   if (formula) return formula
   const q = topic.normalize('NFKC')
   const parts = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|[0-5]\d)(?!\d)/)
@@ -674,6 +747,21 @@ export function workshopFor(topic, domestic = true) {
     if (!parts && /\d\s*:\s*\d/.test(q)) return null
     const h = parts ? +parts[1] : exact ? +exact[1] : 3,
       m = parts ? (parts[2] === '半' ? 30 : +parts[2]) : exact ? 0 : 30
+    // Two nearby readings on the same 60-minute journey. Set the
+    // earlier reading first and find the later one on the new board.
+    if (/更晚|较晚|哪个晚|\blater\b/i.test(q) && !/\b(?:am|pm)\b/i.test(q)) {
+      const times = [...q.matchAll(/(?<!\d)(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|整|[0-5]\d)(?!\d)/g)].map(
+        ([, hh, mm]) => (+hh % 12) * 60 + (mm === '半' ? 30 : mm === '整' ? 0 : +mm),
+      )
+      if (times.length === 2) {
+        const [a, b] = times
+        const forward = (b - a + 720) % 720
+        const first = forward <= 60 ? a : b
+        const compareMinutes = Math.min(forward, 720 - forward)
+        if (compareMinutes && compareMinutes <= 60)
+          return { type: 'clock', h: Math.floor(first / 60) || 12, m: first % 60, compareMinutes }
+      }
+    }
     return { type: 'clock', h, m }
   }
   if (/减法|退位减|破十|\bsubtraction\b/i.test(q) && !/[0-9]/.test(q.replace(/\d+岁/g, '')))
@@ -693,7 +781,16 @@ export function clockAngles(h, m) {
 export function validWorkshop(b) {
   if (!b) return false
   if (b.type === 'clock')
-    return Number.isInteger(b.h) && b.h >= 1 && b.h <= 12 && Number.isInteger(b.m) && b.m >= 0 && b.m < 60
+    return (
+      Number.isInteger(b.h) &&
+      b.h >= 1 &&
+      b.h <= 12 &&
+      Number.isInteger(b.m) &&
+      b.m >= 0 &&
+      b.m < 60 &&
+      (b.compareMinutes === undefined ||
+        (Number.isInteger(b.compareMinutes) && b.compareMinutes >= 1 && b.compareMinutes <= 60))
+    )
   if (b.type === 'subtraction')
     return Number.isInteger(b.a) && Number.isInteger(b.b) && b.a >= 1 && b.a <= 20 && b.b >= 0 && b.b <= b.a
   return (
@@ -788,9 +885,32 @@ export function workshopLesson(spec, en, story) {
   }
   const first = activity(spec)
   const independent = activity(nextWorkshop(spec))
+  if (clock && spec.compareMinutes) {
+    const start = first.task.options[0],
+      end = independent.task.options[0]
+    const pair = { first: start, second: end, minutes: spec.compareMinutes }
+    first.task.clockPair = pair
+    independent.task.clockPair = pair
+    independent.line = t(
+      '在这段行程中，' + end + ' 和 ' + start + ' 哪个更晚？把钟拨到较晚的时刻。',
+      'On the same trip, which is later, ' + end + ' or ' + start + '? Set the clock to the later time.',
+    )
+    independent.task.feedback =
+      t(
+        end + ' 比 ' + start + ' 晚 ' + pair.minutes + ' 分钟。',
+        end +
+          ' is ' +
+          pair.minutes +
+          (pair.minutes === 1 ? ' minute' : ' minutes') +
+          ' later than ' +
+          start +
+          '. ',
+      ) + independent.task.feedback.slice(end.length + (en ? 2 : 1))
+    independent.task.options[1] = start
+  }
   const support = activity(
     clock
-      ? { type: 'clock', h: spec.h, m: spec.m ? 0 : 30 }
+      ? { type: 'clock', h: spec.h, m: spec.m ? 0 : spec.compareMinutes === 30 ? 15 : 30 }
       : minus
         ? {
             type: spec.type,
@@ -876,19 +996,33 @@ export function compatibleAge(topic, group) {
     age == null || (group === '7' ? age === 7 : group === '3-4' ? [3, 4].includes(age) : [5, 6].includes(age))
   )
 }
-export function containsCalculation(value, domestic = true) {
-  if (typeof value === 'string') return !!arithmeticFor(value, domestic)
-  return (
-    value && typeof value === 'object' && Object.values(value).some((v) => containsCalculation(v, domestic))
-  )
+export function containsCalculation(value) {
+  if (typeof value === 'string') return !!arithmeticFor(value)
+  return value && typeof value === 'object' && Object.values(value).some((v) => containsCalculation(v))
 }
-export function checkedMathLesson(b, domestic = true) {
-  const spec = lessonWorkshop({ topic: b.topic, goal: b.custom }, domestic)
+export function checkedMathLesson(b) {
+  const spec = lessonWorkshop({ topic: b.topic, goal: b.custom })
+  // Earlier single-time drafts must not answer a two-time comparison.
+  if (spec?.type === 'clock' && spec.compareMinutes) {
+    const board = b.tasks?.[0]?.workshop
+    const next = b.tasks?.[1]?.workshop
+    const later = nextWorkshop(spec)
+    if (
+      board?.type !== 'clock' ||
+      board.h !== spec.h ||
+      board.m !== spec.m ||
+      board.compareMinutes !== spec.compareMinutes ||
+      next?.type !== 'clock' ||
+      next.h !== later.h ||
+      next.m !== later.m
+    )
+      return false
+  }
   if (!spec || spec.type === 'clock')
     return (
-      !arithmeticIntent(b.topic, domestic) &&
-      !arithmeticIntent(b.custom, domestic) &&
-      !containsCalculation([b.title, b.lines, b.coach, b.tasks], domestic)
+      !arithmeticIntent(b.topic) &&
+      !arithmeticIntent(b.custom) &&
+      !containsCalculation([b.title, b.lines, b.coach, b.tasks])
     )
   if (!validWorkshop(spec) || !b.tasks?.[0]?.workshop || !b.coach?.support) return false
   if (
@@ -896,11 +1030,10 @@ export function checkedMathLesson(b, domestic = true) {
       (s) =>
         typeof s !== 'string' ||
         /\d/.test(s) ||
-        containsCalculation(s, false) ||
-        (domestic &&
-          /[零二两三四五六七八九十]\s*(?:个|枚|只|颗|块|根|张|件|朵|片|条)|(?:还剩|剩下|拿走|取走)了?\s*[零二两三四五六七八九十]/.test(
-            s,
-          )),
+        containsCalculation(s) ||
+        /[零二两三四五六七八九十]\s*(?:个|枚|只|颗|块|根|张|件|朵|片|条)|(?:还剩|剩下|拿走|取走)了?\s*[零二两三四五六七八九十]/.test(
+          s,
+        ),
     )
   )
     return false

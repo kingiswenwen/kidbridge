@@ -13,7 +13,15 @@ import { resumePage } from './readingProgress'
 import { lessonAge } from './lessonAge'
 import { forgetImages, warmImage, pageFor } from './BookImage'
 import React, { useState, useEffect, useRef, lazy, Suspense } from 'react'
-import { useFamilyTrial, useGeneration, JobNotice, clearForms, draft, remember } from './Generation'
+import {
+  useFamilyTrial,
+  useGeneration,
+  JobNotice,
+  clearForms,
+  draft,
+  remember,
+  familyDraft,
+} from './Generation'
 import { Home } from './Home'
 import { Account, useOwner, ConnectionNotice } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
@@ -148,7 +156,10 @@ export function App() {
   const owner = useOwner()
   const learning = useLearning()
   const [en, setEn] = useState(isEnglish)
-  const [age, ageState] = useState(initial.age)
+  const [resume] = useState(() =>
+    aiEnabled ? familyDraft(draft('job-family'), learning.index, isEnglish) : null,
+  )
+  const [age, ageState] = useState(resume?.form.ageYears ?? initial.age)
   const [previousAge, setPreviousAge] = useState(null)
   const ageRef = useRef(age)
   ageRef.current = age
@@ -156,7 +167,8 @@ export function App() {
   const [form, setForm] = useState(seed)
   const [plannedPractice, setPractice] = useState(null)
   const [recommendation, setRecommendation] = useState(null)
-  const [questions, setQuestions] = useState({})
+  const questionKey = (owner.session ? 'owner' : learning.index) + (en ? '-en' : '-zh')
+  const [questions, setQuestions] = useState(() => (resume ? { [questionKey]: resume.form.topic } : {}))
   const [local, refresh] = useState(loadLibrary)
   const [route, setRoute] = useState(() => parseRoute(location.hash))
   const [error, show] = useState('')
@@ -171,7 +183,13 @@ export function App() {
     if (view === 'studio' || view === 'stories') import('./Stories').catch(() => {})
   }, [view, owner.pending])
   const familyTrial = useFamilyTrial(owner, view)
-  const generation = useGeneration(owner, go, view, id, familyTrial)
+  const generation = useGeneration(owner, go, view, id, familyTrial, learning.index)
+  const pendingRequest = familyDraft(
+    owner.pending ? resume : generation.jobs.find((j) => j.family),
+    learning.index,
+    en,
+  )
+  const question = questions[questionKey] ?? pendingRequest?.form.topic
   const restored = useRef(false)
   useEffect(() => {
     if (!owner.session) return
@@ -364,9 +382,9 @@ export function App() {
     learning,
     sync,
     practice: plannedPractice,
-    practiceNext(report) {
+    practiceNext(report, interest = learning.practiceInterest) {
       const id = practiceFor(report)
-      setPractice({ id, issue: report.issue, interest: learning.profile?.interest })
+      setPractice({ id, issue: report.issue, interest })
       go('discover', id)
     },
     recommendation,
@@ -375,14 +393,15 @@ export function App() {
       const next = brief || nextBrief(report, en)
       const age = learning.profile?.age || report?.age
       if (age) setAge(age)
-      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: next.topic }))
+      setQuestions((prev) => ({ ...prev, [questionKey]: next.topic }))
       setRecommendation({ ...next, index: learning.index })
       go('home')
     },
-    question: questions[en ? 'en' : 'zh'],
+    question,
+    familyRequest: pendingRequest && pendingRequest.form.topic === question?.trim() ? pendingRequest : null,
     setQuestion(value) {
       setRecommendation(null)
-      setQuestions((prev) => ({ ...prev, [en ? 'en' : 'zh']: value }))
+      setQuestions((prev) => ({ ...prev, [questionKey]: value }))
     },
     sampleBand,
     lessonOlder: sampleBand?.older ?? true,
@@ -439,7 +458,7 @@ export function App() {
       go('stories', 'new')
     },
     resetDevice() {
-      if (!owner.session) generation.dismiss('plan')
+      generation.dismiss('family')
       learning.reset()
       forgetImages()
       clearForms()

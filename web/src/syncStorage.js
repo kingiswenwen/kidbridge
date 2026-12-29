@@ -2,7 +2,7 @@ import { cleanReport, readLearning, readSettings, settingKey, profileKey } from 
 import { courseKey, validLesson } from './guide.js'
 import { currentLesson } from './contentPolicy.js'
 import { progressKey } from './courseProgress.js'
-import { workshopTopic } from '../../server/taskBrief.mjs'
+import { motifOf, workshopTopic } from '../../server/taskBrief.mjs'
 import { request } from './catalog.js'
 
 export const linkKey = (i) => 'kb-sync-v1-' + i
@@ -134,10 +134,16 @@ function prepare(storage, i, data) {
   const settings = readSettings(storage),
     records = readLearning(storage)
   if (!Array.isArray(data.rows) || data.rows.length > 5 || !data.profile) throw Error('record')
+  // A remote change cannot supply a free-form goal. Drop the local goal if
+  // the setting was removed or the text still names the previous setting.
+  const prior = settings[i]
+  const stale =
+    prior.interest !== data.profile.interest &&
+    (!data.profile.interest || motifOf(prior.interestGoal) === prior.interest)
   settings[i] = {
     age: data.profile.age,
     interest: data.profile.interest,
-    interestGoal: settings[i].interestGoal,
+    interestGoal: stale ? '' : prior.interestGoal,
   }
   const checked = readSettings({ getItem: () => JSON.stringify(settings) })
   const local = records[i]

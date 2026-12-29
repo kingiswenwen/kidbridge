@@ -40,7 +40,7 @@ export function LearnerSelect({ ctx, onChange }) {
     </label>
   )
 }
-export function InterestGoalField({ t, value, onChange }) {
+export function InterestGoalField({ t, value, onChange, temporary = false }) {
   const invalid = !validInterestGoal(value)
   const hint = React.useId()
   return (
@@ -52,7 +52,7 @@ export function InterestGoalField({ t, value, onChange }) {
         aria-invalid={invalid}
         autoComplete="off"
         maxLength={interestGoalLimit}
-        placeholder={t('选填，例如用恐龙故事练习倒数', 'Optional, e.g. Read train times')}
+        placeholder={t('选填，例如用故事练习倒数', 'Optional, e.g. Count back in a story')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -62,7 +62,9 @@ export function InterestGoalField({ t, value, onChange }) {
               '请用简短文字，不含联系方式、网址或长串数字。',
               'Use a short goal without contacts, links or long numbers.',
             )
-          : t('下节课会沿用，可清空。请勿填写个人信息。', 'Saved for next time. No personal details.')}
+          : temporary
+            ? t('只用于这节课。请勿填写个人信息。', 'Only for this lesson. No personal details.')
+            : t('下节课会沿用，可清空。请勿填写个人信息。', 'Saved for next time. No personal details.')}
       </small>
     </label>
   )
@@ -135,12 +137,11 @@ function ObservedSteps({ steps, t, comparisons = [] }) {
     </p>
   ))
 }
-function SkillPractice({ ctx, report, plan }) {
+function SkillPractice({ ctx, report, plan, interest }) {
   const { t, en } = ctx
   const [open, set] = useState(false)
   const spec = practiceWorkshop(report)
   const exercise = workshopLesson(spec, en, { cover: { focus: 'star' } })
-  const interest = ctx.learning.profile?.interest
   const title = practicePrompt(spec, interest, en, workshopTopic(spec, en))
   const spoken = practicePrompt(spec, interest, en, exercise.lines[1])
   return (
@@ -167,6 +168,7 @@ function SkillPractice({ ctx, report, plan }) {
         >
           <Workshop
             task={exercise.tasks[0]}
+            interest={interest}
             line={spoken}
             firstTool={report.issue}
             t={t}
@@ -264,7 +266,14 @@ function PracticeResult({ report: r, t, demo }) {
         </strong>
         {r.done
           ? t(
-              r.total + ' 个分给 ' + r.people + ' 人，每人 ' + each + ' 个，剩 ' + remainder + ' 个。',
+              r.total +
+                ' 个分给 ' +
+                r.people +
+                (r.recipient === 'bird' ? ' 只小鸟，每只 ' : ' 人，每人 ') +
+                each +
+                ' 个，剩 ' +
+                remainder +
+                ' 个。',
               r.total + ' shared by ' + r.people + ' gives ' + each + ' each with ' + remainder + ' left.',
             )
           : t('这道题未完成。', 'This task was not completed.')}
@@ -272,7 +281,12 @@ function PracticeResult({ report: r, t, demo }) {
         {r.done &&
           remainder > 0 &&
           t(
-            '剩下的 ' + remainder + ' 个不够 ' + r.people + ' 人再分一轮。',
+            '剩下的 ' +
+              remainder +
+              ' 个不够 ' +
+              r.people +
+              (r.recipient === 'bird' ? ' 只小鸟' : ' 人') +
+              '再分一轮。',
             'The ' + remainder + ' left cannot fill another round for ' + r.people + '. ',
           )}
         {!demo &&
@@ -307,7 +321,7 @@ function PracticeResult({ report: r, t, demo }) {
     </div>
   )
 }
-export function NextPractice({ ctx, report, plan = false }) {
+export function NextPractice({ ctx, report, plan = false, interest = ctx.learning.practiceInterest }) {
   const { t, en } = ctx
   if (report.activity) {
     const b = savedActivity(report.activity)
@@ -315,7 +329,7 @@ export function NextPractice({ ctx, report, plan = false }) {
     if (!path) return <p>{t('原课已移除。', 'Original lesson removed.')}</p>
     return (
       <div className="nextPractice">
-        <h3>{inSetting(ctx.learning.profile?.interest, b.en, path.question)}</h3>
+        <h3>{inSetting(interest, b.en, path.question)}</h3>
         <p>{path.goal}</p>
         {plan && (
           <Button
@@ -335,7 +349,7 @@ export function NextPractice({ ctx, report, plan = false }) {
       </div>
     )
   }
-  if (report.workshop) return <SkillPractice ctx={ctx} report={report} plan={plan} />
+  if (report.workshop) return <SkillPractice ctx={ctx} report={report} plan={plan} interest={interest} />
   const { count, object, shares } = sampleRef(practiceFor(report))
   const amount = portion(count, object, en)
   return (
@@ -343,11 +357,15 @@ export function NextPractice({ ctx, report, plan = false }) {
       <h3>
         {t('课后下一题', 'After class · Next problem')} ·{' '}
         {inSetting(
-          ctx.learning.profile?.interest,
+          interest,
           en,
           t(
-            '把' + amount + '平均分给 ' + shares + ' 位朋友。',
-            'Share ' + amount + ' equally among ' + shares + ' friends.',
+            '把' + amount + '平均分给 ' + shares + (report.recipient === 'bird' ? ' 只小鸟。' : ' 位朋友。'),
+            'Share ' +
+              amount +
+              ' equally among ' +
+              shares +
+              (report.recipient === 'bird' ? ' birds.' : ' friends.'),
           ),
         )}
       </h3>
@@ -367,7 +385,7 @@ export function NextPractice({ ctx, report, plan = false }) {
           ),
         }[report.issue] || t('换一组物品，试试能否自己完成。', 'Try a fresh example independently.')}
       </p>
-      <Button variant="primary" onClick={() => ctx.practiceNext(report)}>
+      <Button variant="primary" onClick={() => ctx.practiceNext(report, interest)}>
         {t('用新题再练一次', 'Try a new problem')}
         <ArrowRight />
       </Button>
@@ -380,7 +398,16 @@ export function NextPractice({ ctx, report, plan = false }) {
     </div>
   )
 }
-export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKey, auto, ideaLabel }) {
+export function SaveReport({
+  ctx,
+  report,
+  trial = false,
+  age = ctx.age,
+  cursorKey,
+  auto,
+  ideaLabel,
+  interest,
+}) {
   const { t, learning } = ctx
   const [saved, mark] = useState(report.ref ? learning.index : null)
   const [style, choose] = useState(report.style ?? learning.records[0]?.style ?? 0)
@@ -393,7 +420,7 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
           : t('家长报告 · 平均分', 'Family report · Sharing')}
       </h2>
       <ReportText report={report} t={t} ideaLabel={ideaLabel} />
-      <NextPractice report={{ ...report, style }} ctx={ctx} plan />
+      <NextPractice report={{ ...report, style }} ctx={ctx} plan interest={interest} />
       {auto ? (
         <p role="status">
           {learning.records.some((r) => r.ref === report.ref) ? (
@@ -465,16 +492,14 @@ export function SaveReport({ ctx, report, trial = false, age = ctx.age, cursorKe
 function Preferences({ ctx }) {
   const { learning, t } = ctx
   const profile = learning.profile
-  const [age, setAge] = useState(profile?.age || learning.records[0]?.age || ctx.age || 0)
-  const [interest, setInterest] = useState(profile?.interest || '')
+  const age = profile?.age || 0
+  const interest = profile?.interest || ''
   const [goal, setGoal] = useState(profile?.interestGoal || '')
   const [saved, mark] = useState(false)
   React.useEffect(() => {
-    if (profile) {
-      setAge(profile.age || learning.records[0]?.age || ctx.age || 0)
-      setInterest(profile.interest || '')
-    }
-  }, [profile?.age, profile?.interest])
+    const current = profile?.interestGoal || ''
+    setGoal((draft) => draft.trim() === current ? draft : current)
+  }, [profile?.interest, profile?.interestGoal])
   const progress = sharingProgress(learning.records)
   return (
     <section className="learnerPrefs">
@@ -485,8 +510,7 @@ function Preferences({ ctx }) {
             aria-label={t('档案年龄', 'Profile age')}
             value={age}
             onChange={(value) => {
-              if (learning.configure({ age: value, interest })) {
-                setAge(value)
+              if (learning.configure({ age: value })) {
                 ctx.setAge(value)
                 mark(true)
               }
@@ -503,9 +527,8 @@ function Preferences({ ctx }) {
             aria-label={t('喜欢的情境', 'Favorite setting')}
             value={interest}
             onChange={(value) => {
-              if (learning.configure({ age, interest: value })) {
-                setInterest(value)
-                ctx.setAge(age)
+              if (learning.configure({ interest: value })) {
+                learning.setInterestEnabled(true)
                 mark(true)
               }
             }}
@@ -521,13 +544,15 @@ function Preferences({ ctx }) {
         value={goal}
         onChange={(value) => {
           setGoal(value)
-          mark(validInterestGoal(value) && learning.configure({ age, interest, interestGoal: value }))
+          const saved = validInterestGoal(value) && learning.configure({ interestGoal: value })
+          if (saved && value.trim()) learning.setInterestEnabled(true)
+          mark(saved)
         }}
       />
       <p className="note">
         {t(
-          '兴趣目标不跨设备同步。生成前可修改目标或取消情境，代号和作答不会发送。',
-          'Interest goals don’t sync across devices. Edit yours or remove the setting before sending. No nickname or answers are sent.',
+          '更换或取消情境会清空原兴趣目标。目标只存本机，备课和筛选年龄不改档案年龄。代号和作答不会发送。',
+          'Changing or removing the setting clears the previous goal. Goals stay on this device. Lessons and filters leave the profile age unchanged. No nickname or answers are sent.',
         )}
       </p>
       {saved && validInterestGoal(goal) && (
@@ -576,7 +601,7 @@ export function Family({ ctx }) {
       <LearnerSelect
         ctx={ctx}
         onChange={(i) => {
-          const age = learning.settings?.[i]?.age || learning.data?.[i]?.[0]?.age
+          const age = learning.settings?.[i]?.age
           ctx.setAge(age || 0)
         }}
       />

@@ -40,11 +40,15 @@ export function checkedBoard({ task, value }, en) {
   const { each, remainder } = division(target, shares)
   const unit = classifiers[object] || '个'
   const amount = portion(target, object, en)
-  const per = en ? `${shares} friends · ${each} each` : `${shares} 人，每人 ${each} ${unit}`
+  const birds = task.recipient === 'bird'
+  const group = birds ? 'birds' : 'friends'
+  const per = en
+    ? `${shares} ${group} · ${each} each`
+    : `${shares} ${birds ? '只小鸟，每只' : '人，每人'} ${each} ${unit}`
   const left = en ? `${remainder} left` : `剩 ${remainder} ${unit}`
   const equation = `${shares} × ${each} + ${remainder} = ${target}`
   const spoken = en
-    ? `${amount}. ${shares} friends get ${each} each. ${remainder} left. Check. ${shares} times ${each} plus ${remainder} equals ${target}.`
+    ? `${amount}. ${shares} ${group} get ${each} each. ${remainder} left. Check. ${shares} times ${each} plus ${remainder} equals ${target}.`
     : `${amount}，${per}，${left}。验算，${shares}乘${each}加${remainder}等于${target}。`
   return { task, value, amount, per, left, remainder, equation, spoken }
 }

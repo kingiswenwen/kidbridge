@@ -22,10 +22,11 @@ test('Chinese and English questions can drive the same interactive tray without 
     assert.equal(matchQuestion(q), 'share-7-strawberry-3')
   assert.equal(matchQuestion('十根香蕉，两个人怎么分'), 'share-10-banana')
   assert.equal(matchQuestion('Share four leaves between two people'), 'share-4-leaf')
+  assert.equal(matchQuestion('How can five friends share eight apples?'), 'share-8-apple-5')
   for (const q of [
     '十二个苹果怎么分',
     '2个苹果分给三个人',
-    'How can five friends share eight apples?',
+    'How can six friends share eight apples?',
     'How do trains work?',
     '',
   ])
@@ -43,7 +44,7 @@ test('Chinese and English questions can drive the same interactive tray without 
 test('all item and plate combinations accept maximal equal shares only, never create extra items', () => {
   let count = 0
   for (const object of items)
-    for (const shares of [2, 3, 4])
+    for (const shares of [2, 3, 4, 5])
       for (let n = shares; n <= 20; n++) {
         const slug = 'share-' + n + '-' + object + (shares > 2 ? '-' + shares : '')
         const b = sampleLesson(slug, false, true),
@@ -66,7 +67,7 @@ test('all item and plate combinations accept maximal equal shares only, never cr
         assert.equal(sharesMatch(plates, n), n % shares === 0)
         count++
       }
-  assert.equal(count, 54 * items.length)
+  assert.equal(count, 70 * items.length)
 })
 test('the request for help, not the prediction, selects the second scene', () => {
   for (const item of topicsToTry)

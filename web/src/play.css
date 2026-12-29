@@ -201,3 +201,70 @@
     transition: none;
   }
 }
+
+/* The covers, live boards and wrap-up show the same two groups. */
+.blockSpread {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+}
+.blockSpread > div {
+  display: flex;
+  justify-content: center;
+}
+.app .blockSpread .toyBlock {
+  width: 19%;
+  max-width: 82px;
+  height: auto;
+}
+.app .lessonCover:has(.blockSpread) .coverIllustration {
+  width: 90%;
+  aspect-ratio: 2;
+  border-radius: 16%;
+}
+.blockPairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #fff3ce;
+  border-radius: 22px;
+  padding: 8px;
+}
+.blockPairs > div {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+}
+.game .blockPairs button {
+  width: 64px;
+  height: 50px;
+  min-height: 50px;
+  position: relative;
+}
+.blockPairs button:disabled {
+  opacity: 1;
+}
+.blockPairs span {
+  position: absolute;
+  background: white;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: bold;
+}
+.game .blockChoices .quantityTray {
+  padding: 14px 6px;
+}
+.game .blockChoices.paired .quantityTray {
+  min-height: 64px;
+  margin-top: 10px;
+}
+.blockChoices span {
+  width: 100%;
+  font-size: clamp(15px, 2vw, 21px);
+  font-weight: 700;
+  text-align: center;
+}

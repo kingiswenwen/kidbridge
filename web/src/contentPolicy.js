@@ -1,4 +1,5 @@
-import { domestic } from './guide.js'
+import { checkedPinyinLesson } from '../../server/pinyinLesson.mjs'
+import { checkedCountLesson } from '../../server/countLesson.mjs'
 import { subjectOf, subjectName, teachingLanguage, instruction } from './topicSubjects.js'
 import {
   edition,
@@ -6,18 +7,19 @@ import {
   workshopFor,
   arithmeticIntent,
   checkedMathLesson,
+  checkedSharingLesson,
 } from '../../server/taskBrief.mjs'
 export function isLocal(b) {
   return b?.edition === edition && b.origin === 'local' && !b.generationId
 }
 export function verifiedMath(b) {
-  if (
-    b.tasks?.[0]?.lab === 'share' &&
-    !arithmeticIntent(b.topic, domestic) &&
-    !(domestic && arithmeticIntent(b.custom))
-  )
-    return true
-  return checkedMathLesson(b, domestic)
+  if (b.tasks?.[0]?.lab === 'share' && !arithmeticIntent(b.topic) && !arithmeticIntent(b.custom)) return true
+  return checkedMathLesson(b)
+}
+// Use the same checks when an in-flight generation crosses a deployment
+// and when a family reopens a local or synchronized lesson.
+export function verifiedFamily(b) {
+  return verifiedMath(b) && checkedSharingLesson(b) && checkedPinyinLesson(b) && checkedCountLesson(b)
 }
 export function currentLesson(b) {
   if (b?.edition !== edition || !validCover(b.cover) || !b.title?.trim() || !b.topic?.trim()) return false
@@ -26,12 +28,12 @@ export function currentLesson(b) {
   // adult review/export and require a checked clock before the next handoff.
   if (
     b.familyTrial &&
-    workshopFor(b.topic, domestic)?.type === 'clock' &&
+    workshopFor(b.topic)?.type === 'clock' &&
     !b.tasks?.[0]?.workshop &&
     b.tasks?.[0]?.lab !== 'share'
   )
     return false
-  if (b.origin === 'model' && !verifiedMath(b)) return false
+  if (b.origin === 'model' && !(b.familyTrial ? verifiedFamily(b) : verifiedMath(b))) return false
   const subject = subjectOf(b.topic)
   if (b.origin === 'adaptive')
     return (

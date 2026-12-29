@@ -1,5 +1,7 @@
 import { Button, Radio, RadioGroup, TextField } from './Controls'
+import { BlockSpread, isBlockBoard } from './BlockBoard'
 import { Dial } from './Workshop'
+import { workshopCounters } from './learningTools'
 import { motifs, arithmeticResult } from '../../server/taskBrief.mjs'
 import { AttemptSummary } from './AttemptSummary'
 import { recordAction, addMistake } from './answerStats'
@@ -100,20 +102,19 @@ function ResultScene({ evidence, b, t }) {
   if (!evidence) return <SceneImage b={b} />
   const { task, value } = evidence.second?.task?.workshop ? evidence.second : evidence
   const board = task.workshop
-  if (board && Object.hasOwn(motifs, b.motif)) {
+  if (board && Object.hasOwn(workshopCounters, b.motif)) {
     const clock = board.type === 'clock'
-    const icons = { train: '🎟️', dinosaur: '🥚', forest: '🌰', ocean: '🐚', rocket: '🚀' }
     return (
       <figure className="evidence lessonProof storyProof">
         <span className="storyActor" aria-hidden="true">
-          {motifs[b.motif][2]}
+          {b.motif === 'space' ? '🪐' : motifs[b.motif][2]}
         </span>
         {clock ? (
           <Dial hour={board.h} minute={board.m} t={t} />
         ) : (
           <div className="proofObjects" aria-hidden="true">
             {Array.from({ length: arithmeticResult(board) }, (_, i) => (
-              <span key={i}>{icons[b.motif]}</span>
+              <span key={i}>{workshopCounters[b.motif]}</span>
             ))}
           </div>
         )}
@@ -127,7 +128,9 @@ function ResultScene({ evidence, b, t }) {
     task.kind === 'compare' ? value : task.kind === 'count' || task.kind === 'build' ? [task.amount] : []
   return (
     <figure className="evidence lessonProof">
-      {rows.length ? (
+      {isBlockBoard(task) ? (
+        <BlockSpread task={task} label={task.feedback} />
+      ) : rows.length ? (
         <div className="proofGroups">
           {rows.map((n, i) => (
             <div key={i}>
@@ -498,6 +501,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           restored || {
             total: firstIssue?.task?.target ?? b.tasks[0].target,
             people: firstIssue?.task?.shares ?? b.tasks[0].shares ?? 2,
+            recipient: b.tasks[0].recipient,
             issue: firstIssue?.type,
           },
           en,
@@ -527,7 +531,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
   // the visible feedback. A check must not restart the opening narration.
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
   // Once the new problem has feedback, the previous transition is obsolete.
-  const subtraction = !ctx.isInternational && workshop?.type === 'subtraction'
+  const subtraction = workshop?.type === 'subtraction'
   const showCue = (page !== 2 && !subtraction) || praise || !(events.stats?.[phase] || events[phase])
   function cueHeading() {
     if (praise) return praise.heading
@@ -791,6 +795,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
           <Play
             key={boardKey}
             onShareCheck={checkSharing}
+            interest={b.motif}
             firstTool={page === 1 ? b.firstTool : null}
             startWithFrame={subtraction && page === 1 && prediction === 1}
             moonTest={moon && { ...moon, guided: scene.support }}
@@ -1018,6 +1023,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               cursorKey={cursorKey}
               trial={trial}
               age={b.ageYears || ctx.age}
+              interest={b.familyTrial ? b.motif || '' : undefined}
               report={summary}
               auto={auto}
               ideaLabel={guessLabel || (prediction === -1 ? unsure : null)}

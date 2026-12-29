@@ -11,7 +11,9 @@ import {
   saveSettings,
   sharingProgress,
   profileGoal,
+  personalGoal,
   personalRequest,
+  lessonInterests,
   interestGoalLimit,
   lessonGoal,
   validInterestGoal,
@@ -43,7 +45,7 @@ test('current arrangement wins after any previous mistake in both the demo and t
   assert.equal(sharesMatch([3, 3, 3, 3], 14), true)
 })
 
-test('an optional interest goal survives age and setting changes but never crosses profiles', () => {
+test('age edits keep the current goal, replacing or clearing a setting discards the old goal', () => {
   let data = JSON.stringify([{ age: 5, interest: 'train' }])
   const storage = {
     getItem: () => data,
@@ -54,9 +56,11 @@ test('an optional interest goal survives age and setting changes but never cross
   const [legacy] = readSettings(storage)
   assert.deepEqual(legacy, { age: 5, interest: 'train' })
   saveSettings(storage, 0, { ...legacy, interestGoal: ' Read a timetable ' })
-  saveSettings(storage, 0, { age: 7, interest: 'ocean' })
+  saveSettings(storage, 0, { age: 7 })
+  assert.deepEqual(readSettings(storage)[0], { age: 7, interest: 'train', interestGoal: 'Read a timetable' })
+  saveSettings(storage, 0, { interest: 'ocean' })
   const [first, second] = readSettings(storage)
-  assert.deepEqual(first, { age: 7, interest: 'ocean', interestGoal: 'Read a timetable' })
+  assert.deepEqual(first, { age: 7, interest: 'ocean' })
   assert.equal(second.interestGoal, undefined)
   for (const value of [
     'x'.repeat(interestGoalLimit + 1),
@@ -68,8 +72,68 @@ test('an optional interest goal survives age and setting changes but never cross
     assert.throws(() => saveSettings(storage, 0, { ...first, interestGoal: value }))
   }
   assert.deepEqual(readSettings(storage)[0], first)
-  saveSettings(storage, 0, { ...first, interestGoal: '' })
-  assert.deepEqual(readSettings(storage)[0], { age: 7, interest: 'ocean' })
+  saveSettings(storage, 0, { interestGoal: 'Count the shells' })
+  assert.deepEqual(readSettings(storage)[0], { ...first, interestGoal: 'Count the shells' })
+  saveSettings(storage, 0, { interest: '' })
+  assert.deepEqual(readSettings(storage)[0], { age: 7, interest: '' })
+})
+
+test('opting out removes both saved fields, and an explicit new goal can still be used', () => {
+  const dino = { age: 7, interest: 'dinosaur', interestGoal: '拿恐龙蛋练习' }
+  const train = { age: 7, interest: 'train', interestGoal: 'trains and telling time' }
+  for (const [topic, en, age, profile] of [
+    ['蓝色和黄色的积木一共有几块？', false, 3, dino],
+    ['拼音 b 和 p 分不清怎么办？', false, 4, dino],
+    ['How can 3 friends share 8 apples?', true, 5, train],
+    ['Can we set the clock to 4:30?', true, 6, train],
+    ['How can we check 13-6?', true, 6, train],
+  ]) {
+    for (const pref of [profile, { interestGoal: profile.interestGoal }]) {
+      const result = lessonInterests(pref, topic, false)
+      assert.deepEqual(result, { available: true, scene: '', effectiveInterestGoal: '', motif: undefined })
+      const goal = lessonGoal({
+        topic,
+        en,
+        style: 0,
+        selectedGoal: personalGoal(topic, en, 0),
+        scene: result.scene,
+        interestGoal: result.effectiveInterestGoal,
+      })
+      const request = personalRequest(topic, en, age, goal)
+      assert.doesNotMatch(JSON.stringify(request), /恐龙|train|telling time|颜料/i)
+      assert.equal(lessonInterests(pref, topic, true).effectiveInterestGoal, profile.interestGoal)
+    }
+    assert.equal(profile.age, 7)
+    const replacement = lessonInterests(profile, topic, false, 'Use an ocean story')
+    assert.equal(replacement.motif, 'ocean')
+    assert.equal(replacement.effectiveInterestGoal, 'Use an ocean story')
+  }
+})
+
+test('a new interest in the question overrides both saved fields, including a free-form setting', () => {
+  for (const [topic, en, expected] of [
+    ['孩子3岁喜欢积木，想数一数蓝色和黄色积木。', false, /积木/],
+    ['孩子4岁喜欢小猫，拼音b和p总是分不清，ba和pa读起来也混怎么办？', false, /小猫.*b.*p/],
+    ['My 5-year-old loves birds. Share 15 grapes equally among 5 birds. How many each?', true, /birds/],
+    [
+      'My 6-year-old loves space. Is 4:30 or 5:00 later, and where is the minute hand at half past?',
+      true,
+      /space/,
+    ],
+    ['My child loves robots. What is 13 - 6?', true, /ten-frame/],
+  ]) {
+    const result = lessonInterests(
+      en
+        ? { interest: 'train', interestGoal: 'trains and telling time' }
+        : { interest: 'dinosaur', interestGoal: '恐龙蛋' },
+      topic,
+      true,
+    )
+    assert.equal(result.scene, '')
+    assert.equal(result.effectiveInterestGoal, '')
+    assert.match(personalGoal(topic, en, 0), expected)
+    assert.doesNotMatch(JSON.stringify(result), /恐龙|dinosaur|train|telling time/i)
+  }
 })
 
 test('the next AI lesson carries the visible goal without changing the checked task or request fields', () => {

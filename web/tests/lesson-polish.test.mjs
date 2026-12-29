@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { slides } from '../src/materials.js'
-import { forAge, scienceList, scienceTopics } from '../src/guide.js'
+import { forAge, scienceFilters, scienceList, scienceTopics } from '../src/guide.js'
 import { completionText, boardTitle, coachProgress } from '../src/lessons.js'
 import { sharePrompt } from '../src/coachSteps.js'
 
@@ -17,6 +17,39 @@ test('topic filters exactly partition age-eligible science activities', () => {
     scienceList(slides, 5, 'space').map((x) => x[0]),
     ['phases', 'sun'],
   )
+})
+test('Explore hides empty topics in both languages and falls back to eligible cards when age changes', () => {
+  const space = scienceFilters(slides, 6, 'space')
+  assert.equal(space.topic, 'space')
+  assert.deepEqual(
+    space.items.map(([id]) => id),
+    ['phases', 'sun'],
+  )
+  for (const age of [3, 4]) {
+    const filtered = scienceFilters(slides, age, space.topic)
+    assert.equal(filtered.topic, 'all')
+    assert.deepEqual(filtered.items, forAge(slides, age))
+    assert.deepEqual(
+      filtered.topics.map(({ zh, en }) => [zh, en]),
+      [
+        ['全部科学', 'All science'],
+        ['光与颜色', 'Light & color'],
+        ['植物', 'Plants'],
+      ],
+    )
+    assert.deepEqual(
+      filtered.topics.map(({ items }) => items.length),
+      age === 3 ? [2, 1, 1] : [3, 2, 1],
+    )
+  }
+  for (const age of [0, 5, 6, 7]) {
+    const { topics } = scienceFilters(slides, age, 'all')
+    assert.deepEqual(
+      topics.map(({ id }) => id),
+      scienceTopics.map(([id]) => id),
+    )
+    assert(topics.every(({ items }) => items.length > 0))
+  }
 })
 test('guided practice expands the route, all five screens are numbered and titles use current inventory', () => {
   const task = { lab: 'share', object: 'banana', target: 8, shares: 3 }

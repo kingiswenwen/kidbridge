@@ -2450,6 +2450,12 @@ dialog.personalDialog {
 .questActions > .link[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
+.homeSettings {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
 .homeLesson {
   font-size: 15px;
 }

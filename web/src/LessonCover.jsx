@@ -1,6 +1,7 @@
 import { subjectOf } from './topicSubjects'
 import { TopicArt } from './TopicArt'
 import React from 'react'
+import { isBlockBoard } from './BlockBoard'
 import { Art, LessonArt } from './Play'
 import { Picture } from './Commons'
 import { validCover, motifs, motifOf } from '../../server/taskBrief.mjs'
@@ -67,8 +68,9 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
   const c = book.cover
   if (!validCover(c)) return <LessonArt b={book} />
   const title = titleOf(book)
-  const subject = book.tasks?.[0]?.lab === 'share' ? null : subjectOf(book.topic) || book.subject
-  const dinosaur = (book.motif || motifOf(book.topic) || motifOf(book.custom)) === 'dinosaur'
+  const blocks = isBlockBoard(book.tasks?.[0])
+  const subject = blocks || book.tasks?.[0]?.lab === 'share' ? null : subjectOf(book.topic) || book.subject
+  const dinosaur = !blocks && (book.motif || motifOf(book.topic) || motifOf(book.custom)) === 'dinosaur'
   const picture = scenes[c.focus + ':' + c.accent]
   const share = book.tasks?.[0]?.lab === 'share'
   return (
@@ -86,7 +88,7 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
           <Dinosaur clock={book.tasks?.[0].workshop?.type === 'clock'} />
         ) : subject ? (
           <TopicArt subject={subject} en={lang} />
-        ) : share ? (
+        ) : share || blocks ? (
           <LessonArt b={book} />
         ) : picture ? (
           <Picture
@@ -101,12 +103,15 @@ export function LessonCover({ book, compact = false, lang = book.en }) {
           <Art name={c.focus} />
         )}
       </div>
-      {!dinosaur && share && book.tasks[0].object !== book.motif && Object.hasOwn(motifs, book.motif) && (
-        <div className="coverAccent motifArt" aria-hidden="true">
-          {motifs[book.motif][2]}
-        </div>
-      )}
-      {!dinosaur && !subject && !share && (
+      {!dinosaur &&
+        (share || blocks) &&
+        book.tasks[0].object !== book.motif &&
+        Object.hasOwn(motifs, book.motif) && (
+          <div className="coverAccent motifArt" aria-hidden="true">
+            {motifs[book.motif][2]}
+          </div>
+        )}
+      {!dinosaur && !subject && !share && !blocks && (
         <div className="coverAccent" aria-hidden="true">
           <Art name={c.accent} />
         </div>

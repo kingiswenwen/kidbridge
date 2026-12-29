@@ -3,8 +3,8 @@ import { Confirm } from './Commons'
 import { edition, validCover } from '../../server/taskBrief.mjs'
 import React, { useState, useEffect, useRef } from 'react'
 import { request, problemText, aiEnabled } from './catalog'
-import { domestic, validLesson, courseKey, safeList, updateItem } from './guide'
-import { verifiedMath } from './contentPolicy'
+import { validLesson, courseKey, safeList, updateItem } from './guide'
+import { verifiedFamily } from './contentPolicy'
 import { shelf, writeBook, mergeImages } from './library'
 
 const key = (k) => 'kb-work-v2-' + k
@@ -46,6 +46,40 @@ export function finishImages(id, info) {
 export function clearForms() {
   for (const k of ['plan', 'current-plan', 'story']) remember(k, null)
 }
+// Resume only a request submitted by this learner in this tab and UI language.
+// An older ticket without this context may still be polled, never guessed.
+export function familyDraft(job, learner, english) {
+  const { form, options } = job || {}
+  if (
+    job?.family !== true ||
+    job.kind !== 'plan' ||
+    !['running', 'failed'].includes(job.state) ||
+    !options ||
+    options.learner !== learner ||
+    options.english !== english ||
+    form?.familyTrial !== true ||
+    form.edition !== edition ||
+    typeof form.topic !== 'string' ||
+    typeof form.custom !== 'string' ||
+    typeof form.en !== 'boolean' ||
+    ![3, 4, 5, 6, 7].includes(form.ageYears) ||
+    ![0, 1, 2].includes(form.teachingStyle) ||
+    typeof options.interestGoal !== 'string' ||
+    !['useInterest', 'useNext', 'include', 'editOptions'].every((k) => typeof options[k] === 'boolean')
+  )
+    return null
+  return job
+}
+function failedJob(job, details) {
+  const { kind, id, form, options } = job
+  return {
+    kind,
+    id,
+    state: 'failed',
+    ...details,
+    ...(job.family && options && { form, options }),
+  }
+}
 function save(job, data) {
   if (job.kind === 'story') {
     const id = data.storyId
@@ -75,8 +109,10 @@ function save(job, data) {
   if (
     job.form.edition === edition &&
     (data.edition !== edition || data.origin !== 'model' || !validCover(data.cover) || !data.title)
-  )
+  ) {
+    if (job.family) return null
     throw Error('Model result was not verified')
+  }
   const b = {
     ...job.form,
     origin: data.origin,
@@ -93,8 +129,10 @@ function save(job, data) {
   }
   // An older server may finish an unchecked lesson across a deployment.
   // End the job without saving or acknowledging a rejected draft.
-  if (domestic && job.family && !verifiedMath(b)) return null
-  if (!b.coach?.paths || !validLesson(b)) throw Error('invalid')
+  if (!b.coach?.paths || !validLesson(b) || (job.family && !verifiedFamily(b))) {
+    if (job.family) return null
+    throw Error('invalid')
+  }
   if (!safeList(courseKey).some((row) => row?.id === b.id)) updateItem(courseKey, b)
   return b.id
 }
@@ -133,7 +171,7 @@ export function useFamilyTrial(owner, view) {
     },
   }
 }
-export function useGeneration(owner, go, view, item, trial) {
+export function useGeneration(owner, go, view, item, trial, learner) {
   const [jobs, setJobs] = useState(readJobs)
   const [retry, check] = useState(0)
   const [trouble, error] = useState({})
@@ -195,25 +233,28 @@ export function useGeneration(owner, go, view, item, trial) {
             if (info.charge && info.charge.settlement !== 'spent') throw Error('Unsettled result')
             const target = save(job, info.data)
             if (target === null) {
-              write(kind, { kind, id, state: 'failed', reviewFailed: true, charge: info.charge })
+              write(kind, failedJob(job, { reviewFailed: true, charge: info.charge }))
               refresh(true)
               return
             }
-            write(kind, { kind, id, state: 'done', target, at: Date.now() })
+            const origin = job.options?.learner
+            write(kind, { kind, id, state: 'done', target, at: Date.now(), learner: origin })
             request(path + 'ack', { id }, 12000)
               .then(() => refresh())
               .catch(() => {})
             if (kind === 'story') remember('story', null)
-            if (location.hash === job.route) go(kind === 'story' ? 'studio' : 'outline', target)
+            if (location.hash === job.route && (origin == null || origin === learner))
+              go(kind === 'story' ? 'studio' : 'outline', target)
           } else if (info.state === 'saved') write(kind, null)
-          else
-            write(kind, {
+          else if (['failed', 'interrupted', 'expired'].includes(info.state))
+            write(
               kind,
-              id,
-              state: 'failed',
-              charge: info.charge,
-              error: info.error || { status: 503, message: '生成已中断或结果已过期，请检查已有作品。' },
-            })
+              failedJob(job, {
+                charge: info.charge,
+                error: info.error || { status: 503, message: '生成已中断或结果已过期，请检查已有作品。' },
+              }),
+            )
+          else throw Error('Unconfirmed job state')
         }
         refresh(true)
       } catch (e) {
@@ -228,11 +269,11 @@ export function useGeneration(owner, go, view, item, trial) {
       active = false
       timers.forEach(clearTimeout)
     }
-  }, [signed, family, running, retry, view, item])
+  }, [signed, family, running, retry, view, item, learner])
   function busy(kind) {
     return visible.some((j) => j.kind === kind && j.state === 'running')
   }
-  function start(kind, input, form) {
+  function start(kind, input, form, options) {
     if (
       family
         ? kind !== 'plan' || trial.state !== 'ready' || !form.familyTrial
@@ -241,7 +282,19 @@ export function useGeneration(owner, go, view, item, trial) {
       throw Error('incompatible')
     if (draft('job-' + slot(kind))?.state === 'running') return
     const id = crypto.randomUUID()
-    write(kind, { kind, id, form, edition, route: location.hash, state: 'running', at: Date.now() })
+    // UI choices stay in the tab's job ticket. Neither the API nor the saved
+    // lesson receives the learner index, switches or prior recommendation.
+    const job = {
+      kind,
+      id,
+      form,
+      edition,
+      route: location.hash,
+      state: 'running',
+      at: Date.now(),
+      ...(family && { family, options }),
+    }
+    write(kind, job)
     // Only this deliberate action may start work. A lost reply only triggers status reads.
     request(path + 'jobs', { id, kind, input, ...(family && { guardian: true }) }, 20000)
       .then(() => refresh())
@@ -252,8 +305,8 @@ export function useGeneration(owner, go, view, item, trial) {
           draft('job-' + slot(kind))?.state !== 'running'
         )
           return
-        if (e.status >= 400 && e.status < 500 && e.status !== 401) {
-          write(kind, { kind, id, state: 'failed', error: { status: e.status, message: e.message } })
+        if (e.status >= 400 && e.status < 500 && ![401, 408].includes(e.status)) {
+          write(kind, failedJob(job, { error: { status: e.status, message: e.message } }))
           refresh(true)
         }
       })
@@ -276,6 +329,9 @@ export function JobNotice({ ctx }) {
   const { t, go, generation: g } = ctx
   const last = g.jobs.filter((j) => j.state === 'done').sort((a, b) => b.at - a.at)[0]
   return g.jobs
+    .filter(
+      (j) => !j.family || (j.options?.learner ?? j.learner ?? ctx.learning.index) === ctx.learning.index,
+    )
     .filter(
       (j) =>
         j.state !== 'done' ||

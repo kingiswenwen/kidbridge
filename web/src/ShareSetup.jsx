@@ -21,7 +21,7 @@ export function ShareSetup({ ctx, initial }) {
         onSubmit={(e) => {
           e.preventDefault()
           if (enough && kind) {
-            const id = shareId(+n, kind, +k)
+            const id = shareId(+n, kind, +k, initial?.recipient)
             go('inquiry', id)
             e.currentTarget.closest('details').open = false
           }
@@ -39,7 +39,7 @@ export function ShareSetup({ ctx, initial }) {
         </label>
         {[
           [n, count, 19, t('总数', 'Total')],
-          [k, people, 3, t('人数', 'Friends')],
+          [k, people, 4, initial?.recipient === 'bird' ? t('小鸟数', 'Birds') : t('人数', 'Friends')],
         ].map(([v, fn, max, title]) => (
           <label key={title}>
             {title}

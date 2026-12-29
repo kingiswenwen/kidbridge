@@ -1,4 +1,3 @@
-import { domestic } from './guide.js'
 import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
 import {
   statedAge,
@@ -23,12 +22,13 @@ import {
   sharingIssue,
   reportFor,
   directions,
+  lessonInterests,
   lessonGoal,
   validInterestGoal,
 } from './learning'
 import { ReportText, LearnerSelect, NextPractice, InterestGoalField } from './LearningReport'
 import { problemText } from './catalog'
-import { edition, familyBoard, validShare, sharingCopy, motifOf, motifs } from '../../server/taskBrief.mjs'
+import { edition, familyBoard, validShare, sharingCopy, motifs } from '../../server/taskBrief.mjs'
 
 export function TutorDemo({ ctx, close, topic }) {
   const { t, go } = ctx
@@ -67,7 +67,11 @@ export function TutorDemo({ ctx, close, topic }) {
           )}
         </p>
       )}
-      <h3>{t(amount + '分给 ' + task.shares + ' 位朋友', amount + ' for ' + task.shares + ' friends')}</h3>
+      <h3>
+        {task.recipient === 'bird'
+          ? t(amount + '分给 ' + task.shares + ' 只小鸟', amount + ' for ' + task.shares + ' birds')
+          : t(amount + '分给 ' + task.shares + ' 位朋友', amount + ' for ' + task.shares + ' friends')}
+      </h3>
       <p>
         {t(
           '选一种摆法看教具，或从空盘开始。摆好再检查。',
@@ -162,22 +166,39 @@ export function TutorDemo({ ctx, close, topic }) {
 }
 export function PersonalLesson({ ctx, topic, close, inline = false, editOptions = false }) {
   const { t, learning, generation, age, owner } = ctx
+  const job = !owner.session && ctx.familyRequest?.form.topic === topic ? ctx.familyRequest : null
+  const restored = job?.options
   const next =
     ctx.recommendation?.topic === topic && ctx.recommendation.index === learning.index
       ? ctx.recommendation
-      : null
+      : (restored?.next ?? null)
   const en = next?.en ?? topicLanguage(topic, ctx.en)
-  const [style, choose] = useState(next?.style ?? learning.records[0]?.style ?? 0)
-  const [interestGoal, setInterestGoal] = useState(learning.profile?.interestGoal || '')
-  const [useInterest, interest] = useState(true)
-  const [useNext, keepNext] = useState(!!next)
-  const theme = !motifOf(topic) && learning.profile?.interest
+  const [style, choose] = useState(job?.form.teachingStyle ?? next?.style ?? learning.records[0]?.style ?? 0)
+  const [useInterest, interest] = useState(
+    (learning.usesInterest?.(learning.index) ?? true) && (restored?.useInterest ?? true),
+  )
+  // Only temporary edits need restoring from the ticket. An opt-out or a
+  // newer goal in Profiles must always take precedence over an older ticket.
+  const [edit, setEdit] = useState(
+    restored?.interestEdited && restored.useInterest === useInterest && (!useInterest || !learning.profile)
+      ? { topic, value: restored.interestGoal }
+      : null,
+  )
+  const interestGoal = edit?.topic === topic ? edit.value : null
+  const setInterestGoal = (value) => setEdit(value === null ? null : { topic, value })
+  const [useNext, keepNext] = useState(restored?.useNext ?? !!next)
+  const family = !owner.session
+  const { available, scene, effectiveInterestGoal, motif } = lessonInterests(
+    learning.profile,
+    topic,
+    useInterest,
+    family ? interestGoal : '',
+  )
   const fromReport = useNext && next
-  const scene = useInterest && theme ? theme : ''
   const [approved, accept] = useState(null)
-  const [include, includeReport] = useState(true)
+  const [include, includeReport] = useState(restored?.include ?? true)
   const [error, warn] = useState('')
-  const skill = workshopFor(topic, domestic)
+  const skill = workshopFor(topic)
   const previous = learning.records.find(
     (row) => !row.activity && row.workshop?.type === skill?.type && row.issue,
   )
@@ -196,7 +217,6 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
             workshop: fromReport ? next.workshop : previous?.workshop,
           })
         : basic
-  const family = !owner.session
   const goal = lessonGoal({
     topic,
     en,
@@ -204,36 +224,40 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
     focus,
     selectedGoal,
     scene,
-    interestGoal: family ? interestGoal : '',
+    interestGoal: effectiveInterestGoal,
   })
   const tooLong = [...goal.normalize('NFKC')].length > 110
   const board = familyBoard({ topic, goal, ageGroup: age >= 5 ? '5-6' : '3-4' })
+  const invalidShare = board && !validShare(board)
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
   const preparing = family && (ctx.familyTrial.state === 'checking' || owner.pending)
   const quota = owner.session?.quota
-  const busy = generation.busy('plan')
+  const busy = generation.busy('plan') || job?.state === 'running'
+  const retrying =
+    job?.state === 'failed' && age === job.form.ageYears && en === job.form.en && goal === job.form.custom
   const contact = /\b[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]?){8,}/i.test(topic.normalize('NFKC'))
   const typedAge = statedAge(topic)
   const conflict = typedAge !== null && typedAge !== age
-  const invalidMath = !checkedArithmetic({ topic, goal }, domestic)
+  const invalidMath = !checkedArithmetic({ topic, goal })
   const goalConflict =
     family &&
-    interestGoal.trim() &&
-    (arithmeticFor(interestGoal, domestic) ||
-      explicitShare(interestGoal) ||
-      (invalidMath && checkedArithmetic({ topic, goal: selectedGoal }, domestic)))
+    effectiveInterestGoal.trim() &&
+    (arithmeticFor(effectiveInterestGoal) ||
+      explicitShare(effectiveInterestGoal) ||
+      (invalidMath && checkedArithmetic({ topic, goal: selectedGoal })))
   const blocked =
     !topic ||
     conflict ||
     !!goalConflict ||
     invalidMath ||
+    invalidShare ||
     contact ||
     tooLong ||
     (family ? ctx.familyTrial.state !== 'ready' : !ctx.live) ||
     ctx.noLessons ||
     !age ||
-    (family ? !validInterestGoal(interestGoal) : !allow) ||
+    (family ? !validInterestGoal(effectiveInterestGoal) : !allow) ||
     busy ||
     owner.pending ||
     (!family &&
@@ -249,7 +273,7 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
         topic: input.topic,
         custom: goal,
         firstTool: focus,
-        motif: motifOf(topic) || scene || undefined,
+        motif,
         ageYears: age,
         older: age >= 5,
         en,
@@ -260,13 +284,24 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
         edition,
         ready: false,
       }
-      generation.start('plan', input, form)
-      if (family)
-        learning.configure({
-          age,
-          interest: motifOf(topic) || learning.profile?.interest || '',
-          interestGoal: interestGoal.trim(),
-        })
+      generation.start(
+        'plan',
+        input,
+        form,
+        family && {
+          learner: learning.index,
+          english: ctx.en,
+          useInterest,
+          interestGoal: effectiveInterestGoal,
+          interestEdited: interestGoal !== null,
+          useNext,
+          next,
+          include,
+          editOptions,
+        },
+      )
+      if (family && useInterest && interestGoal !== null)
+        learning.configure({ interestGoal: effectiveInterestGoal.trim() })
       close()
     } catch (e) {
       warn(problemText(e, t))
@@ -301,6 +336,14 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
           )}
         </p>
       )}
+      {invalidShare && (
+        <p role="alert">
+          {t(
+            '请写清 2–20 件同类物品和 2–5 位朋友，例如 8 块饼干分给 3 位朋友。',
+            'Name one kind of item (2–20) and 2–5 friends. For example, share 8 cookies among 3 friends.',
+          )}
+        </p>
+      )}
       {(!inline || editOptions) && (
         <>
           <div className={inline ? undefined : 'planSelectors'}>
@@ -308,11 +351,11 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
               ctx={ctx}
               onChange={(index) => {
                 choose(learning.data?.[index]?.[0]?.style ?? 0)
-                setInterestGoal(learning.settings?.[index]?.interestGoal || '')
+                setInterestGoal(null)
                 includeReport(true)
-                interest(true)
+                interest(learning.usesInterest?.(index) ?? true)
                 keepNext(false)
-                const chosenAge = learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age
+                const chosenAge = learning.settings?.[index]?.age
                 ctx.setAge(chosenAge || 0)
                 accept(false)
               }}
@@ -346,10 +389,17 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
               </Radio>
             ))}
           </RadioGroup>
-          {family && <InterestGoalField t={t} value={interestGoal} onChange={setInterestGoal} />}
+          {family && (
+            <InterestGoalField
+              t={t}
+              value={effectiveInterestGoal}
+              onChange={setInterestGoal}
+              temporary={!useInterest}
+            />
+          )}
         </>
       )}
-      {inline && !editOptions && !validInterestGoal(interestGoal) && (
+      {inline && !editOptions && !validInterestGoal(effectiveInterestGoal) && (
         <p role="alert">{t('请修改兴趣目标中的无效内容。', 'Check the interest goal.')}</p>
       )}
       {goalConflict && (
@@ -360,17 +410,20 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
           )}
         </p>
       )}
-      {theme && (
+      {available && (
         <label className="consentLine">
           <CheckField
             type="checkbox"
             checked={useInterest}
             onChange={(e) => {
               interest(e.target.checked)
+              learning.setInterestEnabled(e.target.checked)
+              setInterestGoal(null)
               accept(false)
             }}
           />
-          {t('用档案里的兴趣', 'Use saved interest')} · {t(...motifs[theme])}
+          {t('用档案里的兴趣', 'Use saved interest')}
+          {scene && ' · ' + t(...motifs[scene])}
         </label>
       )}
       {next ? (
@@ -443,7 +496,7 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
                   )}
             </p>
           )}
-      {family && !preparing && ctx.familyTrial.state !== 'ready' && (
+      {family && !preparing && !busy && ctx.familyTrial.state !== 'ready' && (
         <p role="alert">
           {t(
             'AI 备课暂不可用，关闭后可选本机练习。',
@@ -457,8 +510,8 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
             <summary>{t('本机保存与共用设备提醒', 'What this browser saves')}</summary>
             <p className="note">
               {t(
-                '草稿、年龄、兴趣目标和识别到的兴趣存本机，共用设备可见。家长操作和孩子上课合计保留最近 5 次摘要。算术与钟表每阶段最多保存 6 个错答，只留本机，可在学习档案清除。',
-                'Drafts, age, interest goal and recognized interests are visible on this device. The last five summaries include parent checks. Up to six wrong arithmetic or clock checks per stage stay here. Clear in Profiles.',
+                '草稿、年龄和兴趣目标存本机，共用设备可见。备课和筛选不改档案年龄。家长操作和孩子上课合计保留最近 5 次摘要。算术与钟表每阶段最多保存 6 个错答，只留本机，可在学习档案清除。',
+                'Drafts, age and interest goals are visible on this device. Planning and filters leave the profile age unchanged. The last five summaries include parent checks. Up to six wrong arithmetic or clock checks per stage stay here. Clear in Profiles.',
               )}
             </p>
           </details>
@@ -501,7 +554,13 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
         onClick={send}
       >
         <Sparkle />
-        {family ? t('同意并生成这一课', 'Agree and create this lesson') : t('生成专属课', 'Generate lesson')}
+        {busy
+          ? t('AI 设计中……', 'Creating…')
+          : retrying
+            ? t('同意并重试原题', 'Agree and retry this lesson')
+            : family
+              ? t('同意并生成这一课', 'Agree and create this lesson')
+              : t('生成专属课', 'Generate lesson')}
       </Button>
     </>
   )
@@ -545,7 +604,7 @@ export function DeviceLesson({ ctx, topic, close }) {
           onChange={(index) => {
             pick(null)
             choose(null)
-            ctx.setAge(learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age || 0)
+            ctx.setAge(learning.settings?.[index]?.age || 0)
           }}
         />
         <label className="learnerSelect">

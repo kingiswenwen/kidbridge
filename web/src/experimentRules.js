@@ -1,4 +1,4 @@
-import { validShare, items } from '../../server/taskBrief.mjs'
+import { validShare, items, shareCounts } from '../../server/taskBrief.mjs'
 const targets = {
   moon: ['full', 'half', 'crescent'],
   paint: ['green', 'orange', 'purple'],
@@ -19,13 +19,17 @@ export function goalName(task, t) {
   if (task.lab === 'share') {
     const unit = classifiers[task.object] || '个'
     const people = task.shares ?? 2
+    const eachName = task.recipient === 'bird' ? '每只小鸟' : '每人'
     const each = Math.floor(task.target / people)
     const left = task.target % people
     if (task.initialEach) {
       const gain = each - task.initialEach
-      return t(`每人再得 ${gain} ${unit}，剩 ${left} ${unit}`, `${gain} more each, ${left} left`)
+      return t(`${eachName}再得 ${gain} ${unit}，剩 ${left} ${unit}`, `${gain} more each, ${left} left`)
     }
-    return t('每人 ' + each + ' ' + unit + '，剩 ' + left + ' ' + unit, each + ' each, remainder ' + left)
+    return t(
+      eachName + ' ' + each + ' ' + unit + '，剩 ' + left + ' ' + unit,
+      each + ' each, remainder ' + left,
+    )
   }
   const label = {
     big: ['最靠近灯', 'Nearest the lamp'],
@@ -63,7 +67,7 @@ export function place(plates, target, index, delta, minimum = 0) {
   return plates.map((p, i) => (i === index ? p + delta : p))
 }
 export function sharesMatch(plates, target) {
-  return [2, 3, 4].includes(plates.length) && plates.every((n) => n === Math.floor(target / plates.length))
+  return shareCounts.includes(plates.length) && plates.every((n) => n === Math.floor(target / plates.length))
 }
 export function nextScene(lesson, stage, helped, skipped) {
   const support = stage === 1 && (helped || skipped)

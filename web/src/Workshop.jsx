@@ -1,8 +1,15 @@
 import { Button, Radio, RadioGroup, Slider, Toggle } from './Controls'
 import React, { useState } from 'react'
 import { clockAngles, motifOf } from '../../server/taskBrief.mjs'
-import { numberState, tapCell, stepCell, journeyTime, shiftHour, subtractionRetry } from './learningTools'
-import { domestic } from './guide'
+import {
+  numberState,
+  tapCell,
+  stepCell,
+  journeyTime,
+  shiftHour,
+  subtractionRetry,
+  workshopCounters,
+} from './learningTools'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import './workshop.css'
@@ -86,7 +93,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
       anchor.current?.scrollIntoView({ block: 'nearest' })
     }
   }, [assist])
-  const counter = { dinosaur: '🥚', train: '🎟️', rocket: '🚀', ocean: '🐚', forest: '🌰' }[interest]
+  const counter = Object.hasOwn(workshopCounters, interest) && workshopCounters[interest]
 
   const minus = b.type === 'subtraction'
   const value = b.a + (minus ? -jumps : jumps)
@@ -195,9 +202,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
               {t('现在有 ' + value + ' 个', value + ' now')}
             </p>
             <strong>
-              {domestic && minus && !missed
-                ? t('十格框', 'Ten-frame')
-                : t('换个办法 · 十格框', 'Try a ten-frame')}
+              {minus && !missed ? t('十格框', 'Ten-frame') : t('换个办法 · 十格框', 'Try a ten-frame')}
             </strong>
             <p>
               {minus
@@ -244,7 +249,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                 </div>
               ))}
             </div>
-            {minus && b.a > 10 && b.a - b.b < 10 && !(domestic && missed) && (
+            {minus && b.a > 10 && b.a - b.b < 10 && !missed && (
               <p>
                 {t(
                   '先从 ' + b.a + ' 退到 10，用掉 ' + (b.a - 10) + ' 步。再看还要退几步。',
@@ -282,7 +287,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
 
 // A continuous hour becomes a route with a start, halfway stop and destination.
 // Keep the last stop visible until a new route is selected.
-function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
+function HourJourney({ hour, minute, step, focus, t, choose, won, back, train, pair, halfPast }) {
   const [end, atEnd] = useState(false)
   const start = end ? shiftHour(hour, -1) : hour
   const elapsed = end ? 60 : minute
@@ -299,28 +304,61 @@ function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
       ? t('整点，短针指向 ' + hour + '。', 'On the hour, the short hand points to ' + hour + '.')
       : minute === 30
         ? t(
-            '行程过半，短针在 ' + hour + ' 和 ' + next + ' 正中间。',
-            'The short hand is halfway between ' + hour + ' and ' + next + '.',
+            '半点时，长分针指向 6，短时针在 ' + hour + ' 和 ' + next + ' 正中间。',
+            'At half past, the minute hand points to 6. The short hand is halfway between ' +
+              hour +
+              ' and ' +
+              next +
+              '.',
           )
         : t(
             '已走 ' + minute + ' 分钟，短针从 ' + hour + ' 走向 ' + next + '。',
             minute + ' min into the hour. The short hand moves from ' + hour + ' toward ' + next + '.',
           )
   return (
-    <section className="hourJourney" aria-label={t('火车行程条', 'Train timeline')}>
+    <section
+      className="hourJourney"
+      aria-label={train ? t('火车行程条', 'Train timeline') : t('时间线', 'Timeline')}
+    >
       <div className="journeyHeader">
         <Dial hour={hour} minute={minute} focus={focus} t={t} />
         <div>
-          <strong>{t('换个办法 · 火车行程条', 'Try a train timeline')}</strong>
+          <strong>
+            {train
+              ? t('换个办法 · 火车行程条', 'Try a train timeline')
+              : t('换个办法 · 时间线', 'Try a timeline')}
+          </strong>
           <output>{current.label}</output>
           <p>{explanation}</p>
         </div>
       </div>
+      {pair && (
+        <p>
+          {t(
+            '从 ' + pair.first + ' 到 ' + pair.second + ' 经过 ' + pair.minutes + ' 分钟。',
+            'From ' +
+              pair.first +
+              ' to ' +
+              pair.second +
+              ' is ' +
+              pair.minutes +
+              (pair.minutes === 1 ? ' minute.' : ' minutes.'),
+          )}
+        </p>
+      )}
+      {halfPast && minute !== 30 && (
+        <p>{t('半点时，长分针指向 6。', 'At half past, the minute hand points to 6.')}</p>
+      )}
       <p className="rideInstructions">
-        {t(
-          '选起点，再拖动小火车。全程 60 分钟。',
-          'Choose the starting hour. Drag the train along the 60-minute track.',
-        )}
+        {train
+          ? t(
+              '选起点，再拖动小火车。全程 60 分钟。',
+              'Choose the starting hour. Drag the train along the 60-minute track.',
+            )
+          : t(
+              '选起点，再沿着时间线拖动圆点。全程 60 分钟。',
+              'Choose a starting hour. Drag the dot along the 60-minute timeline.',
+            )}
       </p>
       <div className="journeyControls">
         <Button
@@ -344,31 +382,38 @@ function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
         </Button>
       </div>
       <div className="journeyTrack" style={{ '--travel': progress, '--ratio': elapsed / 60 }}>
-        <div className="railBed" aria-hidden="true">
+        <div className={train ? 'railBed' : 'railBed timeScale'} aria-hidden="true">
           <i />
           <i />
           <i />
         </div>
-        <svg className="trainMarker" aria-hidden="true" viewBox="0 0 48 36">
-          <path
-            d="M4 26V7Q4 4 8 4H27Q37 4 44 20V24Q44 28 39 28H7Q4 28 4 26Z"
-            fill="#efab49"
-            stroke="#293f41"
-            strokeWidth="2.4"
-          />
-          <path
-            d="M8 9H17V17H8ZM21 9H29Q33 9 37 17H21Z"
-            fill="#f9fcfa"
-            stroke="#293f41"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <path d="M6 22H42" stroke="#a8442b" strokeWidth="3" />
-          <g fill="#223e43" stroke="#fff" strokeWidth="1.6">
-            <circle cx="13" cy="29" r="5" />
-            <circle cx="34" cy="29" r="5" />
-          </g>
-        </svg>
+        {train ? (
+          <svg className="trainMarker" aria-hidden="true" viewBox="0 0 48 36">
+            <path
+              d="M4 26V7Q4 4 8 4H27Q37 4 44 20V24Q44 28 39 28H7Q4 28 4 26Z"
+              fill="#efab49"
+              stroke="#293f41"
+              strokeWidth="2.4"
+            />
+            <path
+              d="M8 9H17V17H8ZM21 9H29Q33 9 37 17H21Z"
+              fill="#f9fcfa"
+              stroke="#293f41"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path d="M6 22H42" stroke="#a8442b" strokeWidth="3" />
+            <g fill="#223e43" stroke="#fff" strokeWidth="1.6">
+              <circle cx="13" cy="29" r="5" />
+              <circle cx="34" cy="29" r="5" />
+            </g>
+          </svg>
+        ) : (
+          <svg className="timeMarker" aria-hidden="true" viewBox="0 0 48 36">
+            <path d="M18 22h12l-6 13Z" fill="#203630" />
+            <circle cx="24" cy="14" r="12" fill="#ffca5a" stroke="#203630" strokeWidth="3" />
+          </svg>
+        )}
         <Slider
           overlay
           min="0"
@@ -376,7 +421,9 @@ function HourJourney({ hour, minute, step, focus, t, choose, won, back }) {
           step={step}
           value={elapsed}
           disabled={won}
-          aria-label={t('拖动火车调整分钟', 'Move train to set minutes')}
+          aria-label={
+            train ? t('拖动火车调整分钟', 'Move train to set minutes') : t('调整分钟', 'Set minutes')
+          }
           aria-valuetext={current.label}
           onChange={(e) => move(start, Number(e.target.value))}
         />
@@ -409,6 +456,7 @@ export function Workshop({
   onSolved,
   onEvidence,
   firstTool,
+  interest = motifOf(line),
   startWithFrame = false,
   previouslyMissed = false,
 }) {
@@ -424,8 +472,10 @@ export function Workshop({
   const [won, win] = useState(false)
   const [hint, show] = useState('')
   const [focus, point] = useState(firstTool === 'hour' ? 'h' : firstTool === 'minute' ? 'm' : '')
-  const numericFeedback = domestic && minus
-  const [assisted, assist] = useState(previouslyMissed || (numericFeedback && startWithFrame))
+  const train = interest === 'train'
+  // The first dial teaches reading a time. Save the interval for the comparison question.
+  const comparison = b.compareMinutes ? null : task.clockPair
+  const [assisted, assist] = useState(previouslyMissed || (minus && startWithFrame))
   const area = React.useRef(null)
   React.useLayoutEffect(() => {
     if (clock && assisted) area.current?.scrollIntoView({ block: 'nearest' })
@@ -440,20 +490,15 @@ export function Workshop({
   function guide(request) {
     const hand = hour !== b.h ? 'h' : 'm'
     point(hand)
-    const correction = numericFeedback && !request && subtractionRetry(b, jumps, assisted, missed, en)
+    const correction = minus && !request && subtractionRetry(b, jumps, assisted, missed, en)
     if (!request) assist(correction ? correction.frame : true)
-    const aim = clock
-      ? ''
-      : minus
-        ? jumps > b.b
-          ? t('拿多了，试着把多拿的放回来。', 'Too many taken. Try putting some back.')
-          : t('还没拿够。看看还差几步。', 'Not enough taken. Check how many steps remain.')
-        : jumps > b.b
-          ? t('跳得太远了。回退几步，再数一数。', 'Too far. Step back and count the jumps.')
-          : t(
-              '不用从 1 开始。起点是 ' + b.a + '，再往右跳。',
-              'Start at ' + b.a + ' instead of one. Jump to the right.',
-            )
+    const aim =
+      jumps > b.b
+        ? t('跳得太远了。回退几步，再数一数。', 'Too far. Step back and count the jumps.')
+        : t(
+            '不用从 1 开始。起点是 ' + b.a + '，再往右跳。',
+            'Start at ' + b.a + ' instead of one. Jump to the right.',
+          )
     const frameHint = minus
       ? t('点一格拿走一个，数一数虚线格。', 'Remove one at a time and count the dashed spaces.')
       : t('从已有的数量开始，数新加的格子。', 'Count only the spaces you added.')
@@ -461,15 +506,22 @@ export function Workshop({
       ? t('继续点格子调整数量。', 'Keep adjusting the counters.')
       : t('换用十格框，逐个核对。', 'Use the ten-frame to check each item.')
     const railHint =
-      hand === 'h'
-        ? t(
-            '看看起点。用减号或加号调整出发时间。',
-            'Check the starting hour. Use minus or plus to change it.',
-          )
-        : t(
-            '起点对了。拖动火车，看看短针走了多远。',
-            'The starting hour is right. Move the train and watch the short hand.',
-          )
+      comparison?.minutes === 30 && b.m === 0 && shiftHour(hour, 1) === b.h
+        ? t('对比半小时和终点。哪一个更晚？', 'Compare Halfway and End. Which is later?')
+        : hand === 'h'
+          ? t(
+              '看看起点。用减号或加号调整出发时间。',
+              'Check the starting hour. Use minus or plus to change it.',
+            )
+          : train
+            ? t(
+                '起点对了。拖动火车，看看短针走了多远。',
+                'The starting hour is right. Move the train and watch the short hand.',
+              )
+            : t(
+                '起点对了。拖动圆点，看看短针走了多远。',
+                'The starting hour is right. Move the dot and watch the short hand.',
+              )
     const message = request
       ? assisted
         ? clock
@@ -535,13 +587,16 @@ export function Workshop({
         </h2>
         <Voice compact className="speakSmall" t={t} en={en} line={line} prelude={prelude} auto />
       </div>
-      {!clock && !won && !assisted && !numericFeedback && (
+      {!clock && !won && !assisted && !minus && (
         <p role="status" className="labFeedback">
           {hint}
         </p>
       )}
       {clock && assisted ? (
         <HourJourney
+          pair={comparison}
+          halfPast={b.m === 30 || comparison?.first.endsWith(':30')}
+          train={train}
           hour={hour}
           minute={minute}
           step={tick}
@@ -601,13 +656,13 @@ export function Workshop({
           }}
           missed={missed}
           firstTool={firstTool}
-          interest={motifOf(line)}
-          feedback={numericFeedback && !won ? hint : ''}
+          interest={interest}
+          feedback={minus && !won ? hint : ''}
           won={won}
           t={t}
         />
       )}
-      {(clock || won || (assisted && !numericFeedback)) && (
+      {(clock || won || (assisted && !minus)) && (
         <p role="status" className="labFeedback">
           {hint}
         </p>

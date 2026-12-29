@@ -59,7 +59,7 @@ export function predictFocus(text) {
 // Search legal, unseen tasks. A repeated difficulty calls for a smaller
 // contrast. A completed transfer can add a round. The parent can override.
 export function selectChallenge({ target, shares }, issue, age, history = []) {
-  const max = target > 10 ? 20 : age && age < 5 && target <= 5 ? 5 : 10
+  const max = target > 10 ? 20 : age && age < 5 && target <= 5 ? Math.max(5, shares + 1) : 10
   const repeated = history.filter((r) => r.issue === issue && !r.transfer).length >= 2
   const candidates = []
   for (let n = shares; n <= max; n++) {
@@ -76,10 +76,11 @@ export function selectChallenge({ target, shares }, issue, age, history = []) {
 export function adaptiveLesson({ topic, age, en, issue, history = [], style = 0 }) {
   const ref = sampleRef(matchQuestion(topic))
   if (!ref?.count || !Object.hasOwn(directions, issue)) return null
-  const { object, shares, count: target } = ref
+  const { object, shares, count: target, recipient } = ref
+  const birds = recipient === 'bird'
   const t = (a, b) => (en ? b : a)
   const build = (n) => {
-    const spec = { kind: 'experiment', lab: 'share', object, shares, target: n }
+    const spec = { kind: 'experiment', lab: 'share', object, shares, target: n, ...(birds && { recipient }) }
     const { line, hint, feedback, amount } = sharingCopy(spec, en)
     return { task: { ...spec, hint, feedback }, line, amount }
   }
@@ -140,8 +141,8 @@ export function adaptiveLesson({ topic, age, en, issue, history = [], style = 0 
       ][style]
   const title = t(setting + '的' + itemName(object, false) + '挑战', itemName(object, true) + ' · ' + setting)
   const opening = t(
-    setting + '有' + first.amount + '，来了' + shares + '位朋友。',
-    setting + ', there are ' + first.amount + ' for ' + shares + ' friends.',
+    setting + '有' + first.amount + '，来了' + shares + (birds ? '只小鸟。' : '位朋友。'),
+    setting + ', there are ' + first.amount + ' for ' + shares + (birds ? ' birds.' : ' friends.'),
   )
   const next = t('再来一位朋友，结果会怎样？', 'What changes if another friend joins?')
   return {

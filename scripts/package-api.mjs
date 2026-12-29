@@ -7,9 +7,17 @@ import { createRequire } from 'node:module'
 const dir = resolve(process.argv[2])
 mkdirSync(dir, { recursive: true })
 if (readdirSync(dir).length) throw Error('Use an empty output directory')
-const modules = ['activity', 'http', 'index', 'owner', 'provider', 'service', 'taskBrief'].map(
-  (n) => n + '.mjs',
-)
+const modules = [
+  'activity',
+  'countLesson',
+  'http',
+  'index',
+  'owner',
+  'pinyinLesson',
+  'provider',
+  'service',
+  'taskBrief',
+].map((n) => n + '.mjs')
 for (const file of modules) copyFileSync('server/' + file, resolve(dir, file))
 const require = createRequire(import.meta.url)
 const licenses = ['pngjs', 'jpeg-js'].map((pkg) => {

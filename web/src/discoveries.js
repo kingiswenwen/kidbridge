@@ -3,6 +3,7 @@ import {
   newShareTotal,
   items as shareItems,
   shareLimit,
+  shareCounts,
   explicitShare,
   validShare,
 } from '../../server/taskBrief.mjs'
@@ -62,8 +63,10 @@ export function shareQuestion(q) {
     q,
   )
 }
-export function shareId(n, item, shares) {
-  return 'share-' + n + '-' + item + (shares === 2 ? '' : '-' + shares)
+export function shareId(n, item, shares, recipient) {
+  return (
+    'share-' + n + '-' + item + (shares === 2 ? '' : '-' + shares) + (recipient === 'bird' ? '-bird' : '')
+  )
 }
 export function matchQuestion(input) {
   const q = input.normalize('NFKC').toLowerCase().trim()
@@ -90,8 +93,8 @@ export function matchQuestion(input) {
       ? Number(raw)
       : Math.max(numerals.indexOf(raw.replace('两', '二')), englishNums.indexOf(raw))
   const board = explicitShare(q)
-  if (validShare(board) && /(?:恐龙|火箭|宇航员|dinosaur|rocket|astronaut)/i.test(q))
-    return shareId(board.target, board.object, board.shares)
+  if (validShare(board) && (board.recipient || /(?:恐龙|火箭|宇航员|dinosaur|rocket|astronaut)/i.test(q)))
+    return shareId(board.target, board.object, board.shares, board.recipient)
   const people = [
     ...q.matchAll(
       /(\d+|[零一二三四五六七八九十百千万两]+)\s*(?:个|位|只)?\s*(?:小朋友|小伙伴|同学|小学生|学生|兄弟|姐妹|哥哥|姐姐|弟弟|妹妹|家长|老师|小孩|人|朋友|宝宝|孩子|小兔|小动物|盘子)/g,
@@ -102,7 +105,7 @@ export function matchQuestion(input) {
   ]
   if (people.length !== 1) return null
   const shares = number(people[0][1])
-  if (shares < 2 || shares > 4) return null
+  if (!shareCounts.includes(shares)) return null
   const rest = q.replace(people[0][0], ' ')
   const hits = []
   for (const item of items) {
@@ -145,9 +148,15 @@ export function matchQuestion(input) {
 }
 export function sampleRef(id) {
   if (topicsToTry.some((o) => o.id === id)) return { kind: id }
-  const parts = /^share-([2-9]|1[0-9]|20)-([a-z]+)(?:-([34]))?$/.exec(id)
+  const parts = /^share-([2-9]|1[0-9]|20)-([a-z]+)(?:-([345]))?(-bird)?$/.exec(id)
   return parts && +parts[1] >= Number(parts[3] || 2) && items.includes(parts[2])
-    ? { kind: 'share', count: Number(parts[1]), object: parts[2], shares: Number(parts[3] || 2) }
+    ? {
+        kind: 'share',
+        count: Number(parts[1]),
+        object: parts[2],
+        shares: Number(parts[3] || 2),
+        ...(parts[4] && { recipient: 'bird' }),
+      }
     : null
 }
 export const labBook = { moon: 'luna', seed: 'tree', paint: 'mix', share: 'boots', shadow: 'moon' }
@@ -420,41 +429,64 @@ export function portion(n, object, en) {
     ? n + ' ' + itemName(object, true, n)
     : n + ' ' + (classifiers[object] || '个') + itemName(object, false)
 }
-export function sharingPrompt(t, n, object, shares = 2) {
+export function sharingPrompt(t, n, object, shares = 2, recipient) {
   return t(
-    '把 ' + portion(n, object, false) + '平均分给 ' + shares + ' 位朋友，分不完的留下。',
-    'Share ' + portion(n, object, true) + ' equally among ' + shares + ' friends. Leave any extra aside.',
+    '把 ' +
+      portion(n, object, false) +
+      '平均分给 ' +
+      shares +
+      (recipient === 'bird' ? ' 只小鸟' : ' 位朋友') +
+      '，分不完的留下。',
+    'Share ' +
+      portion(n, object, true) +
+      ' equally among ' +
+      shares +
+      (recipient === 'bird' ? ' birds.' : ' friends.') +
+      ' Leave any extra aside.',
   )
 }
-function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares = 2 }) {
+function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares = 2, recipient }) {
+  const birds = recipient === 'bird'
   const n = count,
     half = Math.floor(n / shares)
   const question = t(
-    portion(n, object, false) + '，' + shares + ' 个人怎么分？',
-    'How can ' + shares + ' friends share ' + portion(n, object, true) + '?',
+    portion(n, object, false) + '，' + shares + (birds ? ' 只小鸟' : ' 个人') + '怎么分？',
+    'How can ' + shares + (birds ? ' birds' : ' friends') + ' share ' + portion(n, object, true) + '?',
   )
-  const another = n === 10 || n === shareLimit ? n - 1 : n + 1
+  const another = birds ? newShareTotal(n, shares, older) : n === 10 || n === shareLimit ? n - 1 : n + 1
   const hint = t(
     '每个盘子轮流放一个，再看看够不够下一轮。',
     'Give everyone one at a time. Can you make another round?',
   )
   const fact = (m, k) =>
     t(
-      '每人 ' + Math.floor(m / k) + ' 个，' + (m % k ? '还剩 ' + (m % k) + ' 个。' : '刚好分完。'),
+      (birds ? '每只小鸟 ' : '每人 ') +
+        Math.floor(m / k) +
+        ' 个，' +
+        (m % k ? '还剩 ' + (m % k) + ' 个。' : '刚好分完。'),
       Math.floor(m / k) + ' each, ' + (m % k ? 'with ' + (m % k) + ' left over.' : 'with none left over.'),
     )
-  const assignment = (m, k) => ({ ...experiment('share', m, hint, fact(m, k)), object, shares: k })
+  const assignment = (m, k) => ({
+    ...experiment('share', m, hint, fact(m, k)),
+    object,
+    shares: k,
+    ...(birds && { recipient }),
+  })
   const transfer = older ? another : newShareTotal(n, shares, older)
   const more = n === 2 ? 3 : n
   const start =
-    n === 5 && shares === 2 && object === 'apple'
+    !birds && n === 5 && shares === 2 && object === 'apple'
       ? t(
           '团团和小猫都有一个盘子。它们想分得一样多。',
           'Two friends have two plates. They want the same amount on each.',
         )
       : t(
-          '桌上有 ' + portion(n, object, false) + '，来了 ' + shares + ' 位朋友。',
-          'There are ' + portion(n, object, true) + ' on the table for ' + shares + ' friends.',
+          '桌上有 ' + portion(n, object, false) + '，来了 ' + shares + (birds ? ' 只小鸟。' : ' 位朋友。'),
+          'There are ' +
+            portion(n, object, true) +
+            ' on the table for ' +
+            shares +
+            (birds ? ' birds.' : ' friends.'),
         )
   return {
     question,
@@ -462,9 +494,9 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
     illustration: object,
     lines: [
       start,
-      sharingPrompt(t, n, object, shares),
+      sharingPrompt(t, n, object, shares, recipient),
       older
-        ? sharingPrompt(t, another, object, shares)
+        ? sharingPrompt(t, another, object, shares, recipient)
         : t('每个盘子里，各放了几个？', 'How many went on each plate?'),
       t('教教团团，怎么知道大家分得一样多？', 'Teach me your trick for sharing equally.'),
     ],
@@ -495,8 +527,18 @@ function share(t, older, en, { count = older ? 7 : 4, object = 'apple', shares =
         'Take socks from a pile with a grown-up, one at a time. Do you end up with the same number?',
       ),
       next: t(
-        '换成 ' + portion(more, object, false) + '，' + (shares === 2 && n >= 3 ? 3 : 2) + ' 个人怎么分？',
-        'How can ' + (shares === 2 && n >= 3 ? 3 : 2) + ' friends share ' + portion(more, object, true) + '?',
+        '换成 ' +
+          portion(more, object, false) +
+          '，' +
+          (shares === 2 && n >= 3 ? 3 : 2) +
+          (birds ? ' 只小鸟' : ' 个人') +
+          '怎么分？',
+        'How can ' +
+          (shares === 2 && n >= 3 ? 3 : 2) +
+          (birds ? ' birds' : ' friends') +
+          ' share ' +
+          portion(more, object, true) +
+          '?',
       ),
     },
   }

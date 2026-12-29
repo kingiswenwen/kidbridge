@@ -1,5 +1,6 @@
 import {
   lessonWorkshop,
+  spaceTopic,
   checkedArithmetic,
   checkedMathLesson,
   containsCalculation,
@@ -25,6 +26,7 @@ import { rmSync, statSync, existsSync, mkdirSync, readFileSync, renameSync, writ
 import { join } from 'node:path'
 import {
   ServiceError,
+  familyActivity,
   clean,
   chinese,
   characterCard,
@@ -57,7 +59,9 @@ function familySharing(input, spec, data) {
     const v = en ? clean(s, max) : chinese(s, max)
     if (
       !(en ? /[a-z]/i : /\p{Script=Han}/u).test(v) ||
-      /\d|[零二三四五六七八九十]|各得|\b(?:zero|two|three|four|five|six|seven|eight|nine|ten)\b/i.test(v)
+      /\d|[零二三四五六七八九十]|各得|\b(?:zero|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|after (?:the )?first share)\b/i.test(
+        v,
+      )
     )
       invalid()
     return v
@@ -83,6 +87,7 @@ function familySharing(input, spec, data) {
   if (
     !title.toLowerCase().includes(item) ||
     !opening.toLowerCase().includes(item) ||
+    (spec.recipient === 'bird' && !/\bbirds?\b|小鸟|只鸟/i.test(opening + ' ' + title)) ||
     (interest && !opening.toLowerCase().includes(interest))
   )
     invalid()
@@ -115,25 +120,30 @@ function familySharing(input, spec, data) {
       ? 'How do we check that the groups are equal and no whole round remains?'
       : '怎样看出各份一样多，而且不够再分一轮？'
     : reflection
-  if (interest) {
-    const intro = en
-      ? {
-          train: 'On the train',
-          rocket: 'On the rocket',
-          dinosaur: 'At the dinosaur picnic',
-          ocean: 'By the ocean',
-          forest: 'In the forest',
-        }[scene]
-      : {
-          train: '在火车上',
-          rocket: '在火箭舱里',
-          dinosaur: '在恐龙野餐会上',
-          ocean: '在海洋乐园',
-          forest: '在森林里',
-        }[scene]
-    b.lines[1] = intro + (en ? ', ' + b.lines[1].replace(/^Share /, 'share ') : '，' + b.lines[1])
-    b.coach.question =
-      (en ? intro + ', ' : intro + '，') + (en ? 'will there be any extras?' : '每人一样多，还会剩下吗？')
+  if (interest || spaceTopic(input.topic + ' ' + input.goal)) {
+    const intro = !interest
+      ? en
+        ? 'In space'
+        : '在太空里'
+      : en
+        ? {
+            train: 'On the train',
+            rocket: 'On the rocket',
+            dinosaur: 'At the dinosaur picnic',
+            ocean: 'By the ocean',
+            forest: 'In the forest',
+          }[scene]
+        : {
+            train: '在火车上',
+            rocket: '在火箭舱里',
+            dinosaur: '在恐龙野餐会上',
+            ocean: '在海洋乐园',
+            forest: '在森林里',
+          }[scene]
+    const setScene = (line) => intro + (en ? ', ' + line.replace(/^Share /, 'share ') : '，' + line)
+    b.lines[1] = setScene(b.lines[1])
+    b.lines[2] = setScene(b.lines[2])
+    b.coach.support.line = setScene(b.coach.support.line)
   }
   if (mode) {
     b.tasks[0].hint = {
@@ -152,20 +162,22 @@ function familySharing(input, spec, data) {
   b.coach.paths.practice.intro = text(data.practiceIntro, 95)
   b.coach.paths.challenge.intro = text(data.challengeIntro, 95)
   if (b.coach.paths.practice.intro === b.coach.paths.challenge.intro || new Set(b.lines).size !== 4) invalid()
+  const boards = [b.tasks[0], b.coach.support.task, b.tasks[1]]
+  if (
+    !boards.every(validShare) ||
+    new Set(boards.map((t) => [t.object, t.target, t.shares].join('/'))).size !== boards.length
+  )
+    invalid()
   validateTeaching(b.lines, b.tasks, b.coach, en)
   return b
 }
 
-function checkedWorkshop(input, spec, data, domestic) {
+function checkedWorkshop(input, spec, data) {
   const invalid = () => {
     throw new ServiceError(400, 'AI 返回的内容或封面与主题不符，未保存为课程。')
   }
   if (!validCover(data?.cover) || data.tasks || data.answer || data.options) invalid()
-  if (
-    domestic &&
-    spec.type === 'subtraction' &&
-    Object.keys(data).some((key) => !['title', 'opening', 'reflection', 'home', 'cover'].includes(key))
-  )
+  if (Object.keys(data).some((key) => !['title', 'opening', 'reflection', 'home', 'cover'].includes(key)))
     invalid()
   const { focus, accent, palette, layout } = data.cover
   const story = { cover: { focus, accent, palette, layout } }
@@ -173,7 +185,9 @@ function checkedWorkshop(input, spec, data, domestic) {
     const v = input.en ? clean(data[name], name === 'title' ? 64 : 145) : chinese(data[name], 64)
     if (
       !(input.en ? /[a-z]/i : /\p{Script=Han}/u).test(v) ||
-      /\d|[二三四五六七八九十]点|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/i.test(v)
+      /\d|[二三四五六七八九十]点|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i.test(
+        v,
+      )
     )
       invalid()
     story[name] = v
@@ -186,10 +200,16 @@ function checkedWorkshop(input, spec, data, domestic) {
     invalid()
   const motif = sharingMotif(input)
   if (motif && !story.opening.toLowerCase().includes(motifs[motif][+input.en])) invalid()
+  if (
+    !motif &&
+    spaceTopic(input.topic + ' ' + input.goal) &&
+    (focus !== 'star' || !(input.en ? /\bstars?\b/i : /星/).test(story.opening))
+  )
+    invalid()
   const result = workshopLesson(spec, input.en, story)
   if (
     spec.type !== 'clock' &&
-    !checkedMathLesson({ ...result, en: input.en, topic: input.topic, custom: input.goal }, domestic)
+    !checkedMathLesson({ ...result, en: input.en, topic: input.topic, custom: input.goal })
   )
     invalid()
   validateTeaching(result.lines, result.tasks, result.coach, input.en)
@@ -198,7 +218,6 @@ function checkedWorkshop(input, spec, data, domestic) {
 
 // One Node process owns this SQLite database. No await between a limit check and reservation.
 export function service({ root, env, provider, now = Date.now, alert = console.warn }) {
-  const domestic = env.SITE_ORIGIN !== 'https://kidbridge.wynsunny.top'
   const acceptance = env.FAMILY_TRIAL_MODE === 'acceptance'
   const limit = (value) =>
     acceptance && value === 'unlimited'
@@ -405,10 +424,11 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (family) {
       clean(input.topic, 110)
       clean(input.goal, 110)
-      if (!checkedArithmetic(input, domestic) || !compatibleAge(input.topic, input.ageGroup))
+      if (!checkedArithmetic(input) || !compatibleAge(input.topic, input.ageGroup))
         throw new ServiceError(400, '请核对年龄或输入一道 20 以内的加减法')
       const spec = familyBoard(input)
-      if (spec && !validShare(spec)) throw new ServiceError(400, '请检查课程主题、年龄和语言')
+      if (spec && !validShare(spec))
+        throw new ServiceError(400, '请核对均分题，使用 2–20 个物品和 2–5 位朋友，每人至少一个。')
       if (familyStatus(device, network).state !== 'ready') throw new ServiceError(429, '家庭试用暂不可用')
       run('INSERT INTO familyAttempts VALUES(?,?,?)', id, network, now())
     }
@@ -798,7 +818,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ageGroup: body.ageGroup,
       en: body.en,
     }
-    if (!checkedArithmetic(input, domestic) || !compatibleAge(input.topic, input.ageGroup))
+    if (!checkedArithmetic(input) || !compatibleAge(input.topic, input.ageGroup))
       throw new ServiceError(400, '请核对年龄或输入一道 20 以内的加减法')
     if (writing >= 4) throw new ServiceError(429, '请稍后再试')
     const today = day()
@@ -816,9 +836,28 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 ? familyBoard(input)
                 : explicitShare(input.topic) || explicitShare(input.goal)
               const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
-              const workshop = lessonWorkshop(input, domestic)
-              if (workshop) return checkedWorkshop(input, workshop, data, domestic)
+              // An unrequested setting can leak through a model-authored
+              // option, hint or follow-up even when the title is on topic.
+              if (family) {
+                const request = input.topic + ' ' + input.goal
+                const result = JSON.stringify(data)
+                for (const setting of [
+                  /恐龙|\bdinos?(?:aurs?)?\b/i,
+                  /火车|列车|高铁|\b(?:trains?|locomotives?)\b/i,
+                ]) {
+                  if (!setting.test(request) && setting.test(result)) throw invalid()
+                }
+              }
+              const workshop = lessonWorkshop(input)
+              if (workshop) return checkedWorkshop(input, workshop, data)
               if (family && requested) return familySharing(input, requested, data)
+              const activity = family && familyActivity(input)
+              if (activity) {
+                const lesson = activity.build(input, data, input.en ? clean : chinese)
+                if (!lesson || !validCover(lesson.cover)) throw invalid()
+                validateTeaching(lesson.lines, lesson.tasks, lesson.coach, input.en)
+                return lesson
+              }
               if (
                 !Array.isArray(data?.lines) ||
                 data.lines.length !== 4 ||
@@ -879,7 +918,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 validateTeaching(checked.lines, checked.tasks, checked.coach, input.en)
                 return checked
               }
-              if (containsCalculation([data?.lines, data?.tasks, data?.coach, data?.title], domestic))
+              if (containsCalculation([data?.lines, data?.tasks, data?.coach, data?.title]))
                 throw new ServiceError(400, 'AI 返回的内容含未经验证的算式，未保存。')
               // Do not let an unrelated fallback activity insert unchecked sharing advice.
               if (coach?.support.task.lab === 'share') throw invalid()

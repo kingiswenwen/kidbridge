@@ -119,12 +119,13 @@ const friends = [
   ['小狗', 'Puppy', 28],
 ]
 export function recipient(index, task) {
+  if (task?.recipient === 'bird') return ['小鸟' + (index + 1), 'Bird ' + (index + 1), 7]
   const giver = task?.giver
   if (!giver) return friends[index]
   // The mascot and the distributor must not appear on the receiving side too.
-  return friends.slice(1).filter(([zh, en]) => giver !== zh && giver.toLowerCase() !== en.toLowerCase())[
-    index
-  ]
+  return [...friends.slice(1), ['小鸟', 'Bird', 7]].filter(
+    ([zh, en]) => giver !== zh && giver.toLowerCase() !== en.toLowerCase(),
+  )[index]
 }
 export const friendName = (index, t, task) => {
   const [zh, en] = recipient(index, task)
@@ -413,7 +414,7 @@ export function correctConclusions(evidence, t) {
           portion(task.target, task.object, false) +
             '分给 ' +
             shares +
-            ' 人，每人 ' +
+            (task.recipient === 'bird' ? ' 只小鸟，每只 ' : ' 人，每人 ') +
             portion(each, task.object, false) +
             '，' +
             (remainder ? '剩 ' + portion(remainder, task.object, false) : '正好分完') +
@@ -421,7 +422,7 @@ export function correctConclusions(evidence, t) {
           portion(task.target, task.object, true) +
             ' shared by ' +
             shares +
-            ' friends: ' +
+            (task.recipient === 'bird' ? ' birds: ' : ' friends: ') +
             each +
             ' each, ' +
             remainder +
