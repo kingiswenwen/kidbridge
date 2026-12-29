@@ -273,7 +273,7 @@ function familyTheme(input) {
 export function familyActivity(input) {
   if (pinyinFor(input)) return { schema: pinyinSchema, brief: pinyinBrief, build: pinyinLesson }
   const spec = countFor(input)
-  if (spec) return { schema: countSchema, brief: countBrief, build: countLesson, spec }
+  if (spec) return { schema: countSchema, brief: countBrief, build: countLesson, spec, context: blockContext }
 }
 export function familyFormat(input, workshop = lessonWorkshop(input)) {
   const record = (properties) => ({
@@ -478,6 +478,18 @@ function workshopContext(text, en) {
       /\d+\s*[:：]\s*\d+|\d+|[零二三四五六七八九十两]+(?=\s*[枚颗个块张位只件人点时分岁])|\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/gi,
       en ? '(hidden)' : '某',
     )
+}
+function blockContext(text, en) {
+  return workshopContext(
+    text
+      .replace(/数到了?\s*[\d零一二两三四五六七八九十]+/g, '数数')
+      .replace(
+        /\bcount(?:s|ed|ing)? (?:up )?to (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/gi,
+        'counting',
+      )
+      .replace(/\bthe two groups\b/gi, 'the groups'),
+    en,
+  )
 }
 function sharingBrief(input, spec) {
   const scene = sharingMotif(input)
@@ -1081,6 +1093,9 @@ export function openAI(env, request = fetch) {
               ? system +
                 '\nFollow the schema. first and transfer represent tasks[0] and tasks[1]. Include the concept word verbatim in both title and lines[0]. All lines must be distinct. Titles are short. For germination use only a damp and a dry paper towel, observe roots, assume warmth and air. Never require soil or sunlight. Use an experiment first for moon, paint, shadow or seed questions. Otherwise use order, build or count first. Task two must be a choice. The simpler support is a distinct choice. For every choice, write a self-contained question in question, exactly two options, a correct zero-based answer, and one incorrectClue to guide a child who picked the wrong one. Never reveal the correct option. Avoid ambiguous timing or asking about tonight. For moon questions, the Moon always remains a sphere. Describe the visible bright area changing, never say the Moon itself changes shape. Use very short labels and sentences. Write all fields inside coach, including paths and support. Each goal or intro must be different. Questions must be answerable without referring to a missing picture. For quantities prefer a compare board. Avoid any more/fewer choice unless both group sizes are stated in that same question. Both prediction labels must answer exactly the question asked. No ambiguous timing such as after the first share. Keep hints non-leading, avoid positional hints. Do not rely on the current date or time.'
               : system
+      // In particular, a counting milestone in the question and "two groups"
+      // in the approved goal are not instructions to narrate quantities.
+      const context = workshop ? workshopContext : activity?.context
       const messages = [
         {
           role: 'system',
@@ -1095,10 +1110,10 @@ export function openAI(env, request = fetch) {
           content: JSON.stringify({
             topic: sharing
               ? narrativeTopic(input.topic)
-              : workshop
-                ? workshopContext(input.topic, input.en)
+              : context
+                ? context(input.topic, input.en)
                 : input.topic,
-            goal: workshop ? workshopContext(input.goal, input.en) : input.goal,
+            goal: context ? context(input.goal, input.en) : input.goal,
           }),
         },
       ]
