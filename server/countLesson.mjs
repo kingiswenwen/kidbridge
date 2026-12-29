@@ -142,13 +142,27 @@ export function countIssue(input) {
   const result = parseCount(input)
   return typeof result === 'string' ? result : ''
 }
-function parseCount(input, ageOnly = false, blocksOnly = false) {
+function parseCount(input, { ageOnly = false, blocksOnly = false, legacyScenes = false } = {}) {
   if (typeof input?.topic !== 'string') return null
   const topic = input.topic.normalize('NFKC').toLowerCase()
   const implicit = !/积木|\bblocks?\b/.test(topic)
   const pair = implicit && namedPair(topic)
-  if ((implicit && !openComparison(topic, pair)) || lessonWorkshop(input)) return null
-  const q = topic
+  // A missed number describes the difficulty, not one side of a comparison.
+  // Normalize before object detection ("leaves out" is not a pile of leaves).
+  // Keep the original wording for the story and leave named inventories alone.
+  const description =
+    implicit && !pair && !blocksOnly && !legacyScenes
+      ? topic
+          .replace(/(?:跳过|数漏|漏点|忘(?:记|掉)?)(?=了?\s*(?:数字\s*)?[一\d])/g, '漏掉')
+          .replace(/\b(?:leav(?:es?|ing)|left) one out\b/g, 'misses one')
+          .replace(
+            /\b(?:forget(?:s|ting)?|forgot|leav(?:es?|ing) out|left out|omit(?:s|ted|ting)?)\b/g,
+            'misses',
+          )
+          .replace(/\b(?:skip(?:s|ped|ping)?|miss(?:es|ed|ing)?) (?:the )?number\b/g, 'misses')
+      : topic
+  if ((implicit && !openComparison(description, pair)) || lessonWorkshop(input)) return null
+  const q = description
     .replace(/\b(?:two|2) baskets\b/g, (word) => (pair ? word : ' '))
     .replace(/\bone(?:[- ]to[- ]one| by one| at a time)\b/g, ' ')
     .replace(
@@ -216,7 +230,7 @@ function parseCount(input, ageOnly = false, blocksOnly = false) {
     const highFirst = ageOnly
       ? /\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(q)
       : Number.isFinite(topicLimit)
-    const scene = implicit && !blocksOnly && (pair?.scene || comparisonScene(input, topic))
+    const scene = implicit && !blocksOnly && (pair?.scene || comparisonScene(input, topic, legacyScenes))
     // A larger contrast gives a guesser a visible remainder. Never replace
     // quantities the family supplied, including those in a follow-up.
     const contrast = scene && /靠猜|乱猜|靠蒙|跳着|跳数|\bguess\w*/.test(topic)
@@ -354,7 +368,7 @@ function namedPair(topic) {
     if (first >= 0 && second >= 0) return { scene, reversed: first > second }
   }
 }
-function comparisonScene(input, topic) {
+function comparisonScene(input, topic, legacyScenes) {
   const interest = theme(input)
   if (interest) return interest === 'space' ? 'rocket' : interest
   const cues = topic + ' ' + (typeof input.goal === 'string' ? input.goal.toLowerCase() : '')
@@ -364,6 +378,14 @@ function comparisonScene(input, topic) {
   if (/果园|苹果|\b(?:orchards?|apples?)\b/.test(cues)) return 'orchard'
   if (/气球|礼物|派对|\b(?:balloons?|gifts?|party)\b/.test(cues)) return 'party'
   if (/跳着|跳数|跳过|跳来跳去|\b(?:jump|hop|skip)\w*/.test(topic)) return 'garden'
+  if (!legacyScenes) {
+    if (/忘记|忘掉|忘了|\b(?:forget\w*|forgot\w*)\b/.test(topic)) return 'forest'
+    if (
+      /漏掉|漏点|数漏|少数|漏数?了?\s*[一1]个/.test(topic) ||
+      /\b(?:(?:leav(?:es?|ing)|left) (?:one )?out|omit\w*|miss(?:es|ed|ing)? (?:one|a|the))\b/.test(topic)
+    )
+      return 'rain'
+  }
   if (/漏|掉数|少数|\b(?:miss|omit|forget|leave out)\w*/.test(topic)) return 'orchard'
   if (/猜|蒙|看不出|弄反|搞混|\b(?:guess|mix|confus)\w*/.test(topic)) return 'rain'
   return 'party'
@@ -480,7 +502,7 @@ export function countLesson(input, data, cleanText = (v) => v) {
 
 // Model prose can set the occasion, but never supply an inventory, assert a
 // pairing result or identify the winning group. Recheck edits and sync too.
-function storyLesson(input, spec, data, cleanText) {
+function storyLesson(input, spec, data, cleanText = (v) => v) {
   const { en } = input
   const { scene, a, b, direction, limit } = spec
   const story = comparisons[scene]
@@ -642,7 +664,7 @@ function storyLesson(input, spec, data, cleanText) {
 
 function buildCountLesson(input, data, cleanText = (v) => v, version = 'current') {
   const legacy = version === 'fixed'
-  const spec = parseCount(input, version !== 'current', true)
+  const spec = parseCount(input, { ageOnly: version !== 'current', blocksOnly: true })
   if (!spec || typeof spec === 'string' || !validCover(data?.cover) || data.cover.focus !== 'block')
     return null
   const { en } = input
@@ -916,8 +938,8 @@ export function checkedCountLesson(b) {
   const input = synced
     ? { topic: b.coach?.question, goal: [b.lines?.[0], b.coach?.paths?.practice?.goal].join(' '), en: b.en }
     : { topic: b.topic, goal: b.custom, en: b.en }
-  if (!countFor(input))
-    return !synced && !b.tasks?.some?.((task) => task?.scene || (task?.object === 'block' && task.tones))
+  const hasBoard = b.tasks?.some?.((task) => task?.scene || (task?.object === 'block' && task.tones))
+  if (!hasBoard && !countFor(input)) return !synced
   const data = { opening: b.lines?.[0], cover: b.cover }
   const matches = (actual) =>
     !!actual &&
@@ -926,8 +948,13 @@ export function checkedCountLesson(b) {
     )
   const request = { ...input, ageGroup: familyAgeGroup(b.ageYears) }
   if (b.cover?.focus !== 'block') {
-    const transfer = b.coach?.paths?.challenge?.intro
-    return matches(countLesson(request, { ...data, transfer }))
+    const story = { ...data, transfer: b.coach?.paths?.challenge?.intro }
+    if (matches(countLesson(request, story))) return true
+    // Reconstruct the previous scene from the parent's words, never from
+    // saved answers. Synced lessons already name the exact pair of objects.
+    if (synced) return false
+    const prior = parseCount(request, { legacyScenes: true })
+    return !!prior?.scene && matches(storyLesson(request, prior, story))
   }
   // Prior to scene-aware generation an implicit comparison also used blocks.
   if (matches(buildCountLesson(request, data))) return true
