@@ -1,6 +1,6 @@
 import { Button, Radio, RadioGroup } from './Controls'
 import { blockName } from '../../server/countLesson.mjs'
-import { Block, BlockSpread, BlockBaskets, blockOption, isBlockBoard } from './BlockBoard'
+import { Block, BlockSpread, BlockBaskets, blockOption, blockQuestion, isBlockBoard } from './BlockBoard'
 import { Workshop } from './Workshop'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
@@ -139,8 +139,8 @@ export function blockCorrection(task, picked, level, en) {
     return (
       reason +
       t(
-        '左右各点一块，配完所有对子再选一次吧。',
-        'Tap one block on each side. Finish all pairs, then choose again.',
+        '拖动或点选，配完再选一次吧。',
+        'Drag or tap to match all pairs, then choose again.',
       )
     )
   if (level >= 3)
@@ -175,7 +175,8 @@ function BlockReadback({ line, t, en }) {
 // state lives only in this scene. The network sees neither taps nor mistakes.
 function QuantityTask({
   task,
-  line,
+  line: originalLine,
+  trial,
   en,
   t,
   next,
@@ -196,6 +197,7 @@ function QuantityTask({
   const [matching, match] = useState({ pairs: [], extras: [] })
   const building = task.kind === 'build'
   const blocks = isBlockBoard(task)
+  const line = blocks && !trial && !building ? blockQuestion(task, originalLine, en) : originalLine
   // A restored pairing board has already moved past the prediction.
   const [resumePaired] = useState(blocks && !justPredicted && (previouslyMissed || previouslyHinted))
   const missed = misses > 0 || !!previouslyMissed
@@ -208,7 +210,7 @@ function QuantityTask({
   const blockPrompt = !paired
     ? t('选出一组积木。', 'Choose a group of blocks.')
     : matchingNeeded
-      ? t('左右各点一块，配成一对。', 'Tap one block on each side to make a pair.')
+      ? t('每块只配一次，配完再选。', 'Match each block once, then choose.')
       : less
         ? t('哪边先配完？', 'Which side ran out first?')
         : t('哪边还有多出来的积木？', 'Which side has blocks left over?')

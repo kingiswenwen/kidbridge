@@ -1,4 +1,4 @@
-import { Button, CheckField, TextField } from './Controls'
+import { Button, CheckChoice, TextField } from './Controls'
 import React, { useState, useRef, useEffect } from 'react'
 import { progressKey } from './courseProgress'
 import { linked, exchange, newCode, snapshot } from './syncStorage.js'
@@ -182,13 +182,12 @@ export function FamilySync({ ctx }) {
         </>
       ) : (
         <>
-          <label className="consentLine">
-            <CheckField type="checkbox" checked={consent} onChange={(e) => agree(e.target.checked)} />
+          <CheckChoice checked={consent} onChange={agree}>
             {t(
               '我是监护人，同意将上述内容在本站加密同步。',
               'I am the guardian and agree to encrypted sync on this site.',
             )}
-          </label>
+          </CheckChoice>
           <Button
             variant="secondary"
             disabled={busy || !consent || !!code}

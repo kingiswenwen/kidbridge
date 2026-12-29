@@ -178,23 +178,46 @@ test('the home form shows the actual goal and requires an explicit guardian acti
       },
     )
     for (const { question, goal } of Object.values(lesson.coach.paths)) {
-      const repeat = (state) =>
+      const repeat = (state, suggestion = {}, index = 0, familyRequest = null) =>
         render({
           en,
           t: localize,
           topic: question,
-          recommendation: { topic: question, goal, en, age: 7, index: 0 },
+          recommendation: { topic: question, goal, en, age: 7, index: 0, ...suggestion },
+          familyRequest,
           familyTrial: { state, acceptance: true },
           learning: {
             records: [{ activity: 'lesson', style: 1, issue: 'retry' }],
-            index: 0,
-            profile: { age: 0, interest: 'train' },
+            index,
+            profile: {
+              age: 0,
+              interest: en ? 'train' : 'dinosaur',
+              interestGoal: localize('数恐龙蛋', 'Count trains'),
+            },
           },
         })
       const ready = repeat('ready')
       assert.match(ready, en ? /Goal · 7 · English/ : /教学目标 · 7 岁/)
       assert.equal(ready.match(/checked=""/g)?.length, 2)
       assert.doesNotMatch(ready, /lessonBlockReason|quickGenerate[^>]*disabled=/)
+      // A new tab has no per-learner switch. An explicit opt-out on this
+      // lesson must still exclude both saved fields, keeping the suggestion.
+      const optedOut = { skipSavedInterest: true }
+      const next = repeat('ready', optedOut)
+      assert.equal(next.match(/class="consentLine kbCheckChoice"/g)?.length, 2)
+      assert.match(next, /data-kb="check" type="checkbox"\/><span>(用档案里的兴趣|Use saved interest)/)
+      assert.match(next, /checked=""\/><span>(沿用报告建议|Use the report suggestion)/)
+      assert.doesNotMatch(next, /恐龙|train|lessonBlockReason|quickGenerate[^>]*disabled=/i)
+      assert.ok(next.includes(goal))
+      const previousTicket = {
+        state: 'failed',
+        form: { topic: question },
+        options: { useInterest: true, useNext: false },
+      }
+      assert.equal(repeat('ready', optedOut, 0, previousTicket), next)
+      const other = repeat('ready', optedOut, 1)
+      assert.match(other, en ? /Count trains/ : /数恐龙蛋/)
+      assert.doesNotMatch(other, /沿用报告建议|Use the report suggestion/)
       for (const [state, zh, english] of [
         ['checking', '正在确认', 'Checking lesson'],
         ['limited', '1 分钟', 'one minute'],

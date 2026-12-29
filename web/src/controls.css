@@ -408,6 +408,21 @@ input[data-kb='check']:checked::before {
   border-width: 0 3px 3px 0;
   transform: translateY(-1px) rotate(45deg);
 }
+.kbCheckChoice {
+  border: 1px solid var(--control-border);
+  border-radius: var(--control-radius);
+  background: var(--paper);
+  padding: 9px 12px;
+  overflow-wrap: anywhere;
+}
+.kbCheckChoice:has(:checked) {
+  border-color: var(--pine);
+  color: var(--pine);
+  background: var(--control-tint);
+}
+.app .kbCheckChoice:has(:disabled) {
+  cursor: default;
+}
 input[data-kb='check'][type='radio'] {
   width: 21px;
   height: 21px;

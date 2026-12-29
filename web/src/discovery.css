@@ -990,12 +990,23 @@
 }
 /* Keep the prompt and any correction next to the same board on a wide
    screen. On phones the source order puts the correction above the pairs. */
+.inquiry .askScene:has(.blockSpread) h1,
+.inquiry .game:has(> .blockBoard) .question h2 {
+  text-wrap: balance;
+}
 @media (min-width: 960px) {
   .stage > .inquiry:has(.askScene .blockSpread, .blockBoard) {
     width: min(100% - 64px, 1210px);
   }
   .inquiry .askScene > .lessonCover:has(.blockSpread) {
-    width: min(100%, 480px);
+    width: 100%;
+    min-height: clamp(310px, 45svh, 490px);
+  }
+  .inquiry .askScene:has(.blockSpread) .think {
+    min-height: clamp(62px, 8svh, 88px);
+  }
+  .inquiry .askScene:has(.blockSpread) .suggestedIdeas {
+    gap: clamp(12px, 2svh, 24px);
   }
   .inquiry .workbench:has(.blockBoard),
   .inquiry .game:has(> .blockBoard) {
@@ -1004,15 +1015,15 @@
   .inquiry .game:has(> .blockBoard) {
     display: grid;
     grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
+    grid-template-rows: 1fr auto auto 1fr;
     align-content: center;
     column-gap: clamp(24px, 4vw, 56px);
     margin-block: clamp(14px, 3vh, 36px) 8px;
   }
   .inquiry .blockChoices:not(.paired) .quantityTray {
-    min-height: clamp(252px, 37svh, 370px);
+    min-height: clamp(260px, 44svh, 530px);
     margin-block: 0;
-    row-gap: 14px;
+    row-gap: clamp(14px, 2.5svh, 28px);
   }
   .inquiry .blockChoices .toyBlock {
     width: clamp(60px, 6.5vw, 96px);
@@ -1022,12 +1033,16 @@
     grid-area: 1 / 2 / -1;
     align-self: center;
   }
+  /* Let the child use the extra height for larger drag targets. Keep
+     every row equally tall so crossed lines stay anchored to the blocks. */
+  .inquiry .game .blockBoard .blockPairs button {
+    height: clamp(50px, calc(39svh / var(--pair-rows)), 88px);
+  }
   .inquiry .game:has(> .blockBoard) .question {
     grid-area: 1 / 1;
     align-self: end;
     flex-wrap: nowrap;
     margin-bottom: 8px;
-    text-wrap: balance;
   }
   .inquiry .game:has(> .blockBoard) > .mathPrompt {
     grid-area: 2 / 1;
@@ -2609,16 +2624,6 @@ dialog.personalDialog {
 .syncCard code{display:block;background:#fff;padding:14px;font-size:16px;overflow-wrap:anywhere;user-select:all}
 .syncCard .actions{flex-wrap:wrap}
 .syncCard .learnerSelect {display:grid;grid-template-columns:minmax(0, 1fr)}
-.syncCard .consentLine {
-  border: 1px solid var(--control-border);
-  border-radius: var(--control-radius);
-  background: var(--paper);
-  padding: 10px 12px;
-}
-.syncCard .consentLine:has(:checked) {
-  border-color: var(--pine);
-  color: var(--pine);
-}
 .releaseTag {
   font-size: 14px;
   font-variant-numeric: tabular-nums;

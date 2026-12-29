@@ -1,5 +1,12 @@
 import { Button, Radio, RadioGroup, TextField } from './Controls'
-import { BlockSpread, isBlockBoard, familyBlockComparison, blockHintNote } from './BlockBoard'
+import {
+  BlockSpread,
+  isBlockBoard,
+  familyBlockComparison,
+  blockHintNote,
+  blockQuestion,
+  audibleBlocks,
+} from './BlockBoard'
 import { blockPair } from '../../server/countLesson.mjs'
 import { Dial } from './Workshop'
 import { workshopCounters } from './learningTools'
@@ -88,11 +95,11 @@ function SceneImage({ b }) {
     </div>
   )
 }
-function PathNotes({ path, t }) {
+function PathNotes({ path, t, title }) {
   if (!path) return null
   return (
     <div className="pathAdvice">
-      <b>{t('课后再问', 'Ask later')}</b>
+      <b>{title || t('课后再问', 'Ask later')}</b>
       <p>{path.question}</p>
       <small>{path.goal}</small>
     </div>
@@ -175,12 +182,14 @@ export function predictionActions(b, index, t) {
   return [{ ...miss, predicted: true }, hint]
 }
 
+export const blockPracticeLabel = ['分步练习（按需 1 题）', 'Practice (one question if needed)']
+
 export function blockRouteNote(b, t) {
   if (!familyBlockComparison(b)) return null
   return (
     t(
-      '第一题不用提示、每次都选对，跳过第 3 步，直接做独立验证。答错、用提示或跳过第一题时，先做分步练习，再做独立验证。回顾时看最后做对的一题。',
-      'Correct choices without hints skip step 3 and lead straight to the independent check. A miss, a hint or a skip leads to guided practice first. Reflect on the last question solved. ',
+      '第一题答错、用提示或跳过时，第 3 步只做 1 道分步练习。第一题不用提示、每次都选对，就跳过第 3 步，直接做独立验证。回顾时看最后做对的一题。',
+      'On the first question, a miss, a hint or a skip adds one practice question in step 3. Correct choices without hints skip step 3 and lead straight to the independent check. Reflect on the last question solved. ',
     ) + blockHintNote(t)
   )
 }
@@ -209,6 +218,7 @@ function ExtraStep({ b, t, support = false }) {
 }
 export function CoachNotes({ b, t, showTransfer }) {
   const { coach } = b
+  const blocks = familyBlockComparison(b)
   const practice = practiceBoard(b)
   const giver = distributor(b)
   return (
@@ -234,13 +244,13 @@ export function CoachNotes({ b, t, showTransfer }) {
         <article>
           <h3>
             <Lightbulb weight="duotone" />
-            {t('分步练习（需要帮助时）', 'Guided practice if needed')}
+            {blocks ? t(...blockPracticeLabel) : t('分步练习（需要帮助时）', 'Guided practice if needed')}
           </h3>
           {practice.intro && <p className="beforeTask">{practice.intro}</p>}
           <p>{practice.line}</p>
           <TaskSummary task={practice.task} t={t} />
           <ExtraStep b={b} t={t} support />
-          <PathNotes path={coach.paths?.practice} t={t} />
+          {!blocks && <PathNotes path={coach.paths?.practice} t={t} />}
         </article>
         <article>
           <h3>
@@ -261,9 +271,16 @@ export function CoachNotes({ b, t, showTransfer }) {
             </>
           )}
           <ExtraStep b={b} t={t} />
-          <PathNotes path={coach.paths?.challenge} t={t} />
+          {!blocks && <PathNotes path={coach.paths?.challenge} t={t} />}
         </article>
       </div>
+      {blocks && coach.paths && (
+        <details className="reviewPaths">
+          <summary>{t('课后建议（不计入本课题量）', 'Follow-up ideas for after class only')}</summary>
+          <PathNotes path={coach.paths.practice} t={t} title={t('再练一小步', 'Try a smaller step')} />
+          <PathNotes path={coach.paths.challenge} t={t} title={t('换个情境挑战', 'Try a new situation')} />
+        </details>
+      )}
       <p>
         <b>{t('生活里试一试', 'Try at home')}</b>　{coach.home}
       </p>
@@ -646,6 +663,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const unsure = t('我还不确定', 'I’m not sure yet')
   const giver = distributor(b)
   const opening = [b.lines[0], roleLine(giver, b.tasks[0].shares ?? 2, en)].filter(Boolean).join(' ')
+  const countBySight = comparingBlocks && !trial
+  const question = countBySight ? blockQuestion(b.tasks[0], coach.question, en) : coach.question
   const shared = page === 3 && shareReview(evidence, en)
   const review = shared && {
     ...shared,
@@ -731,6 +750,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
         wrong: events.wrong,
         style: b.teachingStyle ?? 0,
         age: b.ageYears || ctx.age,
+        ...(b.skipSavedInterest === true && { skipSavedInterest: true }),
       }),
     })
   // Upsert the same short summary on a mistake, on correction and on completion.
@@ -824,12 +844,17 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 en={en}
                 compact
                 className="speakSmall"
-                line={opening + ' ' + coach.question}
+                line={opening + ' ' + question}
                 auto
               />
             </div>
             <p className="opening">{opening}</p>
-            <h1>{coach.question}</h1>
+            <h1>{question}</h1>
+            {countBySight && (
+              <span className="srOnly">
+                {[0, 1].map((side) => audibleBlocks(b.tasks[0], side, en)).join(en ? '. ' : '。')}
+              </span>
+            )}
             <div className="suggestedIdeas">
               {coach.ideas.map((idea, i) => (
                 <div key={i}>
@@ -876,6 +901,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             resume={pausedBoards.current.get(boardKey)}
             task={giver && task.task.lab === 'share' ? { ...task.task, giver } : task.task}
             en={en}
+            trial={trial}
             line={
               giver && task.task.lab === 'share'
                 ? [roleLine(giver, task.task.shares ?? 2, en), task.line].join(' ')
@@ -1279,7 +1305,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
               variant="primary"
               disabled={!follow.trim()}
               onClick={() =>
-                ctx.continueLearning(report, {
+                ctx.continueLearning(summary, {
                   topic: follow.trim(),
                   goal: theme,
                   en: b.en,

@@ -106,6 +106,7 @@ function shareRow(r) {
   const row = cleanReport(r)
   if (!row) throw Error('record')
   delete row.wrong
+  delete row.skipSavedInterest
   return row
 }
 export function snapshot(storage, i) {
@@ -150,6 +151,7 @@ function prepare(storage, i, data) {
   records[i] = data.rows.map((r) => {
     const clean = shareRow(r)
     const old = local.find((x) => x.ref && x.ref === clean.ref)
+    if (old?.skipSavedInterest) clean.skipSavedInterest = true
     return old?.wrong ? cleanReport({ ...clean, wrong: old.wrong }) : clean
   })
   const changes = [

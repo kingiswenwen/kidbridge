@@ -75,7 +75,7 @@ test('both paths use the block questions and answers shown to the parent', async
       const html = render(component)
       const plan = html.match(/<section class="lessonSequence">(.*?)<\/section>/s)[1]
       assert.match(plan, en ? /without hints.*straight to the independent check/ : /不用提示.*直接做独立验证/)
-      assert.match(plan, en ? /miss, a hint or a skip.*guided practice/ : /答错、用提示或跳过.*先做分步练习/)
+      assert.match(plan, en ? /miss, a hint or a skip adds one practice question/ : /答错、用提示或跳过.*只做 1 道分步练习/)
       assert.doesNotMatch(html, /第一次没对上，调整后完成，仍可挑战|single correction leads to a challenge/)
       for (const { line, task } of [first, practice, test]) {
         const answer = translate('答案', 'Answer') + ' · ' + taskAnswer(task, translate)
@@ -89,13 +89,31 @@ test('both paths use the block questions and answers shown to the parent', async
       checkStep(html, step)
       if (step === 4 && !support)
         assert.match(html, en ? /skipped practice in step 3/ : /跳过第 3 步分步练习/)
-      assert.ok(html.includes('<h2>' + line + '</h2>'))
+      const prompt = html.match(/<h2>(.*?)<\/h2>/s)[1]
+      assert.doesNotMatch(prompt, /\d/)
+      assert.match(prompt, en ? /Count.*Which group has more/ : /数一数.*哪种积木更多/)
       assert.equal(html.match(/class="lessonSymbol toyBlock"/g).length, task.a + task.b)
-      for (const [index, n] of [task.a, task.b].entries())
-        assert.ok(html.includes('aria-label="' + blockName(task, index, en) + ' · ' + n + '"'))
+      for (const [index, n] of [task.a, task.b].entries()) {
+        const name = blockName(task, index, en)
+        assert.ok(prompt.includes(name))
+        assert.ok(html.includes('aria-label="' + name + '"'))
+        assert.ok(!html.includes(name + ' · ' + n))
+        const items = Array(n).fill(blockName(task, index, en, true)).join(en ? ', ' : '，')
+        assert.ok(html.includes('aria-description="' + items + '"'))
+      }
+      // Parents can still review the exact quantities and checked question.
+      data.set(progressKey(b, 0, true), JSON.stringify(stepCursor('coach', page, { support, applying })))
+      const trial = renderToStaticMarkup(createElement(CoachLesson, { b, ctx, trial: true }))
+      assert.ok(trial.includes('<h2>' + line + '</h2>'))
     }
     data.delete(progressKey(b, 0))
-    checkStep(render(CoachLesson), 1)
+    const guess = render(CoachLesson)
+    checkStep(guess, 1)
+    assert.doesNotMatch(guess.match(/<h1>(.*?)<\/h1>/s)[1], /\d/)
+    const items = guess.match(/<span class="srOnly">(.*?)<\/span>/s)[1]
+    for (const [index, n] of [first.task.a, first.task.b].entries()) {
+      assert.equal(items.split(blockName(first.task, index, en, true)).length - 1, n)
+    }
     checkBoard(1, false, false, first, 2)
     const miss = quantityMiss(first.task, Math.min(first.task.a, first.task.b), false, translate)
     for (const actions of [[], miss, [{ type: 'hint' }], [{ type: 'skip' }]]) {
