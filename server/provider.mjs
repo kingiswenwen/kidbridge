@@ -268,12 +268,42 @@ function familyTheme(input) {
   }
   return {}
 }
+// A single model call supplies alternatives. Only a complete, validated
+// pair goes to the player. Never splice drafts or synthesize missing text.
+function comparisonStory(input, data, cleanText) {
+  if (!Array.isArray(data?.stories) || data.stories.length !== 2 || Object.keys(data).length !== 2)
+    return null
+  for (const story of data.stories) {
+    if (
+      !story ||
+      typeof story.opening !== 'string' ||
+      typeof story.transfer !== 'string' ||
+      Object.keys(story).length !== 2
+    )
+      continue
+    try {
+      const lesson = countLesson(input, { ...story, cover: data.cover }, cleanText)
+      if (lesson) return lesson
+    } catch (error) {
+      if (!(error instanceof ServiceError && error.status === 400)) throw error
+    }
+  }
+  return null
+}
+
 // Keep schema, prompt and trusted builder on the same route. The server
 // computes exercises, support and transfer from the approved question.
 export function familyActivity(input) {
   if (pinyinFor(input)) return { schema: pinyinSchema, brief: pinyinBrief, build: pinyinLesson }
   const spec = countFor(input)
-  if (spec) return { schema: countSchema, brief: countBrief, build: countLesson, spec, context: blockContext }
+  if (spec)
+    return {
+      schema: countSchema,
+      brief: countBrief,
+      build: spec.scene ? comparisonStory : countLesson,
+      spec,
+      context: spec.scene ? comparisonContext : blockContext,
+    }
 }
 export function familyFormat(input, workshop = lessonWorkshop(input)) {
   const record = (properties) => ({
@@ -490,6 +520,18 @@ function blockContext(text, en) {
       .replace(/\bthe two groups\b/gi, 'the groups'),
     en,
   )
+}
+// Don't prime the narrator with sample quantities or the matching solution.
+function comparisonContext(text, en) {
+  const plain = text
+    .replace(/\bmatch one[- ]to[- ]one\b/gi, 'Match carefully')
+    .replace(/\bone[- ]to[- ]one\b/gi, 'matching')
+    .replace(/\bone at a time\b/gi, 'carefully')
+    .replace(/\bone number\b/gi, 'a number')
+    .replace(/一一对应/g, '配对')
+    .replace(/逐一/g, '依次')
+    .replace(/漏掉一个/g, '漏数')
+  return blockContext(plain, en)
 }
 function sharingBrief(input, spec) {
   const scene = sharingMotif(input)

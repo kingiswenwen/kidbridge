@@ -106,6 +106,47 @@ test('difficulty explaining a comparison is a family concern even when the child
   assert.deepEqual(blockProfile(clear, firstTry).block.reported, ['missedCount'])
 })
 
+test('English descriptions of a skipped number stay family feedback, independent of the answer', () => {
+  const b = lesson(true)
+  const firstTry = recordAction(undefined, 'first', 'pass')
+  for (const phrase of [
+    'leaves out one number',
+    'can leave one out',
+    'keeps leaving a number out',
+    'left out a number',
+    'misses one',
+    'skips number four',
+    'sometimes omits a number',
+    'omitted 4',
+    'forgets four',
+    'forgot to count one item',
+  ]) {
+    const topic = 'My child ' + phrase + ' when counting to five. How can we practise?'
+    for (const stats of [firstTry, corrected]) {
+      const { reported, observed } = blockProfile({ ...b, topic }, stats).block
+      assert.deepEqual(reported, ['missedCount'], topic)
+      assert.deepEqual(observed, stats === corrected ? ['unclearComparison'] : [], topic)
+    }
+  }
+})
+
+test('negative statements and other uses of leave, forget and skip do not imply missed counts', () => {
+  const b = lesson(true)
+  for (const topic of [
+    'My child never leaves out a number when counting to five.',
+    'My child doesn’t leave one out when counting to five.',
+    'We can count to five without skipping numbers.',
+    'My child does not omit any numbers when counting to five.',
+    'My child no longer forgets four when counting to five.',
+    'Which group has more? Leave out the answer.',
+    'My child forgets one rule when comparing groups.',
+    'Can we skip one question and count to five?',
+    'Count to five and leave one out of the basket.',
+  ]) {
+    assert.deepEqual(blockProfile({ ...b, topic }, corrected).block.reported, [], topic)
+  }
+})
+
 test('a wrong group is not evidence of skipped blocks, and a hint alone is not a mistake', () => {
   const b = lesson(true, '3 red blocks and 2 blue blocks. Which group has fewer?')
   assert.deepEqual(blockProfile(b, corrected).block, {
@@ -169,6 +210,18 @@ test('profile renders a goal and attributed concerns for new and legacy records,
     assert.doesNotMatch(render([trial]), goal)
     assert.match(render([trial, saved]), goal)
     data.set(courseKey, JSON.stringify([b]))
+    if (en) {
+      const question = 'My child leaves out one number when counting to five.'
+      const older = { ...saved, block: { ...saved.block, reported: [] } }
+      data.set(courseKey, JSON.stringify([{ ...b, topic: question }]))
+      const repaired = render([older])
+      assert.match(repaired, /Reported by the family.*Skipping numbers/)
+      assert.match(repaired, observed)
+      assert.deepEqual(older.block.reported, [])
+      data.set(courseKey, JSON.stringify([{ ...b, topic: b.title }]))
+      assert.doesNotMatch(render([older]), /Reported by the family/)
+      data.set(courseKey, JSON.stringify([b]))
+    }
     const legacy = render([record])
     assert.match(legacy, goal)
     assert.match(legacy, parent)

@@ -11,7 +11,7 @@ import { config } from './fixture.mjs'
 import { mockDesign } from './lesson-response.mjs'
 import { edition } from '../../server/taskBrief.mjs'
 import { countFor, countIssue } from '../../server/countLesson.mjs'
-import { openAI } from '../../server/provider.mjs'
+import { chinese, clean, familyActivity, familyFormat, openAI } from '../../server/provider.mjs'
 import { validateTeaching } from '../../server/activity.mjs'
 import { personalGoal, personalRequest } from '../../web/src/learning.js'
 
@@ -532,14 +532,66 @@ test('device sync is same-site, bounded, revision checked and independent of AI 
   assert.equal(requests.length, 0)
 })
 
+test('comparison stories select an intact checked scene without copying teaching instructions', () => {
+  for (const [en, topic, opening, transfer, invalid] of [
+    [
+      false,
+      '孩子数到5总是漏数，怎么练？',
+      '苹果滚向树下的篮子。',
+      '风吹动树梢，苹果落到草地上。',
+      '苹果和篮子排成一排。',
+    ],
+    [
+      true,
+      'My child leaves out one number when counting to five. How can we practise?',
+      'Ducks waddle towards colorful umbrellas.',
+      'The ducks splash by the pond.',
+      'Ducks gather under umbrellas one by one.',
+    ],
+  ]) {
+    const input = personalRequest(topic, en, 7, personalGoal(topic, en, 0))
+    const route = familyActivity(input)
+    const schema = familyFormat(input).json_schema.schema
+    const { stories, cover } = schema.properties
+    const fields = stories.items.properties
+    const brief = route.brief(input, route.spec)
+    assert.doesNotMatch(brief, /one apple per basket|one duck with one umbrella/i)
+    assert.doesNotMatch(route.context(input.goal, en), /one[- ]to[- ]one|一一对应/i)
+    assert.deepEqual([stories.minItems, stories.maxItems], [2, 2])
+    assert.match(opening, new RegExp(fields.opening.pattern))
+    assert.match(transfer, new RegExp(fields.transfer.pattern))
+    assert.doesNotMatch(opening.replace(/苹果|Ducks/, '6'), new RegExp(fields.opening.pattern))
+    const art = Object.fromEntries(
+      Object.entries(cover.properties).map(([key, value]) => [key, value.enum[0]]),
+    )
+    const build = (...stories) => route.build(input, { stories, cover: art }, en ? clean : chinese)
+    const good = { opening, transfer }
+    const badStart = { opening: invalid, transfer }
+    const badEnd = { opening, transfer: en ? 'There are more ducks.' : '苹果比篮子多。' }
+    const lesson = build(badStart, good)
+    assert.equal(lesson.lines[0], opening)
+    assert.equal(lesson.coach.paths.challenge.intro, transfer)
+    assert.equal(lesson.origin, 'model')
+    assert(!Object.hasOwn(lesson, 'stories'))
+    assert.deepEqual(lesson, build(good, badEnd))
+    assert.deepEqual(lesson, build({ ...good, opening: 'https://example.org' }, good))
+    assert.equal(build(badStart, badEnd), null)
+    assert.equal(build(good), null)
+  }
+})
+
 test('plain counting problems get a verified comparison without a material or two supplied counts', async (t) => {
   const { session, request, result, requests } = await start(t, 6, false, 10, true, (body) => {
     const { focus, accent } = body.response_format.json_schema.schema.properties.cover.properties
     const cover = { focus: focus.enum[0], accent: accent.enum[0], layout: 'hills', palette: 'meadow' }
-    if (cover.focus === 'apple') return { opening: '苹果滚到篮子旁。', transfer: '新摘的苹果送到了。', cover }
-    return body.messages[0].content.includes('English')
-      ? { opening: 'Rabbits gather by the carrots.', transfer: 'The rabbits hop to the next field.', cover }
-      : { opening: '小兔蹦到菜地找胡萝卜。', transfer: '新来的小兔在山坡上等着。', cover }
+    const story =
+      cover.focus === 'apple'
+        ? { opening: '苹果滚到篮子旁。', transfer: '新摘的苹果送到了。' }
+        : body.messages[0].content.includes('English')
+          ? { opening: 'Rabbits gather by the carrots.', transfer: 'The rabbits hop to the next field.' }
+          : { opening: '小兔蹦到菜地找胡萝卜。', transfer: '新来的小兔在山坡上等着。' }
+    // A bad alternative cannot replace the inventory or force another request.
+    return { stories: [{ ...story, transfer: story.opening }, story], cover }
   })
   const { cookie } = await session()
   for (const [topic, a, b, check, object, labels] of [
@@ -561,11 +613,7 @@ test('plain counting problems get a verified comparison without a material or tw
     const { state, data, charge } = await result(cookie, job.id)
     assert.equal(state, 'done', topic)
     assert.equal(charge.requests, 1)
-    assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, [
-      'opening',
-      'transfer',
-      'cover',
-    ])
+    assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, ['stories', 'cover'])
     assert.doesNotMatch(requests.at(-1).messages[1].content, /\d|\b(?:two|five)\b/)
     assert.match(input.goal, /逐一点数.*一一对应|Count up to 5.*one-to-one/)
     assert.deepEqual([data.tasks[0].a, data.tasks[0].b], [a, b])
