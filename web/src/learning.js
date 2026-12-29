@@ -147,7 +147,7 @@ export function blockProfile(lesson, stats) {
     reported.push('missedCount')
   const comparison = /比较|哪.{0,8}[多少]|谁[的更最]*[多少]|多少|\b(?:which group|more|fewer|compar\w*)\b/
   const difficulty =
-    /靠猜|乱猜|不清|不明白|不确定|弄反|搞混|不会比|不知道哪|\b(?:guess\w*|can(?:not|['’]t) (?:tell|compare)|struggl\w*|confus\w*|unsure|not sure|trouble|mixed up)\b/
+    /靠猜|乱猜|不清|不明白|不确定|弄反|搞混|不会比|不知道哪|\b(?:guess\w*|can(?: ?not|['’]t) (?:clearly )?(?:tell|compare|explain|say)|struggl\w*|confus\w*|unsure|not sure|trouble|mixed up)\b/
   if (topic.split(/[。.!?！？,，]/).some((part) => comparison.test(part) && difficulty.test(part)))
     reported.push('unclearComparison')
   return blockEvidence({ target: Math.max(task.a, task.b), direction: task.direction, reported }, stats)

@@ -85,6 +85,18 @@ test('family concerns and classroom evidence stay separate and learner-specific 
   }
 })
 
+test('difficulty explaining a comparison is a family concern even when the child gets it right', () => {
+  const firstTry = recordAction(undefined, 'first', 'pass')
+  for (const phrase of ['cannot explain', 'can’t say', 'can not clearly tell']) {
+    const b = lesson(true, topics[1].replace('cannot tell', phrase))
+    const { reported, observed } = blockProfile(b, firstTry).block
+    assert.deepEqual(reported, ['missedCount', 'unclearComparison'])
+    assert.deepEqual(observed, [])
+  }
+  const clear = lesson(true, topics[1].replace('cannot tell', 'can explain'))
+  assert.deepEqual(blockProfile(clear, firstTry).block.reported, ['missedCount'])
+})
+
 test('a wrong group is not evidence of skipped blocks, and a hint alone is not a mistake', () => {
   const b = lesson(true, '3 red blocks and 2 blue blocks. Which group has fewer?')
   assert.deepEqual(blockProfile(b, corrected).block, {
