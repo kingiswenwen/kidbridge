@@ -196,7 +196,7 @@ test('family progress and actionable failures stay with the original question, n
   assert.match(render(running, { trouble: true }), /未重复提交.*再查进度/)
   const failed = { state: 'failed', charge: { failure: 'validation', requests: 2 } }
   const failure = render(failed)
-  assert.match(failure, /#f811b2d4.*未保存.*数数范围.*比较问题.*修改问题.*先练数量比较/)
+  assert.match(failure, /#f811b2d4.*未保存.*问题和设置已保留.*直接重试.*修改问题.*先练数量比较/)
   assert.match(
     render({ ...failed, ...blocks }),
     /#f811b2d4.*未保存.*哪组积木更多.*自动选好.*修改问题.*先练数量比较/,
@@ -204,8 +204,11 @@ test('family progress and actionable failures stay with the original question, n
   assert.doesNotMatch(failure, /原问题重试|原问题重新生成|请求|请求次数/)
   assert.match(
     render({ state: 'failed', reviewFailed: true }, { english: true }),
-    /counting limit and a single comparison question.*Edit question/,
+    /kept your question and settings.*Retry as is.*Edit question/,
   )
+  const generic = render({ ...failed, form: { topic: 'Why do leaves fall?' } }, { english: true })
+  assert.match(generic, /no lesson was saved.*kept your question and settings.*retry without editing/)
+  assert.doesNotMatch(generic, /remove extra|interest goals/)
   assert.match(
     render({ state: 'failed', reviewFailed: true, ...blocks }, { english: true }),
     /Which group has more blocks.*choose both amounts.*Edit question/,

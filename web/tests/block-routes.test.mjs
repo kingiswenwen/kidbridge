@@ -30,10 +30,10 @@ test('both paths use the block questions and answers shown to the parent', async
     optimizeDeps: { noDiscovery: true },
     plugins: [
       {
-        name: 'omit-browser-narration',
+        name: 'capture-automatic-narration',
         load(id) {
           if (id.endsWith('/Voice.jsx'))
-            return 'export const Voice = () => null, SpeechNotice = Voice, LessonAudioClue = Voice, useLessonFeedback = () => () => {}'
+            return 'export const Voice = ({line, auto}) => auto ? line : null, SpeechNotice = () => null, LessonAudioClue = SpeechNotice, useLessonFeedback = () => () => {}'
         },
       },
     ],
@@ -41,7 +41,7 @@ test('both paths use the block questions and answers shown to the parent', async
   t.after(() => vite.close())
   const { Outline, Preview } = await vite.ssrLoadModule('/src/LessonBuilder.jsx')
   const { CoachLesson, CoachNotes, predictionActions } = await vite.ssrLoadModule('/src/Discovery.jsx')
-  const { taskAnswer, quantityMiss } = await vite.ssrLoadModule('/src/Play.jsx')
+  const { taskAnswer, quantityMiss, LessonArt } = await vite.ssrLoadModule('/src/Play.jsx')
   const data = new Map()
   const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   Object.defineProperty(globalThis, 'localStorage', {
@@ -132,21 +132,65 @@ test('both paths use the block questions and answers shown to the parent', async
       )
       const recap = render(CoachLesson)
       checkStep(recap, 5)
-      assert.ok(recap.match(/<h1>(.*?)<\/h1>/s)[1].includes(blockPair(test.task, en)))
-      assert.ok(recap.includes('<figcaption>' + test.task.feedback + '</figcaption>'))
-      assert.equal(recap.match(/class="lessonSymbol toyBlock"/g).length, test.task.a + test.task.b)
+      assert.ok(recap.match(/<h1>(.*?)<\/h1>/s)[1].includes(blockPair(first.task, en)))
+      assert.ok(recap.includes('<figcaption>' + first.task.feedback + '</figcaption>'))
+      assert.equal(recap.match(/class="lessonSymbol toyBlock"/g).length, first.task.a + first.task.b)
       const skipped = stepCursor('coach', 3, {
         support,
         applying: support,
         outcomes: { ...outcomes, test: false },
       })
       data.set(progressKey(b, 0), JSON.stringify(skipped))
-      const lastSolved = support ? practice.task : first.task
       const last = render(CoachLesson)
       checkStep(last, 5)
-      assert.ok(last.match(/<h1>(.*?)<\/h1>/s)[1].includes(blockPair(lastSolved, en)))
-      assert.ok(last.includes('<figcaption>' + lastSolved.feedback + '</figcaption>'))
+      assert.ok(last.match(/<h1>(.*?)<\/h1>/s)[1].includes(blockPair(first.task, en)))
+      assert.ok(last.includes('<figcaption>' + first.task.feedback + '</figcaption>'))
     }
+
+    await t.test(translate('回顾首题的图文与朗读', 'Reflect on the first board in picture, text and speech'), () => {
+      const topic = translate('数到五总会漏掉一个', 'My child leaves out one number when counting to five.')
+      const lesson = countLesson(
+        { topic, en, ageGroup: '7' },
+        {
+          opening: translate('小鸭出门，雨伞在门口等着。', 'Ducks waddle past the umbrellas.'),
+          transfer: translate('池边的小鸭也出发了。', 'Ducks arrive at the pond.'),
+          cover: { focus: 'duck', accent: 'umbrella', palette: 'meadow', layout: 'hills' },
+        },
+      )
+      const book = { ...lesson, topic, en, id: 'ducks', familyTrial: true, ageYears: 7 }
+      const [first, check] = book.tasks
+      assert.deepEqual([first.a, first.b, check.a, check.b], [5, 4, 4, 5])
+      function checkPieces(html) {
+        assert.equal(html.match(/data-piece="duck"/g).length, 5)
+        assert.equal(html.match(/data-piece="umbrella"/g).length, 4)
+      }
+      checkPieces(renderToStaticMarkup(createElement(LessonArt, { b: book, index: 3 })))
+      for (const trial of [false, true]) {
+        for (const completed of [true, false]) {
+          const outcomes = { first: completed, practice: true, test: true }
+          const cursor = stepCursor('coach', 3, { support: true, applying: true, outcomes })
+          data.set(progressKey(book, 0, trial), JSON.stringify(cursor))
+          const html = renderToStaticMarkup(createElement(CoachLesson, { b: book, ctx, trial }))
+          checkStep(html, 5)
+          checkPieces(html)
+          const caption = completed ? first.feedback : book.coach.question
+          assert.ok(html.includes('<figcaption>' + caption + '</figcaption>'))
+          const heading = html.match(/<h1>(.*?)<\/h1>/s)[1]
+          assert.ok(heading.includes(blockPair(first, en)))
+          assert.equal(html.split(heading).length - 1, 2) // visible prompt and automatic narration
+          assert.ok(!html.includes(blockPair(check, en)))
+          if (!completed) assert.ok(!html.includes(first.feedback))
+        }
+        const outcomes = { first: false, practice: false, test: false }
+        const cursor = stepCursor('coach', 3, { support: true, applying: true, outcomes })
+        data.set(progressKey(book, 0, trial), JSON.stringify(cursor))
+        const skipped = renderToStaticMarkup(createElement(CoachLesson, { b: book, ctx, trial }))
+        checkPieces(skipped)
+        assert.ok(skipped.includes(book.coach.question))
+        assert.ok(!skipped.includes(first.feedback))
+        assert.match(skipped, en ? /Want to look again/ : /先观察一下/)
+      }
+    })
 
     // A hint-only reload must keep the pairing tool on its own board.
     ctx.learning.records = [{ ref: 'hinted', hints: 1, stats: { first: { hints: 1, attempts: 0 } } }]

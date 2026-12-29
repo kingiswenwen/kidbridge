@@ -359,8 +359,8 @@ function familyError(job, blocks, t) {
   if (job.reviewFailed || job.charge?.failure === 'validation') {
     if (blocks?.scene)
       return t(
-        '没法核对 AI 写的情境和比较题是否一致，这节课未保存。请保留数数范围和一个比较问题再试。',
-        'The story did not match the comparison, so it wasn’t saved. Try again with a counting limit and a single comparison question.',
+        'AI 写的情境没通过比较题核对，这节课未保存。问题和设置已保留，可以直接重试，或先练数量比较。',
+        'The story didn’t pass the comparison check, so no lesson was saved. We kept your question and settings. Retry as is or practise comparing first.',
       )
     if (blocks?.kind === 'compare') {
       const fewer = blocks.direction === 'fewer'
@@ -379,8 +379,8 @@ function familyError(job, blocks, t) {
         'We couldn’t verify the counting lesson, so it wasn’t saved. Try “How many blocks are there in all?”',
       )
     return t(
-      '无法确认 AI 写的内容和练习相符，这节课未保存。请只保留一个问题，去掉额外的情境或兴趣目标。',
-      'We couldn’t verify the AI draft against the activity, so it wasn’t saved. Ask one question and remove extra story details or interest goals.',
+      'AI 写的内容没通过练习核对，这节课未保存。问题和设置已保留，可以直接重试。',
+      'The AI draft didn’t pass the activity check, so no lesson was saved. We kept your question and settings. You can retry without editing them.',
     )
   }
   if (status === 504)

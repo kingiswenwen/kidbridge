@@ -667,7 +667,7 @@ function reviewSteps(b, lines = b.lines) {
     { line: lines[1], task: first, board: first },
     { ...practiceBoard(b), board: b.coach.support.task },
     { line: lines[2], task: check, board: check },
-    { line: blockReflection(b, check), board: check },
+    blockReflection(b),
   ].map((step, i) => ({
     ...step,
     stage: i === 2 ? blockPracticeLabel : practiceStages[i],
@@ -825,6 +825,11 @@ export function Outline({ ctx, b: source }) {
         <Plant weight="duotone" />
         {goalOf(b)}
       </p>
+      {family && b.skipSavedInterest === true && (
+        <p className="note">
+          {t('本课未使用档案里的兴趣和兴趣目标。', 'This lesson did not use saved interests or interest goals.')}
+        </p>
+      )}
     </>
   )
   const details = (

@@ -121,6 +121,7 @@ function openComparison(q, pair) {
   const counting =
     /\bskip-counting\b/.test(q) ||
     /数数|逐一(?:点数|数)|跳数|数到了?\s*[\d一二两三四五六七八九十几]|跳着数|漏数/.test(q) ||
+    (/(?:数|漏点|漏掉)/.test(q) && /以内的?(?:物品|东西|实物)/.test(q)) ||
     /\bcount(?:s|ed|ing)? (?:(?:from \w+ |up )?to|within) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
       q,
     ) ||
@@ -171,6 +172,12 @@ function parseCount(input, { ageOnly = false, blocksOnly = false, legacyScenes =
       : description
           .replace(/\bskip[-‐\s]+count(?:s|ing)?\b/g, 'skip-counting')
           .replace(/\b(count(?:s|ed|ing)?)\s+each\s+one\b/g, '$1')
+          // Keep "counting objects up to 5" on the same route as "counting
+          // up to 5". Only generic nouns may separate the verb and range.
+          .replace(
+            /\b(count(?:s|ed|ing)?)\s+(?:(?:the|some)\s+)?(?:objects|items|things)\b[ ,(]+(?=(?:up to|to|within|from \w+ to) )/g,
+            '$1 ',
+          )
   if ((implicit && !openComparison(counting, pair)) || lessonWorkshop(input)) return null
   const q = counting
     .replace(/\b(?:two|2) baskets\b/g, (word) => (pair ? word : ' '))
@@ -546,7 +553,7 @@ export function countLesson(input, data, cleanText = (v) => v) {
 
 // Model prose can set the occasion, but never supply an inventory, assert a
 // pairing result or identify the winning group. Recheck edits and sync too.
-function storyLesson(input, spec, data, cleanText = (v) => v) {
+function storyLesson(input, spec, data, cleanText = (v) => v, originalPaths = false) {
   const { en } = input
   const { scene, a, b, direction, limit } = spec
   const story = comparisons[scene]
@@ -657,13 +664,24 @@ function storyLesson(input, spec, data, cleanText = (v) => v) {
   const challenge = a > b ? board(low, high) : board(high, low)
   const next = followUpPairs(limit || 5, [first.task, support.task, challenge.task])
   const setting = scene === 'train' ? t('在火车站，', 'At the train station, ') : ''
-  const follow = ([x, y]) =>
-    setting +
-    pair(x, y) +
+  // A new setting should also change the objects on the next board. Keep
+  // preferred themes recognizable by moving to a new place within them.
+  const otherScene = { rain: 'garden', garden: 'party', party: 'orchard', orchard: 'rain' }[scene]
+  const newPlace = {
+    train: ['在下一班火车上，', 'On the next train, '],
+    dinosaur: ['在恐龙谷的河边，', 'By the river in Dinosaur Valley, '],
+    rocket: ['在新的火箭基地，', 'At a new rocket base, '],
+    ocean: ['在海洋深处，', 'Deep in the ocean, '],
+    forest: ['在森林湖边，', 'By the forest lake, '],
+  }[scene]
+  const follow = ([x, y], change = false) =>
+    (change && newPlace ? t(...newPlace) : setting) +
+    blockPair({ scene: (change && otherScene) || scene, a: x, b: y }, en) +
     t('，', '. ') +
     ask +
     (limit ? t('（' + limit + ' 以内）', ' (Up to ' + limit + ')') : '')
   const goal = comparisonGoal(limit, en, scene)
+  const nextQuestion = follow(next.challenge, !originalPaths)
   return {
     origin: 'model',
     edition,
@@ -697,10 +715,14 @@ function storyLesson(input, spec, data, cleanText = (v) => v) {
         '和大人画出' + names.join('和') + '。' + action + '用线把它们连起来。',
         'Draw ' + names.join(' and ') + ' with a grown-up. ' + action + ' Draw a line for each pair.',
       ),
-      next: follow(next.challenge),
+      next: nextQuestion,
       paths: {
         practice: { intro: story.practice[+en], question: follow(next.practice), goal },
-        challenge: { intro: transfer, question: follow(next.challenge), goal },
+        challenge: {
+          intro: transfer,
+          question: nextQuestion,
+          goal: originalPaths ? goal : t('换个情境，说说哪组有剩余。', 'Explain which group has extras. ') + goal,
+        },
       },
     },
   }
@@ -993,12 +1015,18 @@ export function checkedCountLesson(b) {
   const request = { ...input, ageGroup: familyAgeGroup(b.ageYears) }
   if (b.cover?.focus !== 'block') {
     const story = { ...data, transfer: b.coach?.paths?.challenge?.intro }
-    if (matches(countLesson(request, story))) return true
+    // Old drafts used one goal and the original setting for both paths.
+    // Rebuild each complete version. Never mix saved and generated fields.
+    const matchesStory = (spec) =>
+      !!spec?.scene &&
+      (matches(storyLesson(request, spec, story)) ||
+        matches(storyLesson(request, spec, story, undefined, true)))
+    if (matchesStory(countFor(request))) return true
     // Reconstruct the previous scene from the parent's words, never from
     // saved answers. Synced lessons already name the exact pair of objects.
     if (synced) return false
     const prior = parseCount(request, { legacyScenes: true })
-    return !!prior?.scene && matches(storyLesson(request, prior, story))
+    return matchesStory(prior)
   }
   // Prior to scene-aware generation an implicit comparison also used blocks.
   if (matches(buildCountLesson(request, data))) return true

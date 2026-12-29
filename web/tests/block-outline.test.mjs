@@ -54,7 +54,7 @@ test('five numbered steps share the classroom counts in the outline, details and
       )
       const b = { ...lesson, familyTrial: true, en, ageYears, topic, index: 0, mode: 0, id: 'blocks' }
       assert.ok(checkedCountLesson(b))
-      const pair = blockPair(b.tasks[1], en)
+      const pair = blockPair(b.tasks[0], en)
       const reflection = translate('再看看' + pair + '。', 'Look back at ' + pair + '. ') + b.lines[3]
       const prompts = [b.coach.question, b.lines[1], b.coach.support.line, b.lines[2], reflection]
       if (ageYears === 7)
@@ -65,7 +65,7 @@ test('five numbered steps share the classroom counts in the outline, details and
             [5, 4],
             [4, 3],
             [4, 5],
-            [4, 5],
+            [5, 4],
           ],
         )
       const stages = coachProgress(2, en, true).stages.map((names) => translate(...names))
@@ -75,6 +75,7 @@ test('five numbered steps share the classroom counts in the outline, details and
       for (const component of [Outline, Preview]) {
         const html = renderToStaticMarkup(createElement(component, { b, ctx }))
         const plan = html.match(/<section class="lessonSequence">(.*?)<\/section>/s)[1]
+        assert.match(plan, en ? /step 5, revisit the first question/ : /第 5 步回到第一题/)
         assert.doesNotMatch(html, /第 [1-4]\/4 步|Step [1-4] of 4|3 个互动步骤|3 interactive steps/)
         assert.deepEqual(
           [...plan.matchAll(/class="sceneNumber">([^<]+)/g)].map((m) => m[1]),
@@ -90,13 +91,24 @@ test('five numbered steps share the classroom counts in the outline, details and
         assert.ok(practice.includes(names[2]))
         assert.ok(practice.includes(b.coach.support.line))
         assert.equal(practice.match(/class="taskSummary"/g).length, 1)
-        const later = html.match(/<details class="reviewPaths"><summary>(?:课后建议|Follow-up ideas).*?<\/details>/s)[0]
+        const later = html.match(
+          /<details class="reviewPaths"><summary>(?:课后建议|Follow-up ideas).*?<\/details>/s,
+        )[0]
         for (const { question } of Object.values(b.coach.paths)) {
           assert.ok(!practice.includes(question))
           assert.ok(!plan.includes(question))
           assert.ok(later.includes(question))
         }
         if (component === Outline) {
+          const notice = translate(
+            '本课未使用档案里的兴趣和兴趣目标。',
+            'This lesson did not use saved interests or interest goals.',
+          )
+          assert.ok(!html.includes(notice))
+          const optedOut = renderToStaticMarkup(
+            createElement(Outline, { b: { ...b, skipSavedInterest: true }, ctx }),
+          )
+          assert.ok(optedOut.includes(notice))
           assert.match(html, /aria-label="(?:编辑第|Edit step) 1/)
           const scenes = html.split('class="scene"').slice(1)
           assert.equal(scenes.length, 5)
@@ -114,10 +126,12 @@ test('five numbered steps share the classroom counts in the outline, details and
         assert.ok(preview.includes(labels[page] + ' · ' + names[page]))
         assert.ok(preview.includes(prompt + '</h2>'))
         if (page > 0) {
-          const count = prompt.match(/\d+/g).reduce((sum, n) => sum + Number(n), 0)
-          assert.equal(preview.match(/class="lessonSymbol toyBlock"/g).length, count)
-          const objects = en ? /data-piece="(?:rabbit|carrot)"/g : /data-piece="(?:apple|basket)"/g
-          assert.equal(preview.match(objects).length, count)
+          const [first, second] = prompt.match(/\d+/g).map(Number)
+          const [item, partner] = en ? ['rabbit', 'carrot'] : ['apple', 'basket']
+          assert.deepEqual(
+            [...preview.matchAll(/data-piece="([^"]+)"/g)].map((m) => m[1]),
+            [...Array(first).fill(item), ...Array(second).fill(partner)],
+          )
         }
       }
     }

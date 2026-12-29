@@ -95,13 +95,28 @@ test('the home form shows the actual goal and requires an explicit guardian acti
 
   const rockets = render({
     learning: { ...plain, profile: { interestGoal: 'loves space rockets' } },
-    topic: 'My child skip-counts to 5 and guesses which group has more instead of counting each one. How can we practice?',
+    topic:
+      'My child skip-counts to 5 and guesses which group has more instead of counting each one. How can we practice?',
     en: true,
     t: (_, en) => en,
   })
   assert.match(rockets, /Goal · 7 · English.*Count up to 5 one at a time.*Match one-to-one/)
   assert.match(rockets, /First activity · 5 rockets and 3 stars/)
   assert.doesNotMatch(rockets, /role="alert"|lessonBlockReason|quickGenerate[^>]*disabled=/)
+
+  const objects = render({
+    learning: {
+      ...plain,
+      profile: { interest: 'train', interestGoal: 'Train time' },
+      usesInterest: () => false,
+    },
+    topic: 'My child skips one when counting objects up to 5. How can we practice?',
+    en: true,
+    t: (_, en) => en,
+  })
+  assert.match(objects, /Goal · 7 · English.*Count up to 5 one at a time.*Match one-to-one/)
+  assert.match(objects, /First activity · 5 rabbits and 4 carrots/)
+  assert.doesNotMatch(objects, /train|role="alert"|lessonBlockReason|quickGenerate[^>]*disabled=/i)
 
   const learning = {
     records: [],

@@ -1,6 +1,14 @@
 import { Button, Radio, RadioGroup } from './Controls'
 import { blockName, blockUnit } from '../../server/countLesson.mjs'
-import { Block, BlockSpread, BlockBaskets, blockOption, blockQuestion, isBlockBoard } from './BlockBoard'
+import {
+  Block,
+  BlockSpread,
+  BlockBaskets,
+  blockOption,
+  blockQuestion,
+  familyBlockComparison,
+  isBlockBoard,
+} from './BlockBoard'
 import { Workshop } from './Workshop'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
@@ -55,8 +63,8 @@ export function Art({ name, alt = '' }) {
 }
 // Show the actual inventory before the child chooses a method. No plate groups yet.
 export function LessonArt({ b, index = 0 }) {
-  const recap = index === 3 && b.familyTrial && b.tasks?.[1]?.kind === 'compare' && isBlockBoard(b.tasks[1])
-  const task = b.tasks?.[recap ? 1 : Math.max(0, index - 1)]
+  const recap = index === 3 && familyBlockComparison(b)
+  const task = b.tasks?.[recap ? 0 : Math.max(0, index - 1)]
   if (isBlockBoard(task)) return <BlockSpread task={task} label={b.lines[index] || b.title} />
   const inventory = task?.lab === 'share' ? task : discussionInventory(b, index)
   const subject = subjectOf(b.topic)

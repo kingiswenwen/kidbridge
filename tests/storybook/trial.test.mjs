@@ -598,6 +598,14 @@ test('plain counting problems get a verified comparison without a material or tw
     ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 3, 5, [5, 6], 'rabbit', ['小兔', '胡萝卜']],
     ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 5, 4, [4, 5], 'apple', ['苹果', '篮子']],
     [
+      'My child skips one when counting objects up to 5. How can we practice?',
+      5,
+      4,
+      [4, 5],
+      'rabbit',
+      ['rabbits', 'carrots'],
+    ],
+    [
       'My child guesses which group has more and skips numbers when counting to five.',
       5,
       3,
