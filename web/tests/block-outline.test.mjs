@@ -5,9 +5,10 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { blockPair, checkedCountLesson, countLesson, familyAgeGroup } from '../../server/countLesson.mjs'
+import { blockGoal, lessonGoalParts, personalGoal } from '../src/learning.js'
 import { coachProgress, stepLabel } from '../src/lessons.js'
 
-test('five numbered steps share the classroom counts in the outline, details and preview', async (t) => {
+async function loadBuilder(t) {
   const vite = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)),
     configFile: false,
@@ -23,7 +24,56 @@ test('five numbered steps share the classroom counts in the outline, details and
     ],
   })
   t.after(() => vite.close())
-  const { Outline, Preview } = await vite.ssrLoadModule('/src/LessonBuilder.jsx')
+  return vite.ssrLoadModule('/src/LessonBuilder.jsx')
+}
+
+test('parent interests shape the scenes without trailing the teaching goal in new or saved outlines', async (t) => {
+  const { Outline } = await loadBuilder(t)
+  for (const en of [false, true]) {
+    const translate = (zh, english) => (en ? english : zh)
+    const ctx = { t: translate }
+    const topic = translate(
+      '孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？',
+      'My child skip-counts to 5 and guesses which group has more instead of counting each one. How can we practice?',
+    )
+    const interestGoal = translate('喜欢恐龙', 'loves space rockets')
+    const selectedGoal = personalGoal(topic, en, 0)
+    const { goal: custom, teachingGoal } = lessonGoalParts({ topic, en, style: 0, selectedGoal, interestGoal })
+    assert.equal(teachingGoal, selectedGoal)
+    assert.ok(custom.endsWith(interestGoal))
+    const lesson = countLesson(
+      { topic, en, ageGroup: '7', goal: custom },
+      {
+        opening: translate('恐龙在山谷里寻找树叶。', 'Rockets fly towards the stars.'),
+        transfer: translate('恐龙来到河边。', 'Rockets head to a new launch pad.'),
+        cover: {
+          focus: translate('paw', 'rocket'),
+          accent: translate('leaf', 'star'),
+          palette: 'meadow',
+          layout: 'hills',
+        },
+      },
+    )
+    assert.equal(lesson.tasks[0].scene, translate('dinosaur', 'rocket'))
+    const saved = { ...lesson, oneSentence: true, familyTrial: true, en, ageYears: 7, topic }
+    const oldGoal = blockGoal({ target: 5, direction: 'more' }, translate)
+    const checked = lesson.coach.paths.practice.goal
+    for (const [fields, expected] of [
+      [{ custom, teachingGoal }, selectedGoal],
+      [{ custom }, checked],
+      [{ custom: oldGoal + (en ? ' ' : '') + interestGoal }, checked],
+      [{ custom: selectedGoal }, selectedGoal],
+    ]) {
+      const b = { ...saved, ...fields }
+      const html = renderToStaticMarkup(createElement(Outline, { b, ctx }))
+      const objective = html.match(/class="objective">(.*?)<\/p>/s)[1]
+      assert.equal(objective.replace(/<[^>]+>/g, ''), expected)
+    }
+  }
+})
+
+test('five numbered steps share the classroom counts in the outline, details and preview', async (t) => {
+  const { Outline, Preview } = await loadBuilder(t)
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'history')
   const state = { kbStep: null }
   Object.defineProperty(globalThis, 'history', { configurable: true, value: { state } })

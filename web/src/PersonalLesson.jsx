@@ -25,7 +25,7 @@ import {
   reportFor,
   directions,
   lessonInterests,
-  lessonGoal,
+  lessonGoalParts,
   validInterestGoal,
 } from './learning'
 import { ReportText, LearnerSelect, NextPractice, InterestGoalField } from './LearningReport'
@@ -230,7 +230,7 @@ export function PersonalLesson({
             workshop: fromReport ? next.workshop : previous?.workshop,
           })
         : basic
-  const goal = lessonGoal({
+  const { goal, teachingGoal, interest: interestText } = lessonGoalParts({
     topic,
     en,
     style,
@@ -338,7 +338,7 @@ export function PersonalLesson({
       const form = {
         id: crypto.randomUUID(),
         oneSentence: true,
-        ...(family && { familyTrial: true, teachingStyle: style }),
+        ...(family && { familyTrial: true, teachingStyle: style, teachingGoal }),
         ...(family && !useInterest && { skipSavedInterest: true }),
         topic: input.topic,
         custom: goal,
@@ -480,7 +480,12 @@ export function PersonalLesson({
             {age ? (age === 7 ? '7' : age >= 5 ? '5–6' : '3–4') : t('请选择年龄', 'Select age')}
             {inline && !!age && t(' 岁', '')} · {en ? t('英文授课', 'English') : t('中文授课', 'Mandarin')}
           </strong>
-          <p>{goal}</p>
+          <p>{teachingGoal}</p>
+          {interestText && (
+            <p>
+              {t('兴趣目标', 'Interest goal')} · {interestText}
+            </p>
+          )}
           {inline && skill?.type === 'subtraction' && (
             <p>
               {t('起始题', 'First activity')} · {skill.a} − {skill.b}
