@@ -147,7 +147,7 @@ function QuestionDesk({ ctx }) {
             ? t('今日备课名额已用完。', 'No lesson slots left today.')
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
   const action = homeChoice({ live: live || family || checking, blocked, tailored })
-  const inline = action === 'ai' && !ctx.isInternational && !ctx.owner.session && !busy
+  const inline = action === 'ai' && !ctx.owner.session && !busy
   React.useEffect(() => {
     if (inline || checking || busy || panel) return
     if (ctx.recommendation?.topic === value && (family || (live && !blocked))) openPanel('ai')

@@ -501,7 +501,7 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
         onClick={send}
       >
         <Sparkle />
-        {family ? t('同意并生成这一课', 'Agree & generate lesson') : t('生成专属课', 'Generate lesson')}
+        {family ? t('同意并生成这一课', 'Agree and create this lesson') : t('生成专属课', 'Generate lesson')}
       </Button>
     </>
   )
