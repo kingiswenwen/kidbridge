@@ -156,11 +156,17 @@ function familySharing(input, spec, data) {
   return b
 }
 
-function checkedWorkshop(input, spec, data) {
+function checkedWorkshop(input, spec, data, domestic) {
   const invalid = () => {
     throw new ServiceError(400, 'AI 返回的内容或封面与主题不符，未保存为课程。')
   }
   if (!validCover(data?.cover) || data.tasks || data.answer || data.options) invalid()
+  if (
+    domestic &&
+    spec.type === 'subtraction' &&
+    Object.keys(data).some((key) => !['title', 'opening', 'reflection', 'home', 'cover'].includes(key))
+  )
+    invalid()
   const { focus, accent, palette, layout } = data.cover
   const story = { cover: { focus, accent, palette, layout } }
   for (const name of ['title', 'opening', 'reflection', 'home']) {
@@ -183,7 +189,7 @@ function checkedWorkshop(input, spec, data) {
   const result = workshopLesson(spec, input.en, story)
   if (
     spec.type !== 'clock' &&
-    !checkedMathLesson({ ...result, en: input.en, topic: input.topic, custom: input.goal })
+    !checkedMathLesson({ ...result, en: input.en, topic: input.topic, custom: input.goal }, domestic)
   )
     invalid()
   validateTeaching(result.lines, result.tasks, result.coach, input.en)
@@ -192,6 +198,7 @@ function checkedWorkshop(input, spec, data) {
 
 // One Node process owns this SQLite database. No await between a limit check and reservation.
 export function service({ root, env, provider, now = Date.now, alert = console.warn }) {
+  const domestic = env.SITE_ORIGIN !== 'https://kidbridge.wynsunny.top'
   const acceptance = env.FAMILY_TRIAL_MODE === 'acceptance'
   const limit = (value) =>
     acceptance && value === 'unlimited'
@@ -398,7 +405,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
     if (family) {
       clean(input.topic, 110)
       clean(input.goal, 110)
-      if (!checkedArithmetic(input) || !compatibleAge(input.topic, input.ageGroup))
+      if (!checkedArithmetic(input, domestic) || !compatibleAge(input.topic, input.ageGroup))
         throw new ServiceError(400, '请核对年龄或输入一道 20 以内的加减法')
       const spec = familyBoard(input)
       if (spec && !validShare(spec)) throw new ServiceError(400, '请检查课程主题、年龄和语言')
@@ -791,7 +798,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
       ageGroup: body.ageGroup,
       en: body.en,
     }
-    if (!checkedArithmetic(input) || !compatibleAge(input.topic, input.ageGroup))
+    if (!checkedArithmetic(input, domestic) || !compatibleAge(input.topic, input.ageGroup))
       throw new ServiceError(400, '请核对年龄或输入一道 20 以内的加减法')
     if (writing >= 4) throw new ServiceError(429, '请稍后再试')
     const today = day()
@@ -809,8 +816,8 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 ? familyBoard(input)
                 : explicitShare(input.topic) || explicitShare(input.goal)
               const data = await provider.generatePlan(input, rewrite, viaPlan, !!jobId, family)
-              const workshop = lessonWorkshop(input)
-              if (workshop) return checkedWorkshop(input, workshop, data)
+              const workshop = lessonWorkshop(input, domestic)
+              if (workshop) return checkedWorkshop(input, workshop, data, domestic)
               if (family && requested) return familySharing(input, requested, data)
               if (
                 !Array.isArray(data?.lines) ||
@@ -872,7 +879,7 @@ export function service({ root, env, provider, now = Date.now, alert = console.w
                 validateTeaching(checked.lines, checked.tasks, checked.coach, input.en)
                 return checked
               }
-              if (containsCalculation([data?.lines, data?.tasks, data?.coach, data?.title]))
+              if (containsCalculation([data?.lines, data?.tasks, data?.coach, data?.title], domestic))
                 throw new ServiceError(400, 'AI 返回的内容含未经验证的算式，未保存。')
               // Do not let an unrelated fallback activity insert unchecked sharing advice.
               if (coach?.support.task.lab === 'share') throw invalid()

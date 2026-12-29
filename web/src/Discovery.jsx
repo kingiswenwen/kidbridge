@@ -527,13 +527,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
   // the visible feedback. A check must not restart the opening narration.
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
   // Once the new problem has feedback, the previous transition is obsolete.
-  const showCue = page !== 2 || praise || !(events.stats?.[phase] || events[phase])
+  const subtraction = !ctx.isInternational && workshop?.type === 'subtraction'
+  const showCue = (page !== 2 && !subtraction) || praise || !(events.stats?.[phase] || events[phase])
   function cueHeading() {
     if (praise) return praise.heading
     if (page === 1)
       return guess
         ? t('你选了「' + guessLabel + '」', 'You chose “' + guessLabel + '”')
         : t('和团团一起找证据', 'Look for clues with me')
+    if (applyingNow && extra.transfer && subtraction) return t('独立验证', 'Independent check')
     if (applyingNow)
       return extra.transfer
         ? t('换个例子，自己试一试', 'Try a new example on your own')
@@ -790,6 +792,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             key={boardKey}
             onShareCheck={checkSharing}
             firstTool={page === 1 ? b.firstTool : null}
+            startWithFrame={subtraction && page === 1 && prediction === 1}
             moonTest={moon && { ...moon, guided: scene.support }}
             resume={pausedBoards.current.get(boardKey)}
             task={giver && task.task.lab === 'share' ? { ...task.task, giver } : task.task}

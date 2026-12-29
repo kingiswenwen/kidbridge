@@ -374,6 +374,70 @@ test('API only authors the arithmetic story, never the answer, and out-of-band p
   assert.equal((await result(cookie, id)).state, 'failed')
 })
 
+test('dinosaur egg subtraction uses verified boards and rejects model-authored ordering and choices', async (t) => {
+  let injected = false
+  const { session, request, result, requests } = await start(t, 10, false, 10, true, () => ({
+    title: '数数恐龙蛋',
+    opening: '小恐龙想数清搬走后剩下的恐龙蛋。',
+    reflection: '你是怎么数的？',
+    home: '和家人一起说说你的方法。',
+    cover: { focus: 'paw', accent: 'star', palette: 'meadow', layout: 'window' },
+    ...(injected && {
+      tasks: [
+        { kind: 'order', options: ['先找到16颗蛋', '拿走8颗蛋', '数剩下的蛋'] },
+        { kind: 'choice', options: ['现在是8颗蛋', '现在是16颗蛋'], answer: 0 },
+      ],
+    }),
+  }))
+  const { cookie } = await session()
+  const goal = '让孩子先动手试一试，再说说自己的方法。用数轴倒退。拿走一步，十格框就少一个。恐龙和恐龙蛋'
+  const job = task()
+  job.input = personalRequest('有16颗恐龙蛋，拿走8颗，还剩几颗？', false, 7, goal)
+  assert.equal((await request('family/jobs', cookie, job)).status, 200)
+  const done = await result(cookie, job.id)
+  const { strict, schema } = requests[0].response_format.json_schema
+  assert.equal(strict, true)
+  assert.deepEqual(Object.keys(schema.properties).sort(), ['cover', 'home', 'opening', 'reflection', 'title'])
+  assert.equal(done.state, 'done', JSON.stringify(done.error))
+  const { tasks, coach } = done.data
+  const boards = [tasks[0], coach.support.task, tasks[1]]
+  assert.deepEqual(
+    boards.map((task) => task.workshop),
+    [
+      { type: 'subtraction', a: 16, b: 8 },
+      { type: 'subtraction', a: 16, b: 6 },
+      { type: 'subtraction', a: 17, b: 8 },
+    ],
+  )
+  assert.deepEqual(
+    boards.map((task) => task.options[task.answer]),
+    ['8', '10', '9'],
+  )
+  injected = true
+  const id = randomUUID()
+  await request('family/jobs', cookie, { ...job, id })
+  const failed = await result(cookie, id)
+  assert.equal(failed.state, 'failed')
+  assert.equal(failed.charge.failure, 'validation')
+  assert.equal(failed.charge.settlement, 'returned')
+  assert.equal(failed.data, undefined)
+})
+
+test('invalid and chained take-away stories stop before any provider request', async (t) => {
+  const { session, request, requests } = await start(t, 10)
+  const { cookie } = await session()
+  for (const topic of [
+    '有21颗恐龙蛋，拿走8颗，还剩几颗？',
+    '有16颗恐龙蛋，拿走18颗，还剩几颗？',
+    '有16颗恐龙蛋，拿走8颗，再拿走1颗，还剩几颗？',
+  ]) {
+    const input = personalRequest(topic, false, 7, '用十格框核对。')
+    assert.equal((await request('family/jobs', cookie, { ...task(), input })).status, 400, topic)
+  }
+  assert.equal(requests.length, 0)
+  assert.equal((await session(cookie)).data.attemptsLeft, 3)
+})
+
 test('time alone routes a train question to a checked clock and rejects a repeated misreading', async (t) => {
   let calls = 0
   const { session, request, result } = await start(t, 6, false, 10, true, (body) => {

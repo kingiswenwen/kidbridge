@@ -63,6 +63,7 @@ export const region =
   import.meta.env?.MODE === 'international' || globalThis.location?.hostname === 'kidbridge.wynsunny.top'
     ? 'international'
     : 'domestic'
+export const domestic = region === 'domestic'
 export const fileBase = '/static/kb2-art'
 export const spot = (n) => fileBase + '/spots/' + n + '.webp'
 export function olderBand(age) {

@@ -545,21 +545,59 @@ export function statedAge(topic = '') {
     )
   return raw ? numeric(raw[1] || raw[2]) : null
 }
-export function arithmeticFor(topic) {
+// A count and a removal are operands even when a story separates them.
+// Only accept a single operation. Never infer a missing operand from a
+// proposed answer, an age, a teaching method or a second removal.
+const quantity = '(?:\\d+|[零一二三四五六七八九十两]+|\\b(?:' + englishNumbers.join('|') + ')\\b)'
+const removal =
+  /拿走|拿掉|取走|取出|去掉|移走|送走|送出|用掉|吃掉|吃了|卖掉|飞走|跑走|走掉|搬走|丢了|少了|减去|减掉|减少|减(?!法)|\b(?:tak(?:e|es|ing)|took|taken) away\b|\b(?:remove[ds]?|subtract(?:ed|s)?)\b/gi
+function subtractionStory(text) {
+  const q = text
+    .replace(
+      /十格框|破十|凑十|一共|一起|拿走一步|一步|一个一个|逐一|一下|一开始|一些|数一数|试一试|\bten[- ]frames?\b/gi,
+      ' ',
+    )
+    .replace(/(?:[三四五六七]|[a-z]+)\s*(?:周?岁|[- ]year[- ]old)/gi, ' ')
+  const actions = [...q.matchAll(removal)]
+  const remainder = /还剩|剩下多少|还余|剩几|how many (?:are )?left/i.test(q)
+  if (!actions.length && !remainder) return null
+  const amounts = [...q.matchAll(new RegExp(quantity, 'gi'))]
+  if (
+    !actions.length &&
+    (!amounts.length || /分给|平分|均分|分成|人分|位朋友分|\b(?:share|divide|split)\b/i.test(q))
+  )
+    return null
+  if (!amounts.length && !remainder) return null
+  const unsupported = { type: 'unsupported' }
+  if (actions.length !== 1 || /负|[+×÷*/-]\s*\d|\d[.,]\d|加上|又来|又添/.test(q)) return unsupported
+  const action = actions[0]
+  const start = amounts.filter((n) => n.index < action.index)
+  const after = q.slice(action.index + action[0].length).replace(/^\s*了?\s*/, '')
+  const taken = after.match(new RegExp('^' + quantity, 'i'))
+  if (start.length !== 1 || !taken) return unsupported
+  const rest = after.slice(taken[0].length)
+  if (/^\s*[+\-×÷*/]|(?:再|又|加|添|送来|回来|and then)\s*[\d零一二三四五六七八九十两]/i.test(rest))
+    return unsupported
+  return { type: 'subtraction', a: numeric(start[0][0]), b: numeric(taken[0]) }
+}
+export function arithmeticFor(topic, domestic = true) {
   if (typeof topic !== 'string') return null
   const q = topic
     .normalize('NFKC')
-    .replace(/[−﹣–—]/g, '-')
+    .replace(domestic ? /[−﹣–—‐‑‒]/g : /[−﹣–—]/g, '-')
     .replace(/\b(\d+)\s*-\s*(\d+)\s*(岁|years? old)/gi, '$1至$2$3')
     .replace(/(\d+)\s*(?:周?岁|[- ]?years?[- ]old)/gi, '')
-  const num = '(?:\\d+|[零一二三四五六七八九十两]+|\\b(?:' + englishNumbers.join('|') + ')\\b)'
-  const re = new RegExp('(' + num + ')\\s*(减去|减掉|减|加上|加|[+\\-]|plus|minus)\\s*(' + num + ')', 'ig')
+  const re = new RegExp(
+    '(' + quantity + ')\\s*(减去|减掉|减|加上|加|[+\\-]|plus|minus)\\s*(' + quantity + ')',
+    'ig',
+  )
   const hits = [...q.matchAll(re)]
-  if (!hits.length) return null
+  if (!hits.length) return domestic ? subtractionStory(q) : null
   const [match, left, op, right] = hits[0]
   const start = hits[0].index
   if (
     hits.length > 1 ||
+    (domestic && /(?:再|又|然后)\s*(?:加|减|拿走|取走)/.test(q.slice(start + match.length))) ||
     /[\d.\-+]\s*$/.test(q.slice(0, start)) ||
     /^\s*(?:[+\-×÷*/]|[.,]\d|加|减)/.test(q.slice(start + match.length))
   )
@@ -567,12 +605,19 @@ export function arithmeticFor(topic) {
   const a = numeric(left),
     b = numeric(right)
   if (a < 0 || b < 0) return { type: 'unsupported' }
-  if (/减|minus|-/i.test(op)) return { type: 'subtraction', a, b }
+  const minus = /减|minus|-/i.test(op)
+  if (domestic && start) {
+    // A repeated equation must describe the story, not replace its operands.
+    const before = q.slice(0, start)
+    const story = before.match(removal) && subtractionStory(before)
+    if (story && (!minus || story.a !== a || story.b !== b)) return { type: 'unsupported' }
+  }
+  if (minus) return { type: 'subtraction', a, b }
   return { type: 'addition', a: Math.max(a, b), b: Math.min(a, b) }
 }
-export function arithmeticIntent(topic = '') {
+export function arithmeticIntent(topic = '', domestic = true) {
   return (
-    !!arithmeticFor(topic) ||
+    !!arithmeticFor(topic, domestic) ||
     /减法|加法|减去|减掉|退位减|凑十|破十|算式|\b(?:sum of|subtract\w*|addition|minus|plus)\b|\d\s*[+−×÷*/]\s*\d/i.test(
       topic,
     )
@@ -596,20 +641,31 @@ export function workshopTopic(spec, en) {
   const formula = spec.a + (spec.type === 'addition' ? ' + ' : ' − ') + spec.b
   return en ? 'How can we solve ' + formula + '?' : formula + ' 怎样算？'
 }
-export function lessonWorkshop(input) {
-  return arithmeticFor(input.topic) || arithmeticFor(input.goal) || workshopFor(input.topic)
+export function lessonWorkshop(input, domestic = true) {
+  return (
+    arithmeticFor(input.topic, domestic) ||
+    arithmeticFor(input.goal, domestic) ||
+    workshopFor(input.topic, domestic)
+  )
 }
-export function checkedArithmetic(input) {
-  const spec = lessonWorkshop(input)
+export function checkedArithmetic(input, domestic = true) {
+  const spec = lessonWorkshop(input, domestic)
   if (spec && !validWorkshop(spec)) return false
-  if ((arithmeticIntent(input.topic) || arithmeticIntent(input.goal)) && (!spec || spec.type === 'clock'))
+  if (domestic && spec) {
+    const goal = arithmeticFor(input.goal)
+    if (goal && (spec.type !== goal.type || spec.a !== goal.a || spec.b !== goal.b)) return false
+  }
+  if (
+    (arithmeticIntent(input.topic, domestic) || arithmeticIntent(input.goal, domestic)) &&
+    (!spec || spec.type === 'clock')
+  )
     return false
   return true
 }
 
-export function workshopFor(topic) {
+export function workshopFor(topic, domestic = true) {
   if (typeof topic !== 'string') return null
-  const formula = arithmeticFor(topic)
+  const formula = arithmeticFor(topic, domestic)
   if (formula) return formula
   const q = topic.normalize('NFKC')
   const parts = q.match(/(?:^|[^\d])(1[0-2]|0?[1-9])\s*(?::|点|时)\s*(半|[0-5]\d)(?!\d)/)
@@ -820,22 +876,31 @@ export function compatibleAge(topic, group) {
     age == null || (group === '7' ? age === 7 : group === '3-4' ? [3, 4].includes(age) : [5, 6].includes(age))
   )
 }
-export function containsCalculation(value) {
-  if (typeof value === 'string') return !!arithmeticFor(value)
-  return value && typeof value === 'object' && Object.values(value).some(containsCalculation)
+export function containsCalculation(value, domestic = true) {
+  if (typeof value === 'string') return !!arithmeticFor(value, domestic)
+  return (
+    value && typeof value === 'object' && Object.values(value).some((v) => containsCalculation(v, domestic))
+  )
 }
-export function checkedMathLesson(b) {
-  const spec = lessonWorkshop({ topic: b.topic, goal: b.custom })
+export function checkedMathLesson(b, domestic = true) {
+  const spec = lessonWorkshop({ topic: b.topic, goal: b.custom }, domestic)
   if (!spec || spec.type === 'clock')
     return (
-      !arithmeticIntent(b.topic) &&
-      !arithmeticIntent(b.custom) &&
-      !containsCalculation([b.title, b.lines, b.coach, b.tasks])
+      !arithmeticIntent(b.topic, domestic) &&
+      !arithmeticIntent(b.custom, domestic) &&
+      !containsCalculation([b.title, b.lines, b.coach, b.tasks], domestic)
     )
   if (!validWorkshop(spec) || !b.tasks?.[0]?.workshop || !b.coach?.support) return false
   if (
     [b.title, b.lines?.[0], b.lines?.[3], b.coach.home].some(
-      (s) => typeof s !== 'string' || /\d/.test(s) || containsCalculation(s),
+      (s) =>
+        typeof s !== 'string' ||
+        /\d/.test(s) ||
+        containsCalculation(s, false) ||
+        (domestic &&
+          /[零二两三四五六七八九十]\s*(?:个|枚|只|颗|块|根|张|件|朵|片|条)|(?:还剩|剩下|拿走|取走)了?\s*[零二两三四五六七八九十]/.test(
+            s,
+          )),
     )
   )
     return false

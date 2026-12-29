@@ -23,6 +23,33 @@ export function stepCell(spec, state, direction) {
   return tapCell(spec, state, index)
 }
 
+// A check changes the representation, never the submitted quantity. Once the
+// frame has helped, let the learner keep correcting it without bouncing back.
+export function subtractionRetry({ a, b }, jumps, usingFrame, missed, en) {
+  const value = a - jumps
+  const delta = Math.abs(jumps - b)
+  const excess = jumps > b
+  const frame = !usingFrame || missed
+  const action = frame
+    ? excess
+      ? [
+          `在十格框里点 ${delta} 个虚线格放回去。`,
+          `Tap ${delta} dashed ${delta === 1 ? 'space' : 'spaces'} to put ${delta === 1 ? 'it' : 'them'} back.`,
+        ]
+      : [
+          `在十格框里再点 ${delta} 个实物拿走。`,
+          `Take away ${delta} more by tapping the counters in the ten-frame.`,
+        ]
+    : [
+        `从 ${value} 出发，在数轴上向${excess ? '右' : '左'}走 ${delta} 步。`,
+        `From ${value}, move ${delta} ${delta === 1 ? 'step' : 'steps'} ${excess ? 'right' : 'left'} on the number line.`,
+      ]
+  const message = en
+    ? `You have ${value} left. You took away ${jumps} instead of ${b}. ${action[1]}`
+    : `现在剩 ${value} 个，拿走了 ${jumps} 个，${excess ? '多' : '少'}拿了 ${delta} 个。${action[0]}`
+  return { frame, message }
+}
+
 export function shiftHour(hour, delta) {
   return ((hour - 1 + delta + 12) % 12) + 1
 }

@@ -1,3 +1,4 @@
+import { domestic } from './guide.js'
 import { subjectOf, subjectName, teachingLanguage, instruction } from './topicSubjects.js'
 import {
   edition,
@@ -9,6 +10,15 @@ import {
 export function isLocal(b) {
   return b?.edition === edition && b.origin === 'local' && !b.generationId
 }
+export function verifiedMath(b) {
+  if (
+    b.tasks?.[0]?.lab === 'share' &&
+    !arithmeticIntent(b.topic, domestic) &&
+    !(domestic && arithmeticIntent(b.custom))
+  )
+    return true
+  return checkedMathLesson(b, domestic)
+}
 export function currentLesson(b) {
   if (b?.edition !== edition || !validCover(b.cover) || !b.title?.trim() || !b.topic?.trim()) return false
   if (teachingLanguage(b) !== b.en || instruction(b.title) || b.lines?.some(instruction)) return false
@@ -16,17 +26,12 @@ export function currentLesson(b) {
   // adult review/export and require a checked clock before the next handoff.
   if (
     b.familyTrial &&
-    workshopFor(b.topic)?.type === 'clock' &&
+    workshopFor(b.topic, domestic)?.type === 'clock' &&
     !b.tasks?.[0]?.workshop &&
     b.tasks?.[0]?.lab !== 'share'
   )
     return false
-  if (
-    b.origin === 'model' &&
-    (b.tasks?.[0]?.lab !== 'share' || arithmeticIntent(b.topic)) &&
-    !checkedMathLesson(b)
-  )
-    return false
+  if (b.origin === 'model' && !verifiedMath(b)) return false
   const subject = subjectOf(b.topic)
   if (b.origin === 'adaptive')
     return (

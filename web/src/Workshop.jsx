@@ -1,7 +1,8 @@
 import { Button, Radio, RadioGroup, Slider, Toggle } from './Controls'
 import React, { useState } from 'react'
 import { clockAngles, motifOf } from '../../server/taskBrief.mjs'
-import { numberState, tapCell, stepCell, journeyTime, shiftHour } from './learningTools'
+import { numberState, tapCell, stepCell, journeyTime, shiftHour, subtractionRetry } from './learningTools'
+import { domestic } from './guide'
 import { Voice, useLessonFeedback } from './Voice'
 import { stopSpeech } from './speech'
 import './workshop.css'
@@ -74,7 +75,7 @@ export function Dial({ hour, minute, t, focus }) {
     </svg>
   )
 }
-function NumberBoard({ b, state, change, assist, swap, missed, firstTool, interest, won, t }) {
+function NumberBoard({ b, state, change, assist, swap, missed, firstTool, interest, won, t, feedback }) {
   const { jumps, cells } = state
   const move = (n) => change(numberState(b, n))
   const anchor = React.useRef(null)
@@ -96,6 +97,11 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
   return (
     <>
       <div className="numberBoard" data-tool={assist ? 'frame' : 'line'} ref={anchor}>
+        {feedback && (
+          <p role="status" className="labFeedback">
+            {feedback}
+          </p>
+        )}
         {!assist && (
           <>
             {missed && <strong className="methodCue">{t('换个办法 · 数轴', 'Try a number line')}</strong>}
@@ -188,7 +194,11 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
             <p className="remainingCount" role="status" aria-live="polite" aria-atomic="true">
               {t('现在有 ' + value + ' 个', value + ' now')}
             </p>
-            <strong>{t('换个办法 · 十格框', 'Try a ten-frame')}</strong>
+            <strong>
+              {domestic && minus && !missed
+                ? t('十格框', 'Ten-frame')
+                : t('换个办法 · 十格框', 'Try a ten-frame')}
+            </strong>
             <p>
               {minus
                 ? t(
@@ -234,7 +244,7 @@ function NumberBoard({ b, state, change, assist, swap, missed, firstTool, intere
                 </div>
               ))}
             </div>
-            {minus && b.a > 10 && b.a - b.b < 10 && (
+            {minus && b.a > 10 && b.a - b.b < 10 && !(domestic && missed) && (
               <p>
                 {t(
                   '先从 ' + b.a + ' 退到 10，用掉 ' + (b.a - 10) + ' 步。再看还要退几步。',
@@ -399,6 +409,7 @@ export function Workshop({
   onSolved,
   onEvidence,
   firstTool,
+  startWithFrame = false,
   previouslyMissed = false,
 }) {
   const b = task.workshop
@@ -413,7 +424,8 @@ export function Workshop({
   const [won, win] = useState(false)
   const [hint, show] = useState('')
   const [focus, point] = useState(firstTool === 'hour' ? 'h' : firstTool === 'minute' ? 'm' : '')
-  const [assisted, assist] = useState(previouslyMissed)
+  const numericFeedback = domestic && minus
+  const [assisted, assist] = useState(previouslyMissed || (numericFeedback && startWithFrame))
   const area = React.useRef(null)
   React.useLayoutEffect(() => {
     if (clock && assisted) area.current?.scrollIntoView({ block: 'nearest' })
@@ -428,8 +440,8 @@ export function Workshop({
   function guide(request) {
     const hand = hour !== b.h ? 'h' : 'm'
     point(hand)
-    // Stay on the support tool until the learner explicitly switches back.
-    if (!request) assist(true)
+    const correction = numericFeedback && !request && subtractionRetry(b, jumps, assisted, missed, en)
+    if (!request) assist(correction ? correction.frame : true)
     const aim = clock
       ? ''
       : minus
@@ -464,9 +476,11 @@ export function Workshop({
           ? railHint
           : frameHint
         : task.hint
-      : clock
-        ? railHint
-        : aim + (en ? ' ' : '') + toolHint
+      : correction
+        ? correction.message
+        : clock
+          ? railHint
+          : aim + (en ? ' ' : '') + toolHint
     const issue = clock ? (hand === 'h' ? 'hour' : 'minute') : jumps > b.b ? 'far' : 'short'
     if (!request) markMissed(true)
     onHelp?.({
@@ -521,7 +535,7 @@ export function Workshop({
         </h2>
         <Voice compact className="speakSmall" t={t} en={en} line={line} prelude={prelude} auto />
       </div>
-      {!clock && !won && !assisted && (
+      {!clock && !won && !assisted && !numericFeedback && (
         <p role="status" className="labFeedback">
           {hint}
         </p>
@@ -588,11 +602,12 @@ export function Workshop({
           missed={missed}
           firstTool={firstTool}
           interest={motifOf(line)}
+          feedback={numericFeedback && !won ? hint : ''}
           won={won}
           t={t}
         />
       )}
-      {(clock || won || assisted) && (
+      {(clock || won || (assisted && !numericFeedback)) && (
         <p role="status" className="labFeedback">
           {hint}
         </p>

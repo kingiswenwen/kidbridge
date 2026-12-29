@@ -1,3 +1,4 @@
+import { domestic } from './guide.js'
 import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
 import {
   statedAge,
@@ -159,7 +160,7 @@ export function TutorDemo({ ctx, close, topic }) {
     </Dialog>
   )
 }
-export function PersonalLesson({ ctx, topic, close }) {
+export function PersonalLesson({ ctx, topic, close, inline = false, editOptions = false }) {
   const { t, learning, generation, age, owner } = ctx
   const next =
     ctx.recommendation?.topic === topic && ctx.recommendation.index === learning.index
@@ -176,7 +177,7 @@ export function PersonalLesson({ ctx, topic, close }) {
   const [approved, accept] = useState(null)
   const [include, includeReport] = useState(true)
   const [error, warn] = useState('')
-  const skill = workshopFor(topic)
+  const skill = workshopFor(topic, domestic)
   const previous = learning.records.find(
     (row) => !row.activity && row.workshop?.type === skill?.type && row.issue,
   )
@@ -215,14 +216,15 @@ export function PersonalLesson({ ctx, topic, close }) {
   const contact = /\b[\w.-]+@[\w.-]+\.[a-z]{2,}|(?:\d[\s-]?){8,}/i.test(topic.normalize('NFKC'))
   const typedAge = statedAge(topic)
   const conflict = typedAge !== null && typedAge !== age
-  const invalidMath = !checkedArithmetic({ topic, goal })
+  const invalidMath = !checkedArithmetic({ topic, goal }, domestic)
   const goalConflict =
     family &&
     interestGoal.trim() &&
-    (arithmeticFor(interestGoal) ||
+    (arithmeticFor(interestGoal, domestic) ||
       explicitShare(interestGoal) ||
-      (invalidMath && checkedArithmetic({ topic, goal: selectedGoal })))
+      (invalidMath && checkedArithmetic({ topic, goal: selectedGoal }, domestic)))
   const blocked =
+    !topic ||
     conflict ||
     !!goalConflict ||
     invalidMath ||
@@ -270,14 +272,9 @@ export function PersonalLesson({ ctx, topic, close }) {
       warn(problemText(e, t))
     }
   }
-  return (
-    <Dialog
-      title={t('确认 AI 专属课', 'Review your AI lesson')}
-      t={t}
-      close={close}
-      className="personalDialog lessonRequest"
-    >
-      <h3>{topic}</h3>
+  const fields = (
+    <>
+      {!inline && <h3>{topic}</h3>}
       {conflict && (
         <div className="briefGoal" role="alert">
           {t('问题中的年龄与所选年龄不一致。', 'The age in the question differs from your selection.')}
@@ -304,48 +301,57 @@ export function PersonalLesson({ ctx, topic, close }) {
           )}
         </p>
       )}
-      <div className="planSelectors">
-        <LearnerSelect
-          ctx={ctx}
-          onChange={(index) => {
-            choose(learning.data?.[index]?.[0]?.style ?? 0)
-            setInterestGoal(learning.settings?.[index]?.interestGoal || '')
-            includeReport(true)
-            interest(true)
-            keepNext(false)
-            const chosenAge = learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age
-            ctx.setAge(chosenAge || 0)
-            accept(false)
-          }}
-        />
-        <label className="learnerSelect">
-          {t('孩子年龄', 'Age')}
-          <Dropdown
-            aria-label={t('孩子年龄', 'Age')}
-            value={age}
-            onChange={(next) => {
-              ctx.setAge(next)
-              accept(false)
-            }}
-            options={[[0, t('请选择', 'Choose'), true], ...[3, 4, 5, 6, 7].map((n) => [n, n])]}
-          />
-        </label>
-      </div>
-      <RadioGroup aria-label={t('教法', 'Teaching style')} className="stylePicks">
-        {styles.map((pair, i) => (
-          <Radio
-            key={i}
-            checked={style === i}
-            onClick={() => {
-              choose(i)
-              accept(false)
-            }}
-          >
-            {t(...pair)}
-          </Radio>
-        ))}
-      </RadioGroup>
-      {family && <InterestGoalField t={t} value={interestGoal} onChange={setInterestGoal} />}
+      {(!inline || editOptions) && (
+        <>
+          <div className={inline ? undefined : 'planSelectors'}>
+            <LearnerSelect
+              ctx={ctx}
+              onChange={(index) => {
+                choose(learning.data?.[index]?.[0]?.style ?? 0)
+                setInterestGoal(learning.settings?.[index]?.interestGoal || '')
+                includeReport(true)
+                interest(true)
+                keepNext(false)
+                const chosenAge = learning.settings?.[index]?.age || learning.data?.[index]?.[0]?.age
+                ctx.setAge(chosenAge || 0)
+                accept(false)
+              }}
+            />
+            {!inline && (
+              <label className="learnerSelect">
+                {t('孩子年龄', 'Age')}
+                <Dropdown
+                  aria-label={t('孩子年龄', 'Age')}
+                  value={age}
+                  onChange={(next) => {
+                    ctx.setAge(next)
+                    accept(false)
+                  }}
+                  options={[[0, t('请选择', 'Choose'), true], ...[3, 4, 5, 6, 7].map((n) => [n, n])]}
+                />
+              </label>
+            )}
+          </div>
+          <RadioGroup aria-label={t('教法', 'Teaching style')} className="stylePicks">
+            {styles.map((pair, i) => (
+              <Radio
+                key={i}
+                checked={style === i}
+                onClick={() => {
+                  choose(i)
+                  accept(false)
+                }}
+              >
+                {t(...pair)}
+              </Radio>
+            ))}
+          </RadioGroup>
+          {family && <InterestGoalField t={t} value={interestGoal} onChange={setInterestGoal} />}
+        </>
+      )}
+      {inline && !editOptions && !validInterestGoal(interestGoal) && (
+        <p role="alert">{t('请修改兴趣目标中的无效内容。', 'Check the interest goal.')}</p>
+      )}
       {goalConflict && (
         <p role="alert">
           {t(
@@ -395,40 +401,48 @@ export function PersonalLesson({ ctx, topic, close }) {
           {t(...directions[previous.issue])}
         </label>
       ) : null}
-      <div className="briefGoal">
-        <strong>
-          {age ? (age === 7 ? '7' : age >= 5 ? '5–6' : '3–4') : t('请选择年龄', 'Select age')} ·{' '}
-          {en ? t('英文授课', 'English') : t('中文授课', 'Mandarin')}
-        </strong>
-        <p>{goal}</p>
-        {validShare(board) && (
-          <p>
-            {t('本课盘面', 'Sharing activity')} · {sharingCopy(board, en).line}
-          </p>
-        )}
-      </div>
-      {preparing ? (
-        <p className="note" role="status">
-          {t(
-            '请先核对问题和年龄，连接完成后即可生成。',
-            'Check the question and age while the lesson service connects.',
+      {topic && (!inline || !invalidMath) && (
+        <div className="briefGoal">
+          <strong>
+            {inline && t('教学目标 · ', 'Goal · ')}
+            {age ? (age === 7 ? '7' : age >= 5 ? '5–6' : '3–4') : t('请选择年龄', 'Select age')}
+            {inline && !!age && t(' 岁', '')} · {en ? t('英文授课', 'English') : t('中文授课', 'Mandarin')}
+          </strong>
+          <p>{goal}</p>
+          {inline && skill?.type === 'subtraction' && (
+            <p>
+              {t('起始题', 'First activity')} · {skill.a} − {skill.b}
+            </p>
           )}
-        </p>
-      ) : (
-        (!family || !ctx.familyTrial.acceptance) && (
-          <p className="note">
-            {family
-              ? t(
-                  '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。',
-                  'One lesson per browser every 28 days. Retries are limited.',
-                )
-              : t(
-                  '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
-                  'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
-                )}
-          </p>
-        )
+          {validShare(board) && (
+            <p>
+              {t('本课盘面', 'Sharing activity')} · {sharingCopy(board, en).line}
+            </p>
+          )}
+        </div>
       )}
+      {preparing
+        ? !inline && (
+            <p className="note" role="status">
+              {t(
+                '请先核对问题和年龄，连接完成后即可生成。',
+                'Check the question and age while the lesson service connects.',
+              )}
+            </p>
+          )
+        : (!family || !ctx.familyTrial.acceptance) && (
+            <p className="note">
+              {family
+                ? t(
+                    '本浏览器每 28 天可生成 1 节课，失败可重试，重试次数有限。',
+                    'One lesson per browser every 28 days. Retries are limited.',
+                  )
+                : t(
+                    '成功占 1 节课，消耗 1–2 次文字请求，不扣插画。失败释放课名额，已发请求仍计数。',
+                    'One lesson on success, 1–2 text requests, no illustrations. Failed lessons release their slot. Sent requests still count.',
+                  )}
+            </p>
+          )}
       {family && !preparing && ctx.familyTrial.state !== 'ready' && (
         <p role="alert">
           {t(
@@ -489,6 +503,17 @@ export function PersonalLesson({ ctx, topic, close }) {
         <Sparkle />
         {family ? t('同意并生成这一课', 'Agree & generate lesson') : t('生成专属课', 'Generate lesson')}
       </Button>
+    </>
+  )
+  if (inline) return <div className="lessonRequest homeLesson">{fields}</div>
+  return (
+    <Dialog
+      title={t('确认 AI 专属课', 'Review your AI lesson')}
+      t={t}
+      close={close}
+      className="personalDialog lessonRequest"
+    >
+      {fields}
     </Dialog>
   )
 }
