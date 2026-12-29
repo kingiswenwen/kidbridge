@@ -2612,6 +2612,37 @@ dialog.personalDialog {
 .learnerPrefs p {
   margin: 5px 0 10px;
 }
+.skillOverview dl {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 12px;
+  margin: 14px 0;
+}
+.skillOverview dl > div + div {
+  border-inline-start: 1px solid var(--hair);
+  padding-inline-start: 12px;
+}
+.skillOverview dt {
+  color: var(--pine);
+  font-weight: 700;
+}
+.skillOverview dd {
+  margin: 5px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .skillOverview dl {
+    grid-template-columns: 1fr;
+  }
+  .skillOverview dl > div + div {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-top: 1px solid var(--hair);
+    padding-top: 10px;
+  }
+}
 .nextPractice .link {
   padding: 10px 6px;
   display: flex;

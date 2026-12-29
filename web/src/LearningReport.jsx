@@ -527,6 +527,65 @@ export function SaveReport({
     </section>
   )
 }
+function SkillOverview({ ctx }) {
+  const { t, en, learning } = ctx
+  const progress = sharingProgress(learning.records)
+  // A parent preview cannot replace the child's current goal. Recover the
+  // goal from the saved task for older summaries that predate this field.
+  const last = learning.records.find((record) => !record.trial)
+  const activity = last?.activity && savedActivity(last.activity)
+  const block = last?.block || blockProfile(activity, last?.stats).block
+  const goal = block
+    ? blockGoal(block, t)
+    : last?.workshop
+      ? workshopTopic(last.workshop, en)
+      : last?.activity
+        ? activity?.title || t('互动练习', 'Interactive practice')
+        : last
+          ? t('平均分', 'Equal sharing')
+          : t('孩子练习后会在这里显示目标。', 'A goal will appear after your child practices.')
+  return (
+    <section className="skillOverview">
+      <h3>{t('当前目标与新题表现', 'Current goal and challenge results')}</h3>
+      <dl>
+        <div>
+          <dt>{t('能力观察', 'Skill observations')}</dt>
+          <dd>
+            {progress.attempted
+              ? t(
+                  `最近完成了 ${progress.attempted} 道新题。`,
+                  `${progress.attempted} new ${progress.attempted === 1 ? 'problem' : 'problems'} completed. `,
+                )
+              : t('暂时没有完成新题的记录。', 'No completed challenges yet. ')}
+            {block?.observed.includes('unclearComparison') &&
+              t('最近一次练习中曾把两组的多少选反。', 'The groups were mixed up in the latest practice.')}
+          </dd>
+        </div>
+        <div>
+          <dt>{t('正在练', 'Practicing')}</dt>
+          <dd>{goal}</dd>
+        </div>
+        <div>
+          <dt>{t('已掌握', 'Mastered')}</dt>
+          <dd>
+            {progress.attempted
+              ? t(
+                  `独立答对 ${progress.independent} 道新题。`,
+                  `${progress.independent} new ${progress.independent === 1 ? 'problem' : 'problems'} solved independently.`,
+                )
+              : t('等待孩子完成新题。', 'Waiting for a completed challenge.')}
+          </dd>
+        </div>
+      </dl>
+      <p className="note">
+        {t(
+          '只统计最近 5 条摘要中孩子完成的新题。首次答对且没用提示或示范，记为独立答对。家长操作和跳过的题不计入。',
+          'Only new problems your child completed in the last five summaries count. Independent means correct on the first check without hints or a demonstration. Parent checks and skips are excluded.',
+        )}
+      </p>
+    </section>
+  )
+}
 function Preferences({ ctx }) {
   const { learning, t } = ctx
   const profile = learning.profile
@@ -538,11 +597,6 @@ function Preferences({ ctx }) {
     const current = profile?.interestGoal || ''
     setGoal((draft) => draft.trim() === current ? draft : current)
   }, [profile?.interest, profile?.interestGoal])
-  const progress = sharingProgress(learning.records)
-  // A parent preview cannot replace the child's current goal. Derive the
-  // goal from the saved task for older summaries that predate this field.
-  const last = learning.records.find((record) => !record.trial)
-  const block = last?.block || (last?.activity && blockProfile(savedActivity(last.activity), last.stats).block)
   return (
     <section className="learnerPrefs">
       <ChoiceField
@@ -593,35 +647,7 @@ function Preferences({ ctx }) {
       {saved && validInterestGoal(goal) && (
         <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>
       )}
-      {block && (
-        <>
-          <h3>{t('当前目标', 'Current goal')}</h3>
-          <p>{blockGoal(block, t)}</p>
-        </>
-      )}
-      <h3>{t('孩子的新题掌握情况', 'Child lesson progress')}</h3>
-      <p className="note">
-        {t(
-          '只统计交给孩子后完成的新题。家长操作可用于备课，不计入下方统计。',
-          'Only completed challenges after handoff count. Parent checks guide planning and are excluded.',
-        )}
-      </p>
-      <p>
-        {progress.attempted
-          ? t(
-              '最近完成的 ' +
-                progress.attempted +
-                ' 道新题中，' +
-                progress.independent +
-                ' 道未用提示、首次检查就通过。',
-              'Of ' +
-                progress.attempted +
-                ' completed challenges, ' +
-                progress.independent +
-                ' passed on the first check without help.',
-            )
-          : t('还没有完成新题的记录，暂不判断。', 'Complete a new challenge before drawing conclusions.')}
-      </p>
+      <SkillOverview ctx={ctx} />
     </section>
   )
 }

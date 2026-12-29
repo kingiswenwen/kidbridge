@@ -13,6 +13,18 @@ export function AttemptSummary({ report, t, activity }) {
   const rows = Object.values(stats)
   const attempts = rows.reduce((n, row) => n + row.attempts, 0)
   const hints = rows.reduce((n, row) => n + row.hints, 0)
+  // A correct prediction and the corresponding board form a single question.
+  // A later mistake on that board still disqualifies it from this total.
+  const independent = phases.filter((phase) => {
+    const row = stats[phase]
+    return (
+      row?.state === 'passed' &&
+      row.firstCorrect &&
+      row.hints === 0 &&
+      !report.steps?.some((step) => step.step === phase) &&
+      (phase !== 'test' || !report.challenge || report.challenge === 'independent')
+    )
+  }).length
   // Matching opens automatically at most once per question. Older reports
   // predate both the block profile and the prediction/automatic hint flags.
   const automatic = rows.filter((row) => row.autoHint).length
@@ -41,7 +53,20 @@ export function AttemptSummary({ report, t, activity }) {
         <strong>
           {t('提示次数', 'Hints used')} · {hints}
         </strong>
+        {!report.trial && (
+          <strong>
+            {t(`独立答对 · ${independent} 题`, `Correct independently · ${independent}`)}
+          </strong>
+        )}
       </p>
+      {!report.trial && (
+        <small>
+          {t(
+            '从首答到完成，每次都答对且没用提示的题，计为独立答对。',
+            'A completed question counts once if the first answer was correct, with no corrections or hints.',
+          )}
+        </small>
+      )}
       {hints > 0 && trackedMatching && (
         <small>
           <strong>

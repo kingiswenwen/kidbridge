@@ -68,6 +68,34 @@ test('a counting target is not a group size, even with one or both quantities su
   assert.deepEqual(named, countFor({ topic: openQuestion }))
 })
 
+test('generic objects between count and a range do not hide the counting goal', () => {
+  for (const [topic, limit] of [
+    ['My child skips one when counting objects up to 5. How can we practice?', 5],
+    ['She misses one when counting items to four.', 4],
+    ['He leaves one out when he counts the objects from one to five.', 5],
+    ['We counted things, up to 3.', 3],
+    ['My child skips a number when counting objects within five.', 5],
+    ['My child skips one when counting objects (up to five).', 5],
+  ]) {
+    const goal = personalGoal(topic, true, 0)
+    assert.ok(goal.includes('Count up to ' + limit + ' one at a time. Match one-to-one.'), topic)
+    const input = personalRequest(topic, true, 7, goal)
+    const board = countFor(input)
+    assert.deepEqual([board.a, board.b, board.limit], [limit, limit - 1, limit])
+    assert.deepEqual(countSchema(input).required, ['stories', 'cover'])
+  }
+  for (const topic of [
+    'My child skips one when counting apples up to 5.',
+    'How do we share objects up to 5 equally?',
+    'How many objects are there in all when counting objects up to 5?',
+  ])
+    assert.equal(countFor({ topic }), null)
+  assert.equal(
+    countIssue({ topic: 'Count objects up to 4. Compare 3 red blocks and 5 blue blocks.' }),
+    'groups',
+  )
+})
+
 test('skip counting sets a practice limit while counting each one describes the method', () => {
   for (const phrase of ['skip-counts', 'skip counts', 'skip-counting', 'skip counting']) {
     for (const [suffix, limit] of [
@@ -86,7 +114,11 @@ test('skip counting sets a practice limit while counting each one describes the 
       assert.equal(Math.max(spec.a, spec.b), Math.min(5, limit), topic)
     }
   }
-  for (const amounts of ['3 red blocks', '2 red blocks and 2 blue blocks', '2 red blocks and 5 blue blocks']) {
+  for (const amounts of [
+    '3 red blocks',
+    '2 red blocks and 2 blue blocks',
+    '2 red blocks and 5 blue blocks',
+  ]) {
     const topic = 'Skip-counting to 4. Which group has more? Try counting each one. ' + amounts
     assert.equal(countIssue({ topic }), 'groups', topic)
   }
@@ -110,6 +142,8 @@ test('skip counting sets a practice limit while counting each one describes the 
     7,
   )
   assert.match(b.coach.paths.practice.goal, /Count up to 10 one at a time/)
+  for (const { question, goal } of Object.values(b.coach.paths))
+    assert.equal(countFor(personalRequest(question, true, 7, goal)).limit, 10)
 })
 
 test('an open comparison uses the same checked boards as a fully specified example', () => {
@@ -211,6 +245,8 @@ test('explicit limits cover both paths, goals, sync and the next lesson in eithe
   for (const [topic, limit, en] of [
     ['孩子数到5时总会漏数，比较哪一组多也说不清', 5, false],
     ['逐一点数5以内', 5, false],
+    ['孩子数5以内的物品时总是漏掉一个，怎么练？', 5, false],
+    ['给四以内的东西点数时会漏一个。', 4, false],
     ['从1数到５会漏掉数字4，比较哪组多？', 5, false],
     ['练习五以内的数量比较', 5, false],
     ['用积木练习4以内的数量比较', 4, false],
@@ -470,15 +506,53 @@ test('comparison size grows with age and both suggested briefs are ready for the
         assert.equal(task.direction, 'fewer')
         assert.equal(solution(task), String(Math.min(task.a, task.b)))
       }
-      for (const { question, goal } of Object.values(b.coach.paths)) {
+      const { practice, challenge } = b.coach.paths
+      assert.notEqual(practice.goal, challenge.goal)
+      for (const { question, goal } of [practice, challenge]) {
         const spec = countFor(personalRequest(question, en, age, goal))
         assert.equal(spec?.direction, 'fewer')
         assert.deepEqual(question.match(/\d+/g).map(Number), en ? [spec.a, spec.b] : [spec.a, spec.b, 5])
         assert(!ordered.some(({ a, b }) => a === spec.a && b === spec.b))
-        lesson(question, en, goal, data, age)
+        const repeat = question === practice.question
+        assert.equal(spec.scene === first.scene, repeat)
+        const nextStory = en
+          ? {
+              opening: 'Rabbits hop over to the carrots.',
+              transfer: 'Rabbits hop past the garden gate.',
+              cover: { ...story.cover, focus: 'rabbit', accent: 'leaf' },
+            }
+          : {
+              opening: '小鸭在雨中寻找雨伞。',
+              transfer: '小鸭来到了池塘边。',
+              cover: { ...story.cover, focus: 'duck', accent: 'umbrella' },
+            }
+        lesson(question, en, goal, repeat ? data : nextStory, age)
       }
     }
   }
+})
+
+test('old same-setting suggestions require their original question and goal together', () => {
+  const b = lesson(
+    '孩子数到5总会漏掉一个，怎么练？',
+    false,
+    undefined,
+    {
+      opening: '小鸭出门找雨伞。',
+      transfer: '小鸭又来到池塘边。',
+      cover: { ...story.cover, focus: 'duck', accent: 'umbrella' },
+    },
+    7,
+  )
+  const { practice, challenge } = b.coach.paths
+  assert.equal(countFor({ topic: challenge.question }).scene, 'garden')
+  challenge.goal = practice.goal
+  assert.equal(currentLesson(b), false)
+  b.coach.next = challenge.question = '5 只小鸭和 3 把雨伞，哪组更多？（5 以内）'
+  assert.ok(currentLesson(b))
+  assert.ok(currentLesson({ ...b, ready: true, topic: b.title, custom: '' }))
+  b.tasks[1].a++
+  assert.equal(currentLesson(b), false)
 })
 
 test('saved age-only comparisons remain verifiable as a whole but cannot satisfy a new explicit limit', () => {

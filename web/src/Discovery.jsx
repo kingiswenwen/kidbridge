@@ -106,6 +106,15 @@ function PathNotes({ path, t, title }) {
   )
 }
 
+function BlockProof({ task, caption = task.feedback }) {
+  return (
+    <figure className="evidence lessonProof">
+      <BlockSpread task={task} label={caption} />
+      <figcaption>{caption}</figcaption>
+    </figure>
+  )
+}
+
 function ResultScene({ evidence, b, t }) {
   if (!evidence) return <SceneImage b={b} />
   const { task, value } = evidence
@@ -132,13 +141,12 @@ function ResultScene({ evidence, b, t }) {
     )
   }
   if (task.kind === 'experiment') return <Evidence {...evidence} t={t} />
+  if (isBlockBoard(task)) return <BlockProof task={task} />
   const rows =
     task.kind === 'compare' ? value : task.kind === 'count' || task.kind === 'build' ? [task.amount] : []
   return (
     <figure className="evidence lessonProof">
-      {isBlockBoard(task) ? (
-        <BlockSpread task={task} label={task.feedback} />
-      ) : rows.length ? (
+      {rows.length ? (
         <div className="proofGroups">
           {rows.map((n, i) => (
             <div key={i}>
@@ -188,16 +196,20 @@ export function blockRouteNote(b, t) {
   if (!familyBlockComparison(b)) return null
   return (
     t(
-      '第一题答错、用提示或跳过时，第 3 步只做 1 道分步练习。第一题不用提示、每次都选对，就跳过第 3 步，直接做独立验证。回顾时看最后做对的一题。',
-      'On the first question, a miss, a hint or a skip adds one practice question in step 3. Correct choices without hints skip step 3 and lead straight to the independent check. Reflect on the last question solved. ',
+      '第一题答错、用提示或跳过时，第 3 步只做 1 道分步练习。第一题不用提示、每次都选对，就跳过第 3 步，直接做独立验证。第 5 步回到第一题，看看最初的猜想。',
+      'On the first question, a miss, a hint or a skip adds one practice question in step 3. Correct choices without hints skip step 3 and lead straight to the independent check. In step 5, revisit the first question and the original guess. ',
     ) + blockHintNote(t)
   )
 }
 
-export function blockReflection(b, task) {
-  const pair = blockPair(task, b.en)
-  const prompt = task.scene ? b.lines[3] : storyReview(b.motif, b.en, b.lines[3])
-  return b.en ? 'Look back at ' + pair + '. ' + prompt : '再看看' + pair + '。' + prompt
+// The independent check reverses the winning group. Revisit the board that
+// prompted the prediction, even if the child skipped it or resumed later.
+export function blockReflection(b) {
+  const board = b.tasks[0]
+  const pair = blockPair(board, b.en)
+  const prompt = board.scene ? b.lines[3] : storyReview(b.motif, b.en, b.lines[3])
+  const line = b.en ? 'Look back at ' + pair + '. ' + prompt : '再看看' + pair + '。' + prompt
+  return { board, line }
 }
 
 function ExtraStep({ b, t, support = false }) {
@@ -672,18 +684,20 @@ export function CoachLesson({ ctx, b, trial = false }) {
     question: storyReview(b.motif, en, shared.question, 'share'),
     spoken: storyReview(b.motif, en, shared.spoken, 'share'),
   }
-  // The picture, caption and spoken clue refer to the same completed board.
-  const reviewEvidence =
-    evidence?.second && (evidence.second.task.workshop || comparingBlocks) ? evidence.second : evidence
-  const reflectionQuestion =
-    comparingBlocks && reviewEvidence
-      ? blockReflection(b, reviewEvidence.task)
-      : workshop
-        ? b.lines[3]
-        : storyReview(b.motif, en, b.lines[3])
-  const talk = retell
-    ? reviewEvidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
-    : reflectionQuestion
+  // Keep the illustrated example separate from completed work in the report.
+  const comparison = comparingBlocks && blockReflection(b)
+  const reviewEvidence = evidence?.second?.task.workshop ? evidence.second : evidence
+  const reflectionQuestion = comparison
+    ? comparison.line
+    : workshop
+      ? b.lines[3]
+      : storyReview(b.motif, en, b.lines[3])
+  const reviewClue = comparison
+    ? outcomes.first
+      ? comparison.board.feedback
+      : comparison.board.hint
+    : reviewEvidence?.task.feedback || (finished ? task.task.feedback : b.tasks[0].hint)
+  const talk = retell ? reviewClue : reflectionQuestion
   const home = () => (trial ? ctx.endTrial(b.id) : b.sample ? go('home') : go('library'))
   function reflectNow(choice) {
     reflect(choice)
@@ -1039,7 +1053,14 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {page === 3 && !review && (
         <section className="askScene retellScene">
-          <ResultScene evidence={reviewEvidence} b={b} t={t} />
+          {comparison ? (
+            <BlockProof
+              task={comparison.board}
+              caption={outcomes.first ? comparison.board.feedback : coach.question}
+            />
+          ) : (
+            <ResultScene evidence={reviewEvidence} b={b} t={t} />
+          )}
           <div className="conversation">
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
             {guess && (
@@ -1262,12 +1283,21 @@ export function CoachLesson({ ctx, b, trial = false }) {
                       <strong>
                         {key === 'practice'
                           ? t('再练一小步', 'Try a smaller step')
-                          : t('换个情境挑战', 'Try a new situation')}
+                          : comparingBlocks && coach.paths.practice.goal === coach.paths.challenge.goal
+                            ? t('换道题挑战', 'Try a new question')
+                            : t('换个情境挑战', 'Try a new situation')}
                       </strong>
                       {key === suggested && <small>{t('建议', 'Suggested')}</small>}
                       <span>
-                        {suggestedBrief && key === suggested ? suggestedBrief.goal : coach.paths[key].goal}
+                        {comparingBlocks
+                          ? key === 'practice'
+                            ? t('一起逐个点数，再把两组配成对。', 'Count together, then match the items in pairs.')
+                            : t('让孩子先判断，再用配对说明理由。', 'Ask your child to decide, then show why by matching.')
+                          : suggestedBrief && key === suggested
+                            ? suggestedBrief.goal
+                            : coach.paths[key].goal}
                       </span>
+                      {comparingBlocks && <span>{coach.paths[key].question}</span>}
                     </Radio>
                   ))}
                 </RadioGroup>
