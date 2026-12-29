@@ -52,11 +52,11 @@ export function Dial({ hour, minute, t, focus }) {
               x1="120"
               x2="120"
               y1="120"
-              y2="14"
+              y2={120 - length}
               stroke="#ffd474"
-              strokeWidth="18"
+              strokeWidth={width + 4}
               strokeLinecap="round"
-              opacity=".72"
+              opacity=".42"
             />
           )}
           <line

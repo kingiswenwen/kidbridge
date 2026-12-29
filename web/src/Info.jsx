@@ -396,8 +396,8 @@ export function Info({ ctx, view }) {
           </p>
           <p>
             {t(
-              '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄和预设兴趣。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含家长操作标记、起始策略、各题首答是否正确、尝试和提示次数、教学目标、教法和各阶段错法类别。家长操作不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣和建议）、年龄段和语言会用于生成。',
-              'Editing a profile or confirming a family AI lesson saves age and preset interests in this browser. Family AI activities automatically update the last five summaries with a parent activity label, initial strategy, first-check outcomes, attempt and hint counts, teaching targets, approach, error categories and progress. Parent checks do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests and suggestions), age band and language.',
+              '编辑档案或确认家庭 AI 课时，本浏览器会记住代号对应的年龄、预设兴趣和自填的兴趣目标。家庭 AI 课的错法和完成情况自动更新到最近 5 次摘要，包含家长操作标记、起始策略、各题首答是否正确、尝试和提示次数、教学目标、教法和各阶段错法类别。家长操作不计入独立完成次数。共用设备可见，可在学习档案清除，或在本机数据导出。只有家长确认的问题、可见教学目标（含所选兴趣、兴趣目标和建议）、年龄段和语言会用于生成。',
+              'Editing a profile or confirming a family AI lesson saves age, preset interests and your interest goal in this browser. Family AI activities automatically update the last five summaries with a parent activity label, initial strategy, first-check outcomes, attempt and hint counts, teaching targets, approach, error categories and progress. Parent checks do not count toward independent progress. Shared-device users can see summaries. Clear them in Profiles or export under Device data. Generation uses the confirmed question, visible goal (including selected interests, your interest goal and suggestions), age band and language.',
             )}
           </p>
           <h2>{t('可选的跨设备同步', 'Optional device sync')}</h2>

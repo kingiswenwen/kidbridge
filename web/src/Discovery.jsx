@@ -517,8 +517,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
       : null
   const bridge = optional
     ? t(
-        '你已答对，跳过分步题 ' + optional + '，直接挑战新题。',
-        'You got it right. We skipped ' + optional + ' so you can try the new challenge.',
+        '上题已完成，跳过分步题 ' + optional + '，直接挑战新题。',
+        'You finished the first activity. We skipped ' + optional + ' so you can try the new challenge.',
       )
     : task.support
       ? intro
@@ -526,6 +526,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   // Keep the automatic prelude stable while the manual read button follows
   // the visible feedback. A check must not restart the opening narration.
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
+  // Once the new problem has feedback, the previous transition is obsolete.
+  const showCue = page !== 2 || praise || !(events.stats?.[phase] || events[phase])
   function cueHeading() {
     if (praise) return praise.heading
     if (page === 1)
@@ -540,8 +542,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
       return task.support
         ? t('一起拆成小步骤', 'Let’s try smaller steps')
         : t('来试试挑战', 'Let’s try a challenge')
-    if (task.task.lab === 'share' && !task.support) return t('来试试新题吧。', 'Try a new example.')
-    if (!canScaffold && didHelp) return t('换个例子试试看。', 'Try a new example.')
+    if (!task.support) return t('来试试新题吧。', 'Try a new example.')
     if (prediction === null) return t('接着试一试。', 'Let’s keep going.')
     return pathMessage(reason, t)
   }
@@ -772,14 +773,16 @@ export function CoachLesson({ ctx, b, trial = false }) {
       )}
       {(page === 1 || page === 2) && (
         <div className="workbench" key={page}>
-          <div className="teacher cue" role="status">
-            <Character />
-            <div>
-              <strong>{cueHeading()}</strong>
-              {cueLine && <p>{praise?.detail ?? cueLine}</p>}
+          {showCue && (
+            <div className="teacher cue" role="status">
+              <Character />
+              <div>
+                <strong>{cueHeading()}</strong>
+                {cueLine && <p>{praise?.detail ?? cueLine}</p>}
+              </div>
+              {cueLine && <Voice line={cueLine} en={en} t={t} compact className="speakSmall" />}
             </div>
-            {cueLine && <Voice line={cueLine} en={en} t={t} compact className="speakSmall" />}
-          </div>
+          )}
           {page === 2 && evidence?.task.lab === 'share' && task.task.kind === 'choice' && (
             <Evidence {...evidence} t={t} hideAnswer />
           )}

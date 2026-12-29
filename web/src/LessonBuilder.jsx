@@ -1,5 +1,8 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup, TextField } from './Controls'
 import { classroomLesson, classroomTargets } from './practiceSetting'
+import { practiceBoard } from './practiceBoard'
+import { goalName } from './experimentRules'
+import { solution } from './gameRules'
 import { edition } from '../../server/taskBrief.mjs'
 import {
   profile,
@@ -646,14 +649,35 @@ function focusTransfer() {
   scene?.focus({ preventScroll: true })
   scene?.scrollIntoView({ block: 'center' })
 }
-function LessonSequence({ b, t }) {
+function LessonSequence({ b, t, review = false }) {
   const targets = classroomTargets(b)
-  if (!targets.length) return null
+  if (!targets.length && !review) return null
   const labels = [
     t('起始题', 'First activity'),
     t('可选分步题', 'Optional practice'),
     t('独立验证', 'Independent check'),
   ]
+  if (!targets.length) {
+    const rows = [
+      { task: b.tasks[0], line: stepPrompt(b.lines[1], 1) },
+      practiceBoard(b),
+      { task: b.tasks[1], line: stepPrompt(b.lines[2], 2) },
+    ]
+    return (
+      <section className="lessonSequence">
+        <h3>{t('题目与答案', 'Questions and answers')}</h3>
+        {rows.map(({ task, line, intro }, i) => (
+          <p key={i}>
+            <strong>{labels[i]}</strong> · {task.initialEach ? intro + ' ' : ''}
+            {line}
+            <br />
+            {t('答案', 'Answer')} · {task.kind === 'experiment' ? goalName(task, t) : solution(task)}
+          </p>
+        ))}
+      </section>
+    )
+  }
+  const tasks = [b.tasks[0], b.coach.support.task, b.tasks[1]]
   return (
     <section className="lessonSequence">
       <h3>{t('这节课会做哪些题？', 'Questions in this lesson')}</h3>
@@ -661,7 +685,9 @@ function LessonSequence({ b, t }) {
         {targets.map((value, i) => (
           <li key={i}>
             <span>{labels[i]}</span>
-            <b>{value}</b>
+            <b>
+              {review && tasks[i].workshop.type !== 'clock' ? value + ' = ' + solution(tasks[i]) : value}
+            </b>
           </li>
         ))}
       </ol>
@@ -698,6 +724,7 @@ function ConfirmStart({ ctx, source, t, disabled }) {
 }
 export function Outline({ ctx, b: source }) {
   const b = classroomLesson(source)
+  const family = b.familyTrial && b.origin === 'model'
   const { go, storeLesson } = ctx
   const t = (zh, en) => (b.en ? en : zh)
   const [lines, setLines] = useState(b.lines)
@@ -713,8 +740,8 @@ export function Outline({ ctx, b: source }) {
   function build() {
     go('preview', b.id)
   }
-  return (
-    <main className="sheet">
+  const heading = (
+    <>
       <Heading
         ctx={ctx}
         label={t('修改主题与目标', 'Change topic or goal')}
@@ -747,6 +774,10 @@ export function Outline({ ctx, b: source }) {
         <Plant weight="duotone" />
         {goalOf(b)}
       </p>
+    </>
+  )
+  const details = (
+    <>
       <p className="note">
         {b.origin === 'adaptive'
           ? t(
@@ -771,7 +802,7 @@ export function Outline({ ctx, b: source }) {
           {t('，需要分步练习时共 5 步。', '. With practice, there are 5 steps.')}
         </p>
       )}
-      <LessonSequence b={b} t={t} />
+      {!family && <LessonSequence b={b} t={t} />}
       {b.coach && <CoachNotes b={b} t={t} showTransfer={focusTransfer} />}
       <div className="lines" lang={b.en ? 'en' : 'zh-CN'}>
         {lines.map((line, i) => (
@@ -854,15 +885,23 @@ export function Outline({ ctx, b: source }) {
           </div>
         ))}
       </div>
-      {b.familyTrial && b.origin === 'model' ? (
+    </>
+  )
+  return (
+    <main className="sheet">
+      {heading}
+      {family ? (
         <section>
           <h2>{t('家长确认', 'Parent review')}</h2>
-          <p>
-            {t(
-              '请核对上面的题目和答案，确认内容适合孩子后再开始。',
-              'Check the questions and answers above. Confirm that the lesson is suitable for your child.',
-            )}
-          </p>
+          <LessonSequence b={b} t={t} review />
+          <details className="reviewPaths">
+            <summary>
+              {edit >= 0
+                ? t('请先保存或取消编辑', 'Save or cancel your changes first')
+                : t('查看完整步骤、提示和分支', 'See all steps, hints and both paths')}
+            </summary>
+            {details}
+          </details>
           <div className="actions">
             <ConfirmStart ctx={ctx} source={source} t={t} disabled={edit >= 0} />
             <Button variant="secondary" disabled={edit >= 0} onClick={build}>
@@ -872,10 +911,13 @@ export function Outline({ ctx, b: source }) {
           </div>
         </section>
       ) : (
-        <Button variant="primary" disabled={edit >= 0} onClick={build}>
-          {t('下一步 · 家长确认', 'Continue to parent review')}
-          <ArrowRight />
-        </Button>
+        <>
+          {details}
+          <Button variant="primary" disabled={edit >= 0} onClick={build}>
+            {t('下一步 · 家长确认', 'Continue to parent review')}
+            <ArrowRight />
+          </Button>
+        </>
       )}
     </main>
   )
