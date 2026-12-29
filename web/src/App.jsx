@@ -443,7 +443,11 @@ export function App() {
       const age = brief?.age || learning.profile?.age || report?.age
       if (age) setAge(age)
       setQuestions((prev) => ({ ...prev, [questionKey]: next.topic }))
-      setRecommendation({ ...next, index: learning.index })
+      setRecommendation({
+        ...next,
+        index: learning.index,
+        ...(report?.skipSavedInterest && { skipSavedInterest: true }),
+      })
       go('home')
     },
     question,

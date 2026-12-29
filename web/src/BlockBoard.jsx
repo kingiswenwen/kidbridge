@@ -1,5 +1,5 @@
-import React from 'react'
-import { blockName } from '../../server/countLesson.mjs'
+import React, { useRef, useState } from 'react'
+import { blockName, blockPair } from '../../server/countLesson.mjs'
 import { Radio, RadioGroup, Toggle } from './Controls'
 import './blockPairs.css'
 
@@ -51,6 +51,26 @@ export function blockOption(task, n, t) {
   return t(blockName(task, side, false), blockName(task, side, true, Number(n) === 1)) + ' · ' + n
 }
 
+// Keep the checked numbers in the parent materials. In play, replace just
+// the inventory in the written and spoken question, preserving the setting.
+export function blockQuestion(task, line, en) {
+  if (!line) return line
+  const inventory = blockPair(task, en)
+  const [first, second] = [0, 1].map((side) => blockName(task, side, en))
+  const count = en
+    ? (line.startsWith(inventory) ? 'Count' : 'count') + ' the ' + first + ' and the ' + second
+    : '数一数' + first + '和' + second
+  // Guess and Try now give the same short instruction before the question.
+  return line.replace(inventory, count).replace(en ? '. Compare them. ' : '。比一比，', en ? '. ' : '，')
+}
+
+// Give screen readers the same individual objects to count as the picture.
+export function audibleBlocks(task, side, en) {
+  return Array(side ? task.b : task.a)
+    .fill(blockName(task, side, en, true))
+    .join(en ? ', ' : '，')
+}
+
 export const blockHintNote = (t) =>
   t(
     '「猜一猜」和「试一试」是同一题，第一次选组就是首答。每点一次「提示」计 1 次，每题答错后首次自动展开配对也计 1 次。选「还不确定」和逐块点数不计次数。',
@@ -72,16 +92,32 @@ export function BlockSpread({ task, label }) {
   )
 }
 
-// Keep only this board's taps in memory. A pair stores the chosen left and
-// right indices, regardless of which side the child tapped first.
+// Keep only this board's pairs in memory. A pair stores the chosen left
+// and right indices, regardless of which side the child started on.
 export function tapBlock(state, side, index, target) {
   const { pairs, pick, extras } = state
   if (pairs.some((pair) => pair[side] === index) || extras.includes(index)) return state
   if (pairs.length === target) return { pairs, extras: [...extras, index] }
   if (!pick || pick.side === side)
     return { pairs, extras, pick: pick?.index === index ? null : { side, index } }
-  const pair = side === 0 ? [index, pick.index] : [pick.index, index]
-  return { pairs: [...pairs, pair], extras }
+  return joinBlocks(state, pick, { side, index }, target)
+}
+
+// Dragging starts a fresh pair, even if a different block was tapped earlier.
+// An interrupted or invalid drag leaves that earlier selection untouched.
+export function joinBlocks(state, from, to, target) {
+  if (!to || from.side === to.side || state.pairs.length >= target) return state
+  const pair = from.side === 0 ? [from.index, to.index] : [to.index, from.index]
+  if (state.pairs.some(([left, right]) => left === pair[0] || right === pair[1])) return state
+  return { pairs: [...state.pairs, pair], extras: state.extras }
+}
+
+function dropTarget(event, from) {
+  // Pointer capture keeps events on the starting button even outside the board.
+  const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('button[data-side]')
+  if (!hit || hit.disabled || !event.currentTarget.closest('.blockPairs').contains(hit)) return null
+  const side = Number(hit.dataset.side)
+  return side === from.side ? null : { side, index: Number(hit.dataset.index) }
 }
 
 // A mistake changes the representation, not the quantities or the order of
@@ -107,18 +143,60 @@ export function BlockBaskets({
   const rows = Math.max(...values)
   const complete = pairs.length === target
   const locked = won || (paired && !complete)
+  const start = useRef(null)
+  const moved = useRef(false)
+  const overlay = useRef(null)
+  const [drag, setDrag] = useState(null)
+  const columnCenter = (side) => (side === 0 ? '25%' : '75%')
   const rowCenter = (i) => ((i + 0.5) / rows) * 100 + '%'
   const prompt = complete
     ? t('配完啦！再选一组吧。', 'All paired! Choose a group.')
     : !pick
-      ? t('左右各点一块，配完再选。', 'Finish matching to choose.')
+      ? t('拖到另一边，或左右各点一块。', 'Drag across or tap one block on each side.')
       : pick.side === 0
         ? t('再点右边的一块。', 'Tap a block on the right.')
         : t('再点左边的一块。', 'Tap a block on the left.')
 
+  function begin(event, side, index) {
+    if (!event.isPrimary || event.button !== 0 || event.currentTarget.disabled) return
+    moved.current = false
+    if (complete) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    start.current = { id: event.pointerId, x: event.clientX, y: event.clientY, side, index }
+  }
+
+  function move(event) {
+    const from = start.current
+    if (from?.id !== event.pointerId) return
+    if (!moved.current && Math.hypot(event.clientX - from.x, event.clientY - from.y) < 8) return
+    moved.current = true
+    const to = dropTarget(event, from)
+    const box = overlay.current.getBoundingClientRect()
+    setDrag({
+      from,
+      to,
+      x: to ? columnCenter(to.side) : event.clientX - box.left,
+      y: to ? rowCenter(to.index) : event.clientY - box.top,
+    })
+  }
+
+  function end(event) {
+    const from = start.current
+    if (from?.id !== event.pointerId) return
+    start.current = null
+    setDrag(null)
+    if (!moved.current || event.type !== 'pointerup') return
+    const next = joinBlocks(matching, from, dropTarget(event, from), target)
+    if (next !== matching) {
+      match(next)
+      speak(String(next.pairs.length), en)
+    }
+  }
+
   function block(n, side, i) {
     if (i >= n) return <i key={side} aria-hidden="true" />
-    const selected = pick?.side === side && pick.index === i
+    const isHere = (point) => point?.side === side && point.index === i
+    const selected = isHere(pick)
     const number = pairs.findIndex((pair) => pair[side] === i) + 1
     const extra = complete && !number
     const counted = extra ? extras.indexOf(i) + 1 : 0
@@ -128,10 +206,22 @@ export function BlockBaskets({
       <Toggle
         key={side}
         className={extra ? 'unpairedBlock' : ''}
+        data-side={side}
+        data-index={i}
+        data-dragging={isHere(drag?.from) || undefined}
+        data-receiving={isHere(drag?.to) || undefined}
         aria-label={[label(n), i + 1, detail].filter(Boolean).join(' · ')}
         pressed={badge || extra ? undefined : selected}
         disabled={won || !!badge}
-        onClick={() => {
+        onPointerDown={(event) => begin(event, side, i)}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
+        onClick={(event) => {
+          // Captured pointerup can synthesize a click, even on a missed drop.
+          // Keyboard and assistive clicks have no pointer click count.
+          if (event.detail && moved.current) return
           match(tapBlock(matching, side, i, target))
           if (!selected) speak(String(pairs.length + extras.length + 1), en)
         }}
@@ -152,21 +242,28 @@ export function BlockBaskets({
               {prompt}
             </div>
           )}
-          <div className="blockPairs">
-            {pairs.length > 0 && (
-              <svg className="blockPairLines" aria-hidden="true">
-                {pairs.map(([left, right]) => (
-                  <line
-                    key={left}
-                    className="blockPairLine"
-                    x1="25%"
-                    x2="75%"
-                    y1={rowCenter(left)}
-                    y2={rowCenter(right)}
-                  />
-                ))}
-              </svg>
-            )}
+          <div className="blockPairs" style={{ '--pair-rows': rows }}>
+            <svg ref={overlay} className="pairOverlay" aria-hidden="true">
+              {pairs.map(([left, right]) => (
+                <line
+                  key={left}
+                  className="blockPairLine"
+                  x1="25%"
+                  x2="75%"
+                  y1={rowCenter(left)}
+                  y2={rowCenter(right)}
+                />
+              ))}
+              {drag && (
+                <line
+                  className="pairPreview"
+                  x1={columnCenter(drag.from.side)}
+                  y1={rowCenter(drag.from.index)}
+                  x2={drag.x}
+                  y2={drag.y}
+                />
+              )}
+            </svg>
             {Array.from({ length: rows }, (_, i) => (
               <div className="blockPairRow" key={i}>
                 {values.map((n, side) => block(n, side, i))}
@@ -186,7 +283,8 @@ export function BlockBaskets({
             className={'quantityTray' + (attempt === n ? (won ? ' selected' : ' needsTry') : '')}
             key={n}
             onClick={() => verify(n)}
-            aria-label={label(n) + ' · ' + n}
+            aria-label={won ? label(n) + ' · ' + n : label(n)}
+            aria-description={!paired && !won ? audibleBlocks(task, group(n), en) : undefined}
             disabled={locked}
           >
             {!paired && Array.from({ length: n }, (_, i) => <Block key={i} task={task} group={group(n)} />)}

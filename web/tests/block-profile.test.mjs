@@ -151,6 +151,10 @@ test('profile renders a goal and attributed concerns for new and legacy records,
     assert.match(html, parent)
     assert.match(html, observed)
     assert.match(html, /value="Keep this"/)
+    const hintSources = en
+      ? /Manual hints · 1 \/ Automatic matching hints · 0/
+      : /手动提示 1 次 · 自动配对提示 0 次/
+    assert.match(html, hintSources)
     const trial = { ...saved, trial: true, block: { ...saved.block, target: 2 } }
     assert.doesNotMatch(render([trial]), goal)
     assert.match(render([trial, saved]), goal)
@@ -159,5 +163,7 @@ test('profile renders a goal and attributed concerns for new and legacy records,
     assert.match(legacy, goal)
     assert.match(legacy, parent)
     assert.match(legacy, observed)
+    assert.doesNotMatch(legacy, hintSources)
+    assert.match(legacy, en ? /did not track manual and automatic/ : /没有区分手动提示和自动配对提示/)
   }
 })

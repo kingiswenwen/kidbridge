@@ -71,6 +71,7 @@ test('two browsers pair, resume a reviewed course, resolve concurrent edits and 
     mode: 0,
     index: 0,
     familyTrial: true,
+    skipSavedInterest: true,
     ready: true,
     id: crypto.randomUUID(),
     generationId: crypto.randomUUID(),
@@ -85,11 +86,12 @@ test('two browsers pair, resume a reviewed course, resolve concurrent edits and 
   saveLearning(a, 0, {
     ...workshopReport(workshop, { first: 'far' }, { first: true }),
     ref: crypto.randomUUID(),
+    skipSavedInterest: true,
     wrong: { first: [8] },
   })
   const snap = snapshot(a, 0)
   assert.equal(snap.lesson.id, course.id)
-  assert.doesNotMatch(JSON.stringify(snap), /private|wrong/)
+  assert.doesNotMatch(JSON.stringify(snap), /private|wrong|skipSavedInterest/)
   let remote
   async function send(body) {
     assert.doesNotMatch(JSON.stringify(body), /private|dinosaur|恐龙/)
@@ -110,6 +112,7 @@ test('two browsers pair, resume a reviewed course, resolve concurrent edits and 
   await run(b, 'join', pin)
   assert.deepEqual(readSettings(b)[0], prefs)
   assert.equal(readLearning(b)[0][0].wrong, undefined)
+  assert.equal(readLearning(b)[0][0].skipSavedInterest, undefined)
   assert.equal(snapshot(b, 0).position.page, 2)
   saveSettings(b, 0, { age: 7, interest: 'train' })
   await assert.rejects(
@@ -122,6 +125,7 @@ test('two browsers pair, resume a reviewed course, resolve concurrent edits and 
   assert.equal(readSettings(a)[0].interest, 'train')
   assert.equal(readSettings(a)[0].interestGoal, 'private learning goal')
   assert.deepEqual(readLearning(a)[0][0].wrong.first, [8])
+  assert.equal(readLearning(a)[0][0].skipSavedInterest, true)
   saveSettings(a, 0, { interestGoal: 'trains and telling time' })
   saveSettings(b, 0, { interest: 'forest' })
   await run(b, 'sync')

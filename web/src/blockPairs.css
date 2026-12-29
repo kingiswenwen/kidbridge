@@ -28,16 +28,32 @@
   grid-template-columns: 1fr 1fr;
   align-items: center;
 }
-.blockPairs button {
+.game .blockBoard .blockPairs button {
+  width: min(100%, 88px);
   border-radius: 14px;
 }
-.blockPairs button[aria-pressed='true'] {
+.blockPairs button[aria-pressed]:enabled {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.blockPairs button[aria-pressed='true'],
+.blockPairs button[data-dragging],
+.blockPairs button[data-receiving] {
   background: var(--paper);
   box-shadow: inset 0 0 0 3px var(--green);
 }
+.blockPairs button[data-dragging]:enabled {
+  cursor: grabbing;
+  transform: none;
+}
+.blockPairs button[data-receiving] {
+  background: #e7f5cf;
+}
 /* The overlay spans the two-column grid, excluding its padded border.
    Lines stay attached to the selected blocks even across different rows. */
-.blockPairLines {
+.pairOverlay {
   position: absolute;
   inset: var(--pair-padding);
   width: calc(100% - 2 * var(--pair-padding));
@@ -45,6 +61,10 @@
   pointer-events: none;
   stroke: var(--green);
   stroke-width: 3px;
+}
+.pairPreview {
+  stroke-dasharray: 6 6;
+  stroke-linecap: round;
 }
 .unpairedBlock {
   border: 2px dashed #92501b;

@@ -346,7 +346,12 @@ function PracticeResult({ report: r, t, demo, activity }) {
     </div>
   )
 }
-export function NextPractice({ ctx, report, plan = false, interest = ctx.learning.practiceInterest }) {
+export function NextPractice({
+  ctx,
+  report,
+  plan = false,
+  interest = report.skipSavedInterest ? '' : ctx.learning.practiceInterest,
+}) {
   const { t, en } = ctx
   if (report.activity) {
     const b = savedActivity(report.activity)

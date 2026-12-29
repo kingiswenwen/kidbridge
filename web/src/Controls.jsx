@@ -42,6 +42,15 @@ export function CheckField({ type = 'checkbox', ...props }) {
   return <input data-kb="check" type={type} {...props} />
 }
 
+export function CheckChoice({ checked, onChange, children }) {
+  return (
+    <label className="consentLine kbCheckChoice">
+      <CheckField checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span>{children}</span>
+    </label>
+  )
+}
+
 export function Slider({ overlay, ...props }) {
   return <input data-kb={overlay ? 'overlay' : 'slider'} type="range" {...props} />
 }

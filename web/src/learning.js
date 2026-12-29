@@ -165,6 +165,7 @@ export function cleanReport(r) {
   const ref = typeof r?.ref === 'string' && /^[a-f0-9-]{36}$/.test(r.ref) ? { ref: r.ref } : {}
   const stats = cleanStats(r?.stats)
   if (stats) ref.stats = stats
+  if (ref.ref && r.skipSavedInterest === true) ref.skipSavedInterest = true
   if (typeof r?.trial === 'boolean') ref.trial = r.trial
   if (Number.isSafeInteger(r?.hints) && r.hints >= 0) ref.hints = r.hints
   if ([-1, 0, 1].includes(r?.idea)) ref.idea = r.idea

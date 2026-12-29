@@ -310,8 +310,8 @@ export function useGeneration(owner, go, view, item, trial, learner) {
       throw Error('incompatible')
     if (draft('job-' + slot(kind))?.state === 'running') return
     const id = crypto.randomUUID()
-    // UI choices stay in the tab's job ticket. Neither the API nor the saved
-    // lesson receives the learner index, switches or prior recommendation.
+    // Keep the learner index and prior recommendation in this tab. Only the
+    // local lesson keeps an opt-out for its report. The API receives input.
     const job = {
       kind,
       id,

@@ -65,7 +65,7 @@ test('five numbered steps share the classroom counts in the outline, details and
       const stages = coachProgress(2, en, true).stages.map((names) => translate(...names))
       const labels = stages.map((_, i) => stepLabel(i, stages, en))
       const names = [...stages]
-      names[2] += translate('（需要帮助时）', ' (if needed)')
+      names[2] += translate('（按需 1 题）', ' (one question if needed)')
       for (const component of [Outline, Preview]) {
         const html = renderToStaticMarkup(createElement(component, { b, ctx }))
         const plan = html.match(/<section class="lessonSequence">(.*?)<\/section>/s)[1]
@@ -80,12 +80,23 @@ test('five numbered steps share the classroom counts in the outline, details and
           names.map((s, i) => [s, prompts[i]]),
         )
         assert.doesNotMatch(html, /aria-label="(?:编辑第|Edit step) [2345]/)
+        const practice = html.match(/<div class="paths"><article>(.*?)<\/article>/s)[1]
+        assert.ok(practice.includes(names[2]))
+        assert.ok(practice.includes(b.coach.support.line))
+        assert.equal(practice.match(/class="taskSummary"/g).length, 1)
+        const later = html.match(/<details class="reviewPaths"><summary>(?:课后建议|Follow-up ideas).*?<\/details>/s)[0]
+        for (const { question } of Object.values(b.coach.paths)) {
+          assert.ok(!practice.includes(question))
+          assert.ok(!plan.includes(question))
+          assert.ok(later.includes(question))
+        }
         if (component === Outline) {
           assert.match(html, /aria-label="(?:编辑第|Edit step) 1/)
           const scenes = html.split('class="scene"').slice(1)
           assert.equal(scenes.length, 5)
           scenes.forEach((scene, i) => {
             assert.ok(scene.includes(labels[i]))
+            assert.ok(scene.includes(names[i]))
             assert.ok(scene.includes(prompts[i]))
           })
         }
@@ -94,7 +105,7 @@ test('five numbered steps share the classroom counts in the outline, details and
         state.kbStep = { kind: 'blockPreview', page }
         const html = renderToStaticMarkup(createElement(Preview, { b, ctx }))
         const preview = html.match(/<section class="preview media"(.*?)<\/section>/s)[1]
-        assert.ok(preview.includes(labels[page] + ' · ' + stages[page]))
+        assert.ok(preview.includes(labels[page] + ' · ' + names[page]))
         assert.ok(preview.includes(prompt + '</h2>'))
         if (page > 0) {
           const count = prompt.match(/\d+/g).reduce((sum, n) => sum + Number(n), 0)

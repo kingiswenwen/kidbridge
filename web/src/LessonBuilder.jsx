@@ -30,7 +30,7 @@ import { Quota } from './Quota'
 import { discussionArt, discussionInventory } from './discussions'
 import { problemText } from './catalog'
 
-import { CoachNotes, blockReflection, blockRouteNote } from './Discovery'
+import { CoachNotes, blockPracticeLabel, blockReflection, blockRouteNote } from './Discovery'
 import { matchQuestion } from './discoveries'
 import { LessonArt, TaskSummary, taskAnswer } from './Play'
 import {
@@ -668,7 +668,10 @@ function reviewSteps(b, lines = b.lines) {
     { ...practiceBoard(b), board: b.coach.support.task },
     { line: lines[2], task: check, board: check },
     { line: blockReflection(b, check), board: check },
-  ].map((step, i) => ({ ...step, stage: practiceStages[i] }))
+  ].map((step, i) => ({
+    ...step,
+    stage: i === 2 ? blockPracticeLabel : practiceStages[i],
+  }))
 }
 
 function LessonSequence({ b, t, steps, review = false }) {
@@ -681,10 +684,7 @@ function LessonSequence({ b, t, steps, review = false }) {
         {steps.map(({ stage, question, line, task }, i) => (
           <p key={i}>
             <span className="sceneNumber">{stepLabel(i, steps, b.en)}</span>{' '}
-            <strong>
-              {say(b.en, stage)}
-              {i === 2 && t('（需要帮助时）', ' (if needed)')}
-            </strong>{' '}
+            <strong>{say(b.en, stage)}</strong>{' '}
             · {question || line}
             {task && (
               <>
@@ -1046,7 +1046,7 @@ export function Preview({ ctx, b: source }) {
       <RadioGroup aria-label={t('家长确认步骤', 'Review steps')} className="segments">
         {steps.map(({ stage }, j) => (
           <Radio key={j} checked={i === j} onClick={() => set(j)}>
-            {say(en, stage)}
+            {say(en, blocks ? practiceStages[j] : stage)}
           </Radio>
         ))}
       </RadioGroup>

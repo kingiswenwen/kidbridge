@@ -97,9 +97,10 @@ test('one automatic switch counts as one hint in routing, each stage and the sav
   assert(needsSupport(reason))
   assert.doesNotMatch(describeFirst(reason, zh) + pathMessage(reason, en), /点过提示|asked for/)
   let stats
-  for (const { type } of [...first, ...repeat, { type: 'pass' }]) stats = recordAction(stats, 'first', type)
+  for (const event of [...first, ...repeat, { type: 'pass' }])
+    stats = recordAction(stats, 'first', event.type, event)
   stats = recordAction(stats, 'practice', 'pass')
-  for (const { type } of [...first, { type: 'pass' }]) stats = recordAction(stats, 'test', type)
+  for (const event of [...first, { type: 'pass' }]) stats = recordAction(stats, 'test', event.type, event)
   const report = cleanReport({
     ...teachingState({ stats, hints: 2 }).events,
     activity: crypto.randomUUID(),
@@ -116,6 +117,26 @@ test('one automatic switch counts as one hint in routing, each stage and the sav
   const render = (t) => renderToStaticMarkup(createElement(AttemptSummary, { report, t }))
   assert.match(render(zh), /提示次数 · 2.*尝试 3 次 · 提示 1 次.*尝试 2 次 · 提示 1 次/)
   assert.match(render(en), /Hints used · 2.*Attempts · 3.*Hints · 1.*Attempts · 2.*Hints · 1/)
+  assert.match(render(zh), /手动提示 0 次 · 自动配对提示 2 次/)
+  assert.match(render(en), /Manual hints · 0 \/ Automatic matching hints · 2/)
+})
+
+test('one manual hint after an automatic match is explained even without the original lesson', () => {
+  const events = [...play.quantityMiss(task, 4, false, zh), { type: 'hint' }, { type: 'pass' }]
+  const stats = events.reduce((s, event) => recordAction(s, 'first', event.type, event), undefined)
+  const report = cleanReport({
+    ...teachingState({ stats, hints: 2 }).events,
+    activity: crypto.randomUUID(),
+    ref: crypto.randomUUID(),
+    steps: [{ step: 'first', issue: 'retry' }],
+    idea: -1,
+  })
+  const render = (t) => renderToStaticMarkup(createElement(AttemptSummary, { report, t }))
+  assert.match(render(zh), /提示次数 · 2.*手动提示 1 次 · 自动配对提示 1 次.*每题答错后首次自动展开配对/)
+  assert.match(
+    render(en),
+    /Hints used · 2.*Manual hints · 1 \/ Automatic matching hints · 1.*one hint per question/,
+  )
 })
 
 test('manual help and restored matching rows do not add another hint on a miss', () => {

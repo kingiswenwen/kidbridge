@@ -10,8 +10,13 @@ export function AttemptSummary({ report, t, activity }) {
   const stats = report?.stats
   if (!stats) return null
   const en = t(false, true)
-  const attempts = Object.values(stats).reduce((n, row) => n + row.attempts, 0)
-  const hints = Object.values(stats).reduce((n, row) => n + row.hints, 0)
+  const rows = Object.values(stats)
+  const attempts = rows.reduce((n, row) => n + row.attempts, 0)
+  const hints = rows.reduce((n, row) => n + row.hints, 0)
+  // Matching opens automatically at most once per question. Older reports
+  // predate both the block profile and the prediction/automatic hint flags.
+  const automatic = rows.filter((row) => row.autoHint).length
+  const trackedMatching = !!(report.block || stats.first?.predicted || automatic)
   const lesson = report.workshop && workshopLesson(report.workshop, en, { cover: { focus: 'star' } })
   const blocks = familyBlockComparison(activity)
   const source = blocks ? activity : lesson
@@ -37,7 +42,25 @@ export function AttemptSummary({ report, t, activity }) {
           {t('提示次数', 'Hints used')} · {hints}
         </strong>
       </p>
-      {blocks && (stats.first?.predicted || report.idea === -1) && <small>{blockHintNote(t)}</small>}
+      {hints > 0 && trackedMatching && (
+        <small>
+          <strong>
+            {t(
+              `手动提示 ${hints - automatic} 次 · 自动配对提示 ${automatic} 次`,
+              `Manual hints · ${hints - automatic} / Automatic matching hints · ${automatic}`,
+            )}
+          </strong>
+        </small>
+      )}
+      {trackedMatching && <small>{blockHintNote(t)}</small>}
+      {hints > 0 && blocks && !trackedMatching && (
+        <small>
+          {t(
+            '这条记录没有区分手动提示和自动配对提示。',
+            'This record did not track manual and automatic matching hints separately.',
+          )}
+        </small>
+      )}
       {phases.map((phase, i) => {
         const row = stats[phase]
         if (!row) {

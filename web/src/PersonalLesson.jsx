@@ -1,4 +1,4 @@
-import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
+import { Button, CheckChoice, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
 import { familyAvailability } from './access'
 import { blockPair, countFor, countIssue, familyAgeGroup } from '../../server/countLesson.mjs'
 import {
@@ -175,16 +175,20 @@ export function PersonalLesson({
   deferChecking = false,
 }) {
   const { t, learning, generation, age, owner } = ctx
-  const job = !owner.session && ctx.familyRequest?.form.topic === topic ? ctx.familyRequest : null
-  const restored = job?.options
-  const next =
+  const recommendation =
     ctx.recommendation?.topic === topic && ctx.recommendation.index === learning.index
       ? ctx.recommendation
-      : (restored?.next ?? null)
+      : null
+  // A freshly chosen report can have the same question as a failed request.
+  // Only restore that request's switches when reopening the request itself.
+  const job =
+    !recommendation && !owner.session && ctx.familyRequest?.form.topic === topic ? ctx.familyRequest : null
+  const restored = job?.options
+  const next = recommendation ?? restored?.next ?? null
   const en = next?.en ?? topicLanguage(topic, ctx.en)
   const [style, choose] = useState(job?.form.teachingStyle ?? next?.style ?? learning.records[0]?.style ?? 0)
   const [useInterest, interest] = useState(
-    (learning.usesInterest?.(learning.index) ?? true) && (restored?.useInterest ?? true),
+    (learning.usesInterest?.(learning.index) ?? true) && (restored?.useInterest ?? !next?.skipSavedInterest),
   )
   // Only temporary edits need restoring from the ticket. An opt-out or a
   // newer goal in Profiles must always take precedence over an older ticket.
@@ -335,6 +339,7 @@ export function PersonalLesson({
         id: crypto.randomUUID(),
         oneSentence: true,
         ...(family && { familyTrial: true, teachingStyle: style }),
+        ...(family && !useInterest && { skipSavedInterest: true }),
         topic: input.topic,
         custom: goal,
         firstTool: focus,
@@ -431,48 +436,42 @@ export function PersonalLesson({
         </>
       )}
       {available && (
-        <label className="consentLine">
-          <CheckField
-            type="checkbox"
-            checked={useInterest}
-            onChange={(e) => {
-              interest(e.target.checked)
-              learning.setInterestEnabled(e.target.checked)
-              setInterestGoal(null)
-              accept(false)
-            }}
-          />
+        <CheckChoice
+          checked={useInterest}
+          onChange={(enabled) => {
+            interest(enabled)
+            learning.setInterestEnabled(enabled)
+            setInterestGoal(null)
+            accept(false)
+          }}
+        >
           {t('用档案里的兴趣', 'Use saved interest')}
           {scene && ' · ' + t(...motifs[scene])}
-        </label>
+        </CheckChoice>
       )}
       {next ? (
-        <label className="consentLine">
-          <CheckField
-            type="checkbox"
-            checked={useNext}
-            onChange={(e) => {
-              keepNext(e.target.checked)
-              includeReport(e.target.checked)
-              accept(false)
-            }}
-          />
+        <CheckChoice
+          checked={useNext}
+          onChange={(enabled) => {
+            keepNext(enabled)
+            includeReport(enabled)
+            accept(false)
+          }}
+        >
           {t('沿用报告建议', 'Use the report suggestion')}
           {next.issue ? ' · ' + t(...directions[next.issue]) : ''}
-        </label>
+        </CheckChoice>
       ) : adapted !== basic ? (
-        <label className="consentLine">
-          <CheckField
-            type="checkbox"
-            checked={include}
-            onChange={(e) => {
-              includeReport(e.target.checked)
-              accept(false)
-            }}
-          />
+        <CheckChoice
+          checked={include}
+          onChange={(enabled) => {
+            includeReport(enabled)
+            accept(false)
+          }}
+        >
           {t('使用上次的教学建议', 'Use the previous teaching suggestion')} ·{' '}
           {t(...directions[previous.issue])}
-        </label>
+        </CheckChoice>
       ) : null}
       {topic && (!inline || !invalidMath) && (
         <div className="briefGoal">
