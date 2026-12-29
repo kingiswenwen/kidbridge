@@ -12,6 +12,8 @@ import { sampleRef, portion } from './discoveries'
 import { showAge, courseKey, safeList, validLesson } from './guide'
 import {
   learners,
+  blockGoal,
+  blockProfile,
   comparisons,
   directions,
   practiceFor,
@@ -206,7 +208,7 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
         </p>
       )}
       {r.stats ? (
-        <AttemptSummary report={r} t={t} blockComparison={familyBlockComparison(activity)} />
+        <AttemptSummary report={r} t={t} activity={activity} />
       ) : (
         r.hints !== undefined && (
           <p>
@@ -219,17 +221,36 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
   )
 }
 function PracticeResult({ report: r, t, demo, activity }) {
-  if (r.activity)
+  if (r.activity) {
+    const block = r.block || blockProfile(activity, r.stats).block
+    const concerns = {
+      missedCount: t('漏数', 'Skipping numbers'),
+      unclearComparison: t('比较不清', 'Difficulty comparing groups'),
+    }
     return (
       <div className="reportText">
         <p>{activity?.title || t('互动练习', 'Activity')}</p>
-        <ObservedSteps t={t} steps={r.steps} />
+        {!!block?.reported.length && (
+          <p>
+            <strong>{t('家长反馈', 'Reported by the family')}</strong>
+            {block.reported.map((tag) => concerns[tag]).join(t('、', ', '))}
+          </p>
+        )}
+        {block?.observed.includes('unclearComparison') ? (
+          <p>
+            <strong>{t('课堂错因', 'Observed mistake')}</strong>
+            {t('比较不清，选反了数量多和少的两组。', 'Mixed up which group had more and which had fewer.')}
+          </p>
+        ) : (
+          <ObservedSteps t={t} steps={r.steps} />
+        )}
         <p>
           {t('独立新题', 'New challenge')} ·{' '}
           {r.transfer ? t('已完成', 'Completed') : t('未完成', 'Not completed')}
         </p>
       </div>
     )
+  }
   if (r.workshop) return <SkillResult report={r} t={t} />
   const each = Math.floor(r.total / r.people),
     remainder = r.total % r.people
@@ -504,6 +525,10 @@ function Preferences({ ctx }) {
     setGoal((draft) => draft.trim() === current ? draft : current)
   }, [profile?.interest, profile?.interestGoal])
   const progress = sharingProgress(learning.records)
+  // A parent preview cannot replace the child's current goal. Derive the
+  // goal from the saved task for older summaries that predate this field.
+  const last = learning.records.find((record) => !record.trial)
+  const block = last?.block || (last?.activity && blockProfile(savedActivity(last.activity), last.stats).block)
   return (
     <section className="learnerPrefs">
       <div className="planSelectors">
@@ -554,12 +579,18 @@ function Preferences({ ctx }) {
       />
       <p className="note">
         {t(
-          '更换或取消情境会清空原兴趣目标。目标只存本机，备课和筛选年龄不改档案年龄。代号和作答不会发送。',
-          'Changing or removing the setting clears the previous goal. Goals stay on this device. Lessons and filters leave the profile age unchanged. No nickname or answers are sent.',
+          '更换或取消情境会清空原兴趣目标。兴趣目标只存本机，备课和筛选年龄不改档案年龄。代号和作答不会发送。',
+          'Changing or removing the setting clears the previous interest goal. Interest goals stay on this device. Lessons and filters leave the profile age unchanged. No nickname or answers are sent.',
         )}
       </p>
       {saved && validInterestGoal(goal) && (
         <span role="status">{t('本机已自动保存', 'Saved automatically in this browser')}</span>
+      )}
+      {block && (
+        <>
+          <h3>{t('当前目标', 'Current goal')}</h3>
+          <p>{blockGoal(block, t)}</p>
+        </>
       )}
       <h3>{t('孩子的新题掌握情况', 'Child lesson progress')}</h3>
       <p className="note">

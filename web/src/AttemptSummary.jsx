@@ -1,22 +1,29 @@
 import React from 'react'
-import { blockHintNote } from './BlockBoard'
+import { blockHintNote, blockOption, familyBlockComparison } from './BlockBoard'
+import { solution } from './gameRules'
 import { phases } from './answerStats'
 import { workshopLesson } from '../../server/taskBrief.mjs'
 import { comparisons, directions } from './learning'
 import { classroomTargets } from './practiceSetting'
 
-export function AttemptSummary({ report, t, blockComparison = false }) {
+export function AttemptSummary({ report, t, activity }) {
   const stats = report?.stats
   if (!stats) return null
   const en = t(false, true)
   const attempts = Object.values(stats).reduce((n, row) => n + row.attempts, 0)
   const hints = Object.values(stats).reduce((n, row) => n + row.hints, 0)
   const lesson = report.workshop && workshopLesson(report.workshop, en, { cover: { focus: 'star' } })
-  const tasks = lesson ? [lesson.tasks[0], lesson.coach.support.task, lesson.tasks[1]] : []
+  const blocks = familyBlockComparison(activity)
+  const source = blocks ? activity : lesson
+  const tasks = source ? [source.tasks[0], source.coach.support.task, source.tasks[1]] : []
   const targets = lesson ? classroomTargets(lesson) : []
   const errors = lesson ? comparisons(report.workshop, report.wrong) : []
   const labels = [
-    t('起始题', 'First activity'),
+    stats.first?.predicted
+      ? t('猜一猜 → 试一试', 'Guess → Try')
+      : blocks
+        ? t('试一试', 'Try')
+        : t('起始题', 'First activity'),
     t('分步练习', 'Guided practice'),
     t('独立验证', 'Independent check'),
   ]
@@ -30,21 +37,27 @@ export function AttemptSummary({ report, t, blockComparison = false }) {
           {t('提示次数', 'Hints used')} · {hints}
         </strong>
       </p>
-      {blockComparison && <small>{blockHintNote(t)}</small>}
+      {blocks && (stats.first?.predicted || report.idea === -1) && <small>{blockHintNote(t)}</small>}
       {phases.map((phase, i) => {
         const row = stats[phase]
         if (!row) {
           if (phase === 'practice' && tasks.length && stats.test)
             return (
               <small key={phase}>
-                {t('未进入分步练习', 'Guided practice not used')} · {targets[i]}
+                {t('未进入分步练习', 'Guided practice not used')}
+                {targets[i] && ' · ' + targets[i]}
               </small>
             )
           return null
         }
         const task = tasks[i]
-        const answer = task?.options[task.answer]
-        const wrong = errors.find((step) => step.step === phase)?.attempts || []
+        // Each verified comparison has exactly two groups, even when trays move.
+        // Derive labels from the lesson without persisting raw choices.
+        const correct = blocks && Number(solution(task))
+        const answer = blocks ? blockOption(task, correct, t) : task?.options[task.answer]
+        const wrong = blocks
+          ? [blockOption(task, correct === task.a ? task.b : task.a, t)]
+          : errors.find((step) => step.step === phase)?.attempts || []
         const issue = report.steps?.find((step) => step.step === phase)?.issue
         const first =
           row.attempts === 0
@@ -57,11 +70,11 @@ export function AttemptSummary({ report, t, blockComparison = false }) {
             <div className="attemptTitle">
               <strong>
                 {labels[i]}
-                {task ? ' · ' + targets[i] : ''}
+                {targets[i] ? ' · ' + targets[i] : ''}
               </strong>
               <span>
                 {row.state === 'passed'
-                  ? row.firstCorrect
+                  ? row.firstCorrect && !(blocks && issue)
                     ? t('首答正确', 'Correct first try')
                     : t('已改对', 'Corrected')
                   : row.state === 'skipped'
@@ -70,7 +83,10 @@ export function AttemptSummary({ report, t, blockComparison = false }) {
               </span>
             </div>
             <p>
-              {t('首答', 'First answer')} <b>{first}</b>
+              {blocks && row.firstCorrect === false
+                ? t('首答错误', 'Incorrect first answer')
+                : t('首答', 'First answer')}{' '}
+              <b>{first}</b>
               {answer !== undefined && (
                 <>
                   {' '}
@@ -78,6 +94,11 @@ export function AttemptSummary({ report, t, blockComparison = false }) {
                 </>
               )}
             </p>
+            {blocks && issue && row.firstCorrect && (
+              <p>
+                {t('随后选错', 'Later incorrect answer')} {wrong[0]}
+              </p>
+            )}
             {wrong.length > 1 && (
               <p>
                 {t('其他错答', 'Other incorrect answers')} {wrong.slice(1).join(en ? ', ' : '、')}
@@ -88,8 +109,9 @@ export function AttemptSummary({ report, t, blockComparison = false }) {
                 '尝试 ' + row.attempts + ' 次 · 提示 ' + row.hints + ' 次',
                 'Attempts · ' + row.attempts + '  /  Hints · ' + row.hints,
               )}
+              {row.autoHint && t('（含自动配对 1 次）', ' (includes 1 automatic matching hint)')}
             </p>
-            {task && issue && <small>{t(...directions[issue])}</small>}
+            {lesson && issue && <small>{t(...directions[issue])}</small>}
           </div>
         )
       })}

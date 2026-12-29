@@ -40,7 +40,7 @@ test('both paths use the block questions and answers shown to the parent', async
   })
   t.after(() => vite.close())
   const { Outline, Preview } = await vite.ssrLoadModule('/src/LessonBuilder.jsx')
-  const { CoachLesson, CoachNotes } = await vite.ssrLoadModule('/src/Discovery.jsx')
+  const { CoachLesson, CoachNotes, predictionActions } = await vite.ssrLoadModule('/src/Discovery.jsx')
   const { taskAnswer, quantityMiss } = await vite.ssrLoadModule('/src/Play.jsx')
   const data = new Map()
   const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -127,7 +127,7 @@ test('both paths use the block questions and answers shown to the parent', async
         return renderToStaticMarkup(createElement(CoachLesson, { b: lesson, ctx }))
       }
 
-      // Guesses explain the comparison before the matching tool is available.
+      // Older attempts only saved an idea. Do not fabricate a past automatic hint.
       const mistaken = resume(1, { idea: 1 })
       assert.match(mistaken, wrong)
       assert.doesNotMatch(mistaken, /blockPairs|每块点一次|Tap each block once/)
@@ -137,12 +137,40 @@ test('both paths use the block questions and answers shown to the parent', async
       assert.doesNotMatch(unsure, /选反|Not quite/)
       assert.match(unsure, /还没想好|Not sure yet/)
 
-      const miss = quantityMiss(first, first.b, false, translate)
-      let stats = miss.reduce((rows, { type }) => recordAction(rows, 'first', type), undefined)
+      function choose(index, b = lesson) {
+        return predictionActions(b, index, translate).reduce(
+          (stats, event) => recordAction(stats, 'first', event.type, event),
+          undefined,
+        )
+      }
+      assert.equal(choose(-1), undefined)
+      assert.equal(choose(1, { ...lesson, familyTrial: false }), undefined)
+      assert.equal(choose(1, { ...lesson, tasks: [{ ...first, kind: 'count' }] }), undefined)
+      assert.deepEqual(choose(0).first, {
+        attempts: 1,
+        hints: 0,
+        firstCorrect: true,
+        predicted: true,
+        state: 'pending',
+      })
+      assert.equal(
+        choose(0, { ...lesson, tasks: [{ ...first, direction: 'fewer' }] }).first.firstCorrect,
+        false,
+      )
+      let stats = choose(1)
+      assert.deepEqual(stats.first, {
+        attempts: 1,
+        hints: 1,
+        firstCorrect: false,
+        predicted: true,
+        autoHint: true,
+        state: 'pending',
+      })
       const record = { idea: 1, hints: 1, steps: [{ step: 'first', issue: 'retry' }], helped: true }
       const retry = resume(1, { ...record, stats })
       assert.match(retry, /class="blockPairs"/)
-      assert.doesNotMatch(retry, /class="teacher cue"/)
+      assert.match(retry, wrong)
+      assert.match(retry, /class="blockPairLine"/)
       stats = recordAction(stats, 'first', 'pass')
       assert.doesNotMatch(resume(1, { ...record, stats }), /选反|Not quite/)
       stats = recordAction(stats, 'practice', 'pass')
@@ -153,6 +181,19 @@ test('both paths use the block questions and answers shown to the parent', async
         { support: true, applying: true, outcomes: { first: true, practice: true, test: true } },
       )
       assert.match(report, en ? /Hints used · 1/ : /提示次数 · 1/)
+      assert.match(report, en ? /Total attempts · 4/ : /尝试次数 · 4/)
+      const row = report.match(/data-phase="first"(.*?)data-phase="practice"/s)[1]
+      assert.match(
+        row,
+        en
+          ? /Incorrect first answer.*blue blocks · 4.*red blocks · 5/
+          : /首答错误.*蓝色积木 · 4.*红色积木 · 5/,
+      )
+      assert.match(
+        row,
+        en ? /Attempts · 2.*Hints · 1.*1 automatic matching hint/ : /尝试 2 次 · 提示 1 次.*含自动配对 1 次/,
+      )
+      assert.doesNotMatch(row, /Correct first try|首答正确/)
       assert.doesNotMatch(report, /没有用提示|without a hint|without tapping a hint/)
       const notes = renderToStaticMarkup(createElement(CoachNotes, { b: lesson, t: translate }))
       assert.match(notes, wrong)

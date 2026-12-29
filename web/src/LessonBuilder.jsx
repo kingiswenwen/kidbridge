@@ -1,5 +1,8 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup, TextField } from './Controls'
 import { classroomLesson, classroomTargets } from './practiceSetting'
+import { familyBlockComparison } from './BlockBoard'
+import { checkedCountLesson } from '../../server/countLesson.mjs'
+import { nextScene } from './experimentRules'
 import { practiceBoard } from './practiceBoard'
 import { solution } from './gameRules'
 import { edition } from '../../server/taskBrief.mjs'
@@ -51,6 +54,7 @@ import {
   image,
   sceneNames,
   coachStages,
+  coachProgress,
   coachOverview,
   stepPrompt,
   stepLabel,
@@ -652,18 +656,24 @@ function LessonSequence({ b, t, review = false }) {
   const targets = classroomTargets(b)
   const blockRoute = blockRouteNote(b, t)
   if (!targets.length && !review && !blockRoute) return null
-  const labels = [
-    t('起始题', 'First activity'),
-    blockRoute
-      ? t('分步练习（需要帮助时）', 'Guided practice if needed')
-      : t('可选分步题', 'Optional practice'),
-    t('独立验证', 'Independent check'),
-  ]
+  const labels = blockRoute
+    ? [
+        say(b.en, coachStages[1]),
+        coachProgress(2, b.en, true).name + t('（需要帮助时）', ' (if needed)'),
+        say(b.en, coachStages[2]),
+      ]
+    : [
+        t('起始题', 'First activity'),
+        t('可选分步题', 'Optional practice'),
+        t('独立验证', 'Independent check'),
+      ]
   if (!targets.length) {
+    // Guess and Try share the opening board. Practice is a separate, conditional step.
+    const playback = { ...b, lines: b.lines.map(stepPrompt) }
     const rows = [
-      { task: b.tasks[0], line: stepPrompt(b.lines[1], 1) },
-      practiceBoard(b),
-      { task: b.tasks[1], line: stepPrompt(b.lines[2], 2) },
+      nextScene(playback, 0, false, false),
+      practiceBoard(playback),
+      nextScene(playback, 1, false, false),
     ]
     return (
       <section className="lessonSequence">
@@ -671,6 +681,12 @@ function LessonSequence({ b, t, review = false }) {
         {blockRoute && <p>{blockRoute}</p>}
         {rows.map(({ task, line, intro }, i) => (
           <p key={i}>
+            {blockRoute && i === 0 && (
+              <>
+                <strong>{say(b.en, coachStages[0])}</strong> · {b.coach.question}
+                <br />
+              </>
+            )}
             <strong>{labels[i]}</strong> · {task.initialEach ? intro + ' ' : ''}
             {line}
             <br />
@@ -688,9 +704,7 @@ function LessonSequence({ b, t, review = false }) {
         {targets.map((value, i) => (
           <li key={i}>
             <span>{labels[i]}</span>
-            <b>
-              {review && tasks[i].workshop.type !== 'clock' ? value + ' = ' + solution(tasks[i]) : value}
-            </b>
+            <b>{review && tasks[i].workshop.type !== 'clock' ? value + ' = ' + solution(tasks[i]) : value}</b>
           </li>
         ))}
       </ol>
@@ -734,8 +748,11 @@ export function Outline({ ctx, b: source }) {
   const [edit, setEdit] = useState(-1)
   const [draft, setDraft] = useState('')
 
+  const changed = lines.map((x, j) => (j === edit ? draft.trim() : x))
+  const blocks = familyBlockComparison(b)
+  const invalidOpening = blocks && edit === 0 && !checkedCountLesson({ ...source, lines: changed })
   function save() {
-    const changed = lines.map((x, j) => (j === edit ? draft.trim() : x))
+    if (invalidOpening) return
     if (!storeLesson({ ...source, lines: changed, ready: false })) return
     setLines(changed)
     setEdit(-1)
@@ -858,8 +875,16 @@ export function Outline({ ctx, b: source }) {
                     aria-label={t('引导语', 'Prompt')}
                     maxLength={180}
                   />
+                  {invalidOpening && (
+                    <p role="alert">
+                      {t(
+                        '开场只写小兔带来积木的情境，题目和数量由课堂提供。',
+                        'Keep the opening about Bunny bringing blocks. The lesson supplies the question and counts.',
+                      )}
+                    </p>
+                  )}
                   <div className="actions">
-                    <Button variant="secondary" disabled={!draft.trim()} onClick={save}>
+                    <Button variant="secondary" disabled={!draft.trim() || invalidOpening} onClick={save}>
                       {t('保存', 'Save')}
                     </Button>
                     <Button onClick={() => setEdit(-1)}>{t('取消', 'Cancel')}</Button>
@@ -873,7 +898,7 @@ export function Outline({ ctx, b: source }) {
                 </>
               )}
             </div>
-            {edit < 0 && !b.tasks?.[0]?.workshop && (
+            {edit < 0 && !b.tasks?.[0]?.workshop && (!blocks || i === 0) && (
               <Button
                 variant="ico"
                 aria-label={t('编辑第 ' + (i + 1) + ' 步', 'Edit step ' + (i + 1))}
