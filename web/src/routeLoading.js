@@ -30,7 +30,7 @@ export function routeModule(load) {
 // Allow a quick Suspense retry to finish before announcing a wait. Carry the
 // original start through script download, session check and page import.
 export function remainingDelay(start, now) {
-  return Math.max(0, 350 - (now - start))
+  return Math.max(0, 600 - (now - start))
 }
 
 export function DelayedStatus({ since, children }) {

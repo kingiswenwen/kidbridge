@@ -71,7 +71,7 @@ test('the first profile render includes local controls while private content sti
     }
     location.hash = '#library/books'
     assert.doesNotMatch(render(), /class="routeWait"|<h1>/)
-    document.documentElement.dataset.launchStart = performance.now() - 500
+    document.documentElement.dataset.launchStart = performance.now() - 800
     assert.match(render(), query ? /我的内容加载中……/ : /Loading my content…/)
     location.hash = '#library'
     const waitingForSession = render()
