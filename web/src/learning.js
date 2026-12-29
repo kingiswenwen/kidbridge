@@ -120,6 +120,44 @@ export function comparisons(spec, wrong) {
     return values.length ? [{ step, values, attempts: values.map(label), correct: label(answer), board }] : []
   })
 }
+
+// A reversed choice shows a comparison error. It cannot tell us whether a
+// child missed a block while counting. Keep those two sources separate.
+function blockEvidence(block, stats, steps) {
+  if (![2, 3, 4, 5].includes(block?.target) || !['more', 'fewer'].includes(block.direction)) return {}
+  const { target, direction } = block
+  const reported = ['missedCount', 'unclearComparison'].filter(
+    (tag) => Array.isArray(block.reported) && block.reported.includes(tag),
+  )
+  const missed = steps?.length || Object.values(stats || {}).some((row) => row.firstCorrect === false)
+  return { block: { target, direction, reported, observed: missed ? ['unclearComparison'] : [] } }
+}
+
+export function blockProfile(lesson, stats) {
+  const task = lesson?.tasks?.[0]
+  if (!lesson?.familyTrial || task?.kind !== 'compare' || task.object !== 'block') return {}
+  const topic = (lesson.topic || '').normalize('NFKC').toLowerCase()
+  const reported = []
+  const omissions =
+    /漏数|漏掉|跳着数|跳过(?:数字|\d)|少数了|\b(?:skip(?:s|ped|ping)?|miss(?:es|ed|ing)?) (?:a |some )?(?:numbers?|blocks?|one|\d+|when counting)\b/
+  if (omissions.test(topic) && !/不(?:再|会)?漏|没有漏|\b(?:without|never|no longer) (?:skip|miss)/.test(topic))
+    reported.push('missedCount')
+  const comparison = /比较|哪.{0,8}[多少]|谁[的更最]*[多少]|多少|\b(?:which group|more|fewer|compar\w*)\b/
+  const difficulty =
+    /靠猜|乱猜|不清|不明白|不确定|弄反|搞混|不会比|不知道哪|\b(?:guess\w*|can(?:not|['’]t) (?:tell|compare)|struggl\w*|confus\w*|unsure|not sure|trouble|mixed up)\b/
+  if (topic.split(/[。.!?！？,，]/).some((part) => comparison.test(part) && difficulty.test(part)))
+    reported.push('unclearComparison')
+  return blockEvidence({ target: Math.max(task.a, task.b), direction: task.direction, reported }, stats)
+}
+
+export function blockGoal({ target, direction }, t) {
+  const fewer = direction === 'fewer'
+  return t(
+    `逐块点数到 ${target}，一一配对，找出积木更${fewer ? '少' : '多'}的一组。`,
+    `Count to ${target} one block at a time. Match pairs to find the group with ${direction} blocks.`,
+  )
+}
+
 export function cleanReport(r) {
   const ref = typeof r?.ref === 'string' && /^[a-f0-9-]{36}$/.test(r.ref) ? { ref: r.ref } : {}
   const stats = cleanStats(r?.stats)
@@ -141,6 +179,7 @@ export function cleanReport(r) {
     return {
       ...ref,
       activity: r.activity,
+      ...blockEvidence(r.block, stats, steps),
       steps,
       issue: steps.length ? 'retry' : null,
       helped: r.helped === true,
@@ -233,6 +272,12 @@ export function saveLearning(storage, index, report) {
   const data = readLearning(storage)
   const record = cleanReport(report)
   if (report !== null && !record) throw Error('invalid entry')
+  // A linked device can resume the same attempt without the original parent
+  // question. Keep the previously saved categories when updating its outcome.
+  if (record?.block && !record.block.reported.length) {
+    const prior = data[index].find((row) => row.ref === record.ref && row.activity === record.activity)
+    if (prior?.block) record.block.reported = prior.block.reported
+  }
   data[index] = record
     ? [record, ...data[index].filter((row) => !record.ref || row.ref !== record.ref)].slice(0, 5)
     : []

@@ -23,6 +23,9 @@ import {
   familyDraft,
 } from './Generation'
 import { Home } from './Home'
+// Profiles read the current on-device summary immediately. A separate lazy
+// boundary here suspended even when the lesson had loaded the report already.
+import { Family } from './LearningReport'
 import { Account, useOwner, ConnectionNotice } from './Owner'
 import { Footer, Info, CreateHub } from './Info'
 import { ErrorNote } from './Commons'
@@ -48,7 +51,6 @@ import { shelf, approvedBook } from './library'
 import { Globe } from '@phosphor-icons/react'
 import { stepPrompt } from './lessons'
 
-const Family = lazy(() => import('./LearningReport').then((m) => ({ default: m.Family })))
 const Library = lazy(() => import('./Collection').then((m) => ({ default: m.Library })))
 const Subjects = lazy(() => import('./Subjects').then((m) => ({ default: m.Subjects })))
 const Stories = lazy(() => import('./Stories').then((m) => ({ default: m.Stories })))

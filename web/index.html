@@ -39,6 +39,7 @@
         const home = ['', '#home'].includes(location.hash)
         if (home) document.documentElement.dataset.opening = language
         else document.documentElement.dataset.loading = language
+        if (/^#\/?family(?:[/?]|$)/.test(location.hash)) document.documentElement.dataset.profileLaunch = ''
         if (home || location.hash === '#plan') {
           const link = document.createElement('link')
           link.rel = 'preload'
@@ -106,6 +107,10 @@
         html:has(meta[name=kidbridge-region][content=domestic]) .kbBootFooter { min-height:388px }
       }
       html[data-loading] #kbLaunch { display:block }
+      /* A fast direct profile visit should paint the profile on the first frame.
+         Keep the localized status and skeleton for a slow application download. */
+      html[data-profile-launch] #kbLaunch { animation:kbProfileWait 180ms step-end }
+      @keyframes kbProfileWait { from { visibility:hidden } to { visibility:visible } }
       html[data-loading=en] #kbLaunch [lang=zh-CN],html[data-loading=zh] #kbLaunch [lang=en] { display:none }
     </style>
   </head>

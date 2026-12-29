@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { blockName } from '../../server/countLesson.mjs'
 import { Button, Radio, RadioGroup } from './Controls'
+import './blockPairs.css'
 
 const paints = {
   red: '#ed5952',
@@ -45,10 +46,15 @@ export const isBlockBoard = (task) =>
 export const familyBlockComparison = (b) =>
   !!b?.familyTrial && b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0])
 
+export function blockOption(task, n, t) {
+  const side = n === task.a ? 0 : 1
+  return t(blockName(task, side, false), blockName(task, side, true, Number(n) === 1)) + ' · ' + n
+}
+
 export const blockHintNote = (t) =>
   t(
-    '每点一次「提示」计 1 次，答错后自动展开配对也计 1 次。猜一猜和逐块点数不计入尝试或提示。',
-    'Each tap on “Hint” counts as one hint. The automatic switch to matching after a wrong answer also counts as one. Guessing and tapping individual blocks add no attempts or hints.',
+    '「猜一猜」和「试一试」是同一题，第一次选组就是首答。每点一次「提示」计 1 次，每题答错后首次自动展开配对也计 1 次。选「还不确定」和逐块点数不计次数。',
+    'Guess and Try share one question. The first group chosen counts as the first answer. Each tap on “Hint” counts once. When a mistake automatically opens matching, that counts as one hint per question. “Not sure” and individual block taps don’t count.',
   )
 
 export function BlockSpread({ task, label }) {
@@ -72,31 +78,48 @@ export function BlockBaskets({ task, values, en, speak, attempt, verify, won, pa
   const [marks, mark] = useState([[], []])
   const group = (n) => (n === task.a ? 0 : 1)
   const label = (n) => blockName(task, group(n), en)
+  const extra = en ? 'Extra' : '多出来的'
   return (
-    <>
+    <div className="blockBoard">
       {paired && (
         <div className="blockPairs">
-          {values.map((n, side) => (
-            <div key={side}>
-              {Array.from({ length: n }, (_, i) => {
-                const number = marks[side].indexOf(i) + 1
-                return (
-                  <Button
-                    key={i}
-                    aria-label={label(n) + ' · ' + (i + 1)}
-                    disabled={won || !!number}
-                    onClick={() => {
-                      mark(marks.map((ids, j) => (j === side ? [...ids, i] : ids)))
-                      speak(String(marks[side].length + 1), en)
-                    }}
-                  >
-                    <Block task={task} group={group(n)} />
-                    {!!number && <span>{number}</span>}
-                  </Button>
-                )
-              })}
-            </div>
-          ))}
+          {Array.from({ length: Math.max(...values) }, (_, i) => {
+            const pair = i < Math.min(...values)
+            const name = en ? `Pair ${i + 1}` : `第 ${i + 1} 对`
+            return (
+              <div className="blockPairRow" key={i} role="group" aria-label={pair ? name : extra}>
+                {values.map((n, side) => {
+                  if (i >= n)
+                    return (
+                      <strong key={side} className="blockExtra" aria-hidden="true">
+                        {side === 0 ? extra + ' →' : '← ' + extra}
+                      </strong>
+                    )
+                  const number = marks[side].indexOf(i) + 1
+                  return (
+                    <Button
+                      key={side}
+                      className={pair ? '' : 'unpairedBlock'}
+                      aria-label={label(n) + ' · ' + (i + 1)}
+                      disabled={won || !!number}
+                      onClick={() => {
+                        mark(marks.map((ids, j) => (j === side ? [...ids, i] : ids)))
+                        speak(String(marks[side].length + 1), en)
+                      }}
+                    >
+                      <Block task={task} group={group(n)} />
+                      {!!number && <span>{number}</span>}
+                    </Button>
+                  )
+                })}
+                {pair && (
+                  <i className="blockPairLine" aria-hidden="true">
+                    {marks.every((ids) => ids.includes(i)) && <b>✓</b>}
+                  </i>
+                )}
+              </div>
+            )
+          })}
         </div>
       )}
       <RadioGroup
@@ -121,6 +144,6 @@ export function BlockBaskets({ task, values, en, speak, attempt, verify, won, pa
           </Radio>
         ))}
       </RadioGroup>
-    </>
+    </div>
   )
 }

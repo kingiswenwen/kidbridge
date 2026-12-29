@@ -1,0 +1,55 @@
+/* Each matching row keeps the same two column centers as the answer trays. */
+.blockPairs > .blockPairRow {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  position: relative;
+}
+.blockPairLine {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(50% - 56px);
+  height: 3px;
+  background: var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.blockPairLine::before,
+.blockPairLine::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  border-radius: 50%;
+}
+.blockPairLine::before {
+  left: 0;
+}
+.blockPairLine::after {
+  right: 0;
+}
+.blockPairLine b {
+  border-radius: 50%;
+  background: inherit;
+  color: white;
+  font: bold 16px/24px system-ui, sans-serif;
+  width: 24px;
+}
+.unpairedBlock {
+  border: 2px dashed #92501b;
+  border-radius: 14px;
+  background: var(--paper);
+}
+.blockExtra {
+  color: #804213;
+  font-size: 16px;
+  justify-self: start;
+}
+.blockExtra:first-child {
+  justify-self: end;
+}

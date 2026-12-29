@@ -1,6 +1,6 @@
 import { Button, Radio, RadioGroup } from './Controls'
 import { blockName } from '../../server/countLesson.mjs'
-import { Block, BlockSpread, BlockBaskets, isBlockBoard } from './BlockBoard'
+import { Block, BlockSpread, BlockBaskets, blockOption, isBlockBoard } from './BlockBoard'
 import { Workshop } from './Workshop'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
@@ -79,8 +79,7 @@ export function LessonArt({ b, index = 0 }) {
 export function taskAnswer(task, t) {
   const answer = task.kind === 'experiment' ? goalName(task, t) : solution(task)
   if (task.kind !== 'compare' || !isBlockBoard(task)) return answer
-  const i = Number(answer) === task.a ? 0 : 1
-  return t(blockName(task, i, false), blockName(task, i, true)) + ' · ' + answer
+  return blockOption(task, Number(answer), t)
 }
 export function TaskSummary({ task, t }) {
   const name = task.workshop
@@ -160,7 +159,9 @@ export function quantityMiss(task, n, paired, t) {
         : '',
   }
   // Count the automatic switch once, never a tap, a repeated check or a restored board.
-  return task.kind === 'compare' && isBlockBoard(task) && !paired ? [retry, { type: 'hint' }] : [retry]
+  return task.kind === 'compare' && isBlockBoard(task) && !paired
+    ? [retry, { type: 'hint', automatic: true }]
+    : [retry]
 }
 function BlockReadback({ line, t, en }) {
   const manual = React.useContext(ManualNarration)
@@ -180,6 +181,7 @@ function QuantityTask({
   onEvidence,
   previouslyMissed,
   previouslyHinted,
+  justPredicted,
 }) {
   const speak = useLessonFeedback()
   const [values] = useState(() => shuffled([task.a, task.b]))
@@ -190,7 +192,7 @@ function QuantityTask({
   const building = task.kind === 'build'
   const blocks = isBlockBoard(task)
   // A restored pairing board has already moved past the prediction.
-  const [resumePaired] = useState(blocks && (previouslyMissed || previouslyHinted))
+  const [resumePaired] = useState(blocks && !justPredicted && (previouslyMissed || previouslyHinted))
   const missed = misses > 0 || !!previouslyMissed
   const paired = blocks && (missed || hint || !!previouslyHinted)
   const target = Number(solution(task))

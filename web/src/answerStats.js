@@ -15,20 +15,28 @@ export function cleanStats(raw) {
       hints: row.hints,
       state: row.state,
       ...(row.attempts > 0 && { firstCorrect: row.firstCorrect }),
+      ...(phase === 'first' && row.attempts && row.predicted === true && { predicted: true }),
+      ...(row.hints && row.autoHint === true && { autoHint: true }),
     }
   }
   return Object.keys(stats).length ? stats : undefined
 }
 
-export function recordAction(stats, phase, type) {
+export function recordAction(stats, phase, type, { predicted, automatic } = {}) {
   if (!phases.includes(phase) || !['retry', 'pass', 'hint', 'skip'].includes(type)) return stats
   const row = { attempts: 0, hints: 0, ...stats?.[phase], state: 'pending' }
-  if (type === 'hint') row.hints++
-  else if (type === 'skip') row.state = 'skipped'
+  if (type === 'hint') {
+    row.hints++
+    if (automatic) row.autoHint = true
+  } else if (type === 'skip') row.state = 'skipped'
   else {
-    if (row.attempts === 0) row.firstCorrect = type === 'pass'
+    if (row.attempts === 0) {
+      row.firstCorrect = type === 'pass'
+      if (predicted) row.predicted = true
+    }
     row.attempts++
-    if (type === 'pass') row.state = 'passed'
+    // A color choice answers the question, but the child still needs to check the board.
+    if (type === 'pass' && !predicted) row.state = 'passed'
   }
   return { ...stats, [phase]: row }
 }

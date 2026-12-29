@@ -7,7 +7,7 @@ import { AttemptSummary } from './AttemptSummary'
 import { recordAction, addMistake } from './answerStats'
 import { progressKey, courseProgress, teachingState, readTeaching } from './courseProgress'
 import { SaveReport } from './LearningReport'
-import { reportFor, nextBrief, workshopReport } from './learning'
+import { reportFor, nextBrief, workshopReport, blockProfile } from './learning'
 import { LessonCover } from './LessonCover'
 import { usePosition, useCheckpoint, recapFromCursor } from './lessonPosition'
 import { predictionLabel, shareReview, distributor, roleLine } from './shareReview'
@@ -31,7 +31,7 @@ import {
 import { AgePick, Dialog, Picture } from './Commons'
 import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice'
 import { stopSpeech, clipFor } from './speech'
-import { Art, LessonArt, Play, TaskSummary, blockCorrection } from './Play'
+import { Art, LessonArt, Play, TaskSummary, blockCorrection, quantityMiss } from './Play'
 import mentor from './inline-art/fast-discovery.webp?inline'
 import { matchQuestion, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { completionText, topicOf, titleOf, coachProgress, boardTitle, coachOverview } from './lessons'
@@ -150,21 +150,36 @@ function ResultScene({ evidence, b, t }) {
 }
 
 // Predictions use the original color order, independent of the shuffled trays.
-// Explain a mismatch without recording a graded attempt or opening the pairing tool.
+function predictionValue(b, index) {
+  if (!familyBlockComparison(b) || ![0, 1].includes(index)) return null
+  return index === 0 ? b.tasks[0].a : b.tasks[0].b
+}
+
 function predictionReply(b, index) {
   const idea = b.coach.ideas[index]
-  if (!idea || !familyBlockComparison(b)) return idea?.reply
+  const picked = predictionValue(b, index)
+  if (picked === null) return idea?.reply
   const task = b.tasks[0]
-  const picked = index === 0 ? task.a : task.b
   return picked === Number(solution(task)) ? idea.reply : blockCorrection(task, picked, 0, b.en)
+}
+
+// Only the two concrete group choices answer the very same question as Try.
+// Record them on selection, never on render, resume, or a non-graded guess.
+export function predictionActions(b, index, t) {
+  const picked = predictionValue(b, index)
+  if (picked === null) return []
+  const task = b.tasks[0]
+  if (picked === Number(solution(task))) return [{ type: 'pass', predicted: true }]
+  const [miss, hint] = quantityMiss(task, picked, false, t)
+  return [{ ...miss, predicted: true }, hint]
 }
 
 export function blockRouteNote(b, t) {
   if (!familyBlockComparison(b)) return null
   return (
     t(
-      '起始题不用提示就一次答对，直接做独立验证。答错、用提示或跳过起始题时，先做分步练习，再做独立验证。',
-      'A correct first answer without hints leads straight to the independent check. A miss, a hint or a skip adds guided practice before that check. ',
+      '第一题不用提示、每次都选对，直接做独立验证。答错、用提示或跳过时，先做分步练习，再做独立验证。',
+      'Correct choices without hints lead straight to the independent check. A miss, a hint or a skip adds guided practice before that check. ',
     ) + blockHintNote(t)
   )
 }
@@ -445,13 +460,13 @@ export function CoachLesson({ ctx, b, trial = false }) {
       : scene
   const task = applyingNow ? { ...extra, support: !extra.transfer && scene.support } : guided
   useCheckpoint('coach', page, { support, applying, outcomes, attemptRef }, cursorKey)
-  const phase = page === 1 ? 'first' : extra && !applying ? 'practice' : 'test'
+  const phase = page <= 1 ? 'first' : extra && !applying ? 'practice' : 'test'
   function observe(event) {
     if (event.type === 'retry' || event.type === 'hint' || event.type === 'demo')
       log((prev) => ({
         ...prev,
         help: true,
-        stats: recordAction(prev.stats, phase, event.type),
+        stats: recordAction(prev.stats, phase, event.type, event),
         ...(auto &&
           Number.isInteger(event.wrong) &&
           !(prev.stats?.[phase]?.firstCorrect === false && !prev.wrong?.[phase]) && {
@@ -463,7 +478,18 @@ export function CoachLesson({ ctx, b, trial = false }) {
         hints: (prev.hints || 0) + Number(event.type === 'hint'),
         [phase]: prev[phase] || event.issue || (event.type === 'retry' ? 'retry' : undefined),
       }))
-    ;(page === 1 ? updateFirst : updateSecond)((previous) => markAttempt(previous, event))
+    const updateAttempt = phase === 'first' ? updateFirst : updateSecond
+    updateAttempt((previous) => markAttempt(previous, event))
+  }
+  function chooseIdea(index) {
+    log((prev) => ({ ...prev, idea: index }))
+    for (const event of predictionActions(b, index, t)) {
+      if (event.type === 'pass')
+        log((prev) => ({ ...prev, stats: recordAction(prev.stats, 'first', event.type, event) }))
+      else observe(event)
+    }
+    pick(index)
+    advance(1)
   }
   const [evidence, remember] = useState(() =>
     recapFromCursor(start.outcomes, b.tasks[0], guided.task, moon ? moon.task : task.task),
@@ -557,8 +583,19 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
   // Once the new problem has feedback, the previous transition is obsolete.
   const subtraction = workshop?.type === 'subtraction'
+  const firstRow = events.stats?.first
+  const justPredicted =
+    page === 1 &&
+    comparingBlocks &&
+    firstRow?.predicted &&
+    firstRow.attempts === 1 &&
+    firstRow.state === 'pending' &&
+    firstRow.hints === Number(!!firstRow.autoHint)
   const showCue =
-    (page !== 2 && !subtraction && !comparingBlocks) || praise || !(events.stats?.[phase] || events[phase])
+    justPredicted ||
+    (page !== 2 && !subtraction && !comparingBlocks) ||
+    praise ||
+    !(events.stats?.[phase] || events[phase])
   function cueHeading() {
     if (praise) return praise.heading
     if (page === 1)
@@ -644,6 +681,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
     (auto &&
       b.tasks[0].lab !== 'share' && {
         activity: b.id,
+        ...blockProfile(b, events.stats),
         done: outcomes.first === true,
         transfer: outcomes.test === true,
         helped: !!events.help,
@@ -773,14 +811,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <div className="suggestedIdeas">
               {coach.ideas.map((idea, i) => (
                 <div key={i}>
-                  <Button
-                    className="think"
-                    onClick={() => {
-                      log((prev) => ({ ...prev, idea: i }))
-                      pick(i)
-                      advance(1)
-                    }}
-                  >
+                  <Button className="think" onClick={() => chooseIdea(i)}>
                     {predictionLabel(b, i)}
                     <ArrowRight />
                   </Button>
@@ -788,14 +819,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 </div>
               ))}
               <div>
-                <Button
-                  className="back"
-                  onClick={() => {
-                    log((prev) => ({ ...prev, idea: -1 }))
-                    pick(-1)
-                    advance(1)
-                  }}
-                >
+                <Button className="back" onClick={() => chooseIdea(-1)}>
                   <Question />
                   {unsure}
                 </Button>
@@ -840,6 +864,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
             onEvidence={(result) => remember((first) => (first ? { ...first, second: result } : result))}
             previouslyMissed={!!events[phase]}
             previouslyHinted={!!events.stats?.[phase]?.hints}
+            justPredicted={justPredicted}
             onHelp={observe}
             onSolved={() => log((prev) => ({ ...prev, stats: recordAction(prev.stats, phase, 'pass') }))}
             next={(didSkip, progress) => {
@@ -876,7 +901,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
           {page === 1 && (
             <Button type="button" variant="link" className="rethink" onClick={reset}>
               <ArrowCounterClockwise />
-              {t('重选猜想', 'Change guess')}
+              {comparingBlocks && firstRow?.attempts
+                ? t('重新开始', 'Start over')
+                : t('重选猜想', 'Change guess')}
             </Button>
           )}
           {page === 2 && canScaffold && !applying && (
@@ -971,7 +998,9 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 {comparingBlocks
                   ? t(
                       '第一题你猜「' + guessLabel + '」。再做第一题，你会怎么选？',
-                      'You guessed “' + guessLabel + '” on the first question. Would you choose it again on that question?',
+                      'You guessed “' +
+                        guessLabel +
+                        '” on the first question. Would you choose it again on that question?',
                     )
                   : t(
                       '刚才你猜「' + guessLabel + '」。现在呢？',
@@ -1070,7 +1099,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 {t('起始想法', 'Starting idea')} · {guessLabel || unsure}
               </p>
               {summary?.stats ? (
-                <AttemptSummary report={summary} t={t} blockComparison={comparingBlocks} />
+                <AttemptSummary report={summary} t={t} activity={b} />
               ) : (
                 <p>
                   {t('提示次数', 'Hints used')} · {events.hints || 0}

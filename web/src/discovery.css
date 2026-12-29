@@ -966,6 +966,51 @@
 .inquiry .game .feedback {
   white-space: normal;
 }
+/* Keep the prompt and any correction next to the same board on a wide
+   screen. On phones the source order puts the correction above the pairs. */
+@media (min-width: 960px) {
+  .stage > .inquiry:has(.askScene .blockSpread, .blockBoard) {
+    width: min(100% - 64px, 1210px);
+  }
+  .inquiry .askScene > .lessonCover:has(.blockSpread) {
+    width: min(100%, 480px);
+  }
+  .inquiry .workbench:has(.blockBoard),
+  .inquiry .game:has(> .blockBoard) {
+    max-width: none;
+  }
+  .inquiry .game:has(> .blockBoard) {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    column-gap: clamp(24px, 4vw, 56px);
+    margin-block: clamp(24px, 5vh, 56px) 12px;
+  }
+  .inquiry .game > .blockBoard {
+    grid-area: 1 / 2 / -1;
+    align-self: center;
+  }
+  .inquiry .game:has(> .blockBoard) .question {
+    grid-area: 1 / 1;
+    align-self: end;
+    flex-wrap: nowrap;
+    margin-bottom: 8px;
+    text-wrap: balance;
+  }
+  .inquiry .game:has(> .blockBoard) > .mathPrompt {
+    grid-area: 2 / 1;
+  }
+  .inquiry .game:has(> .blockBoard) > .feedback {
+    grid-area: 3 / 1;
+    min-height: 0;
+    margin-block: 8px 16px;
+    text-wrap: pretty;
+  }
+  .inquiry .game:has(> .blockBoard) > .actions {
+    grid-area: 4 / 1;
+    align-self: start;
+  }
+}
 @media (max-width: 1000px) {
   .wonderHero {
     gap: 22px;

@@ -2,7 +2,7 @@ import { division } from '../../server/taskBrief.mjs'
 import { blend, changePaint, phaseType, place, sharesMatch } from './experimentRules.js'
 import { portion } from './discoveries.js'
 
-// Nothing in this state leaves the mounted lesson. A guess is never scored.
+// Open guesses are ungraded. A concrete block choice can trigger help on the first board.
 // Counting stops once the route is determined, not a score or a timer.
 export function newAttempt() {
   return { misses: 0, hint: false, demo: false, observation: '' }
