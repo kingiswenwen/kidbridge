@@ -1,10 +1,11 @@
 import React from 'react'
+import { blockHintNote } from './BlockBoard'
 import { phases } from './answerStats'
 import { workshopLesson } from '../../server/taskBrief.mjs'
 import { comparisons, directions } from './learning'
 import { classroomTargets } from './practiceSetting'
 
-export function AttemptSummary({ report, t }) {
+export function AttemptSummary({ report, t, blockComparison = false }) {
   const stats = report?.stats
   if (!stats) return null
   const en = t(false, true)
@@ -29,6 +30,7 @@ export function AttemptSummary({ report, t }) {
           {t('提示次数', 'Hints used')} · {hints}
         </strong>
       </p>
+      {blockComparison && <small>{blockHintNote(t)}</small>}
       {phases.map((phase, i) => {
         const row = stats[phase]
         if (!row) {

@@ -1,5 +1,5 @@
 import { Button, Radio, RadioGroup, TextField } from './Controls'
-import { BlockSpread, isBlockBoard } from './BlockBoard'
+import { BlockSpread, isBlockBoard, familyBlockComparison, blockHintNote } from './BlockBoard'
 import { Dial } from './Workshop'
 import { workshopCounters } from './learningTools'
 import { motifs, arithmeticResult } from '../../server/taskBrief.mjs'
@@ -31,7 +31,7 @@ import {
 import { AgePick, Dialog, Picture } from './Commons'
 import { Voice, SpeechNotice, LessonAudioClue, useLessonFeedback } from './Voice'
 import { stopSpeech, clipFor } from './speech'
-import { Art, LessonArt, Play, TaskSummary } from './Play'
+import { Art, LessonArt, Play, TaskSummary, blockCorrection } from './Play'
 import mentor from './inline-art/fast-discovery.webp?inline'
 import { matchQuestion, lessonPicture, sampleLesson, labBook } from './discoveries'
 import { completionText, topicOf, titleOf, coachProgress, boardTitle, coachOverview } from './lessons'
@@ -149,14 +149,23 @@ function ResultScene({ evidence, b, t }) {
   )
 }
 
-const familyBlockComparison = (b) =>
-  b.familyTrial && b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0])
+// Predictions use the original color order, independent of the shuffled trays.
+// Explain a mismatch without recording a graded attempt or opening the pairing tool.
+function predictionReply(b, index) {
+  const idea = b.coach.ideas[index]
+  if (!idea || !familyBlockComparison(b)) return idea?.reply
+  const task = b.tasks[0]
+  const picked = index === 0 ? task.a : task.b
+  return picked === Number(solution(task)) ? idea.reply : blockCorrection(task, picked, 0, b.en)
+}
 
 export function blockRouteNote(b, t) {
   if (!familyBlockComparison(b)) return null
-  return t(
-    '起始题不用提示就一次答对，直接做独立验证。答错、用提示或跳过起始题时，先做分步练习，再做独立验证。答错后自动切换到一一配对、逐块点数，算 1 次提示。',
-    'A correct first answer without hints leads straight to the independent check. A miss, a hint or a skip adds guided practice before that check. After a miss, the blocks line up for matching and counting. This automatic switch counts as one hint.',
+  return (
+    t(
+      '起始题不用提示就一次答对，直接做独立验证。答错、用提示或跳过起始题时，先做分步练习，再做独立验证。',
+      'A correct first answer without hints leads straight to the independent check. A miss, a hint or a skip adds guided practice before that check. ',
+    ) + blockHintNote(t)
   )
 }
 
@@ -190,7 +199,7 @@ export function CoachNotes({ b, t, showTransfer }) {
           <strong>{predictionLabel(b, i)}</strong>
           <ArrowRight aria-hidden />
           <span>
-            {guess.reply}
+            {predictionReply(b, i)}
             {guess.revisit && (
               <small className="revisitNote">
                 {t('实验后再问', 'After the activity')} · {guess.revisit}
@@ -242,11 +251,10 @@ export function CoachNotes({ b, t, showTransfer }) {
         </p>
       )}
       <p className="routingNote">
-        {t('猜想没有对错。', 'Guesses are open. ')}
         {blockRouteNote(b, t) ||
           t(
-            '第一次没对上，调整后完成，仍可挑战。要过提示、看过示范、多次尝试或跳过，就先分步练习。',
-            'A first try or a single correction leads to a challenge. Hints, demonstrations, repeated attempts or a skip lead to smaller steps.',
+            '猜想没有对错。第一次没对上，调整后完成，仍可挑战。要过提示、看过示范、多次尝试或跳过，就先分步练习。',
+            'Guesses are open. A first try or a single correction leads to a challenge. Hints, demonstrations, repeated attempts or a skip lead to smaller steps.',
           )}
       </p>
     </div>
@@ -500,7 +508,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const share = t('交给家长', 'Hand to a grown-up')
   const nav = t('休息一下', 'Take a break')
   const reply =
-    guess?.reply || t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
+    predictionReply(b, prediction) ||
+    t('还没想好也没关系，我们一起试试看。', 'Not sure yet? Let’s find out together.')
   const activeKey = task.support ? 'practice' : 'challenge'
   // Returning from guided practice must not erase help already used on the independent check.
   const testHint = secondTry.hint || (comparingBlocks && !!events.stats?.test?.hints)
@@ -548,7 +557,8 @@ export function CoachLesson({ ctx, b, trial = false }) {
   const cueLine = praise ? praise.heading + ' ' + praise.detail : page === 1 ? reply : bridge
   // Once the new problem has feedback, the previous transition is obsolete.
   const subtraction = workshop?.type === 'subtraction'
-  const showCue = (page !== 2 && !subtraction) || praise || !(events.stats?.[phase] || events[phase])
+  const showCue =
+    (page !== 2 && !subtraction && !comparingBlocks) || praise || !(events.stats?.[phase] || events[phase])
   function cueHeading() {
     if (praise) return praise.heading
     if (page === 1)
@@ -958,10 +968,15 @@ export function CoachLesson({ ctx, b, trial = false }) {
             <p className="littleLabel">{t('这次你当小老师', 'Your turn to teach')}</p>
             {guess && (
               <p className="firstIdea">
-                {t(
-                  '刚才你猜「' + guessLabel + '」。现在呢？',
-                  'Your first idea was “' + guessLabel + '”. What do you think now?',
-                )}
+                {comparingBlocks
+                  ? t(
+                      '第一题你猜「' + guessLabel + '」。再做第一题，你会怎么选？',
+                      'You guessed “' + guessLabel + '” on the first question. Would you choose it again on that question?',
+                    )
+                  : t(
+                      '刚才你猜「' + guessLabel + '」。现在呢？',
+                      'Your first idea was “' + guessLabel + '”. What do you think now?',
+                    )}
               </p>
             )}
             <h1>
@@ -1055,7 +1070,7 @@ export function CoachLesson({ ctx, b, trial = false }) {
                 {t('起始想法', 'Starting idea')} · {guessLabel || unsure}
               </p>
               {summary?.stats ? (
-                <AttemptSummary report={summary} t={t} />
+                <AttemptSummary report={summary} t={t} blockComparison={comparingBlocks} />
               ) : (
                 <p>
                   {t('提示次数', 'Hints used')} · {events.hints || 0}
