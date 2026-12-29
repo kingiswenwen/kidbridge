@@ -1,6 +1,6 @@
 import { Button, Dropdown, TextField } from './Controls'
 import { AttemptSummary } from './AttemptSummary'
-import { isBlockBoard } from './BlockBoard'
+import { familyBlockComparison } from './BlockBoard'
 import { FamilySync } from './FamilySync.jsx'
 import { courseProgress } from './courseProgress'
 import { Workshop } from './Workshop'
@@ -185,11 +185,12 @@ function savedActivity(id) {
   return safeList(courseKey).find((b) => b?.id === id && b.familyTrial && b.coach?.paths && validLesson(b))
 }
 export function ReportText({ report: r, t, demo = false, ideaLabel }) {
+  const activity = r.activity && savedActivity(r.activity)
   const idea =
     r.idea === -1
       ? t('我还不确定', 'I’m not sure yet')
       : r.activity
-        ? savedActivity(r.activity)?.coach.ideas[r.idea]?.label
+        ? activity?.coach.ideas[r.idea]?.label
         : r.workshop
           ? workshopLesson(r.workshop, t(false, true), { cover: { focus: 'star' } }).coach.ideas[r.idea]
               ?.label
@@ -205,7 +206,7 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
         </p>
       )}
       {r.stats ? (
-        <AttemptSummary report={r} t={t} />
+        <AttemptSummary report={r} t={t} blockComparison={familyBlockComparison(activity)} />
       ) : (
         r.hints !== undefined && (
           <p>
@@ -213,15 +214,15 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
           </p>
         )
       )}
-      <PracticeResult report={r} t={t} demo={demo} />
+      <PracticeResult report={r} t={t} demo={demo} activity={activity} />
     </>
   )
 }
-function PracticeResult({ report: r, t, demo }) {
+function PracticeResult({ report: r, t, demo, activity }) {
   if (r.activity)
     return (
       <div className="reportText">
-        <p>{savedActivity(r.activity)?.title || t('互动练习', 'Activity')}</p>
+        <p>{activity?.title || t('互动练习', 'Activity')}</p>
         <ObservedSteps t={t} steps={r.steps} />
         <p>
           {t('独立新题', 'New challenge')} ·{' '}
@@ -341,7 +342,7 @@ export function NextPractice({ ctx, report, plan = false, interest = ctx.learnin
                 goal: path.goal,
                 en: b.en,
                 style: report.style,
-                ...(b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0]) && { age: b.ageYears }),
+                ...(familyBlockComparison(b) && { age: b.ageYears }),
               })
             }
           >

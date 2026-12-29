@@ -135,6 +135,12 @@ export function blockCorrection(task, picked, level, en) {
     `这次选反啦！你选的${chosen}有 ${picked} 块，比${partner}的 ${other} 块${smaller ? '少' : '多'}。`,
     `Not quite. You chose ${picked} ${chosen}. That’s ${smaller ? 'fewer' : 'more'} than ${other} ${partner}. `,
   )
+  // At prediction time the child can only select a whole group.
+  if (level === 0)
+    return (
+      reason +
+      t('一块一块数完两组，再选一次吧。', 'Count the blocks in each group one by one, then choose again.')
+    )
   if (level >= 3)
     return reason + t(`再试试 ${other} 块${partner}。`, `Try the group with ${other} ${partner}.`)
   if (level === 2) return reason + t('两边各点一块，配成一对。', 'Tap one on each side to make a pair.')
@@ -183,6 +189,8 @@ function QuantityTask({
   const [misses, miss] = useState(0)
   const building = task.kind === 'build'
   const blocks = isBlockBoard(task)
+  // A restored pairing board has already moved past the prediction.
+  const [resumePaired] = useState(blocks && (previouslyMissed || previouslyHinted))
   const missed = misses > 0 || !!previouslyMissed
   const paired = blocks && (missed || hint || !!previouslyHinted)
   const target = Number(solution(task))
@@ -254,7 +262,15 @@ function QuantityTask({
     <section className="challenge game quantity">
       <div className="question">
         <h2>{line}</h2>
-        <Voice t={t} line={line} en={en} prelude={prelude} auto compact className="speakSmall" />
+        <Voice
+          t={t}
+          line={line}
+          en={en}
+          prelude={resumePaired ? null : prelude}
+          auto
+          compact
+          className="speakSmall"
+        />
       </div>
       {/* Keep the reason above the newly expanded rows on a small screen. */}
       {blocks && !won ? (

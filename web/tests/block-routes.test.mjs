@@ -5,9 +5,22 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 import { blockName, countLesson } from '../../server/countLesson.mjs'
+import { recordAction } from '../src/answerStats.js'
 import { markAttempt, needsSupport, newAttempt, pathReason } from '../src/coachSteps.js'
 import { progressKey } from '../src/courseProgress.js'
 import { stepCursor } from '../src/lessonPosition.js'
+
+function comparisonLesson(topic, en) {
+  const lesson = countLesson(
+    { topic, en, ageGroup: '7' },
+    {
+      opening: en ? 'Bunny brings the blocks.' : '小兔带来积木。',
+      cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
+    },
+  )
+  assert.ok(lesson, topic)
+  return { ...lesson, id: 'blocks', topic, en, familyTrial: true, index: 0, mode: 0, ageYears: 7 }
+}
 
 test('both paths use the block questions and answers shown to the parent', async (t) => {
   const vite = await createServer({
@@ -27,7 +40,7 @@ test('both paths use the block questions and answers shown to the parent', async
   })
   t.after(() => vite.close())
   const { Outline, Preview } = await vite.ssrLoadModule('/src/LessonBuilder.jsx')
-  const { CoachLesson } = await vite.ssrLoadModule('/src/Discovery.jsx')
+  const { CoachLesson, CoachNotes } = await vite.ssrLoadModule('/src/Discovery.jsx')
   const { taskAnswer, quantityMiss } = await vite.ssrLoadModule('/src/Play.jsx')
   const data = new Map()
   const old = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -42,14 +55,7 @@ test('both paths use the block questions and answers shown to the parent', async
   for (const en of [false, true]) {
     const translate = (zh, english) => (en ? english : zh)
     const topic = translate('数到5会漏数，比较哪组多靠猜。', 'My child guesses which group has more.')
-    const lesson = countLesson(
-      { topic, en, ageGroup: '7' },
-      {
-        opening: translate('小兔带来积木。', 'Bunny brings the blocks.'),
-        cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
-      },
-    )
-    const b = { ...lesson, id: 'blocks', topic, en, familyTrial: true, index: 0, mode: 0, ageYears: 7 }
+    const b = comparisonLesson(topic, en)
     const ctx = { t: translate, learning: { index: 0, records: [] } }
     const render = (component) => renderToStaticMarkup(createElement(component, { b, ctx }))
     const first = { task: b.tasks[0], line: b.lines[1] }
@@ -102,5 +108,59 @@ test('both paths use the block questions and answers shown to the parent', async
       JSON.stringify({ ...stepCursor('coach', 2, { support: true }), ref: 'hinted' }),
     )
     assert.doesNotMatch(render(CoachLesson), /class="blockPairs"/)
+
+    await t.test(translate('猜想反馈和提示计数', 'Prediction feedback and hint totals'), () => {
+      const question = translate(
+        '孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？',
+        'My child skips numbers when counting to five and cannot tell which group has more.',
+      )
+      const lesson = comparisonLesson(question, en)
+      const first = lesson.tasks[0]
+      assert.deepEqual([first.a, first.b], [5, 4])
+      const wrong = en
+        ? /Not quite\. You chose 4 blue blocks.*fewer than 5 red blocks/
+        : /这次选反啦！你选的蓝色积木有 4 块.*红色积木.*5 块少/
+      function resume(page, record, progress) {
+        const ref = 'prediction'
+        ctx.learning.records = [{ ref, activity: lesson.id, ...record }]
+        data.set(progressKey(lesson, 0), JSON.stringify({ ...stepCursor('coach', page, progress), ref }))
+        return renderToStaticMarkup(createElement(CoachLesson, { b: lesson, ctx }))
+      }
+
+      // Guesses explain the comparison before the matching tool is available.
+      const mistaken = resume(1, { idea: 1 })
+      assert.match(mistaken, wrong)
+      assert.doesNotMatch(mistaken, /blockPairs|每块点一次|Tap each block once/)
+      const correct = resume(1, { idea: 0 })
+      const unsure = resume(1, { idea: -1 })
+      assert.doesNotMatch(correct, /选反|Not quite|还没想好|Not sure yet/)
+      assert.doesNotMatch(unsure, /选反|Not quite/)
+      assert.match(unsure, /还没想好|Not sure yet/)
+
+      const miss = quantityMiss(first, first.b, false, translate)
+      let stats = miss.reduce((rows, { type }) => recordAction(rows, 'first', type), undefined)
+      const record = { idea: 1, hints: 1, steps: [{ step: 'first', issue: 'retry' }], helped: true }
+      const retry = resume(1, { ...record, stats })
+      assert.match(retry, /class="blockPairs"/)
+      assert.doesNotMatch(retry, /class="teacher cue"/)
+      stats = recordAction(stats, 'first', 'pass')
+      assert.doesNotMatch(resume(1, { ...record, stats }), /选反|Not quite/)
+      stats = recordAction(stats, 'practice', 'pass')
+      stats = recordAction(stats, 'test', 'pass')
+      const report = resume(
+        4,
+        { ...record, stats, challenge: 'independent', done: true, transfer: true },
+        { support: true, applying: true, outcomes: { first: true, practice: true, test: true } },
+      )
+      assert.match(report, en ? /Hints used · 1/ : /提示次数 · 1/)
+      assert.doesNotMatch(report, /没有用提示|without a hint|without tapping a hint/)
+      const notes = renderToStaticMarkup(createElement(CoachNotes, { b: lesson, t: translate }))
+      assert.match(notes, wrong)
+      for (const html of [notes, report]) {
+        assert.doesNotMatch(html, /猜想没有对错|Guesses are open/)
+        assert.match(html, en ? /automatic/i : /自动展开配对/)
+        assert.match(html, en ? /tap on “Hint”/i : /每点一次「提示」/)
+      }
+    })
   }
 })

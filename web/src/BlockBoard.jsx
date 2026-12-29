@@ -42,6 +42,15 @@ export function Block({ task, group = 0 }) {
 }
 export const isBlockBoard = (task) =>
   task?.object === 'block' && Array.isArray(task.tones) && Array.isArray(task.shapes)
+export const familyBlockComparison = (b) =>
+  !!b?.familyTrial && b.tasks?.[0]?.kind === 'compare' && isBlockBoard(b.tasks[0])
+
+export const blockHintNote = (t) =>
+  t(
+    '每点一次「提示」计 1 次，答错后自动展开配对也计 1 次。猜一猜和逐块点数不计入尝试或提示。',
+    'Each tap on “Hint” counts as one hint. The automatic switch to matching after a wrong answer also counts as one. Guessing and tapping individual blocks add no attempts or hints.',
+  )
+
 export function BlockSpread({ task, label }) {
   const groups = task.kind === 'count' ? [task.split, task.amount - task.split] : [task.a, task.b]
   return (
