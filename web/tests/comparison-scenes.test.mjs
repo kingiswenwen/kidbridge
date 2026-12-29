@@ -152,6 +152,68 @@ test('wording and interests change the actual comparison, including support, tra
   assert.equal(scenes.size, cases.length)
 })
 
+test('different descriptions of missing a number change the activity without changing its age band', () => {
+  for (const [zh, english, scene] of [
+    ['孩子数到5总是漏数', 'My child misses numbers when counting to five.', 'orchard'],
+    ['数到五总会漏掉一个', 'My child leaves out one number when counting to five.', 'rain'],
+    ['孩子从1数到5老是少数一个', 'My child misses one when counting to five.', 'rain'],
+    ['孩子数到5漏点一个', 'My child leaves one out when counting to five.', 'rain'],
+    ['孩子数到5时会忘记4', 'My child forgets four when counting to five.', 'forest'],
+    ['孩子数到5常跳过一个数', 'My child skips number four when counting to five.', 'garden'],
+  ]) {
+    for (const en of [false, true]) {
+      const topic = en ? english : zh
+      const input = request({ topic, en })
+      assert.equal(countFor(request({ topic, en, scene: 'rocket' }))?.scene, 'rocket', topic)
+      for (const [age, max] of [
+        [3, 3],
+        [4, 3],
+        [5, 4],
+        [6, 4],
+        [7, 5],
+      ]) {
+        const req = personalRequest(topic, en, age, input.goal)
+        const spec = countFor(req)
+        assert.equal(spec?.scene, scene, topic)
+        assert.equal(spec.limit, 5)
+        assert.equal(Math.max(spec.a, spec.b), max)
+        const [a, b] = [0, 1].map((i) => blockName(spec, i, en))
+        const course = countLesson(
+          req,
+          draft(req, {
+            opening: en ? `${a} and ${b} are here.` : `${a}和${b}都来了。`,
+            transfer: en ? `The ${a} arrive at the gate.` : `${a}到了门口。`,
+          }),
+        )
+        for (const board of [...course.tasks, course.coach.support.task]) {
+          assert.equal(board.scene, scene)
+          assert.ok(Math.min(board.a, board.b) >= 1 && Math.max(board.a, board.b) <= 5)
+        }
+      }
+    }
+  }
+})
+
+test('saved stories still need their exact original boards after wording changes', () => {
+  const previous = course(cases[0])
+  previous.topic = '孩子数到5总会漏掉一个'
+  assert.equal(countFor(request(previous)).scene, 'rain')
+  assert(currentLesson(previous))
+  previous.coach.support.task.a++
+  assert.equal(currentLesson(previous), false)
+
+  const legacy = course({
+    topic: '1 rabbit and 3 carrots. Which group has more? Count to five.',
+    en: true,
+    opening: 'Rabbits hop over to the carrots.',
+    transfer: 'Rabbits arrive at a new garden.',
+  })
+  legacy.topic = 'My child skips number 1 and 3 when counting to five.'
+  assert(currentLesson(legacy))
+  legacy.tasks[1].b++
+  assert.equal(currentLesson(legacy), false)
+})
+
 test('model text cannot replace the chosen objects, assign amounts or announce a winner', () => {
   const input = request(cases[0])
   const valid = draft(input, cases[0])
