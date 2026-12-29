@@ -553,6 +553,7 @@ test('plain counting problems get a verified comparison without a material or tw
     assert.equal(state, 'done', topic)
     assert.equal(charge.requests, 1)
     assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, ['opening', 'cover'])
+    assert.doesNotMatch(requests.at(-1).messages[1].content, /\d|\b(?:two|five)\b/)
     assert.match(input.goal, /一一配对|Pair blocks/)
     assert.deepEqual([data.tasks[0].a, data.tasks[0].b], [a, b])
     assert.ok(data.coach.question.includes(String(a)) && data.coach.question.includes(String(b)))
@@ -570,6 +571,57 @@ test('plain counting problems get a verified comparison without a material or tw
         board.feedback,
         board.a > board.b ? /红色积木更多|more red blocks/ : /蓝色积木更多|more blue blocks/,
       )
+    }
+  }
+})
+
+test('the story may name the two visible groups without taking over their counts or winner', async (t) => {
+  const cases = [
+    [
+      '孩子数到五时总会漏数，哪一组多？',
+      '小兔摆出两组积木。',
+      '小兔把积木排成了两排。',
+      '小兔把两块积木排成两排。',
+      '小兔的两组积木一样多。',
+    ],
+    [
+      'Which group has more?',
+      'Bunny sets out two groups of blocks.',
+      'Bunny puts the blocks into two piles.',
+      'Bunny puts two blocks in two piles.',
+      'Bunny has two groups of blocks with one block each.',
+    ],
+  ]
+  for (const [topic, first, second, ...wrong] of cases) {
+    const en = topic.startsWith('Which')
+    let opening = first
+    const { session, request, result, requests } = await start(t, 8, false, 10, true, () => ({
+      opening,
+      cover: { focus: 'block', accent: 'rabbit', layout: 'hills', palette: 'meadow' },
+    }))
+    const { cookie } = await session()
+    for (const sentence of [first, second, ...wrong]) {
+      opening = sentence
+      const job = { ...task(), input: personalRequest(topic, en, 7, personalGoal(topic, en, 0)) }
+      await request('family/jobs', cookie, job)
+      const out = await result(cookie, job.id)
+      assert.doesNotMatch(requests.at(-1).messages[1].content, /五|\btwo\b/)
+      if (wrong.includes(sentence)) {
+        assert.equal(out.state, 'failed')
+        assert.equal(out.charge.failure, 'validation')
+        assert.equal(out.data, undefined)
+      } else {
+        assert.equal(out.state, 'done', sentence)
+        assert.equal(out.charge.requests, 1)
+        assert.equal(out.data.lines[0], sentence)
+        assert.deepEqual(
+          out.data.tasks.map(({ a, b }) => [a, b]),
+          [
+            [2, 3],
+            [4, 2],
+          ],
+        )
+      }
     }
   }
 })
