@@ -13,6 +13,7 @@ import { solution } from '../src/gameRules.js'
 import { personalGoal } from '../src/learning.js'
 
 const question = '孩子3岁喜欢积木，3块红色圆形积木和2块黄色方形积木哪个多？数的时候总是漏掉一块怎么办？'
+const openQuestion = '孩子3岁喜欢积木，红色圆形积木和黄色方形积木各有几个，哪个多？数到5总是漏数怎么办？'
 const story = {
   opening: '小兔带着积木来玩啦！',
   cover: { focus: 'block', accent: 'rabbit', palette: 'meadow', layout: 'hills' },
@@ -38,8 +39,33 @@ function lesson(topic = question, en = false, goal = personalGoal(topic, en, 0),
   return item
 }
 
-test('age and missed counts do not become extra blocks, and both routes test a different inventory', () => {
-  const b = lesson()
+test('a counting target is not a group size, even with one or both quantities supplied', () => {
+  for (const topic of [
+    '3块红色积木和黄色积木哪个多？数到5总是漏数。',
+    '数到5块红色积木，和黄色积木比哪个多？',
+    'Which has more, 3 red blocks or yellow blocks? We skip when counting to five.',
+    'Which has more, red or yellow blocks? We counted to 5 blocks in the red group.',
+  ])
+    assert.equal(countFor({ topic }), null, topic)
+  for (const topic of [
+    '数到 5 总是漏数。2块红色积木和4块黄色积木哪个多？',
+    'Compare 2 red blocks with 4 yellow blocks. She skips one when counting up to five.',
+  ]) {
+    const { a, b } = countFor({ topic })
+    assert.deepEqual([a, b], [2, 4])
+  }
+  const old = lesson('红色圆形积木和黄色方形积木哪个多？')
+  assert.deepEqual([old.tasks[0].a, old.tasks[0].b], [2, 3])
+  const named = countFor({
+    topic: 'My three-year-old loves blocks. More red circles or yellow squares? Counting to five, she skips one.',
+  })
+  assert.deepEqual(named, countFor({ topic: openQuestion }))
+})
+
+test('an open comparison uses the same checked boards as a fully specified example', () => {
+  const b = lesson(openQuestion)
+  assert.deepEqual(b.tasks, lesson(question).tasks)
+  assert.match(b.custom, /一一配对/)
   const [first, test] = b.tasks
   assert.deepEqual([first.a, first.b], [3, 2])
   assert.deepEqual(first.tones, ['red', 'yellow'])
@@ -51,6 +77,7 @@ test('age and missed counts do not become extra blocks, and both routes test a d
     ['红色圆形积木', '黄色方形积木'],
   )
   assert.match(first.feedback, /红色圆形积木更多/)
+  assert.match(b.coach.support.line, /2 块红色圆形积木和 1 块黄色方形积木/)
   assert.equal(solution(test), '4')
   assert.match(b.lines[2], /2 块红色圆形积木和 4 块黄色方形积木/)
   assert.match(test.feedback, /黄色方形积木更多/)
@@ -139,7 +166,7 @@ test('cover, shuffled trays and corrective matching rows keep each color paired 
   const { BlockSpread, BlockBaskets } = await vite.ssrLoadModule('/src/BlockBoard.jsx')
   const { Play, TaskSummary } = await vite.ssrLoadModule('/src/Play.jsx')
   const { LessonCover } = await vite.ssrLoadModule('/src/LessonCover.jsx')
-  const book = lesson()
+  const book = lesson(openQuestion)
   const task = book.tasks[0]
   const render = (component, props) => renderToStaticMarkup(createElement(component, { task, ...props }))
   const line = book.lines[1]

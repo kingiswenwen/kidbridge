@@ -531,6 +531,54 @@ test('device sync is same-site, bounded, revision checked and independent of AI 
   assert.equal(requests.length, 0)
 })
 
+test('open block comparisons take the checked family route in both languages', async (t) => {
+  const { personalGoal } = await import('../../web/src/learning.js')
+  const { currentLesson } = await import('../../web/src/contentPolicy.js')
+  for (const [en, topic] of [
+    [false, '孩子3岁喜欢积木，红色圆形积木和黄色方形积木各有几个，哪个多？数到5总是漏数怎么办？'],
+    [
+      true,
+      'My 3-year-old loves blocks. Which has more, red round or yellow square blocks? They skip when counting to 5.',
+    ],
+  ]) {
+    const goal = personalGoal(topic, en, 0)
+    const { session, request, result, requests } = await start(t, 1, false, 10, true, () => ({
+      opening: en ? 'Bunny plays with blocks.' : '小兔正在摆积木。',
+      cover: { focus: 'block', accent: 'rabbit', layout: 'hills', palette: 'meadow' },
+    }))
+    const { cookie } = await session()
+    const job = { ...task(), input: personalRequest(topic, en, 3, goal) }
+    assert.equal((await request('family/jobs', cookie, job)).status, 200)
+    const { state, data } = await result(cookie, job.id)
+    assert.equal(state, 'done', topic)
+    assert.equal(requests.length, 1)
+    assert.deepEqual(requests[0].response_format.json_schema.schema.required, ['opening', 'cover'])
+    assert.match(goal, /一一配对|Pair blocks/)
+    assert.match(
+      data.coach.question,
+      /3 块红色圆形积木和 2 块黄色方形积木|3 red round blocks and 2 yellow square blocks/,
+    )
+    const boards = [data.tasks[0], data.coach.support.task, data.tasks[1]]
+    assert.deepEqual(
+      boards.map(({ a, b }) => [a, b]),
+      [
+        [3, 2],
+        [2, 1],
+        [2, 4],
+      ],
+    )
+    for (const board of boards) {
+      assert.equal(board.kind, 'compare')
+      assert.equal(board.direction, 'more')
+      assert.deepEqual(board.tones, ['red', 'yellow'])
+      assert.deepEqual(board.shapes, ['round', 'square'])
+    }
+    const item = { ...data, topic, en, custom: goal, generationId: job.id, familyTrial: true }
+    assert(currentLesson(item))
+    assert(currentLesson({ ...item, ready: true, topic: item.title, custom: '' }))
+  }
+})
+
 test('the five family questions receive self-contained boards and no unrequested settings', async (t) => {
   const cover = (focus, accent) => ({ focus, accent, layout: 'hills', palette: 'meadow' })
   const cases = [

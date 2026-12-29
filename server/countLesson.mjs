@@ -32,6 +32,17 @@ const quantity = (s) => {
   if (numerals.includes(s)) return numerals.indexOf(s)
   return '零一二三四五六七八九十'.indexOf(s.replace('两', '二'))
 }
+// A counting milestone is not a basket size. Keep measured quantities
+// such as "数到5块红色积木" even when preceded by the same verb.
+function countingGoal(q, match) {
+  const before = q.slice(0, match.index)
+  const after = q.slice(match.index + match[0].length)
+  if (/数到\s*$/.test(before)) return !/^\s*[个块红蓝黄绿紫橙积]/.test(after)
+  return (
+    /\bcount(?:s|ed|ing)?\s+(?:up\s+)?to\s+$/.test(before) &&
+    !/^\s+(?:blocks?|red|blue|yellow|green|purple|orange|round|square|triangular)\b/.test(after)
+  )
+}
 export function countFor(input) {
   if (typeof input?.topic !== 'string') return null
   const q = input.topic
@@ -46,7 +57,7 @@ export function countFor(input) {
       ' ',
     )
     .replace(
-      /(?:总是|容易|会|老是)?(?:漏掉?|漏数|多算|多点|重复数|少数)了?\s*[一两二三四五1-5]\s*[个块]|\b(?:miss(?:es|ing)?|skip(?:s|ping)?) (?:a|one) (?:block)?/g,
+      /(?:总是|容易|会|老是)?(?:漏掉?|漏数|多算|多点|重复数|少数)了?\s*[一两二三四五1-5]\s*[个块]|\b(?:miss(?:es|ing)?|skip(?:s|ping)?) (?:a|one)\b(?: block\b)?/g,
       ' ',
     )
     .trim()
@@ -70,11 +81,13 @@ export function countFor(input) {
     )
   )
     return null
-  const amounts = [
+  const numbers = [
     ...q.matchAll(
       /\d+|[零一二两三四五六七八九十]+(?=\s*[个块红蓝黄绿紫橙积])|\b(?:one|two|three|four|five|six|seven|eight|nine|ten)\b/g,
     ),
-  ].map(([n]) => quantity(n))
+  ]
+  const groups = compare && !total ? numbers.filter((match) => !countingGoal(q, match)) : numbers
+  const amounts = groups.map(([n]) => quantity(n))
   if (amounts.length > 2 || amounts.some((n) => n < 1 || n > 5) || /\d[.,/]\d/.test(q)) return null
   const named = [
     ...new Set(
@@ -88,16 +101,17 @@ export function countFor(input) {
   const second = named[1] || (first === 'blue' ? 'red' : 'blue')
   const tones = [first, second]
   const forms = [
-    ...q.matchAll(/圆形?|方形|正方形|方块|三角形?|\b(?:round|circular|square|triangular)\b/g),
+    ...q.matchAll(/圆形?|方形|正方形|方块|三角形?|\b(?:round|circular|circles?|squares?|triangular)\b/g),
   ].map(([word]) =>
-    /圆|round|circular/.test(word) ? 'round' : /方|square/.test(word) ? 'square' : 'triangular',
+    /圆|round|circ/.test(word) ? 'round' : /方|square/.test(word) ? 'square' : 'triangular',
   )
   const figures = [forms[0] || '', forms[1] || '']
   if (compare && !total) {
     // An open example can supply a whole board. Never guess a missing
     // second amount in a partially specified comparison.
     if (amounts.length === 1) return null
-    const [a = 2, b = 3] = amounts
+    // Keep the original open board for saved prompts without a counting goal.
+    const [a, b] = amounts.length ? amounts : numbers.length ? [3, 2] : [2, 3]
     if (a === b) return null
     const fewer = /(?:更少|最少|少一些|哪.{0,8}(?<!多)少|谁[的更最]*少)|\b(?:fewer|less)\b/.test(q)
     return { kind: 'compare', a, b, tones, shapes: figures, direction: fewer ? 'fewer' : 'more' }
