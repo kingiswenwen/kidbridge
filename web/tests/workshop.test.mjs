@@ -156,3 +156,89 @@ test('a tab reload can recover stage-level error categories but never submitted 
   assert.deepEqual(readTeaching('lesson', storage), state)
   assert.deepEqual(readTeaching('different', storage), teachingState())
 })
+
+test('domestic take-away stories use verified quantities, including the saved dinosaur prompt', () => {
+  const topic = '有16颗恐龙蛋，拿走8颗，还剩几颗？'
+  const first = { type: 'subtraction', a: 16, b: 8 }
+  for (const text of [
+    topic,
+    '７岁，有１６颗恐龙蛋，拿走了８颗，孩子总说剩9颗。用十格框练。',
+    '有十六枚蛋，取走八枚，还剩多少？',
+    '十六只恐龙，跑走八只，还剩几只？',
+    '在恐龙谷用十格框练16‑8',
+    topic + '（16-8）',
+    'Sixteen dinosaur eggs. Take away eight. How many are left?',
+  ]) {
+    assert.deepEqual(workshopFor(text), first, text)
+    assert.deepEqual(workshopFor(text + ' 接着数'), first)
+    for (const style of [0, 1, 2])
+      assert(checkedArithmetic({ topic: text, goal: personalGoal(text, false, style, null) }))
+  }
+  const b = lesson(topic, false)
+  assert(currentLesson(b))
+  assert.deepEqual(b.tasks[1].workshop, { ...first, a: 17 })
+  assert.equal(b.tasks[1].options[b.tasks[1].answer], '9')
+  const order = {
+    kind: 'order',
+    hint: '按步骤排。',
+    feedback: '数剩下的。',
+    options: ['找到蛋', '拿走蛋', '数剩下的蛋'],
+  }
+  const choose = {
+    kind: 'choice',
+    hint: '想一想。',
+    feedback: '数蛋。',
+    options: ['剩8颗', '剩16颗'],
+    answer: 0,
+  }
+  const old = {
+    ...b,
+    lines: ['数恐龙蛋。', '按步骤排序。', '还剩几颗？', '你是怎么数的？'],
+    tasks: [order, choose],
+  }
+  assert(validLesson(old))
+  assert(!currentLesson(old))
+  assert(!currentLesson({ ...b, tasks: [b.tasks[0], choose] }))
+  assert(!currentLesson({ ...b, tasks: [b.tasks[0], b.tasks[0]] }))
+  assert(!currentLesson({ ...b, coach: { ...b.coach, support: { ...b.coach.support, task: order } } }))
+  assert(!currentLesson({ ...old, topic: '恐龙蛋', custom: topic }))
+  assert(
+    !currentLesson({
+      ...old,
+      topic: '恐龙蛋',
+      lines: ['有16枚恐龙蛋。', '拿走8枚。', '还剩几个？', '说一说。'],
+    }),
+  )
+  assert.equal(workshopFor(topic, false), null)
+  assert.deepEqual(workshopFor('16 - 8', false), first)
+})
+
+test('ambiguous stories never turn into a different lesson or consume an unrelated number', () => {
+  for (const topic of [
+    '有16枚蛋，拿走8枚，又拿走1枚',
+    '有16枚蛋，拿走8-2枚',
+    '16减8再减2',
+    '有16颗蛋拿走8颗（16-9）',
+    '16颗拿走8.5颗',
+    '有16枚蛋，拿走了多少枚，还剩8枚？',
+    '7岁，拿走8枚蛋，还剩多少？',
+    '有21枚蛋，拿走8枚',
+    '有5枚蛋，取走8枚',
+    '有8枚蛋，拿走-1枚',
+  ])
+    assert(!checkedArithmetic({ topic }), topic)
+  assert(!checkedArithmetic({ topic: '有16颗恐龙蛋，拿走8颗', goal: '练习 16-7' }))
+  for (const topic of ['8个苹果平均分给3位朋友，还剩几个？', '恐龙蛋怎样孵化？', '十格框里的恐龙']) {
+    assert.equal(arithmeticFor(topic), null)
+    assert(checkedArithmetic({ topic }))
+  }
+  for (let a = 1; a <= 20; a++)
+    for (let b = 0; b <= a; b++) {
+      const book = lesson('有' + a + '颗蛋，拿走' + b + '颗，还剩多少？', false)
+      const [first, test] = book.tasks
+      assert(currentLesson(book))
+      assert.equal(arithmeticResult(first.workshop), a - b)
+      assert.equal(test.workshop.type, 'subtraction')
+      assert.notEqual(arithmeticResult(test.workshop), a - b)
+    }
+})

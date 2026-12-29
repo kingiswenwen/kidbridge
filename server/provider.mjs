@@ -265,7 +265,7 @@ function familyTheme(input) {
   }
   return {}
 }
-export function familyFormat(input) {
+export function familyFormat(input, workshop = lessonWorkshop(input)) {
   const record = (properties) => ({
     type: 'object',
     additionalProperties: false,
@@ -276,7 +276,6 @@ export function familyFormat(input) {
   const values = (...list) => ({ type: 'string', enum: list })
   const list = (items, n) => ({ type: 'array', items, minItems: n, maxItems: n })
   const art = values(...pictures)
-  const workshop = lessonWorkshop(input)
   const spec = !workshop && familyBoard(input)
   const { anchor, focus, lab } = spec ? {} : familyTheme(input)
   const theme = spec && sharingMotif(input)
@@ -1005,8 +1004,8 @@ export function openAI(env, request = fetch) {
         input.edition === edition ? designBrief : '',
         rewrite ? 'Rewrite the whole response and strictly check safety and the requested JSON schema.' : '',
       ].join('\n')
-      const sharing = family && !lessonWorkshop(input) && familyBoard(input)
-      const workshop = !sharing && lessonWorkshop(input)
+      const workshop = lessonWorkshop(input, env.SITE_ORIGIN !== 'https://kidbridge.wynsunny.top')
+      const sharing = family && !workshop && familyBoard(input)
       const guidance = workshop
         ? [
             'Create a short ' +
@@ -1062,7 +1061,7 @@ export function openAI(env, request = fetch) {
           model: family ? env.TEXT_MODEL : api.lesson,
           ...(family && { max_completion_tokens: 2200 }),
           store: false,
-          response_format: family || workshop ? familyFormat(input) : { type: 'json_object' },
+          response_format: family || workshop ? familyFormat(input, workshop) : { type: 'json_object' },
           messages,
         },
         undefined,

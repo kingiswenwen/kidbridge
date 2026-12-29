@@ -1,3 +1,4 @@
+import { domestic } from './guide.js'
 import { cleanStats } from './answerStats.js'
 import { sharesMatch, validExperiment } from './experimentRules.js'
 import { shareId, matchQuestion, sampleRef, portion } from './discoveries.js'
@@ -240,7 +241,7 @@ export function personalGoal(topic, en, style, report) {
       ['先猜结果，操作后再比较。', 'Predict, test, then compare.'],
     ][style],
   )
-  const tool = workshopFor(topic)
+  const tool = workshopFor(topic, domestic)
   if (tool && report?.workshop?.type === tool.type && report.issue) {
     const help = {
       hour: t('先找到蓝色短针，再观察它怎样随分针移动。', 'Watch how the short hand moves as minutes pass.'),
@@ -253,6 +254,11 @@ export function personalGoal(topic, en, style, report) {
     }
     return method + (en ? ' ' : '') + help[report.issue]
   }
+  if (domestic && tool?.type === 'subtraction')
+    return (
+      method +
+      t('用数轴和十格框练习倒数，再换新题独立验证。', ' Count back with a ten-frame and a number line.')
+    )
   if (tool)
     return (
       method +
@@ -424,7 +430,7 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
     clock: 'Compare both hands.',
     subtraction: 'Count back in steps.',
     addition: 'Count forward in steps.',
-  }[focus || workshopFor(topic)?.type]
+  }[focus || workshopFor(topic, domestic)?.type]
   const method = styles[style][+en]
   const hint = en ? cue : directions[focus]?.[0]
   return profileGoal([method, hint, custom].filter(Boolean).join(' · '), scene, en, topic)

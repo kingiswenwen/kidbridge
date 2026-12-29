@@ -1,5 +1,6 @@
 import { Button, Radio, RadioGroup } from './Controls'
 import { Workshop } from './Workshop'
+import { domestic } from './guide'
 import { TopicArt } from './TopicArt'
 import { subjectOf } from './topicSubjects'
 import './activityArt'
@@ -73,7 +74,9 @@ export function TaskSummary({ task, t }) {
   const name = task.workshop
     ? task.workshop.type === 'clock'
       ? t('拨动钟面', 'Set the clock')
-      : t('数轴跳步', 'Number line')
+      : domestic && task.workshop.type === 'subtraction'
+        ? t('数轴与十格框', 'Number line and ten-frame')
+        : t('数轴跳步', 'Number line')
     : {
         experiment: t('动手实验', 'Experiment'),
         order: t('按序排列', 'Put in order'),

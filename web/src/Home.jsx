@@ -1,6 +1,6 @@
 import { Button, Dropdown, TextField } from './Controls'
-import { Notebook } from '@phosphor-icons/react'
-import { directions } from './learning'
+import { CaretDown, Notebook } from '@phosphor-icons/react'
+import { directions, learners } from './learning'
 import { topicLanguage } from './lessonLanguage'
 import { subjectOf } from './topicSubjects'
 import { homeChoice } from './access'
@@ -95,6 +95,7 @@ function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
   const suggestions = topicsForAge(age)
   const [panel, openPanel] = React.useState('')
+  const [editOptions, setEditOptions] = React.useState(false)
   const latest = ctx.learning.records[0]
   const busy = ctx.generation.busy('plan')
   const question =
@@ -146,10 +147,11 @@ function QuestionDesk({ ctx }) {
             ? t('今日备课名额已用完。', 'No lesson slots left today.')
             : t('AI 备课暂不可用。', 'AI lessons unavailable.')))
   const action = homeChoice({ live: live || family || checking, blocked, tailored })
+  const inline = action === 'ai' && !ctx.isInternational && !ctx.owner.session && !busy
   React.useEffect(() => {
-    if (!checking && ctx.recommendation?.topic === value && !busy && !panel && (family || (live && !blocked)))
-      openPanel('ai')
-  }, [ctx.recommendation, checking, busy, value, panel, family, live, blocked])
+    if (inline || checking || busy || panel) return
+    if (ctx.recommendation?.topic === value && (family || (live && !blocked))) openPanel('ai')
+  }, [ctx.recommendation, checking, busy, value, panel, family, live, blocked, inline])
   const direct = action === 'sample' && (!canPlan || blocked)
   const prompt = t('孩子卡在哪一步？', 'Where does your child get stuck?')
   const teaching = topicLanguage(value, en)
@@ -240,7 +242,8 @@ function QuestionDesk({ ctx }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            if (!value || size > 110) return
+            // Only the explicit guardian button may send the inline request.
+            if (inline || !value || size > 110) return
             if (action === 'ai') {
               if (!busy) openPanel('ai')
               return
@@ -294,39 +297,57 @@ function QuestionDesk({ ctx }) {
                 ]}
               />
             </label>
-            <Button
-              loading={busy}
-              type="submit"
-              variant="primary"
-              disabled={busy || !value || size > 110}
-              aria-describedby={blocked ? 'homeLimit' : undefined}
-            >
-              {busy ? (
-                t('AI 设计中……', 'Creating…')
-              ) : direct ? (
-                <>
-                  <Play weight="fill" />
-                  {t('体验互动样课', 'Explore sample')}
-                </>
-              ) : (
-                <>
-                  <Sparkle weight="fill" />
-                  {family || checking
-                    ? t('定制 AI 课', 'Create AI lesson')
-                    : canPlan && action !== 'ai'
-                      ? t('本机智能组课', 'Plan on device')
-                      : checkTemplate && (!matched || missing)
-                        ? t('查看可用主题', 'View topics')
-                        : blocked
-                          ? t('使用本机模板', 'Local template')
-                          : live
-                            ? t('设计 AI 专属课', 'Design AI lesson')
-                            : t('设置学习目标', 'Set a goal')}
-                </>
-              )}
-              <ArrowRight />
-            </Button>
+            {inline ? (
+              <Button variant="link" aria-expanded={editOptions} onClick={() => setEditOptions(!editOptions)}>
+                {t(...learners[ctx.learning.index])} · {t('教法与兴趣目标', 'Style & interests')}
+                <CaretDown />
+              </Button>
+            ) : (
+              <Button
+                loading={busy}
+                type="submit"
+                variant="primary"
+                disabled={busy || !value || size > 110}
+                aria-describedby={blocked ? 'homeLimit' : undefined}
+              >
+                {busy ? (
+                  t('AI 设计中……', 'Creating…')
+                ) : direct ? (
+                  <>
+                    <Play weight="fill" />
+                    {t('体验互动样课', 'Explore sample')}
+                  </>
+                ) : (
+                  <>
+                    <Sparkle weight="fill" />
+                    {family || checking
+                      ? t('定制 AI 课', 'Create AI lesson')
+                      : canPlan && action !== 'ai'
+                        ? t('本机智能组课', 'Plan on device')
+                        : checkTemplate && (!matched || missing)
+                          ? t('查看可用主题', 'View topics')
+                          : blocked
+                            ? t('使用本机模板', 'Local template')
+                            : live
+                              ? t('设计 AI 专属课', 'Design AI lesson')
+                              : t('设置学习目标', 'Set a goal')}
+                  </>
+                )}
+                <ArrowRight />
+              </Button>
+            )}
           </div>
+          {inline && (
+            <React.Suspense fallback={<p role="status">{t('正在准备……', 'Getting ready…')}</p>}>
+              <PersonalLesson
+                ctx={ctx}
+                topic={size <= 110 ? value : ''}
+                close={ctx.clearRecommendation}
+                inline
+                editOptions={editOptions}
+              />
+            </React.Suspense>
+          )}
         </form>
         {checking && (
           <div className="familyOffer waitingAccess" aria-live="polite">

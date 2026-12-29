@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { numberState, tapCell, stepCell, journeyTime, shiftHour } from '../src/learningTools.js'
+import {
+  numberState,
+  tapCell,
+  stepCell,
+  journeyTime,
+  shiftHour,
+  subtractionRetry,
+} from '../src/learningTools.js'
 import { clockAngles } from '../../server/taskBrief.mjs'
 
 test('removing an egg changes exactly that cell, and tapping the same cell restores it', () => {
@@ -55,4 +62,23 @@ test('a journey is one continuous hour, including half past and the transition t
   assert.equal(journeyTime(5, 5).label, '5:05')
   assert.equal(shiftHour(1, -1), 12)
   assert.throws(() => journeyTime(5, 61))
+})
+
+test('wrong subtraction checks keep the value and give a correction on the new tool', () => {
+  const board = { type: 'subtraction', a: 16, b: 8 }
+  const high = subtractionRetry(board, 7, false, false, false)
+  assert(high.frame)
+  assert.match(high.message, /剩 9 个.*拿走了 7 个.*少拿了 1 个.*十格框.*再点 1 个/)
+  const low = subtractionRetry(board, 10, true, true, false)
+  assert(low.frame)
+  assert.match(low.message, /剩 6 个.*多拿了 2 个.*2 个虚线格放回/)
+  for (const [jumps, direction] of [
+    [7, '左'],
+    [9, '右'],
+  ]) {
+    const line = subtractionRetry(board, jumps, true, false, false)
+    assert(!line.frame)
+    assert(line.message.includes('从 ' + (16 - jumps) + ' 出发，在数轴上向' + direction + '走 1 步'))
+  }
+  assert.match(subtractionRetry(board, 9, true, false, true).message, /7 left.*1 step right/)
 })

@@ -2443,6 +2443,30 @@ dialog.personalDialog {
 .lessonRequest > .primary {
   margin-top: 6px;
 }
+.questActions > .link {
+  font-size: 15px;
+  text-decoration: none;
+}
+.questActions > .link[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.homeLesson {
+  font-size: 15px;
+}
+.homeLesson .briefGoal {
+  border-radius: 14px;
+}
+.homeLesson .lessonStorage summary {
+  padding-block: 7px;
+}
+.homeLesson .quickGenerate {
+  width: 100%;
+  border-radius: 16px;
+  font-size: 17px;
+}
+.homeLesson [role='alert'] {
+  color: var(--warn);
+}
 .learnerPrefs {
   padding: 16px 20px;
   margin: 14px 0 20px;

@@ -3,7 +3,8 @@ import { Confirm } from './Commons'
 import { edition, validCover } from '../../server/taskBrief.mjs'
 import React, { useState, useEffect, useRef } from 'react'
 import { request, problemText, aiEnabled } from './catalog'
-import { validLesson, courseKey, safeList, updateItem } from './guide'
+import { domestic, validLesson, courseKey, safeList, updateItem } from './guide'
+import { verifiedMath } from './contentPolicy'
 import { shelf, writeBook, mergeImages } from './library'
 
 const key = (k) => 'kb-work-v2-' + k
@@ -90,6 +91,9 @@ function save(job, data) {
     illustration: data.illustration,
     lines: data.lines,
   }
+  // An older server may finish an unchecked lesson across a deployment.
+  // End the job without saving or acknowledging a rejected draft.
+  if (domestic && job.family && !verifiedMath(b)) return null
   if (!b.coach?.paths || !validLesson(b)) throw Error('invalid')
   if (!safeList(courseKey).some((row) => row?.id === b.id)) updateItem(courseKey, b)
   return b.id
@@ -190,6 +194,11 @@ export function useGeneration(owner, go, view, item, trial) {
           if (info.state === 'done') {
             if (info.charge && info.charge.settlement !== 'spent') throw Error('Unsettled result')
             const target = save(job, info.data)
+            if (target === null) {
+              write(kind, { kind, id, state: 'failed', reviewFailed: true, charge: info.charge })
+              refresh(true)
+              return
+            }
             write(kind, { kind, id, state: 'done', target, at: Date.now() })
             request(path + 'ack', { id }, 12000)
               .then(() => refresh())
@@ -294,7 +303,7 @@ export function JobNotice({ ctx }) {
               : busy
                 ? t('生成中，刷新可继续查看', 'Generating. Progress survives reload.')
                 : j.state === 'failed'
-                  ? j.family && j.charge?.failure === 'validation'
+                  ? j.family && (j.reviewFailed || j.charge?.failure === 'validation')
                     ? t(
                         'AI 写出的课程未通过检查，未保存。可用原问题重试。',
                         'The AI draft failed review and was not saved. You can retry the same question.',
