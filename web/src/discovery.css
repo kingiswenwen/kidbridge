@@ -1008,11 +1008,19 @@
   .askScene .lessonCover:has(.blockSpread) .coverIllustration {
     width: 100%;
     aspect-ratio: 1.6;
+    /* Size both grids from the panel, even when the SVGs have a large intrinsic width. */
+    grid-template-columns: minmax(0, 1fr);
   }
   .askScene .blockSpread {
+    grid-template-columns: minmax(0, 1fr);
     gap: clamp(12px, 3svh, 32px);
   }
-  .askScene .blockSpread .toyBlock {
+  .askScene .blockSpread > div {
+    width: 100%;
+  }
+  .askScene .blockSpread > div > .toyBlock {
+    width: 18%;
+    min-width: 0;
     max-width: none;
   }
   .inquiry .askScene:has(.blockSpread) .think {

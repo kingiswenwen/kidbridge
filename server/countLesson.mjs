@@ -86,7 +86,8 @@ function countSizes(q, pair) {
     if (
       /^\s*(?:[个块]?\s*以内|及以下)/.test(after) ||
       /(?:不超过|最多|上限为?|至多|\b(?:within|up to|at most|no more than))\s*$/.test(before) ||
-      (!measured && /(?:数到了?(?:数字)?|\bcount(?:s|ed|ing)? (?:from \w+ )?to)\s*$/.test(before))
+      (!measured && /(?:数到了?(?:数字)?|\bcount(?:s|ed|ing)? (?:from \w+ )?to)\s*$/.test(before)) ||
+      (!measured && !pair && /\bskip-counting\s+$/.test(before))
     ) {
       if (n >= 0) limit = Math.min(limit, n)
       continue
@@ -118,6 +119,7 @@ function openComparison(q, pair) {
     /\bcompar(?:e|ing) (?:the |two |2 )?(?:quantities|amounts|groups|sets|numbers)\b/.test(q) ||
     /\bwhich (?:group|pile|row|basket|side|set) (?:has|have|contains?) (?:more|fewer|less)\b/.test(q)
   const counting =
+    /\bskip-counting\b/.test(q) ||
     /数数|逐一(?:点数|数)|跳数|数到了?\s*[\d一二两三四五六七八九十几]|跳着数|漏数/.test(q) ||
     /\bcount(?:s|ed|ing)? (?:(?:from \w+ |up )?to|within) (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(
       q,
@@ -161,8 +163,16 @@ function parseCount(input, { ageOnly = false, blocksOnly = false, legacyScenes =
           )
           .replace(/\b(?:skip(?:s|ped|ping)?|miss(?:es|ed|ing)?) (?:the )?number\b/g, 'misses')
       : topic
-  if ((implicit && !openComparison(description, pair)) || lessonWorkshop(input)) return null
-  const q = description
+  // "Count each one" describes the method. Keep quantities such as
+  // "one red block" for the usual pair and range checks.
+  const counting =
+    ageOnly || legacyScenes
+      ? description
+      : description
+          .replace(/\bskip[-‐\s]+count(?:s|ing)?\b/g, 'skip-counting')
+          .replace(/\b(count(?:s|ed|ing)?)\s+each\s+one\b/g, '$1')
+  if ((implicit && !openComparison(counting, pair)) || lessonWorkshop(input)) return null
+  const q = counting
     .replace(/\b(?:two|2) baskets\b/g, (word) => (pair ? word : ' '))
     .replace(/\bone(?:[- ]to[- ]one| by one| at a time)\b/g, ' ')
     .replace(
@@ -186,7 +196,10 @@ function parseCount(input, { ageOnly = false, blocksOnly = false, legacyScenes =
     return null
   const { amounts, limit: topicLimit } = countSizes(q, pair)
   const goal = typeof input.goal === 'string' ? input.goal.normalize('NFKC').toLowerCase() : ''
-  const limit = ageOnly ? Infinity : Math.min(topicLimit, countSizes(goal).limit)
+  const skipCounting = !ageOnly && !legacyScenes && /\bskip-counting\b/.test(q)
+  const goalLimit = countSizes(goal).limit
+  const statedLimit = ageOnly ? Infinity : Math.min(topicLimit, goalLimit)
+  const limit = skipCounting && !Number.isFinite(statedLimit) ? 5 : statedLimit
   const compare =
     implicit ||
     (!ageOnly && Number.isFinite(topicLimit)) ||
@@ -239,13 +252,19 @@ function parseCount(input, { ageOnly = false, blocksOnly = false, legacyScenes =
     const [a, b] = amounts.length ? amounts : highFirst ? [start, other] : [other, start]
     if (a === b) return 'groups'
     const fewer = /(?:更少|最少|少一些|哪.{0,8}(?<!多)少|谁[的更最]*少)|\b(?:fewer|less)\b/.test(q)
+    // Keep a higher requested ceiling in the goal, including when restoring
+    // it from a synced lesson. Age still bounds the number of pieces.
+    const keepLimit =
+      limit <= 6 ||
+      (Number.isSafeInteger(limit) &&
+        (skipCounting || (!legacyScenes && goal.endsWith(comparisonGoal(limit, true, scene).toLowerCase()))))
     return {
       kind: 'compare',
       a,
       b,
       ...(scene ? { scene } : { tones, shapes: figures }),
       direction: fewer ? 'fewer' : 'more',
-      ...(limit <= 6 && { limit }),
+      ...(keepLimit && { limit }),
     }
   }
   const n = amounts.length ? amounts.reduce((a, b) => a + b) : Number.isFinite(limit) ? Math.min(limit, 5) : 3
