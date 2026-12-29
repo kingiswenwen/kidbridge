@@ -101,8 +101,16 @@ test('the home form shows the actual goal and requires an explicit guardian acti
     t: (_, en) => en,
   })
   assert.match(rockets, /Goal · 7 · English.*Count up to 5 one at a time.*Match one-to-one/)
+  assert.match(rockets, /Match one-to-one\.<\/p><p>Interest goal · loves space rockets<\/p>/)
   assert.match(rockets, /First activity · 5 rockets and 3 stars/)
   assert.doesNotMatch(rockets, /role="alert"|lessonBlockReason|quickGenerate[^>]*disabled=/)
+
+  const dinosaurs = render({
+    learning: { ...plain, profile: { interestGoal: '喜欢恐龙' } },
+    topic: '孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？',
+  })
+  assert.match(dinosaurs, /一一对应比较多少。<\/p><p>兴趣目标 · 喜欢恐龙<\/p>/)
+  assert.match(dinosaurs, /起始题 · 5 只恐龙和 4 片树叶/)
 
   const objects = render({
     learning: {

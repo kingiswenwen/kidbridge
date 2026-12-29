@@ -578,14 +578,16 @@ export function profileGoal(goal, interest, en, topic) {
   return scene[+en] + (en ? goal.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()) : goal)
 }
 
-// Keep the parent's words intact. If the full suggestion would exceed the
-// existing request limit, use a short teaching cue in the same visible goal.
-export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, interestGoal }) {
-  const custom = interestGoal?.trim()
-  const base = profileGoal(selectedGoal, scene, en, topic)
-  if (!custom) return base
-  const combined = base + (en ? ' ' : '') + custom
-  if ([...combined.normalize('NFKC')].length <= 110) return combined
+// The request and lesson checks use the complete brief. Keep its parts
+// separate for display, even when a long brief needs a shorter teaching cue.
+export function lessonGoalParts({ topic, en, style, focus, selectedGoal, scene, interestGoal }) {
+  const interest = interestGoal?.trim() || ''
+  function compose(cue, separator = en ? ' ' : '') {
+    const teachingGoal = profileGoal(cue, scene, en, topic)
+    return { teachingGoal, interest, goal: interest ? teachingGoal + separator + interest : teachingGoal }
+  }
+  const full = compose(selectedGoal)
+  if (!interest || [...full.goal.normalize('NFKC')].length <= 110) return full
   const blocks = countFor({ topic, goal: selectedGoal })
   if (blocks?.limit) {
     const hint =
@@ -594,7 +596,7 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
         : en
           ? 'Count to ' + blocks.limit + ' by ones. Pair one-to-one.'
           : comparisonGoal(blocks.limit, en, blocks.scene)
-    return profileGoal(hint + (en ? ' ' : '') + custom, scene, en, topic)
+    return compose(hint)
   }
   const cue = {
     hour: 'Track the hour hand.',
@@ -610,7 +612,10 @@ export function lessonGoal({ topic, en, style, focus, selectedGoal, scene, inter
   }[focus || workshopFor(topic)?.type]
   const method = styles[style][+en]
   const hint = en ? cue : directions[focus]?.[0]
-  return profileGoal([method, hint, custom].filter(Boolean).join(' · '), scene, en, topic)
+  return compose([method, hint].filter(Boolean).join(' · '), ' · ')
+}
+export function lessonGoal(options) {
+  return lessonGoalParts(options).goal
 }
 
 export function practiceWorkshop(report) {

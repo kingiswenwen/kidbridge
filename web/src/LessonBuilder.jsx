@@ -779,6 +779,13 @@ export function Outline({ ctx, b: source }) {
 
   const changed = lines.map((x, j) => (j === edit ? draft.trim() : x))
   const blocks = familyBlockComparison(b)
+  // Older comparison drafts only stored the combined brief. Their checked
+  // practice goal retains the requested counting limit without the parent note.
+  const checkedGoal = blocks && b.coach?.paths?.practice?.goal
+  const objective =
+    (family && typeof b.teachingGoal === 'string' && b.teachingGoal) ||
+    (checkedGoal && !b.custom?.endsWith(checkedGoal) && checkedGoal) ||
+    goalOf(b)
   const steps = reviewSteps(b, lines)
   const testIndex = steps.length - 2
   const invalidOpening = blocks && edit === 0 && !checkedCountLesson({ ...source, lines: changed })
@@ -823,7 +830,7 @@ export function Outline({ ctx, b: source }) {
       {b.oneSentence && <strong>{t('本次教学目标', 'Your teaching goal')}</strong>}
       <p className="objective">
         <Plant weight="duotone" />
-        {goalOf(b)}
+        {objective}
       </p>
       {family && b.skipSavedInterest === true && (
         <p className="note">
