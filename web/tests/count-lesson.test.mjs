@@ -7,10 +7,14 @@ import { createServer } from 'vite'
 import { countFor, countLesson, countSchema } from '../../server/countLesson.mjs'
 import { validateTeaching } from '../../server/activity.mjs'
 import { currentLesson, verifiedFamily } from '../src/contentPolicy.js'
-import { validLesson } from '../src/guide.js'
+import { courseKey, validLesson } from '../src/guide.js'
 import { consolidation, distinctSupport } from '../src/consolidation.js'
 import { solution } from '../src/gameRules.js'
-import { personalGoal } from '../src/learning.js'
+import { personalGoal, personalRequest } from '../src/learning.js'
+import { recordAction } from '../src/answerStats.js'
+import { correctConclusions } from '../src/coachSteps.js'
+import { progressKey } from '../src/courseProgress.js'
+import { snapshot } from '../src/syncStorage.js'
 
 const question = '孩子3岁喜欢积木，3块红色圆形积木和2块黄色方形积木哪个多？数的时候总是漏掉一块怎么办？'
 const openQuestion = '孩子3岁喜欢积木，红色圆形积木和黄色方形积木各有几个，哪个多？数到5总是漏数怎么办？'
@@ -89,6 +93,54 @@ test('an open comparison uses the same checked boards as a fully specified examp
   }
 })
 
+test('natural family questions get verifiable groups even after sync removes the private question', () => {
+  for (const [topic, en] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', false],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', false],
+    ['My child skips numbers when counting to five and guesses which group has more.', true],
+  ]) {
+    const goal = personalGoal(topic, en, 0)
+    assert.match(goal, en ? /Pair blocks/ : /积木一一配对/)
+    const request = personalRequest(topic, en, 7, goal)
+    const board = countFor(request)
+    assert.equal(board.kind, 'compare')
+    const course = {
+      ...lesson(topic, en, goal, en ? { ...story, opening: 'Bunny brings the blocks.' } : story),
+      ready: true,
+      id: crypto.randomUUID(),
+      generationId: crypto.randomUUID(),
+      ageYears: 7,
+    }
+    const [first, test] = course.tasks
+    assert.deepEqual([first.a, first.b], [board.a, board.b])
+    assert.notEqual(first.a, first.b)
+    assert([first.a, first.b].every((n) => Number.isInteger(n) && n > 0 && n <= 5))
+    assert.equal(solution(first), String(Math.max(first.a, first.b)))
+    assert.notEqual(first.a > first.b, test.a > test.b)
+    const data = new Map([
+      [courseKey, JSON.stringify([course])],
+      [progressKey(course, 0), JSON.stringify({ kind: 'coach', page: 1 })],
+    ])
+    const synced = snapshot({ getItem: (key) => data.get(key) ?? null }, 0).lesson
+    assert.equal(synced.topic, course.title)
+    assert.equal(synced.custom, '')
+    assert.deepEqual(synced.tasks, course.tasks)
+    assert(currentLesson(synced))
+    for (const source of [course, synced]) {
+      for (const change of [
+        (b) => (b.tasks[0].a = b.tasks[0].b),
+        (b) => (b.coach.support.task.direction = 'fewer'),
+        (b) => (b.tasks[1].feedback = b.tasks[0].feedback),
+        (b) => (b.coach.question = b.lines[2]),
+      ]) {
+        const changed = structuredClone(source)
+        change(changed)
+        assert.equal(currentLesson(changed), false)
+      }
+    }
+  }
+})
+
 test('a prediction about the total offers two distinct totals, followed by counting and building', () => {
   const b = lesson('3岁，数一数两块蓝色积木和三块黄色积木一共有多少块？')
   assert.match(b.coach.question, /一共有几块积木/)
@@ -146,11 +198,11 @@ test('fewer uses the smaller basket, keeps the current setting, and no generated
   }
 })
 
-test('cover, shuffled trays and corrective matching rows keep each color paired to its own quantity', async (t) => {
+async function lessonRenderer(t) {
   const vite = await createServer({
     root: fileURLToPath(new URL('..', import.meta.url)),
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
     plugins: [
       {
@@ -163,6 +215,41 @@ test('cover, shuffled trays and corrective matching rows keep each color paired 
     ],
   })
   t.after(() => vite.close())
+  return vite
+}
+
+test('a correction is acknowledged on that block task only, and the recap keeps its checked conclusion', async (t) => {
+  const vite = await lessonRenderer(t)
+  const { blockFeedback } = await vite.ssrLoadModule('/src/Play.jsx')
+  const { AttemptSummary } = await vite.ssrLoadModule('/src/AttemptSummary.jsx')
+  const zh = (text) => text
+  const en = (_, text) => text
+  const compare = lesson(openQuestion)
+  const count = lesson('一起数积木。')
+  for (const b of [compare, count]) {
+    for (const task of [...b.tasks, b.coach.support.task]) {
+      assert.equal(blockFeedback(task, false, zh), task.feedback)
+      assert.equal(blockFeedback(task, true, zh), '改对了！' + task.feedback)
+      assert.deepEqual(correctConclusions({ task }, zh), [task.feedback])
+    }
+  }
+  const english = lesson('Which group of blocks has more?', true, undefined, {
+    ...story,
+    opening: 'Bunny brings the blocks.',
+  })
+  const task = english.tasks[0]
+  assert.equal(blockFeedback(task, true, en), 'You fixed it! ' + task.feedback)
+  let stats = recordAction(undefined, 'first', 'retry')
+  stats = recordAction(stats, 'first', 'pass')
+  stats = recordAction(stats, 'test', 'hint')
+  stats = recordAction(stats, 'test', 'pass')
+  const report = renderToStaticMarkup(createElement(AttemptSummary, { report: { stats }, t: zh }))
+  assert.match(report, /起始题.*已改对.*尝试 2 次 · 提示 0 次/)
+  assert.match(report, /独立验证.*首答正确.*尝试 1 次 · 提示 1 次/)
+})
+
+test('cover, shuffled trays and corrective matching rows keep each color paired to its own quantity', async (t) => {
+  const vite = await lessonRenderer(t)
   const { BlockSpread, BlockBaskets } = await vite.ssrLoadModule('/src/BlockBoard.jsx')
   const { Play, TaskSummary } = await vite.ssrLoadModule('/src/Play.jsx')
   const { LessonCover } = await vite.ssrLoadModule('/src/LessonCover.jsx')

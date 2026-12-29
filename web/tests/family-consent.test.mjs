@@ -59,6 +59,35 @@ test('the home form shows the actual goal and requires an explicit guardian acti
   )
   assert.match(english, /aria-describedby="guardianConsent".*Agree and create this lesson/)
 
+  // A counting goal can supply a whole practice board. A single explicit
+  // basket, ties and unsupported amounts must be fixed before submission.
+  const plain = { records: [], index: 0, profile: {} }
+  for (const [topic, amounts] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', '2 块红色积木和 3 块蓝色积木'],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', '3 块红色积木和 2 块蓝色积木'],
+  ]) {
+    const html = render({ learning: plain, topic })
+    assert.ok(html.includes('起始题 · ' + amounts))
+    assert.doesNotMatch(html, /role="alert"|quickGenerate[^>]*disabled=/)
+  }
+  for (const topic of [
+    '红色积木有 3 块，哪一组多？',
+    '3 块红积木和 3 块蓝积木，哪组多？',
+    '3 块红积木和 6 块蓝积木，哪组多？',
+  ]) {
+    const html = render({ learning: plain, topic })
+    assert.match(html, /role="alert".*可以不写数量.*每组 1–5 块/)
+    assert.match(html, /quickGenerate[^>]*disabled=/)
+  }
+  const englishBlocks = render({
+    learning: plain,
+    topic: '1 green block and 4 red blocks, which group has fewer?',
+    en: true,
+    t: (_, en) => en,
+  })
+  assert.match(englishBlocks, /First activity · 1 green block and 4 red blocks/)
+  assert.doesNotMatch(englishBlocks, /quickGenerate[^>]*disabled=/)
+
   const learning = {
     records: [],
     index: 0,

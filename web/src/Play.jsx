@@ -117,6 +117,15 @@ export function TaskSummary({ task, t }) {
     </small>
   )
 }
+// A hint can reveal the matching rows without a wrong answer. Praise a
+// correction only after an actual miss on this board, including after reload.
+export function blockFeedback(task, missed, t) {
+  return task.object === 'block' && missed ? t('改对了！', 'You fixed it! ') + task.feedback : task.feedback
+}
+function BlockReadback({ line, t, en }) {
+  const manual = React.useContext(ManualNarration)
+  return manual && <Voice line={line} en={en} t={t} compact className="speakSmall" />
+}
 // Keep the answer independent of the random left/right placement. All interaction
 // state lives only in this scene. The network sees neither taps nor mistakes.
 function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEvidence, previouslyMissed }) {
@@ -177,7 +186,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
           : building
             ? t('对照目标 ' + target + ' 个。', 'Compare with the target of ' + target + '. ') + explanation
             : t('比较后选 ' + target + ' 个的篮子。', 'Choose the basket with ' + target + ' items.')
-  const success = blocks && missed ? t('改对了！', 'You fixed it! ') + task.feedback : task.feedback
+  const success = blockFeedback(task, missed, t)
   const copy = won ? success : attempt !== null ? cue(misses) : hint ? task.hint : ''
   const basket = (n) => Array.from({ length: n }, (_, i) => <Art key={i} name={task.object} />)
   function verify(n) {
@@ -210,13 +219,15 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
         <h2>{line}</h2>
         <Voice t={t} line={line} en={en} prelude={prelude} auto compact className="speakSmall" />
       </div>
-      <p className="mathPrompt">
-        {paired && !won
-          ? t('点一点，横着配成对，再选一组。', 'Tap to count, match across, then choose a group.')
-          : blocks
-            ? t('选出一组积木。', 'Choose a group of blocks.')
-            : instruction}
-      </p>
+      {(!won || task.object !== 'block') && (
+        <p className="mathPrompt">
+          {paired
+            ? t('点一点，横着配成对，再选一组。', 'Tap to count, match across, then choose a group.')
+            : blocks
+              ? t('选出一组积木。', 'Choose a group of blocks.')
+              : instruction}
+        </p>
+      )}
       {!blocks && (misses >= 2 || (building && task.object === 'block' && misses > 0)) && !won && (
         <div className="moveGuide">
           {building
@@ -275,6 +286,7 @@ function QuantityTask({ task, line, en, t, next, onHelp, onSolved, prelude, onEv
         {copy}
       </p>
       <div className="actions">
+        {won && task.object === 'block' && <BlockReadback line={copy} t={t} en={en} />}
         {won ? (
           <Button
             variant="primary"
@@ -332,6 +344,7 @@ function StandardTask({
   onEvidence,
   moonTest,
   resume,
+  previouslyMissed,
 }) {
   const t = (zh, eng) => (en ? eng : zh)
   const speak = useLessonFeedback()
@@ -349,6 +362,7 @@ function StandardTask({
   const [done, record] = useState([])
   const [selected, pick] = useState(null)
   const [tip, setTip] = useState('')
+  const [missedCount, markCountMiss] = useState(!!previouslyMissed)
   const attempts = React.useRef(0)
   const [wrong, wrongPick] = useState(null)
   const [guide, highlight] = useState(false)
@@ -423,12 +437,13 @@ function StandardTask({
     speak(clue, en)
   }
   function finish() {
+    const feedback = blockFeedback(task, missedCount, t)
     onSolved?.()
     wrongPick(null)
     win(true)
     highlight(false)
-    speak(task.feedback, en)
-    setTip(task.feedback)
+    speak(feedback, en)
+    setTip(feedback)
   }
   function reset() {
     stopSpeech()
@@ -677,7 +692,11 @@ function StandardTask({
                 className={wrong === n ? 'needsTry' : ''}
                 onClick={() => {
                   wrongPick(n)
-                  n === task.amount ? finish() : help()
+                  if (n === task.amount) finish()
+                  else {
+                    markCountMiss(true)
+                    help()
+                  }
                 }}
               >
                 {n}
@@ -720,6 +739,7 @@ function StandardTask({
         {tip}
       </p>
       <div className="actions">
+        {won && task.object === 'block' && <BlockReadback line={tip} t={t} en={en} />}
         {!won && (
           <Button
             variant="secondary"

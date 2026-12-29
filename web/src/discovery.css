@@ -2315,6 +2315,28 @@ dialog.personalDialog {
     display: none;
   }
 }
+.familyJob {
+  margin-top: 12px;
+  scroll-margin-bottom: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: #314f3f;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.familyJob [role='timer'] {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.familyJob p {
+  margin: 4px 0 0;
+}
+.familyJob .link {
+  padding-inline: 0;
+  margin-right: 14px;
+  font-size: inherit;
+}
 .familyOffer {
   display: flex;
   align-items: center;

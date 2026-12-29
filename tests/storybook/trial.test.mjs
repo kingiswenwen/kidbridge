@@ -10,9 +10,10 @@ import { createApp } from '../../server/http.mjs'
 import { config } from './fixture.mjs'
 import { mockDesign } from './lesson-response.mjs'
 import { edition } from '../../server/taskBrief.mjs'
+import { countFor, countIssue } from '../../server/countLesson.mjs'
 import { openAI } from '../../server/provider.mjs'
 import { validateTeaching } from '../../server/activity.mjs'
-import { personalRequest } from '../../web/src/learning.js'
+import { personalGoal, personalRequest } from '../../web/src/learning.js'
 
 function task() {
   return {
@@ -531,8 +532,105 @@ test('device sync is same-site, bounded, revision checked and independent of AI 
   assert.equal(requests.length, 0)
 })
 
+test('plain counting problems get a verified comparison without a material or two supplied counts', async (t) => {
+  const { session, request, result, requests } = await start(t, 6, false, 10, true, (body) => ({
+    opening: body.messages[0].content.includes('English')
+      ? 'Bunny is playing with blocks.'
+      : '小兔带着积木来玩啦！',
+    cover: { focus: 'block', accent: 'rabbit', layout: 'hills', palette: 'meadow' },
+  }))
+  const { cookie } = await session()
+  for (const [topic, a, b] of [
+    ['孩子数数时总是跳着数，比较哪一组多也靠猜…', 2, 3],
+    ['孩子数到5时总会漏数，比较哪一组多也说不清，怎么办？', 3, 2],
+    ['My child guesses which group has more and skips numbers when counting to five.', 3, 2],
+  ]) {
+    const en = topic.startsWith('My')
+    const input = personalRequest(topic, en, 7, personalGoal(topic, en, 0))
+    const job = { ...task(), input }
+    assert.equal((await request('family/jobs', cookie, job)).status, 200)
+    const { state, data, charge } = await result(cookie, job.id)
+    assert.equal(state, 'done', topic)
+    assert.equal(charge.requests, 1)
+    assert.deepEqual(requests.at(-1).response_format.json_schema.schema.required, ['opening', 'cover'])
+    assert.match(input.goal, /一一配对|Pair blocks/)
+    assert.deepEqual([data.tasks[0].a, data.tasks[0].b], [a, b])
+    assert.ok(data.coach.question.includes(String(a)) && data.coach.question.includes(String(b)))
+    const boards = [data.tasks[0], data.coach.support.task, data.tasks[1]]
+    assert.equal(new Set(boards.map((task) => [task.a, task.b].join('/'))).size, 3)
+    assert.equal(data.tasks[1].a > data.tasks[1].b, a < b)
+    const lines = [data.lines[1], data.coach.support.line, data.lines[2]]
+    for (const [i, board] of boards.entries()) {
+      assert.equal(board.kind, 'compare')
+      assert.equal(board.object, 'block')
+      assert.equal(board.direction, 'more')
+      assert.deepEqual(board.tones, ['red', 'blue'])
+      assert.deepEqual(lines[i].match(/\d+/g).map(Number), [board.a, board.b])
+      assert.match(
+        board.feedback,
+        board.a > board.b ? /红色积木更多|more red blocks/ : /蓝色积木更多|more blue blocks/,
+      )
+    }
+  }
+})
+
+test('counting milestones, named materials and other subjects stay distinct from supplied group sizes', () => {
+  for (const topic of [
+    '哪组多？',
+    '数量比较',
+    '数数',
+    '孩子数到了５总是漏数。',
+    '从1数到5会漏掉4，哪一组多？',
+    '孩子总数不清，比较哪组多只能猜。',
+    '孩子数到5时会漏掉数字4，比较哪一组多也靠猜。',
+    '7岁数到十老是跳着数，怎么办？',
+    '用积木比较数量',
+    'Compare two groups.',
+    'My 7-year-old skips 4 when counting from 1 to 5.',
+  ]) {
+    const spec = countFor({ topic })
+    assert.equal(spec?.kind, 'compare', topic)
+    assert.equal(spec.a + spec.b, 5)
+    assert.notEqual(spec.a, spec.b)
+    assert.equal(countIssue({ topic }), '')
+  }
+  const smaller = countFor({ topic: '数到5总漏数，一组4个，另一组2个，哪组少？' })
+  assert.deepEqual([smaller.a, smaller.b, smaller.direction], [4, 2, 'fewer'])
+  for (const topic of [
+    '两组苹果，哪一组多？',
+    '用恐龙蛋练习数数，16−8 怎么算？',
+    '哪组种子得到的水更多？',
+    'Which group has more grapes?',
+    'Which group has more after sharing equally?',
+    'How do I read a clock at 5:30?',
+    'Tell me more about trains.',
+  ]) {
+    assert.equal(countFor({ topic }), null, topic)
+    assert.equal(countIssue({ topic }), '', topic)
+  }
+})
+
+test('partial, tied and out-of-range boards give an actionable error before reserving any requests', async (t) => {
+  const { session, request, requests } = await start(t, 3)
+  const { cookie } = await session()
+  for (const topic of [
+    '数到5总漏数，红色积木3块，哪组多？',
+    '一组3个，一组3个，哪一组多？',
+    'Which group has more, 2 red blocks or 6 blue blocks?',
+  ]) {
+    const en = topic.startsWith('Which')
+    assert.equal(countFor({ topic }), null)
+    assert.equal(countIssue({ topic }), 'groups')
+    const input = personalRequest(topic, en, 7, personalGoal(topic, en, 0))
+    const response = await request('family/jobs', cookie, { ...task(), input })
+    assert.equal(response.status, 400)
+    assert.match(JSON.stringify(response.data), /不写数量|Leave both group sizes blank/)
+  }
+  assert.equal(requests.length, 0)
+  assert.equal((await session(cookie)).data.attemptsLeft, 3)
+})
+
 test('open block comparisons take the checked family route in both languages', async (t) => {
-  const { personalGoal } = await import('../../web/src/learning.js')
   const { currentLesson } = await import('../../web/src/contentPolicy.js')
   for (const [en, topic] of [
     [false, '孩子3岁喜欢积木，红色圆形积木和黄色方形积木各有几个，哪个多？数到5总是漏数怎么办？'],

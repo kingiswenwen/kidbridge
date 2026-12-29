@@ -22,6 +22,7 @@ import {
 import { AgeNotice, Picture, SubjectCards } from './Commons'
 import { Voice } from './Voice'
 import { ShareSetup } from './ShareSetup'
+import { FamilyJobNotice } from './Generation'
 import { shareQuestion, topicsToTry, matchQuestion, sampleLesson, artPath } from './discoveries'
 import { featured, title } from './catalog'
 import { recording } from './narration'
@@ -95,10 +96,24 @@ function QuestionDesk({ ctx }) {
   const { t, en, go, age, live } = ctx
   const suggestions = topicsForAge(age)
   const [panel, openPanel] = React.useState('')
+  const questionField = React.useRef(null)
+  const submittedHere = React.useRef(false)
   const [editOptions, setEditOptions] = React.useState(ctx.familyRequest?.options.editOptions ?? false)
   const latest = ctx.learning.records[0]
   const busy = ctx.generation.busy('plan')
   const generating = ctx.familyRequest?.state === 'running'
+  // Reveal new feedback only for a submission made on this visit. Polls,
+  // restored tickets and a parent who has scrolled away must not move the page.
+  React.useLayoutEffect(() => {
+    if (!submittedHere.current || !ctx.familyRequest) return
+    if (ctx.familyRequest.state === 'failed') submittedHere.current = false
+    const form = questionField.current?.form
+    const button = form?.querySelector('.quickGenerate')?.getBoundingClientRect()
+    const notice = form?.querySelector('.familyJob')
+    if (!notice || !button || button.bottom <= 0 || button.top >= window.innerHeight) return
+    if (notice.getBoundingClientRect().bottom > window.innerHeight)
+      notice.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [ctx.familyRequest?.id, ctx.familyRequest?.state])
   const question =
     ctx.question ??
     (age && age < 5
@@ -258,6 +273,7 @@ function QuestionDesk({ ctx }) {
           <div className="questInput">
             <PencilSimple aria-hidden className="editQuestion" />
             <TextField
+              ref={questionField}
               multiline
               rows="2"
               value={question}
@@ -348,13 +364,17 @@ function QuestionDesk({ ctx }) {
                   key={ctx.learning.index}
                   ctx={ctx}
                   topic={size <= 110 ? value : ''}
-                  close={ctx.clearRecommendation}
+                  close={() => {
+                    submittedHere.current = true
+                    ctx.clearRecommendation()
+                  }}
                   inline
                   editOptions={editOptions}
                 />
               </fieldset>
             </React.Suspense>
           )}
+          <FamilyJobNotice ctx={ctx} edit={() => questionField.current?.focus()} />
         </form>
         {checking && (
           <div className="familyOffer waitingAccess" aria-live="polite">
@@ -364,7 +384,7 @@ function QuestionDesk({ ctx }) {
             </span>
           </div>
         )}
-        {!ctx.owner.session && !checking && (
+        {!ctx.owner.session && !checking && !generating && (
           <div className="familyOffer">
             <span role="status" data-ready={state === 'ready' ? '' : undefined}>
               {{
@@ -387,12 +407,7 @@ function QuestionDesk({ ctx }) {
                       '当前浏览器或网络暂时无法继续生成，请稍后再试。',
                       'Browser or network limit reached. Try again later.',
                     ),
-                running: busy
-                  ? t(
-                      '正在设计互动和提示，完成后自动打开大纲。',
-                      'Designing activities and clues. Your outline will open here.',
-                    )
-                  : t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
+                running: t('AI 课生成中，请在原标签页查看。', 'Generating. Check the original tab.'),
                 busy: t('AI 备课繁忙，请稍后再试。', 'AI lessons are busy. Try later.'),
                 offline: t(
                   '暂时无法连接云端 AI，仍可本机练习。',
