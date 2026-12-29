@@ -5,9 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { DelayedStatus, remainingDelay, routeModule } from '../src/routeLoading.js'
 
 test('application, permission check and chunk share one wait threshold', () => {
-  assert.equal(remainingDelay(100, 100), 350)
-  assert.equal(remainingDelay(100, 400), 50)
-  assert.equal(remainingDelay(100, 590), 0)
+  assert.equal(remainingDelay(100, 100), 600)
+  // A 430 ms cold chunk should finish without a one-frame status flash.
+  assert.equal(remainingDelay(100, 530), 170)
+  assert.equal(remainingDelay(100, 700), 0)
   const status = (since) => renderToStaticMarkup(createElement(DelayedStatus, { since }, 'loading'))
   assert.equal(status(), '')
   assert.equal(status(performance.now() - 600), 'loading')

@@ -107,7 +107,7 @@
         html:has(meta[name=kidbridge-region][content=domestic]) .kbBootFooter { min-height:388px }
       }
       /* Match routeLoading.js so fast deep links skip the skeleton too. */
-      html[data-loading] #kbLaunch { display:block;animation:kbWait 350ms step-end }
+      html[data-loading] #kbLaunch { display:block;animation:kbWait 600ms step-end }
       @keyframes kbWait { from { visibility:hidden } to { visibility:visible } }
       html[data-loading=en] #kbLaunch [lang=zh-CN],html[data-loading=zh] #kbLaunch [lang=en] { display:none }
     </style>

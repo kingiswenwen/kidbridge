@@ -39,7 +39,15 @@ img.artWaiting {
 /* Keep the space for images and account controls without flashing an
    indicator. The collection loading panel already uses DelayedStatus. */
 .app :is(.artWaiting, .bookSkeleton, .accountPending) {
-  animation: kbWait 350ms step-end, paper 1.7s ease-in-out infinite;
+  animation: kbWait 600ms step-end, paper 1.7s ease-in-out infinite;
+}
+/* Ease in a late route indicator without delaying the real content. */
+.stage :is(.routeWait, .loadingPanel) {
+  animation: revealWait 180ms ease-in;
+}
+@keyframes revealWait {
+  from { opacity: 0 }
+  to { opacity: 1 }
 }
 @keyframes paper {
   from {
@@ -1782,7 +1790,7 @@ dialog p {
     scroll-behavior: auto !important;
   }
   .app :is(.artWaiting, .bookSkeleton, .accountPending) {
-    animation: kbWait 350ms step-end !important;
+    animation: kbWait 600ms step-end !important;
   }
 }
 .srOnly {

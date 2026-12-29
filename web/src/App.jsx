@@ -200,6 +200,32 @@ export function App() {
   }, [view, owner.pending])
   const familyTrial = useFamilyTrial(owner, view)
   const generation = useGeneration(owner, go, view, id, familyTrial, learning.index)
+  // Fetch the next screen while the family job runs. Never start a job
+  // or read saved content as part of a speculative module import.
+  const preparingLesson = generation.busy('plan')
+  useEffect(() => {
+    if (preparingLesson) navModules.plan.preload()
+  }, [preparingLesson])
+  // Touch navigation has no hover lead time. Give the first screen priority
+  // and skip speculative downloads on metered or slow connections.
+  useEffect(() => {
+    if (view !== 'home') return
+    const network = navigator.connection
+    if (network?.saveData || /2g|3g/.test(network?.effectiveType)) return
+    const warm = () => {
+      navModules.library.preload()
+      subjects.preload()
+      navModules.stories.preload()
+    }
+    let timer
+    const afterLoad = () => { timer = window.setTimeout(warm, 800) }
+    if (document.readyState === 'complete') afterLoad()
+    else window.addEventListener('load', afterLoad, { once: true })
+    return () => {
+      window.removeEventListener('load', afterLoad)
+      window.clearTimeout(timer)
+    }
+  }, [view])
   const pendingRequest = familyDraft(
     owner.pending ? resume : generation.jobs.find((j) => j.family),
     learning.index,
