@@ -27,7 +27,7 @@ export function pathMessage(reason, t) {
   return {
     independent: t('一次就找到了，换个情境试试。', 'You got it on your first try. Try a new situation.'),
     revised: t('做到了！来试试新题吧。', 'You got it! Let’s try a new example.'),
-    hint: t('刚才用过提示，我们分步来。', 'You asked for a hint. Let’s try smaller steps.'),
+    hint: t('刚才用过提示，我们分步来。', 'We used a hint. Let’s try smaller steps.'),
     demo: t('看过示范，这回你来带路。', 'You saw one move. Now you lead.'),
     practice: t('我们换个简单的办法。', 'Let’s try it in a simpler way.'),
     skip: t('先放一放，换个小任务。', 'Let’s leave that one for now and try a small step.'),
@@ -97,10 +97,10 @@ export function describeFirst(reason, t) {
   return {
     independent: t('动手任务一次完成。', 'The first activity was completed on the first try.'),
     revised: t(
-      '孩子第二次答对了，没有点提示。',
+      '孩子第二次答对了，没有用提示。',
       'Your child completed the first activity on the second try without a hint.',
     ),
-    hint: t('孩子点过提示，随后完成了动手任务。', 'Your child used a hint to finish the first activity.'),
+    hint: t('孩子用过提示，随后完成了动手任务。', 'Your child used a hint to finish the first activity.'),
     demo: t(
       '看过一步示范后，孩子亲手完成了动手任务。',
       'Your child finished the first task after seeing one move.',

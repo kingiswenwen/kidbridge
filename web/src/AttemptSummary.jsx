@@ -26,7 +26,7 @@ export function AttemptSummary({ report, t }) {
           {t('尝试次数', 'Total attempts')} · {attempts}
         </strong>
         <strong>
-          {t('提示次数', 'Hints requested')} · {hints}
+          {t('提示次数', 'Hints used')} · {hints}
         </strong>
       </p>
       {phases.map((phase, i) => {

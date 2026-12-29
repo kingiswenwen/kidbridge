@@ -391,7 +391,7 @@ export function App() {
     clearRecommendation: () => setRecommendation(null),
     continueLearning(report, brief = null) {
       const next = brief || nextBrief(report, en)
-      const age = learning.profile?.age || report?.age
+      const age = brief?.age || learning.profile?.age || report?.age
       if (age) setAge(age)
       setQuestions((prev) => ({ ...prev, [questionKey]: next.topic }))
       setRecommendation({ ...next, index: learning.index })

@@ -27,7 +27,7 @@ import { Quota } from './Quota'
 import { discussionArt, discussionInventory } from './discussions'
 import { problemText } from './catalog'
 
-import { CoachNotes } from './Discovery'
+import { CoachNotes, blockRouteNote } from './Discovery'
 import { matchQuestion } from './discoveries'
 import { LessonArt, TaskSummary, taskAnswer } from './Play'
 import {
@@ -650,10 +650,13 @@ function focusTransfer() {
 }
 function LessonSequence({ b, t, review = false }) {
   const targets = classroomTargets(b)
-  if (!targets.length && !review) return null
+  const blockRoute = blockRouteNote(b, t)
+  if (!targets.length && !review && !blockRoute) return null
   const labels = [
     t('起始题', 'First activity'),
-    t('可选分步题', 'Optional practice'),
+    blockRoute
+      ? t('分步练习（需要帮助时）', 'Guided practice if needed')
+      : t('可选分步题', 'Optional practice'),
     t('独立验证', 'Independent check'),
   ]
   if (!targets.length) {
@@ -665,6 +668,7 @@ function LessonSequence({ b, t, review = false }) {
     return (
       <section className="lessonSequence">
         <h3>{t('题目与答案', 'Questions and answers')}</h3>
+        {blockRoute && <p>{blockRoute}</p>}
         {rows.map(({ task, line, intro }, i) => (
           <p key={i}>
             <strong>{labels[i]}</strong> · {task.initialEach ? intro + ' ' : ''}

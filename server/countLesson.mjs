@@ -21,6 +21,16 @@ const colors = {
   orange: '橙',
 }
 const shapes = { round: '圆形', square: '方形', triangular: '三角形' }
+export const familyAgeGroup = (age) => (age === 7 ? '7' : age >= 5 ? '5-6' : '3-4')
+
+// The opening board is also shown before consent. Keep five within reach
+// on the independent path, even if no guided practice was needed.
+const comparisonBands = {
+  '3-4': { start: 3, check: [5, 3] },
+  '5-6': { start: 4, check: [5, 4] },
+  7: { start: 5, check: [6, 5] },
+}
+const bandFor = (input) => comparisonBands[input.ageGroup] || comparisonBands['3-4']
 export function blockName(task, group, en, single = false) {
   const tone = task.tones[group]
   const shape = task.shapes[group]
@@ -151,8 +161,8 @@ function parseCount(input) {
     // An open example can supply a whole board. Never guess a missing
     // second amount in a partially specified comparison.
     if (amounts.length === 1) return 'groups'
-    // Keep the original open board for saved prompts without a counting goal.
-    const [a, b] = amounts.length ? amounts : numbers.length ? [3, 2] : [2, 3]
+    const { start } = bandFor(input)
+    const [a, b] = amounts.length ? amounts : numbers.length ? [start, start - 1] : [start - 1, start]
     if (a === b) return 'groups'
     const fewer = /(?:更少|最少|少一些|哪.{0,8}(?<!多)少|谁[的更最]*少)|\b(?:fewer|less)\b/.test(q)
     return { kind: 'compare', a, b, tones, shapes: figures, direction: fewer ? 'fewer' : 'more' }
@@ -226,7 +236,11 @@ const places = {
   forest: ['在森林里', 'In the forest'],
   ocean: ['在海洋馆', 'At the ocean exhibit'],
 }
-export function countLesson(input, data, cleanText = (v) => v) {
+export function countLesson(input, data, cleanText) {
+  return buildCountLesson(input, data, cleanText, false)
+}
+
+function buildCountLesson(input, data, cleanText = (v) => v, legacy) {
   const spec = countFor(input)
   if (!spec || !validCover(data?.cover) || data.cover.focus !== 'block') return null
   const { en } = input
@@ -317,18 +331,21 @@ export function countLesson(input, data, cleanText = (v) => v) {
     }
   }
   const first = board(a, b)
-  // Change the quantities and which color wins. Practice uses a small,
-  // distinct board, never the answer or a replay of the independent test.
+  // Reverse the winning color for transfer. Scale practice down from the
+  // actual opening board, including when the parent supplied a small pair.
   const changed = total === 5 ? 4 : total + 1
+  const { start, check } = bandFor(input)
+  const [high, low] = legacy ? [4, 2] : check
+  const small = legacy ? 2 : Math.max(2, Math.min(start, Math.max(a, b)) - 1)
   const challenge = compare
     ? a < b
-      ? board(4, 2)
-      : board(2, 4)
+      ? board(high, low)
+      : board(low, high)
     : board(Math.floor(changed / 2), Math.ceil(changed / 2))
   const support = compare
     ? (a > b && (a !== 2 || b !== 1)) || (a === 1 && b === 2)
-      ? board(2, 1)
-      : board(1, 2)
+      ? board(small, small - 1)
+      : board(small - 1, small)
     : {
         line: place + t('请在篮子里放 2 块积木。', 'Put 2 blocks in the basket.'),
         task: {
@@ -363,11 +380,25 @@ export function countLesson(input, data, cleanText = (v) => v) {
           ? t('最后一个数告诉了你什么？', 'What did the last number tell you?')
           : t('怎样知道每块都数到了？', 'How can you check that you counted every block?'),
       }))
+  // A follow-up is a new parent brief. Both paths need an unambiguous
+  // comparison in the supported input range, without the child's answer.
+  const follow = (other) => {
+    const fiveFirst = high === 5 && low === other ? a > b : a < b
+    const groups = fiveFirst ? pair(5, other) : pair(other, 5)
+    return (
+      place + groups + t('，哪组更' + (fewer ? '少' : '多') + '？', '. Which group has ' + direction + '?')
+    )
+  }
   const next =
-    place +
-    (compare
-      ? t('把两排积木拉开些，数量会变吗？', 'Would spreading the blocks apart change which group has more?')
-      : t('把积木围成圈，数量会变吗？', 'Would arranging the blocks in a circle change the total?'))
+    compare && !legacy
+      ? follow(4)
+      : place +
+        (compare
+          ? t(
+              '把两排积木拉开些，数量会变吗？',
+              'Would spreading the blocks apart change which group has more?',
+            )
+          : t('把积木围成圈，数量会变吗？', 'Would arranging the blocks in a circle change the total?'))
   const reflection =
     place +
     (compare
@@ -391,10 +422,12 @@ export function countLesson(input, data, cleanText = (v) => v) {
         practice: {
           intro: t('先试一小组。', 'Start with a small set.'),
           question:
-            place +
-            (compare
-              ? t('两排积木怎么一一配对？', 'How could you pair the blocks in two rows?')
-              : t('怎样数积木才不会数两次？', 'How could you avoid counting a block twice?')),
+            compare && !legacy
+              ? follow(Math.min(3, start - 1))
+              : place +
+                (compare
+                  ? t('两排积木怎么一一配对？', 'How could you pair the blocks in two rows?')
+                  : t('怎样数积木才不会数两次？', 'How could you avoid counting a block twice?')),
           goal: compare
             ? t('把两组一一对齐。', 'Line up matching pairs.')
             : t('边放边数，每块一次。', 'Count each block once as you place it.'),
@@ -402,10 +435,16 @@ export function countLesson(input, data, cleanText = (v) => v) {
         challenge: {
           intro: t('换一组积木，自己试试。', 'Try a new set of blocks on your own.'),
           question: next,
-          goal: t(
-            '说明改变排列后数量是否变化。',
-            'Explain what happens to the count when the layout changes.',
-          ),
+          goal:
+            compare && !legacy
+              ? t(
+                  '一一配对，找出没有伙伴的那块积木。',
+                  'Pair up the blocks and find the one without a partner.',
+                )
+              : t(
+                  '说明改变排列后数量是否变化。',
+                  'Explain what happens to the count when the layout changes.',
+                ),
         },
       },
     },
@@ -422,11 +461,14 @@ export function checkedCountLesson(b) {
     ? { topic: b.coach?.question, goal: b.lines?.[0], en: b.en }
     : { topic: b.topic, goal: b.custom, en: b.en }
   if (!countFor(input)) return !synced && !b.tasks?.some?.((task) => task?.object === 'block' && task.tones)
-  const actual = countLesson(input, { opening: b.lines?.[0], cover: b.cover })
-  return (
+  const data = { opening: b.lines?.[0], cover: b.cover }
+  const matches = (actual) =>
     !!actual &&
     ['title', 'illustration', 'lines', 'tasks', 'coach'].every(
       (key) => JSON.stringify(actual[key]) === JSON.stringify(b[key]),
     )
-  )
+  if (matches(countLesson({ ...input, ageGroup: familyAgeGroup(b.ageYears) }, data))) return true
+  // Prior releases used the same boards for all ages. Only accept the
+  // complete original sequence, never a mix of current and saved answers.
+  return b.tasks?.[1]?.kind === 'compare' && matches(buildCountLesson(input, data, undefined, true))
 }

@@ -1,4 +1,4 @@
-import { countFor } from '../../server/countLesson.mjs'
+import { countFor, familyAgeGroup } from '../../server/countLesson.mjs'
 import { pinyinFor } from '../../server/pinyinLesson.mjs'
 import { cleanStats } from './answerStats.js'
 import { sharesMatch, validExperiment } from './experimentRules.js'
@@ -373,7 +373,7 @@ export function personalRequest(topic, en, age, goal) {
     throw Error('invalid brief')
   return {
     topic: value,
-    ageGroup: age === 7 ? '7' : age >= 5 ? '5-6' : '3-4',
+    ageGroup: familyAgeGroup(age),
     en,
     goal,
     edition,

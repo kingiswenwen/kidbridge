@@ -1,5 +1,5 @@
 import { Button, CheckField, Dropdown, Radio, RadioGroup } from './Controls'
-import { blockName, countFor, countIssue } from '../../server/countLesson.mjs'
+import { blockName, countFor, countIssue, familyAgeGroup } from '../../server/countLesson.mjs'
 import {
   statedAge,
   checkedArithmetic,
@@ -230,7 +230,7 @@ export function PersonalLesson({ ctx, topic, close, inline = false, editOptions 
   const tooLong = [...goal.normalize('NFKC')].length > 110
   const board = familyBoard({ topic, goal, ageGroup: age >= 5 ? '5-6' : '3-4' })
   const invalidShare = board && !validShare(board)
-  const blocks = family && !board && countFor({ topic, goal })
+  const blocks = family && !board && countFor({ topic, goal, ageGroup: familyAgeGroup(age) })
   const invalidGroups = family && !board && !blocks && countIssue({ topic, goal }) === 'groups'
   const approval = JSON.stringify([topic, age, en, goal, learning.index])
   const allow = approved === approval
