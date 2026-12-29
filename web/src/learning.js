@@ -149,13 +149,28 @@ export function blockProfile(lesson, stats) {
     return {}
   const topic = (lesson.topic || '').normalize('NFKC').toLowerCase()
   const reported = []
-  const omissions =
-    /漏数|漏掉|跳着数|跳过(?:数字|\d)|少数了|\b(?:skip(?:s|ped|ping)?|miss(?:es|ed|ing)?) (?:a |some )?(?:numbers?|blocks?|one|\d+|when counting)\b/
-  if (
-    omissions.test(topic) &&
-    !/不(?:再|会)?漏|没有漏|\b(?:without|never|no longer) (?:skip|miss)/.test(topic)
-  )
-    reported.push('missedCount')
+  const missedZh =
+    /漏数|漏掉|跳着数|跳过(?:数字|\d)|少数了/.test(topic) && !/不(?:再|会)?漏|没有漏/.test(topic)
+  // Treat “leave one out” and “leave out one” alike. Check the object and
+  // negation of each verb so “skip one question” is not a counting concern.
+  const words = topic
+    .replace(/\s+/g, ' ')
+    .replace(/\b(?:leav(?:es?|ing)|left) (\w+(?: \w+){0,2}) out\b(?! of\b)/g, 'leave out $1')
+  const verbs =
+    /\b(?:(?:leav(?:es?|ing)|left) out|skip(?:s|ped|ping)?|miss(?:es|ed|ing)?|omit(?:s|ted|ting)?|(?:forget(?:s|ting)?|forgot(?:ten)?)(?: to count)?) /g
+  const missedEn = [...words.matchAll(verbs)].some((match) => {
+    const before = words.slice(0, match.index)
+    if (/(?:\b(?:without|never|no longer|not|avoid(?:s|ed|ing)?)|n['’]t) (?:ever )?$/.test(before))
+      return false
+    const object = words.slice(match.index + match[0].length)
+    return (
+      /^(?:(?:(?:a|an|one|some|the) )?(?:numbers?|blocks?|items?)|when counting)\b/.test(object) ||
+      /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)(?=$|[.,!?;]| (?:when|while|as|and|or|in|every|each)\b)/.test(
+        object,
+      )
+    )
+  })
+  if (missedZh || missedEn) reported.push('missedCount')
   const comparison = /比较|哪.{0,8}[多少]|谁[的更最]*[多少]|多少|\b(?:which group|more|fewer|compar\w*)\b/
   const difficulty =
     /靠猜|乱猜|不清|不明白|不确定|弄反|搞混|不会比|不知道哪|\b(?:guess\w*|can(?: ?not|['’]t) (?:clearly )?(?:tell|compare|explain|say)|struggl\w*|confus\w*|unsure|not sure|trouble|mixed up)\b/

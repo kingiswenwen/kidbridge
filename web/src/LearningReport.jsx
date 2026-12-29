@@ -224,7 +224,14 @@ export function ReportText({ report: r, t, demo = false, ideaLabel }) {
 }
 function PracticeResult({ report: r, t, demo, activity }) {
   if (r.activity) {
-    const block = r.block || blockProfile(activity, r.stats).block
+    const local = blockProfile(activity, r.stats).block
+    const block = r.block || local
+    // An old summary may lack a concern the original question still describes.
+    // Never infer a missed count from an answer or alter the stored observation.
+    const reported =
+      activity?.en && local?.reported.includes('missedCount') && !block.reported.includes('missedCount')
+        ? ['missedCount', ...block.reported]
+        : block?.reported
     const concerns = {
       missedCount: t('漏数', 'Skipping numbers'),
       unclearComparison: t('比较不清', 'Difficulty comparing groups'),
@@ -232,10 +239,10 @@ function PracticeResult({ report: r, t, demo, activity }) {
     return (
       <div className="reportText">
         <p>{activity?.title || t('互动练习', 'Activity')}</p>
-        {!!block?.reported.length && (
+        {!!reported?.length && (
           <p>
             <strong>{t('家长反馈', 'Reported by the family')}</strong>
-            {block.reported.map((tag) => concerns[tag]).join(t('、', ', '))}
+            {reported.map((tag) => concerns[tag]).join(t('、', ', '))}
           </p>
         )}
         {block?.observed.includes('unclearComparison') ? (
